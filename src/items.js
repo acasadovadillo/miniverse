@@ -1,12 +1,12 @@
-// Objetos (herramientas, materiales, comida y cosas que se colocan) y qué da cada cosa del mundo al recolectarla.
+// Items (tools, materials, food and things that are placed) and what each thing in the world gives when gathered.
 import { defineNames, has, noun, t, fmt, getLang } from './i18n.js';
 import { GARMENTS, TEAR, tearMul } from './clothing.js';
 import { apagada } from './opciones.js';
 import { seedOf } from './cropdata.js';
 
-// Las herramientas son todas de hierro (hacha, pico, guadaña, azada y pala). tier: el nivel, que además usan la caña y la red
+// The tools are all iron (axe, pick, scythe, hoe and shovel). tier: the level, which the rod and the net also use
 export const TIERS = {
-  4: { name: 'de hierro', head: '#b8c2ce', power: 3, dur: 250 },   // (dur: los usos que aguanta antes de romperse)
+  4: { name: 'de hierro', head: '#b8c2ce', power: 3, dur: 250 },   // (dur: the uses it lasts before breaking)
 };
 const TOOLS = {
   hacha: { name: 'Hacha', desc: 'Tala árboles y corta cactus.' },
@@ -32,7 +32,7 @@ export const ITEMS = {
   lingote_cobre: { name: 'Lingote de cobre', desc: 'Para el yunque, la cocina y la armadura de cobre.' },
   lingote_hierro: { name: 'Lingote de hierro', desc: 'Para las herramientas y la armadura de hierro, en el yunque.' },
   lingote_oro: { name: 'Lingote de oro', desc: 'Para la espada y la armadura de oro.' },
-  // Comida (food: lo que alimenta; hungerOf lo pasa a medios muslos de hambre)
+  // Food (food: how much it nourishes; hungerOf turns it into half drumsticks of hunger)
   coco: { name: 'Coco', desc: 'Se cogen de las palmeras con E (vuelven a salir a los 3 días) o talándolas. Cuesta abrirlo, pero merece la pena.', food: 12, thirst: 8 },   // (thirst: on a beach or an island all the water is salt, and palms keep you alive)
   manzana: { name: 'Manzana', desc: 'Crujiente y dulce.', food: 15 },
   bayas: { name: 'Bayas', desc: 'Un puñado de bayas silvestres.', food: 8 },
@@ -43,7 +43,7 @@ export const ITEMS = {
   pinones: { name: 'Piñones tostados', desc: 'Pequeños pero llenan.', food: 18 },
   pan_bellota: { name: 'Pan de bellota', desc: 'Denso, rústico y muy de pueblo.', food: 25 },
   estofado: { name: 'Estofado de cactus', desc: 'La especialidad del desierto. Quita el hambre para rato.', food: 50, thirst: 2 },
-  // Cosas que se colocan en el mundo (place: estación de trabajo, mueble o algo plano en el suelo)
+  // Things that are placed in the world (place: workstation, furniture or something flat on the ground)
   banco: { name: 'Banco de carpintero', desc: 'Estación: muebles y otras estaciones.', place: 'station' },
   cantero: { name: 'Mesa de cantero', desc: 'Estación: con ella cerca se construye lo de piedra (suelos, muros, muretes, caminos, el hogar y el horno).', place: 'station' },
   horno: { name: 'Horno', desc: 'Estación: funde minerales en lingotes y hace carbón.', place: 'station' },
@@ -125,12 +125,12 @@ Object.assign(ITEMS, {
 const WINTER_DISHES = { baked_potato: { food: 25 }, potato_omelette: { food: 60 }, garlic_soup: { food: 45, thirst: 6 }, bean_stew: { food: 75, thirst: 4, buff: ['incansable', 180] } };
 Object.assign(ITEMS, WINTER_DISHES);
 defineNames(WINTER_DISHES, 'item');
-// ---------- El arco (archery.js) ----------
+// ---------- The bow (archery.js) ----------
 Object.assign(ITEMS, {
   arco: { name: 'Arco', desc: 'Mantén pulsado para tensar y suelta para disparar: cuanto más tenso, más lejos llega y más daña.', bow: true, stack: 1, dur: 200 },
   flecha: { name: 'Flecha', desc: 'Vuela en parábola y se clava. Se recoge del suelo con solo pasar por encima.' },
 });
-// ---------- La taberna ----------
+// ---------- The tavern ----------
 Object.assign(ITEMS, {
   barra: { name: 'Barra de taberna', desc: 'Madera recia y una jarra siempre a mano. Se une a la de al lado.', place: 'furniture' },
   barril: { name: 'Barril', desc: 'De roble, con su espita.', place: 'furniture' },
@@ -139,7 +139,7 @@ Object.assign(ITEMS, {
   cerveza: { name: 'Jarra de cerveza', desc: 'Con su espuma. Anselmo dice que la receta es de su abuela.', food: 12, drink: true, thirst: 6 },
   hidromiel: { name: 'Hidromiel', desc: 'Miel fermentada: dulce y traicionera. Un rato de alegría en las piernas.', food: 14, drink: true, thirst: 4, buff: ['rapido', 60] },
 });
-// ---------- Lo que dan los animales al matarlos (hunt.js) ----------
+// ---------- What the animals give when killed (hunt.js) ----------
 Object.assign(ITEMS, {
   carne_ave: { name: 'Carne de ave', desc: 'De gallina, de pato o de cisne. Cruda alimenta poco: ásala en la cocina.', food: 8 },
   carne_conejo: { name: 'Carne de conejo', desc: 'Magra y tierna. Cruda alimenta poco: ásala en la cocina.', food: 8 },
@@ -160,14 +160,14 @@ Object.assign(ITEMS, {
   piel: { name: 'Piel', desc: 'De un animal. En el telar, dos pieles se curten en cuero.' },
   cuero: { name: 'Cuero', desc: 'Piel curtida: para botas, alforjas y sillones.' },
   hueso: { name: 'Hueso', desc: 'En el banco se muele en abono.' },
-  // Flores silvestres (se cogen en la pradera; ver gen.js): para regalar, vender o la colección del diario
+  // Wild flowers (picked in the meadow; see gen.js): to give away, sell or for the journal's collection
   margarita: { name: 'Margarita', desc: 'Blanca, de botón amarillo. Sale en manchas por la pradera, de la primavera al otoño.', flower: true },
   diente_leon: { name: 'Diente de león', desc: 'Amarillo; al madurar se vuelve una bola de vilanos que se lleva el viento.', flower: true },
   manteca: { name: 'Manteca', desc: 'Grasa de cerdo. En el banco se hacen velas con ella.' },
   asta: { name: 'Asta de ciervo', desc: 'Un trofeo: se vende bien.' },
   colmillo: { name: 'Colmillo de jabalí', desc: 'Un trofeo: se vende bien.' },
 });
-// ---------- Granja, segunda parte: más animales, crías, heno, quesería, caballos y mascotas ----------
+// ---------- Farm, second part: more animals, young, hay, cheese dairy, horses and pets ----------
 Object.assign(ITEMS, {
   huevo_pato: { name: 'Huevo de pato', desc: 'Más grande que el de gallina, y con más sabor.', food: 10 },
   huevo_oro: { name: 'Huevo de oro', desc: 'Solo lo pone un ave muy, muy feliz. Vale una fortuna.' },
@@ -319,7 +319,7 @@ const LEGEND_ITEMS = {};
 for (const k of ['stag', 'boar']) Object.assign(LEGEND_ITEMS, { [`legend_${k}_hide`]: { stack: 4 }, [`legend_${k}_head`]: { stack: 2 }, [`legend_${k}_mount`]: { place: 'wall', stack: 2, icon3d: true }, [`legend_${k}_rug`]: { place: 'rug', size: [2, 3], stack: 2 } });
 Object.assign(ITEMS, LEGEND_ITEMS);
 defineNames(LEGEND_ITEMS, 'item');
-// ---------- Exploración (fase 8) ----------
+// ---------- Exploration (phase 8) ----------
 Object.assign(ITEMS, {
   amatista: { name: 'Amatista', desc: 'Gema morada de las cuevas (desde el nivel 3).', gem: true },
   esmeralda: { name: 'Esmeralda', desc: 'Gema verde de las cuevas profundas (nivel 5).', gem: true },
@@ -332,7 +332,7 @@ Object.assign(ITEMS, {
   calavera: { name: 'Calavera de esqueleto', desc: 'Sonríe todo el rato. Da un poco de mal rollo.' },
   baba: { name: 'Baba de limo', desc: 'Pegajosa. A alguien le servirá.' },
   pocion: { name: 'Poción de vida', desc: 'Te devuelve más de la mitad de la salud (un 60 %).', heal: 12, potion: '#e83a5a' },
-  // Las del alambique (potion: el color de lo de dentro; buff: el efecto y cuántos segundos dura)
+  // Those from the still (potion: the colour of what is inside; buff: the effect and how many seconds it lasts)
   pocion_rapidez: { name: 'Poción de rapidez', desc: 'Corres más durante 3 minutos.', buff: ['rapido', 180], potion: '#5ac8f0' },
   pocion_fuerza: { name: 'Poción de fuerza', desc: 'Pegas 2 más fuerte durante 3 minutos.', buff: ['fuerza', 180], potion: '#b83a2a' },
   pocion_resistencia: { name: 'Poción de resistencia', desc: 'Te hacen un 30 % menos de daño durante 3 minutos.', buff: ['resistencia', 180], potion: '#8a8ab8' },
@@ -345,7 +345,7 @@ Object.assign(ITEMS, {
   mapa_vacio: { name: 'Mapa en blanco', desc: 'Úsalo y se convierte en el mapa de la zona donde estás (128 × 128 casillas), que se va dibujando mientras lo llevas encima.' },
   mapa: { name: 'Mapa', desc: 'Llévalo en la mano para verlo. Se dibuja mientras lo llevas encima en su zona. En el banco se copia y se amplía.', stack: 1 },
 });
-// ---------- Insectos (fase 9): se cazan con la red ----------
+// ---------- Insects (phase 9): caught with the net ----------
 export const BUGS = {
   mariposa: { name: 'Mariposa', seasons: [0, 1], hours: [7, 19], col: '#ffe04a' },
   mariquita: { name: 'Mariquita', seasons: [0, 1], hours: [8, 18], col: '#e83a3a' },
@@ -364,8 +364,8 @@ for (const [id, f] of Object.entries(FISH)) ITEMS[id] = { name: f.name, desc: f.
 defineNames(Object.fromEntries(Object.keys(NEW_FISH).map(id => [id, ITEMS[id]])), 'item');
 
 for (const [tool, def] of Object.entries(TOOLS)) ITEMS[`${tool}_hierro`] = { name: `${def.name} ${TIERS[4].name}`, desc: def.desc, tool, tier: 4, stack: 1, dur: TIERS[4].dur };
-// La pala con un bloque de tierra encima: la misma pala (con su desgaste), que al soltar la tierra vuelve a ser la vacía. No
-// sale en la lista del creativo (hide)
+// The shovel with a block of earth on it: the same shovel (with its wear), which on dropping the earth becomes the empty one
+// again. It does not show in the creative list (hide)
 ITEMS.pala_hierro.full = 'pala_llena';
 ITEMS.pala_llena = { ...ITEMS.pala_hierro, name: 'Pala de hierro con tierra', desc: 'Lleva un bloque de tierra: haz clic donde quieras soltarlo (en un hoyo, lo rellena; en el suelo, hace un montón).', full: undefined, empty: 'pala_hierro', hide: true };
 // The hammer builds what is drawn with B (plans.js): some 500 swings a small house, so it lasts about two
@@ -408,8 +408,8 @@ defineNames(PHARMACY_ITEMS, 'item');
 const MILL_ITEMS = { windmill: { place: 'station' }, coach_shelter: { place: 'furniture' }, clay: {}, brick: {} };
 Object.assign(ITEMS, MILL_ITEMS);
 defineNames(MILL_ITEMS, 'item');
-// Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
-// de la mochila o en el hueco); dye es el de las que se fabrican.
+// Clothes and backpack: they are worn in a body slot (wear). Each garment carries its colour (in the backpack's
+// slot or in the body slot); dye is that of the crafted ones.
 export const WEAR_SLOTS = [
   ['cabeza', 'Cabeza'], ['pelo', 'Pelo'], ['torso', 'Torso'], ['encima', 'Encima'], ['piernas', 'Piernas'], ['pies', 'Pies'], ['manos', 'Manos'],
   ['interiorArriba', 'Interior arriba'], ['interiorAbajo', 'Interior abajo'], ['calcetines', 'Calcetines'], ['espalda', 'Espalda'],
@@ -439,7 +439,7 @@ Object.assign(ITEMS, {
   calcetines: { name: 'Calcetines', desc: 'Hasta media pierna. Van debajo de las botas.', wear: 'calcetines', dye: '#ece6da' },
   sombrero: { name: 'Sombrero de paja', desc: 'De ala ancha, para el sol del campo.', wear: 'cabeza', dye: '#e0c070' },
   gorro: { name: 'Gorro de lana', desc: 'Calentito, con pompón.', wear: 'cabeza', dye: '#c83a3a' },
-  // Accesorios del pelo (no se ven con algo en la cabeza)
+  // Hair accessories (not seen with something on the head)
   lazo: { name: 'Lazo', desc: 'Un lazo grande para el pelo.', wear: 'pelo', dye: '#e86aa0' },
   diadema: { name: 'Diadema', desc: 'Sujeta el pelo de oreja a oreja.', wear: 'pelo', dye: '#c83a3a' },
   flor_pelo: { name: 'Flor para el pelo', desc: 'Una flor prendida sobre la oreja.', wear: 'pelo', dye: '#f4f0e8' },
@@ -624,7 +624,7 @@ const LET_ITEMS = { to_let_sign: { place: 'furniture' } };
 Object.assign(ITEMS, LET_ITEMS);
 defineNames(LET_ITEMS, 'item');
 defineNames({ comedero: ITEMS.comedero, herraduras: ITEMS.herraduras }, 'item', ['desc']);
-// Muebles de la casa familiar: dormitorios, cocina y baño
+// Furniture of the family house: bedrooms, kitchen and bathroom
 Object.assign(ITEMS, {
   sofa: { name: 'Sofá', desc: 'De dos plazas, con cojines. Arrímalo a la pared y siéntate en él con E.', place: 'furniture' },
   cama_doble: { name: 'Cama doble', desc: 'Cama de matrimonio, de dos casillas de ancho. Para dormir y, si os tumbáis cada uno a un lado, para tener un bebé.', place: 'furniture' },
@@ -643,7 +643,7 @@ Object.assign(ITEMS, {
   banera: { name: 'Bañera', desc: 'De porcelana, con patas de latón. Ocupa dos casillas.', place: 'furniture' },
   inodoro: { name: 'Retrete', desc: 'De porcelana, con asiento de madera.', place: 'furniture' },
   lavabo: { name: 'Lavabo', desc: 'De porcelana, con un espejo encima.', place: 'furniture' },
-  // Para el salón y el dormitorio
+  // For the living room and the bedroom
   mesa_baja: { name: 'Mesa baja', desc: 'Mesita de centro, con un estante abajo: para delante del sofá o del sillón.', place: 'furniture' },
   sillon: { name: 'Sillón', desc: 'De cuero, de una plaza, con orejas y un cojín. Siéntate en él con E.', place: 'furniture' },
   mesita: { name: 'Mesita de noche', desc: 'Con un cajón y un hueco para un libro: junto a la cama. Guarda 9 montones de cosas: ábrela con E.', place: 'furniture' },
@@ -655,20 +655,21 @@ Object.assign(ITEMS, {
 });
 // (their names and descriptions come from the language files)
 defineNames({ site_pile: ITEMS.site_pile, scaffold: ITEMS.scaffold, ladder: ITEMS.ladder }, 'item');
-// Lo que guarda cosas dentro (se abre con E): cuántos montones y cómo se dice
+// What stores things inside (opened with E): how many stacks and what it is called
 export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mochila_grande: [40, 'la mochila grande'], leather_bag: [32, 'la bolsa de cuero'], sack: [60, 'el saco'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'], site_pile: [36, 'el montón'], ice_box: [18, 'la nevera'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
 // (what holds things and the machines, by their name in the player's language: "Empty the chest first")
 defineNames({ cofre: ITEMS.cofre, armario: ITEMS.armario, mesita: ITEMS.mesita, comoda: ITEMS.comoda, horno: ITEMS.horno, alambique: ITEMS.alambique, noria: ITEMS.noria }, 'item', ['name']);
-// Armaduras: casco, peto, grebas y botas de cobre, hierro y oro, que se forjan en el yunque y se llevan puestas en
-// los huecos de la ropa (cabeza, encima, piernas y pies). armor: lo que protege (cada punto quita un 4 % del daño,
-// como en Minecraft); dur: los golpes que aguanta
+// Armour: helmet, breastplate, greaves and boots of copper, iron and gold, which are forged at the anvil and worn in
+// the clothing slots (head, top, legs and feet). armor: how much it protects (each point takes away 4 % of the damage,
+// as in Minecraft); dur: the blows it withstands
 export const ARMOR_PIECES = [['casco', 'Casco', 'cabeza', 11], ['peto', 'Peto', 'encima', 16], ['grebas', 'Grebas', 'piernas', 15], ['botas', 'Botas', 'pies', 13]];
 export const ARMOR_METALS = [['cobre', 'de cobre', '#d08a52', [2, 5, 4, 1], 12], ['hierro', 'de hierro', '#c4ccd6', [2, 6, 5, 2], 15], ['oro', 'de oro', '#f0c840', [3, 8, 6, 3], 33]];
 for (const [metal, of, dye, points, base] of ARMOR_METALS) ARMOR_PIECES.forEach(([piece, name, wear, mult], i) => {
   ITEMS[`${piece}_${metal}`] = { name: `${name} ${of}`, get desc() { return t('armor.desc', { n: points[i] }); }, wear, dye, armor: points[i], dur: base * mult, metal, piece, stack: 1, noDye: true };
 });
 export const isArmor = id => !!ITEMS[id]?.armor;
-// Lo que quita el hambre cada comida (en medios muslos, de 20): si no lo dice, según lo que alimenta (food)
+// How much hunger each food takes away (in half drumsticks, out of 20): if it does not say, according to how much it
+// nourishes (food)
 export const hungerOf = def => def.hunger ?? Math.max(1, Math.min(10, Math.round((def.food || 0) / 4)));
 // What each one quenches (half-units of THIRST_MAX = 20): its own `thirst`, or a little for any other drink
 export const thirstOf = def => def?.thirst ?? (def?.drink ? 4 : 0);
@@ -727,8 +728,8 @@ function oldNoun(name) {
   return getLang() === 'es' || !n.the ? n : { name };
 }
 
-// Las alfombras se tejen de cada tamaño en el telar: la de siempre es la de 1×1 y 'alfombra_persa_2x3', la persa de
-// 2×3 (rug: de qué alfombra es; size: lo que ocupa, en casillas; plain: su nombre sin el tamaño)
+// The rugs are woven in each size at the loom: the usual one is the 1×1 and 'alfombra_persa_2x3', the Persian
+// 2×3 (rug: which rug it is; size: what it takes up, in tiles; plain: its name without the size)
 export const RUG_KINDS = ['alfombra', 'alfombra_persa', 'alfombra_rayas', 'alfombra_rombos', 'alfombra_trenzada'];
 export const RUG_MADE = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 4]];
 export const rugId = (kind, [w, h]) => (w === 1 && h === 1 ? kind : `${kind}_${w}x${h}`);
@@ -749,13 +750,13 @@ for (const table of [CROPS, FISH, BUGS]) texts(table, ['name']);
 for (const it of Object.values(ITEMS)) if (it.wear) it.stack = 1;
 for (const it of Object.values(ITEMS)) it.stack ??= it.place ? 10 : 99;
 
-// Qué herramienta hace falta, cuánto cuesta trabajarlo (hits: ver hitsFor), qué cae ([id, mínimo, máximo, probabilidad])
-// y qué astillas salta al golpear. `hand`: golpes a mano (si se puede).
-// Nada de esto vuelve a crecer: lo que se tala, pica o siega desaparece para siempre.
+// Which tool is needed, how much it costs to work it (hits: see hitsFor), what drops ([id, minimum, maximum,
+// probability]) and what splinters fly when hit. `hand`: blows by hand (if possible).
+// None of this grows back: what is felled, mined or mown disappears forever.
 const TREE = { tool: 'hacha', hits: 4, chips: 'wood', verb: 'Talar' };
 export const HARVEST = {
   oak: { ...TREE, drops: [['madera', 3, 5], ['bellota', 1, 1, 0.3]] },
-  // (fruit: lo que no suelta si se le acaba de coger o no es su época: farm.js, dress)
+  // (fruit: what it does not drop if it was just picked or it is not its season: farm.js, dress)
   fruit: { ...TREE, fruit: 'manzana', drops: [['madera', 3, 4], ['manzana', 2, 3]] },
   pear: { ...TREE, fruit: 'pear', drops: [['madera', 3, 4], ['pear', 2, 3]] },
   cherry: { ...TREE, fruit: 'cherry', drops: [['madera', 3, 4], ['cherry', 4, 6]] },
@@ -765,7 +766,7 @@ export const HARVEST = {
   swampTree: { ...TREE, drops: [['madera', 3, 4], ['fibra', 1, 2, 0.4]] },
   cactus: { tool: 'hacha', hits: 2, chips: 'cactus', verb: 'Cortar', drops: [['pulpa', 1, 2], ['fibra', 1, 1, 0.5]] },
   bush: { tool: 'guadana', hand: 2, hits: 1, chips: 'leaf', verb: 'Segar', drops: [['fibra', 1, 2], ['bayas', 1, 2, 0.5], ['semillas', 1, 2, 0.3]] },
-  // Las flores silvestres: se cogen a mano (o con la guadaña)
+  // The wild flowers: picked by hand (or with the scythe)
   margarita: { tool: 'guadana', hand: 1, hits: 1, chips: 'leaf', verb: 'Coger', drops: [['margarita', 1, 1]] },
   diente_leon: { tool: 'guadana', hand: 1, hits: 1, chips: 'leaf', verb: 'Coger', drops: [['diente_leon', 1, 1]] },
   deadBush: { tool: 'guadana', hand: 1, hits: 1, chips: 'twig', verb: 'Segar', drops: [['madera', 1, 1], ['fibra', 1, 2]] },
@@ -774,10 +775,10 @@ export const HARVEST = {
   snowBoulder: { tool: 'pico', hits: 6, chips: 'stone', verb: 'Picar', drops: [['piedra', 4, 6], ['carbon', 1, 1, 0.3], ['hierro', 1, 3, 0.55], ['oro', 1, 2, 0.35]] },
 };
 
-// La hierba de una casilla, segada con la guadaña (ver gen.js, grassAt): una fibra y, a veces, semillas
+// A tile's grass, mown with the scythe (see gen.js, grassAt): a fibre and, sometimes, seeds
 export const GRASS_DROPS = [['fibra', 1, 1], ['semillas', 1, 1, 0.08]];
 
-// Vetas de las cuevas
+// Cave veins
 const VEIN = (ore, hits, drops) => ({ tool: 'pico', hits, chips: 'stone', verb: 'Picar', drops });
 Object.assign(HARVEST, {
   veta_piedra: VEIN('piedra', 2, [['piedra', 2, 4], ['carbon', 1, 1, 0.3]]),
@@ -793,31 +794,32 @@ Object.assign(HARVEST, {
 // (remedios: wild chamomile grows among the daisies, and a willow felled gives its bark)
 if (!apagada('remedios')) { HARVEST.margarita.drops.push(['chamomile', 1, 2, 0.4]); HARVEST.swampTree.drops.push(['willow_bark', 1, 2, 0.8]); }
 
-// Lo que cansa cada uso de herramienta (en cansancio de combat.js: a 4, medio muslo de hambre menos)
+// How much each tool use tires (in combat.js's tiredness: at 4, half a drumstick less of hunger)
 export const TOOL_COST = { hacha: 1, pico: 1, guadana: 0.5, azada: 1, pala: 1, mano: 0.5, regadera: 0.5, cana: 0.5, red: 0.5, hammer: 0.08, sledgehammer: 1.2 };
 // [id, n, extra?]: the third element is the stack's own data (new players start with a full canteen: game.js passes it)
 export const START_KIT = [['hacha_hierro', 1], ['pico_hierro', 1], ['guadana_hierro', 1], ['azada_hierro', 1], ['pala_hierro', 1], ['hammer', 1], ['manzana', 3], ['canteen', 1, { sips: 4 }]];
 
-// Golpes que necesita con su herramienta
+// Blows it needs with its tool
 export const hitsFor = rule => Math.max(1, Math.ceil(rule.hits / TIERS[4].power));
 
-// Lo de una versión más nueva del juego: un id que esta no conoce (lo ha guardado un juego más nuevo, o llega de él por
-// la red). No se usa, pero tampoco se borra: en la mochila se aparta y se vuelve a guardar (Inventory), en los cofres se
-// queda en su casilla con un «?» y no se puede sacar, y en el mundo se ve como una caja con «?» (scenes.js, addBuilt)
-// NORMA: como lo que no se conoce ya no se borra, un id que se quite del juego tiene que ir en LEGACY_ITEMS (si se cambia
-// por sus materiales) o en RETIRED (game.js); si no, se quedaría apartado para siempre como «de una versión más nueva»
+// What is from a newer version of the game: an id this one does not know (a newer game saved it, or it comes from one
+// over the network). It is not used, but it is not deleted either: in the backpack it is set aside and saved again
+// (Inventory), in the chests it stays in its slot with a «?» and cannot be taken out, and in the world it is seen as a
+// box with «?» (scenes.js, addBuilt) RULE: since what is not known is no longer deleted, an id removed from the game must
+// go in LEGACY_ITEMS (if it is swapped for its materials) or in RETIRED (game.js); otherwise, it would stay set aside
+// forever as «from a newer version»
 export const knownItem = id => !!ITEMS[id] || !!LEGACY_ITEMS[id];
 export const UNKNOWN_NAME = 'Algo de una versión más nueva del juego (recarga la página para verlo)';
 
-// Lo que fue un objeto de la mochila y ya no lo es (ahora se construye con B: ver pieces.js y buildables.js, que añade
-// aquí los muebles y las estaciones): al cargar una partida o abrir un cofre, lo que quede guardado se cambia por los
-// materiales que costaba, para que nadie pierda nada. id → [[material, n]…]
+// What was a backpack item and no longer is (it is now built with B: see pieces.js and buildables.js, which adds
+// the furniture and the stations here): on loading a saved game or opening a chest, whatever is still stored is swapped for the
+// materials it cost, so no one loses anything. id → [[material, n]…]
 // (the home compass, whose needle pointed to your bed or home, is no more: the big map marks the way home instead, route.js home.
 // One kept is the pocket compass, which points north; game.js retireItems renames it wherever else things are kept)
 export const LEGACY_ITEMS = { valla: [['tablas', 1]], puerta_valla: [['tablas', 3]], brujula: [['compass_north', 1]] };
-// Pone al día una lista de casillas ({ id, n } o null), en el sitio: lo de LEGACY_ITEMS, por sus materiales (el primero
-// en su casilla; los demás, con los montones que haya o en los huecos). Lo que este juego no conoce se queda como está
-// (es de una versión más nueva: ver knownItem). Devuelve lo que no ha cabido: [[material, n]…]
+// Updates a list of slots ({ id, n } or null), in place: what is in LEGACY_ITEMS, by its materials (the first
+// in its slot; the others, onto the stacks there are or in the empty slots). What this game does not know stays as it
+// is (it is from a newer version: see knownItem). Returns what did not fit: [[material, n]…]
 export function modernSlots(slots) {
   const extra = [], spill = [];
   if (!Array.isArray(slots)) return spill;

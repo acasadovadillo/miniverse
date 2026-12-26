@@ -1,10 +1,10 @@
-// Efectos en 3D: la casilla o el objeto apuntado, la vista previa de lo que se va a colocar o construir, los
-// objetos caídos (con su icono), los textos que suben sobre el jugador, las astillas de lo que se golpea, el
-// fuego de hogares, hornos y antorchas, el humo de las chimeneas, la lluvia y la nieve, el agua
-// de la fuente, los corazones de la cama doble, la luz del faro, el sedal y el corcho al pescar, las ondas de quien nada o
-// vadea y el destello rojo al recibir un golpe. Diving: the bubbles of every diver (also the other players') and the
-// specks drifting in the water around the camera while it is under it. The body (Plan E §5.4): the breath of the people
-// near you in the cold, and the drops falling from the soaked ones.
+// Effects in 3D: the tile or the object aimed at, the preview of what is about to be placed or built, the
+// dropped objects (with their icon), the texts that rise over the player, the splinters of what is hit, the
+// fire of hearths, ovens and torches, the smoke of the chimneys, the rain and the snow, the water
+// of the fountain, the hearts of the double bed, the lighthouse's light, the line and the float when fishing, the ripples
+// of whoever swims or wades and the red flash on taking a blow. Diving: the bubbles of every diver (also the other
+// players') and the specks drifting in the water around the camera while it is under it. The body (Plan E §5.4): the
+// breath of the people near you in the cold, and the drops falling from the soaked ones.
 import * as THREE from 'three';
 import { itemIcon } from '../art/items.js';
 import { dropModel } from './icons.js';
@@ -35,9 +35,9 @@ import { waterY } from '../world/rivers.js';
 const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 // (the URL switches of Plan E §11: ?frio=0, no breath in the cold; ?cuerpo=0, no drops from the soaked)
 const PUFFS_ON = !apagada('frio'), DRIPS_ON = !apagada('cuerpo');
-// Texturas pintadas para el fuego, el humo y los copos: una llama en gota (blanca, el color va por instancia) y
-// una bola suave
-// (una por clase: las brasas y la nieve usan la misma bola)
+// Textures painted for the fire, the smoke and the flakes: a drop-shaped flame (white, the colour goes per instance)
+// and a soft ball
+// (one per kind: the embers and the snow use the same ball)
 const SPRITES = new Map();
 function spriteTex(kind) {
   let t = SPRITES.get(kind);
@@ -50,14 +50,14 @@ function paintSprite(kind) {
   if (kind === 'llama') for (let i = 0; i < 40; i++) {
     const t = i / 40, y = H * (0.86 - t * 0.78), r = W * 0.4 * (1 - t) ** 0.75 + 1, gr = g.createRadialGradient(W / 2, y, 0, W / 2, y, r);
     gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  } else if (kind === 'onda') {   // (un aro de espuma de bordes suaves: lo de dentro y lo de fuera, transparentes)
+  } else if (kind === 'onda') {   // (a ring of foam with soft edges: what is inside and outside, transparent)
     const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
     gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.82, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.9, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
   } else { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(kind === 'copo' ? 0.4 : 0.5, `rgba(255,255,255,${kind === 'copo' ? 0.8 : 0.5})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-// Un material con la opacidad por instancia (atributo fade): el humo se desvanece al subir
+// A material with per-instance opacity (attribute fade): the smoke fades as it rises
 function fading(m) {
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade;\nvarying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade;');
@@ -69,7 +69,7 @@ function fading(m) {
 const qCam = new THREE.Quaternion(), qRoll = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 
 const tmp = new THREE.Object3D(), col = new THREE.Color(), v3 = new THREE.Vector3(), V3B = new THREE.Vector3(), V2 = new THREE.Vector2();
-const RIPPLES = 48, RIPPLE_LIFE = 1.8;   // (las ondas en el agua: cuántas a la vez y lo que dura cada una, en s)
+const RIPPLES = 48, RIPPLE_LIFE = 1.8;   // (the ripples on the water: how many at once and how long each lasts, in s)
 // Diving: at most BUBBLES bubbles at once, a puff from each diver's mouth every 1-2 s (BUBBLE_EVERY), rising at some
 // 0.5-0.8 m/s with a wobble until they break at the surface with a small ring; SNOW specks in a SNOW_BOX m box round the
 // camera, seen up to SNOW_R m (one draw call; they move in the shader, nothing on the processor)
@@ -115,7 +115,7 @@ export class Fx {
     this.view = view;
     this.group = new THREE.Group();
     view.scene.add(this.group);
-    // Casilla apuntada: un marco en el suelo; objeto apuntado: un aro
+    // Tile aimed at: a frame on the ground; object aimed at: a ring
     const frame = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.02, 1));
     this.tile = new THREE.LineSegments(frame, new THREE.LineBasicMaterial({ color: '#ffd77a', transparent: true, depthWrite: false }));
     this.tileFill = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd77a', transparent: true, opacity: 0.18, depthWrite: false }));
@@ -123,23 +123,23 @@ export class Fx {
     for (const o of [this.tile, this.tileFill, this.ring]) { o.renderOrder = 3; this.group.add(o); }
     this.ghost = null; this.ghostKey = null;
     this.ghostMat = new THREE.MeshStandardMaterial({ color: '#c8ffd0', transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.6, emissive: '#2a6a3a', emissiveIntensity: 0.4 });
-    // Objetos caídos: su icono, de cara a la cámara, con una sombrita
+    // Dropped objects: their icon, facing the camera, with a little shadow
     this.drops = new Map();
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
     this.dropLays = new Map();   // (how each kind of item lies on the ground: dropLayOf)
     this.dropMods = new Map();   // (the 3D model of each item on the ground, built once: dropMesh)
-    this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (los objetos del suelo, en 3D)
+    this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (the objects on the ground, in 3D)
     this.icons = new Map();
-    // Astillas, llamas, humo, gotas de la fuente
+    // Splinters, flames, smoke, fountain drops
     this.chips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ roughness: 0.8 }), 256);
     this.chips.count = 0; this.chips.frustumCulled = false; this.group.add(this.chips);
-    // Los corazones que flotan sobre la cama doble: de cara a la cámara
+    // The hearts that float over the double bed: facing the camera
     const hs = new THREE.Shape(); hs.moveTo(0, -1); hs.bezierCurveTo(-1.4, -0.1, -1.15, 1, -0.5, 1); hs.bezierCurveTo(-0.2, 1, 0, 0.75, 0, 0.5); hs.bezierCurveTo(0, 0.75, 0.2, 1, 0.5, 1); hs.bezierCurveTo(1.15, 1, 1.4, -0.1, 0, -1);
     this.hearts = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(hs, { depth: 0.28, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.14), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 96);
     this.hearts.count = 0; this.hearts.frustumCulled = false; this.hearts.renderOrder = 4; this.group.add(this.hearts);
     this.petals = new Petals(this.group);   // (a wedding's: wedding3d.js)
-    // Llamas de tres capas de cara a la cámara (fuera rojiza, en medio naranja, dentro casi blanca), chispas que suben y
-    // humo de bocanadas suaves que crecen y se desvanecen
+    // Three-layer flames facing the camera (reddish outside, orange in the middle, almost white inside), sparks that
+    // rise and smoke of soft puffs that grow and fade
     const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     this.flame2 = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: spriteTex('llama'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 1200);
     this.flame2.setColorAt(0, col.set('#ffffff')); this.flame2.count = 0; this.flame2.frustumCulled = false; this.flame2.renderOrder = 4; this.group.add(this.flame2);
@@ -147,14 +147,14 @@ export class Fx {
     this.ember.count = 0; this.ember.frustumCulled = false; this.ember.renderOrder = 4; this.group.add(this.ember);
     const pg = new THREE.PlaneGeometry(1, 1); pg.setAttribute('fade', new THREE.InstancedBufferAttribute(new Float32Array(400), 1));
     this.puff2 = new THREE.InstancedMesh(pg, fading(new THREE.MeshBasicMaterial({ map: spriteTex('humo'), color: '#b8b8bc', transparent: true, depthWrite: false })), 400);
-    // Las ondas en el agua de quien nada o vadea (ver rippleAt; ripple es la del corcho): un aro que se abre y se apaga,
-    // a ras del agua y con la luz que haya (de noche, apenas)
+    // The ripples on the water of whoever swims or wades (see rippleAt; ripple is the float's): a ring that opens and
+    // fades, at water level and with whatever light there is (at night, barely)
     const rg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); rg.setAttribute('fade', new THREE.InstancedBufferAttribute(new Float32Array(RIPPLES), 1));
     this.rings = new THREE.InstancedMesh(rg, fading(new THREE.MeshStandardMaterial({ map: spriteTex('onda'), color: '#e4eeee', roughness: 0.4, transparent: true, depthWrite: false })), RIPPLES);
     this.rings.count = 0; this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.group.add(this.rings);
     this.ripples = [];
     this.puff2.count = 0; this.puff2.frustumCulled = false; this.puff2.renderOrder = 5; this.group.add(this.puff2);
-    // Lluvia (rayas) y nieve (copos), en una caja alrededor de la cámara
+    // Rain (streaks) and snow (flakes), in a box around the camera
     const N = 1800, rp = new Float32Array(N * 6);
     this.rainGeo = new THREE.BufferGeometry(); this.rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
     this.rain = new THREE.LineSegments(this.rainGeo, new THREE.LineBasicMaterial({ color: '#c8d2dc', transparent: true, opacity: 0.32 }));
@@ -164,10 +164,10 @@ export class Fx {
     this.snowGeo = new THREE.BufferGeometry(); this.snowGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     this.snow = new THREE.Points(this.snowGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.13, map: spriteTex('copo'), transparent: true, opacity: 0.95, depthWrite: false }));
     this.snow.frustumCulled = false; this.group.add(this.snow);
-    // Faro: un haz que gira de noche. Un cono abierto de 26 m (de la lente, en el origen, hacia +x) que se ve como luz en el
-    // aire: más fuerte junto a la lente y nada en la punta, y de canto (por donde se ve menos espesor de haz) se va del todo,
-    // sin borde. Cuando apunta a quien mira (de frente, el cono se ve de canto por todos lados) destella: se mira a lo largo
-    // de todo el haz (también sin borde: el destello se apaga igual de canto, solo que más tarde). La niebla, a mano, como en glow.js: la de Three le sumaría su color (sale un cuadro claro sobre el bosque)
+    // Lighthouse: a beam that turns at night. An open cone of 26 m (from the lens, at the origin, toward +x) that is seen as light in the
+    // air: stronger next to the lens and nothing at the tip, and edge-on (where less thickness of beam is seen) it fades away entirely,
+    // with no edge. When it points at the viewer (head-on, the cone is seen edge-on all around) it flashes: it is looked at along
+    // the whole beam (also with no edge: the flash fades just the same edge-on, only later). The fog, by hand, as in glow.js: Three's would add its colour to it (a light square appears over the forest)
     this.beamU = { k: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 }, ...(GRADING ? GRADE : null) };   // (+ look.js's colour grade: gradacion)
     this.beam = new THREE.Mesh(new THREE.ConeGeometry(3, 26, 24, 1, true).translate(0, -13, 0).rotateZ(Math.PI / 2), new THREE.ShaderMaterial({
       uniforms: this.beamU, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -188,12 +188,12 @@ export class Fx {
         }`,
     }));
     this.beam.visible = false; this.group.add(this.beam);
-    this.beams = [this.beam];   // (uno por faro cerca: si hay dos a la vista, los dos giran)
+    this.beams = [this.beam];   // (one per nearby lighthouse: if there are two in view, both turn)
     this.rests = new RodRestView(this);   // (the rods laid on their rests: rodrest3d.js)
     this.reins = new ReinsView(this);   // (the reins, the lead rope and the knots: reins3d.js)
     this.lasso = new LassoView(this);   // (the lasso flying, and its noose round a neck: lasso3d.js)
     this.fishing = new FishingView(this);   // (the lines, the floats and the catch: fishing3d.js)
-    // Textos flotantes (HTML encima del lienzo) y el destello rojo de los golpes
+    // Floating texts (HTML over the canvas) and the red flash of the blows
     this.layer = document.getElementById('floaters') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'floaters' });
     this.hurt = document.getElementById('hurt') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'hurt' });
     this.tags = new Map();
@@ -367,9 +367,9 @@ export class Fx {
     if (op !== this.hurtOp) { this.hurtOp = op; this.hurt.style.opacity = op; }
   }
 
-  // ---------- apuntar y colocar ----------
+  // ---------- aiming and placing ----------
   updateTarget(game, scene, playing, t, gy) {
-    const ay = (x, y) => this.view.aimY(scene, x, y);   // (el marco de la casilla: ver showTile)
+    const ay = (x, y) => this.view.aimY(scene, x, y);   // (the tile's frame: see showTile)
     this.tile.visible = this.tileFill.visible = this.ring.visible = false;
     let ghost = null, ghostOk = true, at = null, yaw = 0, ghostLvl = null, swap = false, plan = false;
     if (playing) {
@@ -384,16 +384,16 @@ export class Fx {
         }
       } else {
         const tg = game.gather.target;
-        if (tg?.free) {   // (lo libre: donde y como quedaría, sin casilla)
+        if (tg?.free) {   // (the free things: where and how it would end up, with no tile)
           ghost = tg.model; ghostOk = tg.ok && (!b.on || b.check().ok); at = [tg.x, tg.y]; yaw = tg.a;
           // (a well says its height; the big one, also its 2 × 2, marked at that height: see scenes.js, fitWell)
           if (tg.fit?.lvl !== undefined) ghostLvl = tg.fit.lvl;
           if (tg.up) ghostLvl = ay(tg.x, tg.y);   // (up on an upper floor: world/storey.js)
           if (tg.fit?.square) { const [sx, sy, n] = tg.fit.square; this.showTile([sx, sy], ay, ghostOk ? pulse : '#ff7a6a', n, ghostLvl); }
         }
-        else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: la pala, también en rojo donde no se puede)
+        else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: the shovel, also in red where it cannot)
           this.showTile(tg.tile, ay, tg.ok ? pulse : '#ff7a6a');
-          // (la alfombra y la mesa grande, enteras, del tamaño elegido; lo demás, arrimado al muro de detrás)
+          // (the rug and the big table, whole, at the chosen size; the rest, against the wall behind)
           if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max((game.world.boatLv?.(mx, my) ?? waterY(mx, my)) - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
           else if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
@@ -414,17 +414,17 @@ export class Fx {
       this.ghostKey = ghost;
     }
     if (this.ghost) {
-      // (a la altura que tendrá: ver scenes.js, levelFor)
+      // (at the height it will have: see scenes.js, levelFor)
       const gid = ghost.startsWith('piece:') ? ghost.slice(6) : ghost.split(':')[0], lvl = ghostLvl ?? (scene.levelFor && scene.kind === 'world' ? scene.levelFor(Math.floor(at[0]), Math.floor(at[1]), gid) : null);
       this.ghost.position.set(at[0], (lvl ?? gy(...at)) + 0.01, at[1]);
       this.ghost.rotation.y = yaw;
       this.ghost.scale.set(swap ? 1.02 : 1, 1, swap ? 1.3 : 1);   // (over the wall it takes the place of, not inside it)
-      this.ghostMat.opacity = ghostOk ? 0.55 : 0.5;   // (en rojo, bien visible: así se ve qué corta)
+      this.ghostMat.opacity = ghostOk ? 0.55 : 0.5;   // (in red, clearly visible: so one sees what it cuts through)
       this.ghostMat.color.set(swap ? '#8dffa0' : plan && ghostOk ? '#8ec6ff' : ghostOk ? '#c8ffd0' : '#ffb0a0');   // (a plan: blueprint blue)
       this.ghostMat.emissive.set(plan && ghostOk ? '#1c4a7a' : '#2a6a3a');
     }
   }
-  // (gy: la altura de lo que se apunta, aimY en engine.js: en lo cavado con agua, el marco va sobre el agua)
+  // (gy: the height of what is aimed at, aimY in engine.js: in what is dug with water, the frame goes over the water)
   // (n: tiles a side, from (tx, ty); at: its height, if it is not the ground's)
   showTile([tx, ty], gy, color, n = 1, at = null) {
     const y = (at ?? gy(tx + n / 2, ty + n / 2)) + 0.04;
@@ -433,7 +433,7 @@ export class Fx {
     this.tile.scale.set(n, 1, n); this.tileFill.scale.set(n, 1, n);
     this.tile.material.color.set(color); this.tileFill.material.color.set(color);
   }
-  // Vista previa: el modelo de lo que se coloca, o una forma sencilla de la pieza (muro, suelo, tejado…)
+  // Preview: the model of what is placed, or a simple shape of the piece (wall, floor, roof…)
   makeGhost(key) {
     const g = new THREE.Group(), M = this.ghostMat;
     if (key.startsWith('piece:')) {
@@ -467,8 +467,8 @@ export class Fx {
     return g;
   }
 
-  // ---------- objetos caídos ----------
-  // (la ropa, con su color)
+  // ---------- dropped objects ----------
+  // (the clothes, with their colour)
   icon(id, color) {
     const k = color ? `${id}|${color}` : id;
     if (!this.icons.has(k)) {
@@ -477,8 +477,8 @@ export class Fx {
     }
     return this.icons.get(k);
   }
-  // Lo que hay en el suelo, como en Minecraft: el icono hecho pieza (cada píxel, un cubito con grosor) o, si lo
-  // tiene, el modelo 3D en miniatura, que gira despacio y flota subiendo y bajando, con su sombra debajo
+  // What lies on the ground, as in Minecraft: the icon made into a piece (each pixel, a little cube with thickness) or, if
+  // it has one, the miniature 3D model, which turns slowly and floats rising and falling, with its shadow underneath
   // (only within DROP_DRAW_R of the player: since the ground is saved with the world there may be a few hundred about, and a
   // drop that far is smaller than a pixel)
   updateDrops(game, scene, playing, t, gy) {
@@ -545,8 +545,8 @@ export class Fx {
     if (!this.dropMods.has(id)) this.dropMods.set(id, dropModel(id));
     return this.dropMods.get(id)?.clone() || null;
   }
-  // La pieza 3D de un objeto, a partir de su icono de 18×18: por delante y por detrás cada píxel; por los
-  // lados, solo donde acaba el dibujo (los lados, algo más oscuros). Mide 0,36 de ancho
+  // The 3D piece of an object, from its 18×18 icon: at the front and the back every pixel; at the
+  // sides, only where the drawing ends (the sides, somewhat darker). It is 0.36 wide
   solid(id, color) {
     const k = color ? `${id}|${color}` : id;
     if (this.solids.has(k)) return this.solids.get(k);
@@ -559,8 +559,8 @@ export class Fx {
       const i = (y * W + x) * 4;
       tc.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, THREE.SRGBColorSpace);
       const { r, g, b } = tc, x0 = (x - W / 2) * S, x1 = x0 + S, y1 = (H / 2 - y) * S, y0 = y1 - S;
-      quad([x0, y0, D], [x1, y0, D], [x1, y1, D], [x0, y1, D], r, g, b);         // delante
-      quad([x1, y0, -D], [x0, y0, -D], [x0, y1, -D], [x1, y1, -D], r, g, b);     // detrás
+      quad([x0, y0, D], [x1, y0, D], [x1, y1, D], [x0, y1, D], r, g, b);         // front
+      quad([x1, y0, -D], [x0, y0, -D], [x0, y1, -D], [x1, y1, -D], r, g, b);     // back
       const k2 = 0.72;
       if (!at(x - 1, y)) quad([x0, y0, -D], [x0, y0, D], [x0, y1, D], [x0, y1, -D], r * k2, g * k2, b * k2);
       if (!at(x + 1, y)) quad([x1, y0, D], [x1, y0, -D], [x1, y1, -D], [x1, y1, D], r * k2, g * k2, b * k2);
@@ -574,7 +574,7 @@ export class Fx {
     this.solids.set(k, geo);
     return geo;
   }
-  // Una onda en el agua en (x, z): size, lo que llega a abrirse (m de radio), y a, lo que se ve al empezar
+  // A ripple on the water at (x, z): size, how far it opens (m of radius), and a, how visible it is at the start
   // (y: not on the water but on a floor, at that height)
   rippleAt(x, z, size = 1, a = 0.5, y = waterY(x, z) + 0.012) {
     if (this.ripples.length >= RIPPLES) this.ripples.shift();
@@ -585,7 +585,7 @@ export class Fx {
     while (R.length && (now - R[0].t0 > RIPPLE_LIFE || this.view.cave)) R.shift();
     let n = 0;
     for (const q of R) {
-      const k = (now - q.t0) / RIPPLE_LIFE, r = q.size * (0.25 + 0.75 * Math.sqrt(k));   // (rápida al principio, luego despacio)
+      const k = (now - q.t0) / RIPPLE_LIFE, r = q.size * (0.25 + 0.75 * Math.sqrt(k));   // (fast at first, then slowly)
       tmp.position.set(q.x, q.y, q.z); tmp.rotation.set(0, 0, 0); tmp.scale.set(r * 2, 1, r * 2); tmp.updateMatrix();
       this.rings.setMatrixAt(n, tmp.matrix); fade.array[n] = q.a * (1 - k) * (1 - k) * Math.min(1, k * 12); n++;
     }
@@ -611,7 +611,7 @@ export class Fx {
     let n = 0;
     for (const h of list) {
       if (n >= 96) break;
-      const k = h.t / h.life, grow = Math.min(1, h.t * 3) * Math.min(1, (1 - k) * 4);   // (aparece y se va encogiendo)
+      const k = h.t / h.life, grow = Math.min(1, h.t * 3) * Math.min(1, (1 - k) * 4);   // (it appears and shrinks away)
       const beat = h.big ? 1 + Math.sin(t * 5) * 0.08 : 1, sway = h.big ? 0 : Math.sin(h.t * 2.4 + h.ph) * 0.14;
       tmp.position.set(nearX(h.x, me.x) + sway, this.view.groundY(scene, h.x, h.y) + h.z + (h.big ? Math.sin(t * 1.5) * 0.05 : 0), h.y);
       tmp.quaternion.copy(this.view.camera.quaternion);
@@ -627,9 +627,9 @@ export class Fx {
     if (this.hearts.instanceColor) this.hearts.instanceColor.needsUpdate = true;
   }
 
-  // ---------- fuego, humo y agua ----------
-  // Cada fuego: tres llamas planas que miran a la cámara (girando solo en vertical), que tiemblan y se estiran a
-  // destiempo, y tres chispas que suben y se apagan
+  // ---------- fire, smoke and water ----------
+  // Each fire: three flat flames facing the camera (turning only vertically), which flicker and stretch out of
+  // step, and three sparks that rise and go out
   updateFlames(scene, t) {
     const src = this.view.cave ? this.view.cave.flames() : this.view.world.flames(), target = this.view.cam.target, cp = this.view.camera.position;
     let n = 0, e = 0;
@@ -652,7 +652,7 @@ export class Fx {
     this.flame2.instanceMatrix.needsUpdate = this.ember.instanceMatrix.needsUpdate = true;
     if (this.flame2.instanceColor) this.flame2.instanceColor.needsUpdate = true;
   }
-  // El humo: bocanadas planas de cara a la cámara que suben, se ladean con el viento, crecen y se desvanecen
+  // The smoke: flat puffs facing the camera that rise, lean with the wind, grow and fade
   // (and from the bonnets of worn engines running, workshop.js smoke: ?averias=0, none)
   updateSmoke(scene, t, game) {
     if (this.view.cave) { this.puff2.count = 0; return; }
@@ -685,19 +685,19 @@ export class Fx {
     const list = [];
     if (!this.view.cave) for (const c of this.view.world.chunks.values()) if (c.beacon) list.push(c.beacon);
     if (!this.view.cave) for (const b of this.view.landmarks?.beacons || []) { if (list.length >= 4) break; list.push(b); }   // (and those of the lighthouses too far for their chunk)
-    // (entra poco a poco al anochecer, en vez de encenderse de golpe)
+    // (it comes in gradually at dusk, instead of switching on all at once)
     const k = list.length ? Math.max(0, Math.min(1, (this.view.night - 0.3) / 0.3)) : 0, fog = this.view.scene.fog;
     this.beamU.k.value = k; this.beamU.fogNear.value = fog.near; this.beamU.fogFar.value = fog.far;
     while (this.beams.length < Math.min(list.length, 4)) { const m = this.beam.clone(); this.beams.push(m); this.group.add(m); }
     this.beams.forEach((m, i) => {
       const b = list[i];
       m.visible = !!b && k > 0;
-      // (cada faro, con su fase: no giran a la vez)
+      // (each lighthouse, with its phase: they do not turn together)
       if (b) { m.position.set(b[0], b[1], b[2]); m.rotation.y = t * 0.8 + b[0] * 0.37 + b[2] * 0.11; }
     });
   }
 
-  // ---------- ambiente ----------
+  // ---------- ambience ----------
   updateWeather(t) {
     if (MORE_WX) { this.updateWeather2(t); return; }
     const w = this.view.weather || {}, c = this.view.camera.position, rain = w.rain || 0, N = this.drop.length;

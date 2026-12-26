@@ -1,5 +1,5 @@
-// Juntar muchas cajas, caras y figuras en una sola malla (menos llamadas de dibujo), con coordenadas de
-// textura en metros del mundo, para que las texturas sigan de una pieza a la siguiente sin cortes.
+// Joining many boxes, faces and shapes into a single mesh (fewer draw calls), with texture
+// coordinates in world metres, so the textures continue from one piece to the next without seams.
 import * as THREE from 'three';
 import { photoScaleOf } from './textures.js';
 import { SURF_ON, surfaceOf } from './surface3d.js';
@@ -13,13 +13,13 @@ export function grainShift(x, y, z, ax, ay, az) {
 export class Builder {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.idx = []; this.col = null; this.color = null; this.wr = null; this.wearNow = 0; this.grain = false; }
   get empty() { return !this.idx.length; }
-  // Color de lo que se añada a partir de ahora (para materiales con color por vértice); null: sin color
+  // Colour of what is added from now on (for materials with per-vertex colour); null: no colour
   tint(c) { this.color = c ? new THREE.Color(c) : null; if (c && !this.col) this.col = new Array((this.pos.length / 3) * 3).fill(1); return this; }
   pushCol(n) { if (!this.col) return; const c = this.color || WHITE; for (let i = 0; i < n; i++) this.col.push(c.r, c.g, c.b); }
   // How worn what is added from now on is (0 to 1: wear3d.js); per vertex, with its height in its own piece (before any lift)
   wear(w) { if (w && !this.wr) { this.wr = []; for (let i = 1; i < this.pos.length; i += 3) this.wr.push(0, this.pos[i]); } this.wearNow = w; return this; }
   pushWear() { const n = this.pos.length / 3; for (let i = this.wr.length / 2; i < n; i++) this.wr.push(this.wearNow, this.pos[i * 3 + 1]); }
-  // Cara de cuatro puntos (en orden antihorario visto desde fuera), con su normal y sus uv
+  // A four-point face (counter-clockwise as seen from outside), with its normal and its uvs
   quad(a, b, c, d, n, uvs) {
     const i = this.pos.length / 3;
     this.pushCol(4);
@@ -29,7 +29,7 @@ export class Builder {
     this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
     if (this.wr) this.pushWear();
   }
-  // Igual, pero da la vuelta a los puntos si su orden no mira hacia n (para caras calculadas al vuelo)
+  // The same, but it flips the points if their order does not face n (for faces computed on the fly)
   quadN(a, b, c, d, n, uvs) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const k = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
@@ -58,7 +58,7 @@ export class Builder {
       this.uv[i * 2] = U + o[0]; this.uv[i * 2 + 1] = W + o[1];
     }
   }
-  // Caja alineada con los ejes. s: metros por repetición de la textura. skip: caras que no van ('px nx py ny pz nz')
+  // Axis-aligned box. s: metres per texture repeat. skip: faces that are left out ('px nx py ny pz nz')
   box(x0, y0, z0, x1, y1, z1, { s = 1, skip = '' } = {}) {
     const U = v => v / s, at = this.pos.length / 3;
     if (!skip.includes('px')) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [[U(-z1), U(y0)], [U(-z0), U(y0)], [U(-z0), U(y1)], [U(-z1), U(y1)]]);
@@ -69,15 +69,16 @@ export class Builder {
     if (!skip.includes('nz')) this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [[U(-x1), U(y0)], [U(-x0), U(y0)], [U(-x0), U(y1)], [U(-x1), U(y1)]]);
     if (this.grain) this.lay(at, x0, y0, z0, x1, y1, z1);
   }
-  // Caja con los cantos biselados (r: lo que se come el bisel). Cada cara del bisel lleva en sus vértices las normales
-  // de las dos caras que une (y las esquinas, las de las tres), así que la luz pasa suave de una a otra: con r pequeño
-  // parece un canto gastado; con r grande, algo blando y redondeado (una manta, un cojín). Sin sitio, una caja normal
+  // Box with bevelled edges (r: how much the bevel eats). Each bevel face carries in its vertices the normals
+  // of the two faces it joins (and the corners, those of the three), so the light passes smoothly from one to the
+  // other: with a small r it looks like a worn edge; with a big r, something soft and rounded (a blanket, a cushion).
+  // Without room, a normal box
   roundBox(x0, y0, z0, x1, y1, z1, r, { s = 1 } = {}) {
     const lo = [x0, y0, z0], hi = [x1, y1, z1], at = this.pos.length / 3;
     r = Math.min(r, ...[0, 1, 2].map(k => (hi[k] - lo[k]) * 0.45));
     if (r < 0.003) return this.box(x0, y0, z0, x1, y1, z1, { s });
     const inLo = lo.map(v => v + r), inHi = hi.map(v => v - r);
-    // El punto de la cara del eje a, en el lado sg (signos por eje): en ese eje, por fuera; en los otros, por dentro
+    // The point of the face of axis a, on side sg (signs per axis): on that axis, outside; on the others, inside
     const pt = (a, sg) => [0, 1, 2].map(k => (k === a ? (sg[k] > 0 ? hi[k] : lo[k]) : sg[k] > 0 ? inHi[k] : inLo[k]));
     const nrm = (a, sg) => [0, 1, 2].map(k => (k === a ? sg[k] : 0));
     const uvOf = (p, n) => {
@@ -85,7 +86,7 @@ export class Builder {
       const [u, v] = a === 0 ? [sg > 0 ? -p[2] : p[2], p[1]] : a === 1 ? [p[0], sg > 0 ? -p[2] : p[2]] : [sg > 0 ? p[0] : -p[0], p[1]];
       return [u / s, v / s];
     };
-    // Un polígono con una normal por vértice, dado la vuelta si hace falta para que mire hacia fuera
+    // A polygon with a normal per vertex, flipped if needed so it faces outward
     const poly = (ps, ns) => {
       const c = [0, 1, 2].map(k => ps.reduce((t, p) => t + p[k], 0) / ps.length), m = [0, 1, 2].map(k => ns.reduce((t, n) => t + n[k], 0));
       const e1 = ps[1].map((v, k) => v - ps[0][k]), e2 = ps[2].map((v, k) => v - ps[0][k]);
@@ -99,23 +100,23 @@ export class Builder {
       void c;
     };
     const S = [-1, 1];
-    for (let a = 0; a < 3; a++) for (const sa of S) {   // las seis caras
+    for (let a = 0; a < 3; a++) for (const sa of S) {   // the six faces
       const b = (a + 1) % 3, c = (a + 2) % 3, sg = (u, v) => { const g = [0, 0, 0]; g[a] = sa; g[b] = u; g[c] = v; return g; };
       const ps = [sg(-1, -1), sg(1, -1), sg(1, 1), sg(-1, 1)].map(g => pt(a, g));
       poly(ps, ps.map(() => nrm(a, sg(0, 0))));
     }
-    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const sa of S) for (const sb of S) {   // los doce cantos
+    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const sa of S) for (const sb of S) {   // the twelve edges
       const c = 3 - a - b, sg = w => { const g = [0, 0, 0]; g[a] = sa; g[b] = sb; g[c] = w; return g; };
       poly([pt(a, sg(-1)), pt(a, sg(1)), pt(b, sg(1)), pt(b, sg(-1))], [nrm(a, sg(0)), nrm(a, sg(0)), nrm(b, sg(0)), nrm(b, sg(0))]);
     }
-    for (const sx of S) for (const sy of S) for (const sz of S) {   // las ocho esquinas
+    for (const sx of S) for (const sy of S) for (const sz of S) {   // the eight corners
       const g = [sx, sy, sz];
       poly([pt(0, g), pt(1, g), pt(2, g)], [nrm(0, g), nrm(1, g), nrm(2, g)]);
     }
     if (this.grain) this.lay(at, ...lo, ...hi);
     return this;
   }
-  // Caja girada en el plano (yaw, en radianes, alrededor de su centro), para piezas en diagonal
+  // Box turned in the plane (yaw, in radians, around its centre), for diagonal pieces
   orientedBox(cx, cz, len, wid, y0, y1, yaw, opts) {
     const b = new Builder();
     b.box(-len / 2, y0, -wid / 2, len / 2, y1, wid / 2, opts);
@@ -124,7 +125,7 @@ export class Builder {
     for (let i = 0; i < b.nor.length; i += 3) { const x = b.nor[i], z = b.nor[i + 2]; b.nor[i] = x * c + z * s; b.nor[i + 2] = -x * s + z * c; }
     this.add(b);
   }
-  // Copia girada yaw alrededor del eje vertical (como rotation.y) y movida a (x, y, z)
+  // A copy turned yaw around the vertical axis (like rotation.y) and moved to (x, y, z)
   transformed(x, y, z, yaw) {
     const b = new Builder(), c = Math.cos(yaw), s = Math.sin(yaw);
     b.uv = this.uv.slice(); b.idx = this.idx.slice(); b.col = this.col && this.col.slice();
@@ -132,7 +133,7 @@ export class Builder {
     for (let i = 0; i < this.nor.length; i += 3) { const nx = this.nor[i], nz = this.nor[i + 2]; b.nor.push(nx * c + nz * s, this.nor[i + 1], -nx * s + nz * c); }
     return b;
   }
-  // Una geometría de Three (cilindro, esfera, cono…) con su transformación, junto al resto
+  // A Three geometry (cylinder, sphere, cone…) with its transform, alongside the rest
   addGeometry(geo, m4) {
     const g = geo.index ? geo : geo, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, off = this.pos.length / 3;
     const nm = new THREE.Matrix3().getNormalMatrix(m4), v = new THREE.Vector3();
@@ -174,7 +175,7 @@ export class Builder {
   }
 }
 
-// Un color en todos los vértices de una pieza (the backpack and the tools on the body: their material takes the colour
+// A colour on all the vertices of a piece (the backpack and the tools on the body: their material takes the colour
 // per vertex)
 export function paint(geo, c) {
   const k = new THREE.Color(c), n = geo.attributes.position.count, a = new Float32Array(n * 3);
@@ -182,7 +183,7 @@ export function paint(geo, c) {
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return geo;
 }
-// Varias piezas (posición, normal y color) en una sola geometría con índice. If any carries 'metal' (0 or 1 per vertex:
+// Several pieces (position, normal and colour) in a single indexed geometry. If any carries 'metal' (0 or 1 per vertex:
 // see kit3d.js, KIT_MAT), the result has it too (0 for the pieces without it). The pieces are released
 export function mergeParts(list) {
   const pos = [], nor = [], col = [], idx = [], metal = list.some(g => g.attributes.metal) ? [] : null;
@@ -205,12 +206,13 @@ export function mergeParts(list) {
   return out;
 }
 
-// Material estándar mate (lo normal). Con una textura de foto compartida (textures.js, photoTex), el tinte de su variante
-// va en el color: la foto tal cual por el color medio del lienzo pintado, que es lo que antes llevaba horneado cada copia.
-// Si la copia de antes recortaba en blanco alguna parte (un tinte claro sobre una foto con zonas claras), el material
-// recorta igual, en su color de antes del tinte (PHOTO_CLAMP): sin eso, las piedras claras saldrían más brillantes
-// (el recorte va en un uniforme, photoClamp, y no en el valor de la define: Three mete las defines en la clave del programa,
-// y cada color recortado sería un programa más que compilar)
+// Standard matt material (the usual). With a shared photo texture (textures.js, photoTex), the tint of its variant
+// goes in the colour: the photo as it is times the mean colour of the painted canvas, which is what each copy used to have baked
+// in.
+// If the previous copy clipped some part to white (a light tint over a photo with light areas), the material
+// clips the same, in its colour from before the tint (PHOTO_CLAMP): without that, the light stones would come out brighter
+// (the clip goes in a uniform, photoClamp, and not in the define's value: Three puts the defines in the program's key,
+// and each clipped colour would be one more program to compile)
 // surf: the kind of its surface (surface3d.js: patches, wear, relief); without it, its picture's own, or none. Every material made
 // here carries that code, on or off, so that they go on sharing their programs (matBare: without it, what grows and the ground)
 export const mat = ({ surf, ...opts } = {}) => {
@@ -219,17 +221,17 @@ export const mat = ({ surf, ...opts } = {}) => {
 };
 export const matBare = (opts = {}) => {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, ...opts }), K = opts.map?.userData.photoTint;
-  photoScaleOf(opts.map);   // (el tamaño de la foto, ya: ver textures.js, photoTex)
+  photoScaleOf(opts.map);   // (the photo's size, now: see textures.js, photoTex)
   if (K) {
     if (opts.map.userData.photoClamp) clampOn(m, m.color);
     m.color.setRGB(m.color.r * K[0], m.color.g * K[1], m.color.b * K[2]);
-    // (el techo de la cueva usa la misma textura de luz propia: también teñida, o de noche se vería neutro)
+    // (the cave's ceiling uses the same emissive texture: also tinted, or at night it would look neutral)
     if (opts.emissiveMap === opts.map) m.emissive.setRGB(m.emissive.r * K[0], m.emissive.g * K[1], m.emissive.b * K[2]);
   }
   return m;
 };
-// El recorte de las fotos teñidas, justo después de multiplicar por la textura (antes del color por vértice, que va
-// encima como antes). Solo en los programas con PHOTO_CLAMP; una vez para todo, antes de compilar nada
+// The clip of the tinted photos, right after multiplying by the texture (before the per-vertex colour, which goes
+// on top as before). Only in the programs with PHOTO_CLAMP; once for everything, before compiling anything
 {
   const C = THREE.ShaderChunk, at = 'diffuseColor *= sampledDiffuseColor;';
   if (C.map_fragment.includes(at)) {
@@ -237,34 +239,34 @@ export const matBare = (opts = {}) => {
     C.map_pars_fragment += '\n#ifdef PHOTO_CLAMP\n\tuniform vec3 photoClamp;\n#endif\n';
   }
   else console.warn('[texturas] map_fragment ha cambiado: las fotos teñidas no recortan (PHOTO_CLAMP)');
-  // (clone() y copy() de MeshStandardMaterial dejan las defines en { STANDARD }: las copias de un material, para el fundido
-  // de los muros o de los árboles y para el horneado de los impostores, perderían el recorte)
+  // (MeshStandardMaterial's clone() and copy() leave the defines at { STANDARD }: the copies of a material, for the fading
+  // of the walls or the trees and for baking the impostors, would lose the clip)
   const P = THREE.MeshStandardMaterial.prototype, copy = P.copy, build = P.onBuild;
   P.copy = function (src) {
     copy.call(this, src);
     if (src.photoClamp) clampOn(this, src.photoClamp);
     return this;
   };
-  // (el uniforme, en los de cada material, al hacer su programa. Con onBuild y no con onBeforeCompile, que muchos
-  // materiales cambian por el suyo: Three lo llama justo antes, con los uniformes del material ya hechos)
+  // (the uniform, in each material's, when making its program. With onBuild and not with onBeforeCompile, which many
+  // materials replace with their own: Three calls it right before, with the material's uniforms already made)
   P.onBuild = function (object, sh, r) {
     build.call(this, object, sh, r);
     if (this.photoClamp) sh.uniforms.photoClamp = { value: this.photoClamp };
   };
 }
-// Un material que recorta en c (su color de antes del tinte)
+// A material that clips at c (its colour from before the tint)
 function clampOn(m, c) {
   m.defines = { ...m.defines, PHOTO_CLAMP: '' };
   m.photoClamp = c.clone();
 }
-// Para que materiales que deben compartir programa (los suelos de las casas) lo hagan aunque solo alguno recorte: los
-// demás, con el recorte puesto muy alto (no recorta nada). Solo si alguno recorta
+// So that materials that must share a program (the floors of the houses) do so even if only some of them clip: the
+// others, with the clip set very high (it clips nothing). Only if any clips
 export function sameClamp(ms) {
   if (ms.some(m => m.photoClamp)) for (const m of ms) if (!m.photoClamp) clampOn(m, new THREE.Color(1e4, 1e4, 1e4));
 }
 const WHITE = new THREE.Color(1, 1, 1);
-// Una roca: una bola de caras deformada por un ruido, aplastada y con la base plana, y la textura proyectada por la
-// cara (de lado o desde arriba) en metros
+// A rock: a ball of faces deformed by a noise, flattened and with a flat base, and the texture projected by
+// face (from the side or from above) in metres
 export function rockGeo(seed) {
   const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
   const n3 = (x, y, z) => Math.sin(x * 2.1 + seed) * Math.sin(y * 2.7 + seed * 2) * Math.sin(z * 1.9 + seed * 3) + 0.5 * Math.sin(x * 4.3 - seed) * Math.sin(z * 4.1 + y * 3.3);
@@ -285,8 +287,8 @@ export function rockGeo(seed) {
   return g;
 }
 
-// La nieve encima de algo: se pinta una copia algo mayor de su forma con este material, que solo deja ver lo que mira
-// hacia arriba (con el borde algo irregular). Así la nieve sigue la forma y no flota en placas
+// The snow on top of something: a somewhat bigger copy of its shape is painted with this material, which only shows
+// what faces upward (with a somewhat irregular edge). So the snow follows the shape and does not float in sheets
 export function snowCap(opts = {}) {
   const m = mat({ color: '#e8eef0', roughness: 0.8, ...opts });
   m.onBeforeCompile = sh => {
