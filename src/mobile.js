@@ -35,7 +35,7 @@ export function waitLandscape() {
   const ask = () => {
     const d = document.documentElement;
     try { (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d)?.catch?.(() => {}); } catch { /* not allowed: as it is */ }
-    try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* idem */ }
+    try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* the same */ }
   };
   addEventListener('pointerdown', ask, { once: true });
   show();

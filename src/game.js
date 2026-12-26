@@ -2041,7 +2041,7 @@ export class Game {
   render() {
     this.frameNo++;
     // The mouse turns the camera, with no cursor on the screen (input.js); the crosshair, in first person and with the bow
-    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen && !this.glist?.open, CAM.first || (CAM.view === 'shoulder' && !!ITEMS[this.inv?.held?.id]?.bow));   // (con una ventana abierta, el cursor es para ella)
+    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen && !this.glist?.open, CAM.first || (CAM.view === 'shoulder' && !!ITEMS[this.inv?.held?.id]?.bow));   // (with a window open, the cursor is the window's)
     document.body.classList.toggle('talking', this.busy || hud.asking);   // (talking, the windows move aside; a subtitle alone leaves them)
     this.onFrame?.();
     // What points: in first person the crosshair, in the middle of the screen; in third person nothing does (front: what the

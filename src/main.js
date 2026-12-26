@@ -1,4 +1,4 @@
-// Punto de entrada: prepara el juego, los controles y los menús.
+// Entry point: sets up the game, the controls and the menus.
 import { t } from './i18n.js';   // (first: the language is chosen and the static HTML translated before anything is shown)
 import { initHealthPanel } from './ui/healthpanel.js';
 import { Game, GAMEMODES } from './game.js';
@@ -33,19 +33,20 @@ import { initKeyBinds } from './ui/keybinds.js';
 import { FarEarth } from './three/earthfar.js';
 import { initKeyTexts } from './ui/keytexts.js';
 
-// Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
-// Con ?modo=pruebas, el juego de siempre, pero jugado por las pruebas automáticas (pruebas.js; las lanza probar.py)
-// Con ?banco=1, el banco de medidas del dibujo (banco.js; lo lanza banco.py): sin entrar con ninguna cuenta
+// With ?modo=servidor, this game is the server's world (multijugador.py opens it): without drawing or menus
+// (server.js).
+// With ?modo=pruebas, the usual game, but played by the automatic tests (pruebas.js; probar.py launches them)
+// With ?banco=1, the drawing's measuring bench (banco.js; banco.py launches it): without signing in with any account
 const MODE = new URLSearchParams(location.search).get('modo');
 const DIVING = !apagada('buceo');   // (?buceo=0: Shift crouches while swimming, and so sinks a little, as before)
 // (a phone held upright: the game waits until it is turned sideways, mobile.js)
 if (MODE !== 'servidor') await waitLandscape();
 if (MODE === 'servidor') import('./server.js').then(m => m.runServer());
 else if (new URLSearchParams(location.search).has('banco')) import('./banco.js').then(m => m.runBench(play(false)));
-else if (MODE === 'pruebas' && ['127.0.0.1', 'localhost'].includes(location.hostname)) import('./pruebas.js').then(m => m.runTests(play()));   // (solo en este ordenador)
+else if (MODE === 'pruebas' && ['127.0.0.1', 'localhost'].includes(location.hostname)) import('./pruebas.js').then(m => m.runTests(play()));   // (only on this computer)
 else play();
 
-function play(login = true) {   // (login: abrir la pantalla de entrar)
+function play(login = true) {   // (login: open the sign-in screen)
   Settings.load();
   const game = new Game(document.getElementById('c'));
   const menus = initMenus(game);
@@ -107,8 +108,8 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     lamp: () => game.handLamp?.toggle(),   // (L on foot: the torch or the lamp in the hand, src/handlamp.js)
     ride: k => (game.player?.mount && !game.busy && !hud.dialogOpen ? (k === 'pat' ? game.horse.pat() : game.horse.trick('rear')) : false),   // (G and H riding)
     secondary: (x, y) => { if (game.mode === 'play' && !game.busy) game.ranch.sitAt(game.tileAtScreen(x, y)); },
-    // Lo que se coloca libre gira poco a poco mientras se mantiene R; lo que va contra un muro (cuadros, hogar), en
-    // cuatro giros desde el que se ve
+    // What is placed freely turns little by little while R is held; what goes against a wall (pictures, hearth), in
+    // four turns from the one that is seen
     // (with the rod in the hand there is nothing to turn: R changes the bait, fishing.js)
     architect: () => b.on && b.archCam(),
     rotate: dir => { const g = game.gather; if (b.on && b.tool === 'room') game.houseplans.roomTurn(dir); else if (b.on && b.tool === 'stamp') game.houseplans.turn(dir); else if (game.fishing.ownsR()) game.fishing.cycleBait(dir); else if (game.traps.ownsR()) game.traps.cycle(dir); else if (!b.on && game.firearms.reloadKey()) return; else if (freePlace(b.on ? b.heldItem()?.id : game.inv?.held?.id)) g.turnStart(dir); else g.rot = ((g.target?.rot ?? g.rot ?? 0) + 1) % 4; },
@@ -168,8 +169,8 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   initKeyBinds();   // (Ajustes › Controles: change the keys, ui/keybinds.js)
   initKeyTexts();   // (and the list of keys below, with the player's: ui/keytexts.js)
 
-  // La lista de jugadores, mientras se mantiene Tab (como en Minecraft): quién juega, quién lleva el mundo, quién es
-  // op y en qué modo está
+  // The list of players, while Tab is held (as in Minecraft): who plays, who runs the world, who is
+  // op and in which mode they are
   const GM_OF = { 0: 'survival', 1: 'creative', 3: 'spectator' };
   function showPlayers(on) {
     const box = document.getElementById('players'), list = document.getElementById('players-list'), live = game.live;
@@ -194,7 +195,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   initGamepad(game);   // (?mando: a controller, src/gamepad.js)
   if (login) menus.boot();
 
-  // Acceso desde la consola del navegador, para depurar
+  // Access from the browser's console, for debugging
   window.pueblo = game;
   if (!apagada('bloom')) game.settings = Settings;   // (pueblo.settings.setPreset('low'): what the Settings preset row does)
   return game;

@@ -209,7 +209,8 @@ export const hud = {
     return true;
   },
 
-  // Nombre del lugar (la interfaz completa; la mínima tiene su ficha, smarthud.js); con flash, destaca un momento
+  // Name of the place (the full interface; the minimal one has its card, smarthud.js); with flash, it stands out for a
+  // moment
   place(text, flash = false) {
     $('place-name').textContent = text;
     if (flash) $('place').animate([{ transform: 'scale(1.15)', borderColor: '#fff3c0' }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
@@ -280,8 +281,9 @@ export const hud = {
       show(); run();
     }));
   },
-  // Pregunta con opciones; devuelve el índice elegido. Se elige con el ratón, flechas, W/S o números, y se confirma con E, Espacio,
-  // Intro o clic en la fila. timeout (s): with nothing picked by then, option pick (law.js: an arrest does not wait for ever)
+  // A question with options; returns the index chosen. It is chosen with the mouse, arrows, W/S or numbers, and confirmed with E,
+  // Space, Enter or a click on the row. timeout (s): with nothing picked by then, option pick (law.js: an arrest does not wait for
+  // ever)
   ask(name, text, options, { timeout = 0, pick = 0 } = {}) {
     return new Promise(resolve => open(() => {
       let sel = 0;
@@ -298,10 +300,10 @@ export const hud = {
       run();
     }));
   },
-  // Pide un texto (un nombre): se escribe y se acepta con Intro o con el botón. Si se deja vacío, def.
+  // Asks for a text (a name): it is typed and accepted with Enter or with the button. If left empty, def.
   askText(name, text, def = '') {
     return new Promise(resolve => open(() => {
-      const d = dialog = { name, text: String(text ?? ''), life: QUESTION, move() {}, pick() {}, next() {} };   // (solo se cierra aceptando)
+      const d = dialog = { name, text: String(text ?? ''), life: QUESTION, move() {}, pick() {}, next() {} };   // (it only closes by accepting)
       line(d);
       const row = document.createElement('div'), input = document.createElement('input'), ok = chip(t('common.ok'));
       row.className = 'tk field sel';
@@ -326,7 +328,7 @@ export const hud = {
   // All of it gone (the game over): what was waiting too, and nobody's promise is kept
   closeDialog() { const d = dialog; waiting.length = 0; dialog = null; if (d) unline(d); rows(null); },
 
-  // Un texto grande en el centro de la pantalla (/title), que se va solo
+  // A big text in the middle of the screen (/title), which goes away by itself
   title(text) { big(text, ''); },
   // A big message in the middle for what happens seldom: a new day, a level, a record, the first time in a place. One every
   // BIG_GAP seconds at most, and never over a dialogue, the tool wheel or a menu: then it is not shown (false), and who
@@ -345,7 +347,7 @@ export const hud = {
     return new Promise(r => setTimeout(r, 280));
   },
 };
-// Mover la elección con el teclado mientras hay una pregunta (not while a name is typed)
+// Moving the choice with the keyboard while there is a question (not while a name is typed)
 addEventListener('keydown', e => {
   if (!dialog?.move || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   const k = e.code, digit = /^(?:Digit|Numpad)([1-9])$/.exec(k);
