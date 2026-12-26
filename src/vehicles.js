@@ -1134,6 +1134,8 @@ export class Vehicles {
     for (const [id, e] of g.family?.ents || []) if (!e.vseat && !(g.family.v?.kids?.find(k => k.id === id)?.car?.[0] === self && this.inHull(self, e.x, e.y))) add('k:' + id, e, 0.28, 'kid', id);
     for (const a of g.ranch?.animals || []) if (!a.inside && !a.rider) add('a:' + a.id, a, 0.5, 'animal', a.id);
     for (const wl of g.wildlife?.list || []) if (wl.id !== undefined) add('w:' + wl.id, wl, 0.5, 'animal', wl.id);
+    // (the stagecoaches standing near, coach.js walls: their bodies and their horses)
+    (W.coachColliders || []).forEach((c, i) => { const b = c.obb; if (near(b.x, b.y)) out.push({ key: `s:${c.coach}:${i}`, x: nearX(b.x, x), y: b.y, h: W.surfaceAt(b.x, b.y), a: Math.atan2(b.vx, b.vy), box: [b.hx, 1, b.hy, 0], kind: 'coach', id: c.coach }); });
     for (const { id, rec } of this.list) {
       if (id === self) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec), S = specOf(rec.k);

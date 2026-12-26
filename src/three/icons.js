@@ -9,6 +9,7 @@
 // stutter.
 import { foodModel, hasFood, foodView, seabedFind } from './food3d.js';
 import { roundDrop } from './kit3d.js';
+import { drop3d } from './drops3d.js';
 import * as THREE from 'three';
 import { safeCompileAsync } from './safecompile.js';
 import { getModel, modelMat } from './models.js';
@@ -252,7 +253,10 @@ function shellDrop(id) {
   o.scale.setScalar(1.6); o.position.y = -0.8 * (b.min.y + b.max.y); o.castShadow = true; g.add(o);   // (a little bigger than life, as what lies about; centred, as the others: fx.js dropLay)
   return g;
 }
-export function dropModel(id) {
+// (baked: with its own model from drops3d.js, a textured one; false for whoever melts it down to plain colours, business3d.js)
+export function dropModel(id, baked = true) {
+  const lies = baked && drop3d(id);
+  if (lies) return lies;
   const own = roundDrop(id) || (id === 'seashell' || id === 'mussel' ? shellDrop(id) : null);
   if (own) return own;
   const kind = modelKind(id), food = kind === 'food';   // (the food and the drink, with their model from food3d.js)

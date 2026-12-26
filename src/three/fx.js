@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { itemIcon } from '../art/items.js';
 import { dropModel } from './icons.js';
+import { loadDrops, hasDrop } from './drops3d.js';
 import { yawOf, rugRect, tableRect } from '../art/stations.js';
 import { ITEMS } from '../items.js';
 import { PIECES } from '../pieces.js';
@@ -27,6 +28,7 @@ import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
+import { Settings } from '../settings.js';
 import { LEAKS } from '../wearrules.js';
 import { ihash } from '../util.js';
 import { GRADING, GRADE } from './look.js';
@@ -80,6 +82,14 @@ const HEAD_UNDER = 0.42, SWIM_EYE = 0.7;   // (as entities.js and engine.js: onl
 // DRIP_WET (at most DRIPS falling). The air is worked out here, from the climate at the player, once every AIR_EVERY s
 // (people within 15 m share it); under a roof, in a cave or in the water, no breath shows
 const PUFFS = 18, PUFF_EVERY = 2.6, PUFF_LIFE = 1.9, PUFF_R = 15, PUFF_AIR = 3, AIR_EVERY = 1;
+// What flies off a blow (updateChips): a splinter of eight uneven faces, stretched by what it is of: [x, y, z]
+function shardGeo() {
+  const g = new THREE.OctahedronGeometry(0.04, 0), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); P.setXYZ(i, x * (x > 0 ? 1.25 : 0.7) + z * 0.2, y * (y > 0 ? 0.8 : 1.1), z * (z > 0 ? 1 : 0.75) - x * 0.15); }
+  g.computeVertexNormals();
+  return g;
+}
+const SHARD = { stone: [0.85, 0.7, 0.75], dirt: [0.8, 0.75, 0.8], wood: [0.45, 0.28, 1.35], twig: [0.22, 0.22, 1.5], leaf: [0.4, 0.07, 1.3], straw: [0.12, 0.1, 1.7], feather: [0.35, 0.08, 1.2], cactus: [0.7, 0.5, 0.8], water: [0.5, 0.7, 0.5], sawdust: [0.3, 0.2, 0.4], mortar: [0.55, 0.45, 0.55], heart: [0.8, 0.8, 0.8] };
 const DROP_DRAW_R = 96;   // m: the drops on the ground drawn round the player (updateDrops)
 // How a drop rests (soltarfisica): what is long or flat lies down, its thinnest side up and down (lie: the turn that does it,
 // about x or z), tumbling as it falls (TUMBLE: of its spin) and leaning as the ground does; the rest stands on its base. hy and ht: half of what it
@@ -131,7 +141,7 @@ export class Fx {
     this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (the objects on the ground, in 3D)
     this.icons = new Map();
     // Splinters, flames, smoke, fountain drops
-    this.chips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ roughness: 0.8 }), 256);
+    this.chips = new THREE.InstancedMesh(shardGeo(), new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 256);
     this.chips.count = 0; this.chips.frustumCulled = false; this.group.add(this.chips);
     // The hearts that float over the double bed: facing the camera
     const hs = new THREE.Shape(); hs.moveTo(0, -1); hs.bezierCurveTo(-1.4, -0.1, -1.15, 1, -0.5, 1); hs.bezierCurveTo(-0.2, 1, 0, 0.75, 0, 0.5); hs.bezierCurveTo(0, 0.75, 0.2, 1, 0.5, 1); hs.bezierCurveTo(1.15, 1, 1.4, -0.1, 0, -1);
@@ -482,6 +492,14 @@ export class Fx {
   // (only within DROP_DRAW_R of the player: since the ground is saved with the world there may be a few hundred about, and a
   // drop that far is smaller than a pixel)
   updateDrops(game, scene, playing, t, gy) {
+    // (their own models, asked for once playing: what was drawn without them is drawn again when they come)
+    if (playing && !this.dropsAsked) {
+      this.dropsAsked = true;
+      setTimeout(() => loadDrops(() => {
+        for (const o of this.drops.values()) this.group.remove(o.s, o.b);
+        this.drops.clear(); this.dropMods.clear(); this.dropLays.clear();
+      }, Settings.preset === 'low'), game.gather.drops.length ? 0 : 2500);
+    }
     const p = game.player, R2 = DROP_DRAW_R * DROP_DRAW_R, near = d => !p || (dxOf(d.x, p.x) ** 2 + (d.y - p.y) ** 2 < R2);
     const list = playing ? game.gather.drops.filter(d => d.scene === scene && near(d)) : [], seen = new Set();
     const ease = Math.min(1, Math.max(0, t - (this.dropT ?? t)) * 14); this.dropT = t;
@@ -513,10 +531,10 @@ export class Fx {
   restDrop(o, d, ph, g, gy, ease) {
     const L = o.lay, Q = o.s.quaternion;
     Q.setFromAxisAngle(UP_Y, o.seed + ph.spin);
-    if (!L.lie) return;
-    const lying = !ph.air && (ph.on === 0 || ph.on === 3);
+    if (!L.lie && !L.own) return;
+    const lying = !ph.air && (ph.on === 0 || ph.on === 3), half = L.own ? Math.PI * 2 : Math.PI;   // (own: a model made lying down as it should, drops3d.js; it ends the right way up)
     if (ph.air) o.a += (ph.spin - o.spin) * TUMBLE;
-    else { const to = L.lie + Math.round((o.a - L.lie) / Math.PI) * Math.PI; o.a += (to - o.a) * ease; }   // (on whichever side is nearer)
+    else { const to = L.lie + Math.round((o.a - L.lie) / half) * half; o.a += (to - o.a) * ease; }   // (on whichever side is nearer)
     o.spin = ph.spin;
     if (lying && (o.kx !== d.x || o.ky !== d.y || o.kg !== g)) {
       o.kx = d.x; o.ky = d.y; o.kg = g;
@@ -532,8 +550,9 @@ export class Fx {
   dropLayOf(id, s) {
     let L = this.dropLays.get(id);
     if (!L) {
-      const d = ITEMS[id], flat = !this.dropMods.get(id);
-      L = dropLay(new THREE.Box3().setFromObject(s), !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower)));
+      const d = ITEMS[id], flat = !this.dropMods.get(id), own = hasDrop(id);
+      L = dropLay(new THREE.Box3().setFromObject(s), !own && !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower)));
+      L.own = own;
       this.dropLays.set(id, L);
     }
     return L;
@@ -598,7 +617,7 @@ export class Fx {
     for (const q of parts) {
       if (n >= 256 || q.z === undefined) continue;
       const k = 1 - q.t / q.life;
-      tmp.position.set(q.x, q.z, q.y); tmp.rotation.set(q.t * 9, q.t * 7, 0); tmp.scale.setScalar(Math.max(0.1, k) * (q.s || 1));
+      tmp.position.set(q.x, q.z, q.y); tmp.rotation.set(q.t * 9, q.t * 7, 0); const sh = SHARD[q.k] || SHARD.stone, z = Math.max(0.1, k) * (q.s || 1) * (0.7 + 0.6 * ((n * 0.618) % 1)); tmp.scale.set(sh[0] * z, sh[1] * z, sh[2] * z);
       tmp.updateMatrix(); this.chips.setMatrixAt(n, tmp.matrix); this.chips.setColorAt(n, col.set(q.col)); n++;
     }
     this.chips.count = n;

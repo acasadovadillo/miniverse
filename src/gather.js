@@ -63,7 +63,7 @@ const SIP = 5;              // what a sip from a canteen or a jug quenches (half
 // The floats of what eating or drinking gave, in the colour of its bar (ui/needsbar.js: --nd-food, --nd-water, --nd-hp)
 const FLOAT_HUNGER = '#d98c45', FLOAT_THIRST = '#4a9fd8', FLOAT_HEALTH = '#66b562';
 const CHIPS = {
-  wood: ['#8a5a30', '#b07a44', '#e0b878'], stone: ['#7e7a72', '#a8a49a', '#5e5a55'], leaf: ['#4a9638', '#7cbf55', '#3a7c2e'],
+  wood: ['#8a5a30', '#b07a44', '#e0b878'], stone: ['#7e7a72', '#a8a49a', '#5e5a55'], leaf: ['#5d7d36', '#8aa350', '#45642a'],
   cactus: ['#4f9a52', '#7cc07a', '#f4f0d0'], twig: ['#8a6a44', '#a8865a', '#c8a878'], dirt: ['#6a4428', '#8a5a34', '#4a2e1a'],
   water: ['#9ad0ff', '#7ab8e0', '#d8f0ff'], heart: ['#ff7aa8', '#ff9ac8', '#ffffff'], feather: ['#ffffff', '#e8e4dc', '#c8c8d0'],
   sawdust: ['#e8d3a8', '#d6b98a', '#f2e4c4'], mortar: ['#c9c4b8', '#a9a397', '#e2ded4'], straw: ['#d8c070', '#c4a858', '#e8d890'],
@@ -378,7 +378,7 @@ export class Gathering {
     const cols = CHIPS[kind] || CHIPS.wood;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 1.6;
-      this.parts.push({ x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: z + Math.random() * zr, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.5 + Math.random() * 2.5, t: 0, life: 0.5 + Math.random() * 0.3, col: cols[i % cols.length] });
+      this.parts.push({ x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: z + Math.random() * zr, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.5 + Math.random() * 2.5, t: 0, life: 0.5 + Math.random() * 0.3, col: cols[i % cols.length], k: kind });
     }
   }
 
@@ -389,7 +389,7 @@ export class Gathering {
     const cols = CHIPS.water;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random() * 0.9) * k;
-      this.parts.push({ x: x + (Math.random() - 0.5) * 0.4, y: y + (Math.random() - 0.5) * 0.4, z: lv + 0.02, floor: lv - 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (1.2 + Math.random() * 1.8) * k, t: 0, life: 0.35 + Math.random() * 0.25, col: cols[i % cols.length], s: 0.5 });
+      this.parts.push({ x: x + (Math.random() - 0.5) * 0.4, y: y + (Math.random() - 0.5) * 0.4, z: lv + 0.02, floor: lv - 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (1.2 + Math.random() * 1.8) * k, t: 0, life: 0.35 + Math.random() * 0.25, col: cols[i % cols.length], k: 'water', s: 0.5 });
     }
   }
 

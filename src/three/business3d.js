@@ -62,7 +62,7 @@ function oneOf(id) {
   if (e) return e;
   let geo = made(id), card = false;
   if (!geo) {
-    const food = hasFood(id), g = food ? foodModel(id) : dropModel(id), parts = [];
+    const food = hasFood(id), g = food ? foodModel(id) : dropModel(id, false), parts = [];
     if (g) {
       g.updateMatrixWorld(true);
       g.traverse(o => {

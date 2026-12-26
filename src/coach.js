@@ -39,6 +39,7 @@ import { solid } from './world/walkways.js';
 import { streetEnds } from './world/hamlets.js';
 import { along } from './world/travel.js';
 import { dxOf, nearX, wrapX } from './world/planet.js';
+import { obb, bounds, distTo } from './world/fit.js';
 import { Person } from './entities.js';
 import { personOf } from './travellers.js';
 import { CAM } from './camera.js';
@@ -66,6 +67,8 @@ const USE_R = 3.4;                   // m from its middle (or the box) to take i
 const CAM_TRIP = { dist: 13, pitch: 0.3 };   // the camera while riding: high, behind
 const CAM_FREE = 4;                  // s the camera is left where it was turned before it eases back behind the coach
 const PATH_MAX = 160;                // m of road it may need ahead
+// Its body with its wheels, and its two horses: [how far ahead of its middle, half its width, half its length]
+const BOXES = [[(COACH.BACK + 1.62) / 2, 0.98, (1.62 - COACH.BACK) / 2], [(1.7 + COACH.FRONT) / 2, 0.86, (COACH.FRONT - 1.7) / 2]], WALL_R = 40;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const FAST = !apagada('viajerapido');
 // (DEPARTS, coachstop.js: the local hours it leaves a stop, viajerapido)
@@ -340,7 +343,7 @@ export class Coach {
   fits(x, y, yaw, avoid = null) {
     const g = this.game, w = this.world, fx = Math.sin(yaw), fy = Math.cos(yaw), lanes = inBounds(x, y) ? villagePaths().slice(1) : null;
     // (the village's own colliders: solid already, as the neighbours have them; the neighbours walking and what is upstairs, no)
-    const vill = new Set(w.village?.colliders || []), cols = (w.collidersNear?.(x, y) || []).filter(c => !c.up && !c.npc && !c.pond && !vill.has(c));
+    const vill = new Set(w.village?.colliders || []), cols = (w.collidersNear?.(x, y) || []).filter(c => !c.up && !c.npc && !c.pond && !c.coach && !vill.has(c));
     const cars = [];
     for (const v of g.vehicles?.list || []) if (v?.rec && Math.hypot(dxOf(v.rec.x, x), v.rec.y - y) < COACH.FRONT + 6) cars.push(v.rec);
     for (let z = COACH.BACK; z <= COACH.FRONT + 0.01; z += 0.5) for (let s = -COACH.HALF; s <= COACH.HALF + 0.01; s += 0.5) {
@@ -1150,6 +1153,21 @@ export class Coach {
       if (g.scene !== w) { if (c.model) c.model.visible = false; continue; }
       if (!c.model && d < SHOW_R) this.ensureModel(c);
       if (c.model) this.place(c, dt);
+    }
+    this.walls();
+  }
+  // What stands of it, for whoever walks, rides or drives (the user, 2026-12-26: one went through the coach and its horses):
+  // a turned box round its body and its wheels and another round its pair, of the coaches near that are not driving (scenes.js
+  // collidersNear, vehicles.js movers). One that has come where you stand is not a wall until you are out of it
+  walls() {
+    const w = this.world, p = this.game.player, out = (w.coachColliders ||= []);
+    out.length = 0;
+    for (const c of this.coaches.values()) {
+      if (c.driving || !c.model || Math.hypot(dxOf(c.x, p.x), c.y - p.y) > WALL_R) { c.over = true; continue; }
+      const fx = Math.sin(c.yaw), fy = Math.cos(c.yaw), x = nearX(c.x, p.x), B = BOXES.map(([z, hx, hz]) => obb(x + fx * z, c.y + fy * z, hx, hz, c.yaw));
+      if (c.over && B.some(b => distTo(b, p.x, p.y) < 0.25)) continue;
+      c.over = false;
+      for (const b of B) out.push({ ...bounds(b), obb: b, coach: c.key });
     }
   }
   // The model where the coach is: on the ground under its axles (pitched with it), each horse on the ground under it, the wheels
