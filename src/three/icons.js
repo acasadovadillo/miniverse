@@ -13,7 +13,8 @@ import { drop3d } from './drops3d.js';
 import * as THREE from 'three';
 import { safeCompileAsync } from './safecompile.js';
 import { getModel, modelMat } from './models.js';
-import { toolModel } from './actors.js';
+import { toolModel, boatModel } from './actors.js';
+import { boatRig } from './boats3d.js';
 import { horseModel, disposeAnimal } from './animals.js';
 import { ITEMS } from '../items.js';
 import { mk, outlined } from '../util.js';
@@ -254,18 +255,27 @@ function shellDrop(id) {
   return g;
 }
 // (baked: with its own model from drops3d.js, a textured one; false for whoever melts it down to plain colours, business3d.js)
-export function dropModel(id, baked = true) {
-  const lies = baked && drop3d(id);
+// What has a model that is only seen in the hand, on a wall or on a back: that one, and how big it lies about (m, its longest side)
+const LIES = { cana: 1.05, cana_fibra: 1.05, red: 0.8, hunting_rifle: 1.05, shotgun: 1, mochila: 0.44, mochila_grande: 0.62, leather_bag: 0.48, hunting_horn: 0.46, cloche: 0.5, cuadro_valle: 0.6, cuadro_mar: 0.6, cuadro_flores: 0.6, cuadro_noche: 0.6 };
+const BOATS = { barca: '', sailboat: 'sail', motorboat: 'motor' };   // (a boat, its own model made small)
+function heldDrop(id) {
+  if (Object.hasOwn(BOATS, id)) { const g = boatRig(boatModel(), BOATS[id]); return [g, 0.75]; }
+  if (!Object.hasOwn(LIES, id)) return null;
+  const d = ITEMS[id];
+  return [build(id, d.tool || d.gun ? 'tool' : 'placed'), LIES[id]];
+}
+export function dropModel(id, baked = true, color = null) {
+  const lies = baked && drop3d(id, color);
   if (lies) return lies;
   const own = roundDrop(id) || (id === 'seashell' || id === 'mussel' ? shellDrop(id) : null);
   if (own) return own;
-  const kind = modelKind(id), food = kind === 'food';   // (the food and the drink, with their model from food3d.js)
+  const held = baked && heldDrop(id), kind = held ? 'held' : modelKind(id), food = kind === 'food';   // (the food and the drink, with their model from food3d.js)
   if (!kind) return null;
-  const g = build(id, kind);
+  const g = held ? held[0] : build(id, kind);
   if (kind === 'tool') g.rotation.z = -0.75;
   g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-  const k = (food ? 0.25 : 0.45) / Math.max(size.x, size.y, size.z, 0.01);
+  const k = (held ? held[1] : food ? 0.25 : 0.45) / Math.max(size.x, size.y, size.z, 0.01);
   const root = new THREE.Group();
   g.position.copy(c).multiplyScalar(-k);
   g.scale.setScalar(k);

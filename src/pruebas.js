@@ -556,6 +556,17 @@ async function soloTests(game) {
     } finally { FELL.on = false; F.reset(); }
     await collectDrops(game);
   });
+  await test('ground models (english): nothing lies as a flat icon: everything that can be dropped has a model, the lists match their files, a dye is seen, a rug is rolled by its size', async () => {
+    const D = await import('./three/drops3d.js'), IC = await import('./three/icons.js');
+    D.loadDrops(); D.loadGear(); await until(() => D.dropsReady() && D.hasDrop('camisa'), 20000, 'the models');
+    const lost = [...D.GEAR_IDS].filter(id => !D.hasDrop(id)); check(!lost.length, `not in gear.bin: ${lost}`);
+    const flat = Object.keys(ITEMS).filter(id => !IC.dropModel(id)); check(!flat.length, `flat: ${flat.slice(0, 12)} (${flat.length})`);
+    const tri = Object.keys(ITEMS).filter(id => D.hasDrop(id)).map(id => { const b = new THREE.Box3().setFromObject(D.drop3d(id)), z = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z); return [id, z]; });
+    const odd = tri.filter(([, z]) => !(z > 0.03 && z < 1)); check(!odd.length, `sizes: ${odd.slice(0, 5)}`);
+    const cols = c => [].concat(D.drop3d('camisa', c).children[0].material).map(m => m.color.getHexString());
+    check(D.dropDyes('camisa') && !D.dropDyes('phone') && cols('#ff0000').includes('ff0000') && !cols('#0000ff').includes('ff0000'), 'the dye');
+    const w = id => new THREE.Box3().setFromObject(D.drop3d(id)).max.x; check(w('alfombra_persa_3x4') > w('alfombra_persa') * 1.3 && D.hasDrop('casco_oro'), 'a big rug or the gold helmet');
+  });
   await test('picar: una roca con el pico da piedra', async () => {
     const o = findKind(game, ['rock'], p().x, p().y); check(o, 'no hay rocas cerca');
     await goTo(game, o.x + 1, o.y);

@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { itemIcon } from '../art/items.js';
 import { dropModel } from './icons.js';
-import { loadDrops, hasDrop } from './drops3d.js';
+import { loadDrops, hasDrop, dropWaits, dropDyes } from './drops3d.js';
 import { yawOf, rugRect, tableRect } from '../art/stations.js';
 import { ITEMS } from '../items.js';
 import { PIECES } from '../pieces.js';
@@ -506,7 +506,8 @@ export class Fx {
     for (const d of list) {
       seen.add(d);
       let o = this.drops.get(d);
-      if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(), lay = this.dropLayOf(d.id, s); o = { s, b, seed: Math.random() * 6, lay, a: d.ph?.air ? 0 : lay.lie, spin: d.ph?.spin || 0, lx: 0, lz: 0, gx: 0, gz: 0, fresh: true, kx: NaN, ky: NaN, kg: NaN }; this.group.add(s, b); this.drops.set(d, o); }
+      if (!o && dropWaits(d.id, Settings.preset === 'low')) continue;   // (its model on its way)
+      if (!o) { const s = this.dropMesh(d.id, d.extra?.color || ITEMS[d.id]?.dye) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(), lay = this.dropLayOf(d.id, s); o = { s, b, seed: Math.random() * 6, lay, a: d.ph?.air ? 0 : lay.lie, spin: d.ph?.spin || 0, lx: 0, lz: 0, gx: 0, gz: 0, fresh: true, kx: NaN, ky: NaN, kg: NaN }; this.group.add(s, b); this.drops.set(d, o); }
       const g = gy(d.x, d.y), ph = d.ph;
       if (ph) {   // (soltarfisica: where it fell and rests, still; floating, rocking a little; dropphysics.js)
         const h = Number.isFinite(ph.h) ? ph.h : g + ph.rel, base = ph.air || ph.on >= 2 ? h : g + (ph.on === 1 ? ph.s : 0);
@@ -550,8 +551,8 @@ export class Fx {
   dropLayOf(id, s) {
     let L = this.dropLays.get(id);
     if (!L) {
-      const d = ITEMS[id], flat = !this.dropMods.get(id), own = hasDrop(id);
-      L = dropLay(new THREE.Box3().setFromObject(s), !own && !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower)));
+      const d = ITEMS[id], own = hasDrop(id), flat = !own && !this.dropMods.get(id);
+      L = dropLay(new THREE.Box3().setFromObject(s), !own && !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower || id.startsWith('cuadro_') || id === 'hunting_horn')));
       L.own = own;
       this.dropLays.set(id, L);
     }
@@ -560,9 +561,10 @@ export class Fx {
   // The 3D model of a drop: built once per item and kept (dropMods), each drop a clone that shares its geometry and materials.
   // A drop leaves the drawn set when the player walks away and comes back when they return: a fresh build each time would cost
   // ms and leave geometries behind (Builder.mesh makes new ones), so nothing here is ever disposed. Few: one per kind of item seen
-  dropMesh(id) {
-    if (!this.dropMods.has(id)) this.dropMods.set(id, dropModel(id));
-    return this.dropMods.get(id)?.clone() || null;
+  dropMesh(id, color = null) {
+    const k = color && dropDyes(id) ? `${id}|${color}` : id;   // (what is dyed, one for each colour)
+    if (!this.dropMods.has(k)) this.dropMods.set(k, dropModel(id, true, color));
+    return this.dropMods.get(k)?.clone() || null;
   }
   // The 3D piece of an object, from its 18×18 icon: at the front and the back every pixel; at the
   // sides, only where the drawing ends (the sides, somewhat darker). It is 0.36 wide

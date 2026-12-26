@@ -1555,8 +1555,10 @@ export class Actors {
       old.parent?.remove(old);
       old.traverse(o => {
         if (!o.isMesh) return;
-        if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
-        else if (o.userData.solid) o.material.dispose();   // (a spectator's see-through copy)
+        for (const mt of [].concat(o.material)) {   // (one, or one for each part)
+          if (m.mats?.includes(mt)) { mt.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(mt); if (i >= 0) list.splice(i, 1); } }
+          else if (o.userData.solid) mt.dispose();   // (a spectator's see-through copy)
+        }
       });
     }
     m.carriedId = id; m.carriedKey = key; m.carriedHost = host; m.carriedWhere = where; m.carriedObj = null; m.pushAt = null;

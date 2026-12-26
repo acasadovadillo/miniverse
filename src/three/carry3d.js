@@ -8,6 +8,7 @@ import { getModel, modelMat, barrowSize, barrowName } from './models.js';
 import { BULKY, PARCEL_BOX, holdOf } from '../carry-items.js';
 import { parcelModel } from './kit3d.js';
 import { ITEMS } from '../items.js';
+import { drop3d } from './drops3d.js';
 
 // model name → [[material key, geometry]]: never released (the carried things, a few small ones, < 100 KB in all; and
 // each wheelbarrow with a load that has been pushed, some tens of KB each, a handful in a game)
@@ -49,8 +50,18 @@ function foldedModel(id) {
   }
   return g;
 }
+// (what lies on the ground with a model of its own, the same one in the hands, if it has come already: drops3d.js. Its foot at y = 0)
+const LAID = new THREE.Box3();
+function laidModel(id) {
+  const o = drop3d(id, ITEMS[id]?.dye);
+  if (!o) return null;
+  LAID.setFromObject(o); o.children[0].position.y = -LAID.min.y; o.children[0].userData.solid = false;
+  const g = new THREE.Group(); g.add(o);
+  return g;
+}
 function handsModel(id) {
-  const d = ITEMS[id];
+  const d = ITEMS[id], own = (d?.wear && !d.place) || d?.place === 'rug' || d?.rug ? laidModel(id) : null;
+  if (own) return own;
   if (d?.wear && !d.place) return foldedModel(id);
   if (d?.place === 'rug' || d?.rug) {   // (rolled: as long as its narrow side, about a hand thick)
     const kind = d.rug || id, w = Math.min(1.2, (d.size?.[0] || 1) * 0.9), r = 0.07 + 0.012 * Math.min(6, (d.size?.[0] || 1) * (d.size?.[1] || 1));

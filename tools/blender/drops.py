@@ -9,7 +9,8 @@ Real metres, z up while modelling, exported y up. A builder is a function of (B,
 the fine version its colour and its shade are baked from (the same seed: the same thing with more detail).
 drops.bin: u32 length of the JSON, the JSON ({grid, items: {id: {s, v: [first, count], g: [[class, first index, count]...]}}}),
 padding to 4, then positions (int16 x3 + pad, normalised, times s), normals (int8 x3 + pad), uvs (uint16 x2), indices (uint16, from the item's first vertex).
-Classes: 0 dull, 1 shiny, 2 thin (seen from both sides), 3 clear (gems, ice, slime).
+Classes: 0 dull, 1 shiny, 2 thin (seen from both sides), 3 clear (gems, ice, slime); gear.py's too: 4 dyed cloth and 5 dyed metal (baked
+pale, coloured in the game), 6 glass (no picture: it is left out of the bake, so what is inside it is seen), 7 metal.
 """
 import json
 import math
@@ -628,6 +629,13 @@ item('harina')(sack('white', 0.9, 'white')); item('grain_sack')(sack('sack', 1.2
 
 
 # ---------- baking ----------
+GLASS = 6
+def apart(B, glass):
+    """The same thing with only its glass, or without it."""
+    C = Build(0); C.v, C.loc, C.tint = B.v, B.loc, B.tint
+    for f, m, fl in zip(B.f, B.fm, B.flat):
+        if (MATS[m][1] == GLASS) == glass: C.f.append(f); C.fm.append(m); C.flat.append(fl)
+    return C
 def mesh_of(name, B):
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in B.v], [], B.f); names = sorted(set(B.fm)); idx = {n: i for i, n in enumerate(names)}
     for n in names: me.materials.append(MATS[n][0])
@@ -640,48 +648,75 @@ def mesh_of(name, B):
 
 def bake(name, fn, px):
     seed = sum(ord(c) * (i + 3) for i, c in enumerate(name)); sc = bpy.context.scene
-    B = Build(seed); fn(B, False); lo, names = mesh_of(name, B); H = Build(seed); fn(H, True); same = len(H.v) == len(B.v); hi = None if same else mesh_of(name + '_hi', H)[0]
+    B = Build(seed); fn(B, False); H = Build(seed); fn(H, True); same = len(H.v) == len(B.v); clear = any(MATS[m][1] == GLASS for m in B.fm); G = apart(B, True) if clear else None
+    if clear: B, H = apart(B, False), apart(H, False)
+    lo, names = mesh_of(name, B); hi = None if same else mesh_of(name + '_hi', H)[0]
     bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-    lo.data.uv_layers.new(name='uv'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.006, area_weight=0.3, scale_to_bounds=False); bpy.ops.uv.pack_islands(margin=0.01, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+    lo.data.uv_layers.new(name='uv'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.006, area_weight=0.3, scale_to_bounds=False); bpy.ops.uv.pack_islands(margin=0.02, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     im = bpy.data.images.new(name, px * 2, px * 2, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; own = []
-    size = max(lo.dimensions); r = sc.render.bake; r.margin = 10; r.use_selected_to_active = bool(hi); r.cage_extrusion = size * 0.05; r.max_ray_distance = size * 0.12
+    size = max(lo.dimensions); r = sc.render.bake; r.margin = 10; r.use_selected_to_active = bool(hi); r.cage_extrusion = size * 0.02; r.max_ray_distance = size * 0.06
     # (the image to bake into: a node in each of the low one's materials)
     for m in lo.data.materials: t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; m.node_tree.nodes.active = t; own.append((m, t))
     if hi: hi.select_set(True)
     sc.world.light_settings.distance = size * 0.22   # (how far its shade is looked for)
     out = []
-    for kind, n in (('EMIT', 4), ('AO', 40)):
-        sc.cycles.samples = n; bpy.ops.object.bake(type=kind); a = np.empty(px * px * 16, np.float32); im.pixels.foreach_get(a); out.append(a.reshape(px * 2, px * 2, 4).copy())
+    def shot(kind, n):
+        sc.cycles.samples = n; bpy.ops.object.bake(type=kind); a = np.empty(px * px * 16, np.float32); im.pixels.foreach_get(a); return a.reshape(px * 2, px * 2, 4).copy()
+    out = [shot('EMIT', 4), shot('AO', 24)]
+    if hi:   # (where the fine one was missed, or what it found is dyed and this is not, or the other way round: the coarse one's own colour)
+        r.use_selected_to_active = False; hi.select_set(False); own_c = shot('EMIT', 4); dyes(lo, B); a = shot('EMIT', 1)[..., 1]
+        r.use_selected_to_active = True; hi.select_set(True); dyes(hi, H); b = shot('EMIT', 1)[..., 1]; bad = (b < 1e-7) | ((a > 1) != (b > 1)); out[0][bad] = own_c[bad]; out[1][b < 1e-7] = 1
     for m, t in own: m.node_tree.nodes.remove(t)
     col, ao = out[0][..., :3], out[1][..., :1]; c = col * (0.3 + 0.7 * np.clip(ao, 0, 1) ** 0.9); c = c.reshape(px, 2, px, 2, 3).mean((1, 3))
     # the low mesh, a corner at a time
-    me = lo.data; me.calc_loop_triangles(); nt = len(me.loop_triangles); li = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', li); mi = np.empty(nt, np.int32); me.loop_triangles.foreach_get('material_index', mi)
-    vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); no = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', no); no = no.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
-    P, N, U = co[vi[li]], no[li], uv[li]; cls = np.array([MATS[names[i]][1] for i in mi])
-    for o in (lo, hi):
-        if o: d = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
+    P, N, U, mi = corners(lo); cls = np.array([MATS[names[i]][1] for i in mi])
+    for o in (lo, hi): drop(o)
+    if G:
+        g = mesh_of(name + '_g', G)[0]; p, n, u, mi = corners(g); drop(g); P, N, U, cls = np.concatenate([P, p]), np.concatenate([N, n]), np.concatenate([U, u]), np.concatenate([cls, np.full(len(mi), GLASS)])
     bpy.data.images.remove(im)
     return c, P[:, [0, 2, 1]] * [1, 1, -1], N[:, [0, 2, 1]] * [1, 1, -1], U, cls
 
 
-def main():
-    a = sys.argv[sys.argv.index('--') + 1:]; out = a[0]; only = a[a.index('--only') + 1].split(',') if '--only' in a else None; px = int(a[a.index('--px') + 1]) if '--px' in a else 204; os.makedirs(out, exist_ok=True)
+def dyes(o, B):
+    """Its tint turned into a mark: what is dyed in the game (classes 4 and 5) shines a thousand times and more."""
+    t = np.ones((len(B.v), 4), np.float32) * 0.01
+    for f, m in zip(B.f, B.fm):
+        if MATS[m][1] in (4, 5): t[list(f)] = 1e5
+    o.data.attributes['tint'].data.foreach_set('color', t.reshape(-1))
+
+
+def drop(o):
+    if o: d = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
+
+
+def corners(o):
+    me = o.data; me.calc_loop_triangles(); nt = len(me.loop_triangles); li = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', li); mi = np.empty(nt, np.int32); me.loop_triangles.foreach_get('material_index', mi)
+    vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); no = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', no); no = no.reshape(-1, 3); uv = np.zeros(len(me.loops) * 2, np.float32)
+    if me.uv_layers: me.uv_layers[0].data.foreach_get('uv', uv)
+    return co[vi[li]], no[li], uv.reshape(-1, 2)[li], mi
+
+
+def main(ITEMS=ITEMS, name='drops', px0=204):
+    a = sys.argv[sys.argv.index('--') + 1:]; out = a[0]; only = a[a.index('--only') + 1].split(',') if '--only' in a else None; px = int(a[a.index('--px') + 1]) if '--px' in a else px0; os.makedirs(out, exist_ok=True)
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = 3
     if not sc.world: sc.world = bpy.data.worlds.new('w')
-    sc.world.light_settings.distance = 0.08
-    ids = [i for i in ITEMS if not only or i in only]; grid = math.ceil(math.sqrt(len(ids))); atlas = np.zeros((grid * px, grid * px, 3), np.float32); head, pos, nor, uvs, idx, nv, ni = {}, [], [], [], [], 0, 0; t0 = time.time()
+    sc.world.light_settings.distance = 0.08; kept = os.path.join(out, 'kept'); os.makedirs(kept, exist_ok=True); at = lambda i: os.path.join(kept, i + '.npz')
+    # (each one baked is kept in out/kept: with --only, the rest are taken from there)
+    ids = [i for i in ITEMS if not only or i in only or os.path.exists(at(i))]; grid = math.ceil(math.sqrt(len(ids))); atlas = np.zeros((grid * px, grid * px, 3), np.float32); head, pos, nor, uvs, idx, nv, ni = {}, [], [], [], [], 0, 0; t0 = time.time()
     for q, i in enumerate(ids):
-        c, P, N, U, cls = bake(i, ITEMS[i], px); gx, gy = q % grid, q // grid; atlas[gy * px:(gy + 1) * px, gx * px:(gx + 1) * px] = c
+        if only and i not in only: z = np.load(at(i)); c, P, N, U, cls = (z[k] for k in 'cPNUk')
+        else: c, P, N, U, cls = bake(i, ITEMS[i], px); np.savez(at(i), c=c.astype(np.float16), P=P, N=N, U=U, k=cls)
+        gx, gy = q % grid, q // grid; atlas[gy * px:(gy + 1) * px, gx * px:(gx + 1) * px] = c
         mid = (P.min(0) + P.max(0)) / 2; P = P - mid; s = float(np.abs(P).max()); pi = np.round(P / s * 32767).astype(np.int16); n8 = np.round(N * 127).astype(np.int8); pad = 2 / px; u = (np.array([gx, gy]) + pad + U * (1 - 2 * pad)) / grid; u16 = np.round(np.clip(u, 0, 1) * 65535).astype(np.uint16)
         key = np.concatenate([pi.astype(np.int32), n8.astype(np.int32), u16.astype(np.int32)], 1); g, order, base = [], [], 0; uq, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 3)
         for k in sorted(set(cls.tolist())): t = inv[cls == k]; g.append([int(k), base, int(t.size)]); base += t.size; order.append(t.reshape(-1))
         pos.append(np.pad(pi[first], ((0, 0), (0, 1)))); nor.append(np.pad(n8[first], ((0, 0), (0, 1)))); uvs.append(u16[first]); idx.append(np.concatenate(order).astype(np.uint16)); assert len(first) < 65536
         head[i] = {'s': round(s, 5), 'v': [nv, len(first)], 'i': ni, 'g': g}; nv += len(first); ni += base; print('DROP %-18s %5d tris %5d verts  %.0f s' % (i, base // 3, len(first), time.time() - t0), flush=True)
     j = json.dumps({'grid': grid, 'nv': nv, 'ni': ni, 'items': head}, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
-    with open(os.path.join(out, 'drops.bin'), 'wb') as f: f.write(struct.pack('<I', len(j)) + j); [f.write(np.concatenate(x).tobytes()) for x in (pos, nor, uvs, idx)]
+    with open(os.path.join(out, name + '.bin'), 'wb') as f: f.write(struct.pack('<I', len(j)) + j); [f.write(np.concatenate(x).tobytes()) for x in (pos, nor, uvs, idx)]
     srgb = np.where(atlas <= 0.0031308, atlas * 12.92, 1.055 * np.clip(atlas, 0, 1) ** (1 / 2.4) - 0.055); rgba = np.ones((*atlas.shape[:2], 4), np.float32); rgba[..., :3] = np.clip(srgb, 0, 1)
-    im = bpy.data.images.new('atlas', grid * px, grid * px); im.pixels.foreach_set(rgba.reshape(-1)); im.file_format = 'WEBP'; im.filepath_raw = os.path.join(out, 'drops.webp'); im.save(quality=86); print('DONE', len(ids), 'items', nv, 'verts', ni // 3, 'tris', '%.0f s' % (time.time() - t0))
+    im = bpy.data.images.new('atlas', grid * px, grid * px); im.pixels.foreach_set(rgba.reshape(-1)); im.file_format = 'WEBP'; im.filepath_raw = os.path.join(out, name + '.webp'); im.save(quality=86); print('DONE', len(ids), 'items', nv, 'verts', ni // 3, 'tris', '%.0f s' % (time.time() - t0))
 
 
-main()
+if __name__ == '__main__': main()
