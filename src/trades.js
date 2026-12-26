@@ -1,15 +1,15 @@
-// Tratos con los vecinos según su oficio, como con los aldeanos de Minecraft: Rosa (granjera), Bruno (herrero), Lía
-// (pescadora) y Dani (artesano) cambian unas cosas por otras, casi siempre por esmeraldas o a cambio de ellas. Cada
-// trato se puede hacer unas veces al día. Con cada uno el vecino gana oficio (de novato a maestro) y ofrece tratos
-// nuevos, y tú ganas experiencia. Es de cada uno, como la amistad.
+// Trades with the neighbours according to their trade, as with Minecraft's villagers: Rosa (farmer), Bruno
+// (blacksmith), Lía (fisher) and Dani (craftsman) swap some things for others, almost always for emeralds or in
+// exchange for them. Each trade can be done a few times a day. With each one the neighbour gains trade experience (from
+// novice to master) and offers new trades, and you gain experience. It belongs to each one, like the friendship.
 import { ITEMS, itemNoun } from './items.js';
 import { t as tr } from './i18n.js';
 import { roll } from './xp.js';
 import { RESALE_ON, ROSA_DISCOUNT, lowestBuyPrice, resaleCap, priceOf } from './economy.js';
 
 export const RANKS = ['novato', 'aprendiz', 'oficial', 'experto', 'maestro'];
-const NEED = [0, 10, 70, 150, 250];   // la experiencia de oficio que hace falta para cada rango
-// [rango, lo que das, lo que te dan, veces al día, lo que gana de oficio]
+const NEED = [0, 10, 70, 150, 250];   // the trade experience needed for each rank
+// [rank, what you give, what they give you, times a day, the trade experience it earns]
 const T = (rank, give, get, uses = 12, xp = 2) => ({ rank, give, get, uses, xp });
 export const TRADES = {
   rosa: [
@@ -38,16 +38,16 @@ export const TRADES = {
 };
 const list = items => items.map(([id, n]) => `${n} × ${ITEMS[id].name.toLowerCase()}`).join(' y ');
 
-// El rango de oficio de un vecino contigo (0 a 4) según su experiencia
+// A neighbour's trade rank with you (0 to 4) according to their experience
 export const rankOf = xp => NEED.reduce((r, need, i) => (xp >= need ? i : r), 0);
 
 export class Trades {
   constructor(game) { this.game = game; }
-  // Lo de tratos de un vecino (en su amistad): { xp, day, uses }
+  // A neighbour's trade data (in their friendship): { xp, day, uses }
   state(f) {
     const today = this.game.days.dayIndex;
     f.trade ||= { xp: 0, day: today, uses: {} };
-    if (f.trade.day !== today) { f.trade.day = today; f.trade.uses = {}; }   // (cada día vuelven)
+    if (f.trade.day !== today) { f.trade.day = today; f.trade.uses = {}; }   // (they come back each day)
     return f.trade;
   }
   // What a trade asks for: with no resale for profit (economy.js, ?reventa=0 as before), what you give, when a stall sells it, never
@@ -70,7 +70,7 @@ export class Trades {
     const worth = t.get.reduce((v, [gid, m]) => v + Math.max(sell(gid), onward(gid)) * m, 0);
     return low * n > worth ? t.give : [[id, Math.floor(worth / low) + 1]];
   }
-  // Los tratos que ofrece ahora: [{ i, t, text, left, why }] (why: por qué no se puede, o null)
+  // The trades they offer now: [{ i, t, text, left, why }] (why: why it cannot be done, or null)
   offers(id, f) {
     const s = this.state(f), rank = rankOf(s.xp), inv = this.game.inv;
     return (TRADES[id] || []).map((t, i) => ({ i, t })).filter(o => o.t.rank <= rank).map(({ i, t }) => {
@@ -78,7 +78,7 @@ export class Trades {
       return { i, t, give, left, text: `${list(give)} → ${list(t.get)}${left > 0 ? '' : tr('trade.sold_out')}`, why: left <= 0 ? tr('trade.tomorrow') : short ? tr('craft.missing', { item: itemNoun(short[0]) }) : null };
     });
   }
-  // Hacer un trato. Devuelve el texto que dice el vecino (o por qué no se puede)
+  // Making a trade. Returns the text the neighbour says (or why it cannot be done)
   make(id, f, o, name) {
     const g = this.game, s = this.state(f), inv = g.inv;
     if (o.why) return o.why;

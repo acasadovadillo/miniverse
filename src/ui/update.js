@@ -1,7 +1,8 @@
-// El aviso de versión nueva: «Hay una versión nueva del juego: recarga la página», con un botón que guarda y recarga.
-// Va por encima de todo (del menú y de la partida), como el aviso de index.html cuando el código no llega.
-// later: si se puede dejar para luego (lo publicado, mientras se juega solo); sin él, solo se puede recargar o cerrarlo
-// y quedarse en el menú. reload: lo que hace el botón (guardar y recargar)
+// The new-version notice: «Hay una versión nueva del juego: recarga la página» (there is a new version: reload the
+// page), with a button that saves and reloads.
+// It goes above everything (the menu and the game), like index.html's notice when the code does not arrive.
+// later: whether it can be left for later (what is published, while playing alone); without it, one can only reload or
+// close it and stay in the menu. reload: what the button does (save and reload)
 import { t } from '../i18n.js';
 const $ = id => document.getElementById(id);
 
@@ -30,7 +31,7 @@ export function showUpdateNotice({ detail = '', later = false, reload }) {
     location.reload();
   };
   $('update-later').onclick = () => box.remove();
-  document.exitPointerLock?.();   // (en primera persona, para poder pulsar los botones)
+  document.exitPointerLock?.();   // (in first person, to be able to press the buttons)
   return box;
 }
 export const updateNoticeOpen = () => !!$('update-notice');

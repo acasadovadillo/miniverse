@@ -1,4 +1,4 @@
-// Economía: lo que vale cada cosa al venderla y lo que cuesta comprarla en las tiendas de los vecinos.
+// Economy: what each thing is worth when selling it and what it costs to buy it in the neighbours' shops.
 import { ITEMS, CROPS, FISH } from './items.js';
 import { seedOf } from './cropdata.js';
 import { t } from './i18n.js';
@@ -94,9 +94,9 @@ export const buyPrice = id => Math.max(5, Math.round(priceOf(id) * 2.5));
 export const MEND_SHARE = 0.25;
 export const mendPrice = (id, factor = 1) => Math.max(1, Math.round((SHOPS.marta.stock.find(e => e.id === id)?.price ?? buyPrice(id)) * MEND_SHARE * factor));
 
-// Lo que vende cada vecino. `season`: solo esa estación; `project`: solo con ese proyecto terminado;
-// `animal`: no es un objeto, es un animal para tu granja; `horse`: a horse of that breed (horsebreeds.js); `price`: precio fijo; `plan`: tampoco es un objeto, es el plano
-// de algo que se construye con B (buildables.js, PLANS): se compra una vez y enseña a construirlo
+// What each neighbour sells. `season`: only that season; `project`: only with that project finished;
+// `animal`: it is not an item, it is an animal for your farm; `horse`: a horse of that breed (horsebreeds.js); `price`: fixed price; `plan`: not an item either, it is the
+// plan of something built with B (buildables.js, PLANS): it is bought once and teaches how to build it
 export const SHOPS = {
   rosa: {
     get title() { return t('shop.title.rosa'); }, hours: [9, 18], buysAll: true,
@@ -128,7 +128,7 @@ export const SHOPS = {
     stock: [{ id: 'cana', price: 150 }, { id: 'cana_fibra', price: 1500 }, { id: 'regadera', price: 200 }, { id: 'canteen', price: 60 }, { plan: 'barca', price: 600 }, { id: 'sardina', price: 400 },
       { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'fish_trap', price: 80 }, { id: 'salt', price: 8 }],
   },
-  // Nilo, en la plaza a todas horas: los planos de los muebles de siempre (los demás, Dani, cuando venga al pueblo)
+  // Nilo, in the square at all hours: the plans of the usual furniture (the others, Dani, when he comes to the village)
   nilo: {
     get title() { return t('shop.title.nilo'); }, hours: [0, 24],
     stock: [...plans({ silla: 30, mesa: 40, cofre: 60, estanteria: 50, mesita: 60, cama: 120, cama_nino: 100, cuna: 100, cama_doble: 250, chimenea: 150, pew: 80, shop_counter: 180 }),

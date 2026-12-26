@@ -1,6 +1,6 @@
-// Aspecto de las personas ("look"): opciones del creador de personaje y valores por defecto. Las partidas y
-// los vecinos de antes no tienen los rasgos que se añadieron después (ojos, cejas, nariz, orejas, barba y
-// mofletes): fullLook los completa a partir de lo que sí tienen.
+// People's appearance ("look"): options of the character creator and default values. The saved games and
+// the neighbours of before do not have the features added later (eyes, eyebrows, nose, ears, beard and
+// cheeks): fullLook completes them from what they do have.
 import { tearStage, canTear, cutOf } from './clothing.js';
 export const LOOK_OPTIONS = {
   sex: [['chico', 'Chico'], ['chica', 'Chica']],
@@ -28,11 +28,11 @@ export const DEFAULT_LOOK = {
   eyes: '#3a8a4a', eyeStyle: 'pestanas', brows: 'finas', nose: 'boton', ears: 'redondas', beard: 'no', cheeks: true,
   mouth: 'sonrisa', hairAcc: 'ninguno', accColor: '#e86aa0',
 };
-// Los tintes: los colores a los que se puede teñir cada prenda (en la mochila)
+// The dyes: the colours each garment can be dyed (in the backpack)
 export const DYES = ['#f4f0e8', '#d8d0c4', '#a8a4ac', '#4a4a5a', '#1c1c22', '#6a4a2e', '#8a5a34', '#c8925a', '#e8c050', '#d8742a', '#c83a3a', '#e86aa0', '#b84a8a', '#6a4ab8', '#3a5ab8', '#7ab4e8', '#2e8a8a', '#4a9a4a', '#9ac84a', '#efe6d4'];
 
-// La ropa de un look (el tipo de ropa y sus colores, como lo elige el creador): con la que empieza el jugador
-// y la que llevan los vecinos. bag: con mochila. Devuelve los huecos del cuerpo → { id, color }.
+// The clothes of a look (the kind of clothes and their colours, as the creator chooses them): those the player starts
+// with and those the neighbours wear. bag: with a backpack. Returns the body slots → { id, color }.
 const darken = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 export function clothesFor(look, bag = false) {
   const L = fullLook(look), girl = L.sex === 'chica', cloth = L.cloth || '#3a5ab8', e = {};
@@ -53,8 +53,8 @@ export function clothesFor(look, bag = false) {
   if (bag) e.espalda = { id: 'mochila', color: '#8a5a34' };
   return e;
 }
-// El aspecto de un hijo (chico o chica): la piel, entre la de sus padres; el pelo, los ojos y las orejas, de uno
-// u otro; el peinado y la ropa, de niño
+// The appearance of a child (boy or girl): the skin, between their parents'; the hair, the eyes and the ears, from one
+// or the other; the hairstyle and the clothes, a child's
 const blend = (a, b) => '#' + [1, 3, 5].map(i => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join('');
 export function childLook(a, b, sex, rnd = Math.random) {
   const A = fullLook(a), B = fullLook(b), pick = (x, y) => (rnd() < 0.5 ? x : y), any = list => list[Math.floor(rnd() * list.length)];
@@ -86,7 +86,8 @@ export function dressed(look, equip, grow = null) {
   return out;
 }
 
-// Un look con todos sus rasgos (lo que falta se deduce: las chicas de antes tenían pestañas; los chicos, cejas rectas)
+// A look with all its features (what is missing is deduced: the girls of before had eyelashes; the boys, straight
+// eyebrows)
 export function fullLook(L) {
   const girl = L.sex === 'chica';
   return {

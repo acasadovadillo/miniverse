@@ -1,5 +1,5 @@
-// Cambios del jugador en el mundo, guardados por trozo en IndexedDB (clave "cuenta|cx,cy").
-// Solo se guarda lo que cambia; el resto del mundo sale siempre de la semilla.
+// The player's changes in the world, saved by chunk in IndexedDB (key "account|cx,cy").
+// Only what changes is saved; the rest of the world always comes from the seed.
 import { db } from './db.js';
 
 export const WorldStore = {

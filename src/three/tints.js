@@ -1,6 +1,6 @@
-// Materiales que se comparten pintando cada pieza con su color por vértice: así, lo de un trozo que es de
-// madera (vigas, marcos, muebles…), de piedra, de color liso o de metal va en una sola malla por material,
-// en vez de una por cada color (muchas menos llamadas de dibujo).
+// Materials shared by painting each piece with its per-vertex colour: so, what in a chunk is of
+// wood (beams, frames, furniture…), of stone, of plain colour or of metal goes in a single mesh per material,
+// instead of one per colour (far fewer draw calls).
 import * as THREE from 'three';
 import { mat } from './geo.js';
 import { wood, stone, plaster, siding } from './textures.js';
@@ -21,11 +21,11 @@ export function tintMats() {
     sidingT: mat({ vertexColors: true, map: siding() }),
   });
 }
-// Clave de material → [material compartido, color]: la paleta sobria (madera gastada, piedra y cal apagadas, la paja y
-// la tela sin chillar; el color lo ponen los postigos, de verdín)
+// Material key → [shared material, colour]: the sober palette (worn wood, toned-down stone and lime, the straw and
+// the cloth without shouting; the colour comes from the shutters, verdigris)
 const WOOD = c => ['woodT', c], STONE = c => ['stoneT', c], PAINT = c => ['paint', c], FLAT = c => ['paintFlat', c], METAL = c => ['metal', c];
 const TINT = {
-  // piezas de construcción
+  // building pieces
   stone: STONE('#958f84'), wallStone: STONE('#9d968a'), fenceStone: STONE('#8a857b'),
   timber: WOOD('#5f4e3e'), frame: WOOD('#4f4438'), shutter: WOOD('#3f7f5a'), door: WOOD('#7d5e46'), box: WOOD('#76604a'), fence: WOOD('#857058'), roofEdge: WOOD('#4f4438'),
   soil: PAINT('#4f4538'), crack: PAINT('#3a2e22'), crumb: PAINT('#4c3826'),
@@ -50,11 +50,11 @@ const BOOKS = ['#a83a32', '#3a5aa0', '#3f8a44', '#d8a83a', '#7a4aa0', '#e0e0d0']
 // Is it wood, whose grain runs along each piece (geo.js Builder.grain)? (a bucket's or a material's key; ?materiales=0: none, as before)
 const GRAINED = new Set(['woodT', 'plank', 'wood', 'dark', 'light', 'hull', 'timber', 'frame', 'door', 'shutter', 'fence', 'sbOak', 'sbOak2']);
 export const grainOf = key => SURF_ON && (GRAINED.has(key) || tintOf(key)?.[0] === 'woodT' || /^paint\d$/.test(key));
-// [material compartido, color] de una clave, o null si va con su propio material
+// [shared material, colour] of a key, or null if it goes with its own material
 export function tintOf(key) {
   if (key in TINT) return TINT[key];
   if (key.startsWith('books')) return PAINT(sobrio(BOOKS[+key.slice(5)]));
-  if (key.startsWith('fruit:')) return PAINT(sobrio(key.slice(6)));   // (los frutos, algo apagados)
+  if (key.startsWith('fruit:')) return PAINT(sobrio(key.slice(6)));   // (the fruits, somewhat toned down)
   if (key.startsWith('hide:')) return PAINT(sobrio(key.slice(5)));    // (the hide of a carcass: carry-items.js; its colour per vertex, as the fruit)
   if (key.startsWith('leafc:')) return ['paintDouble', sobrio(key.slice(6))];
   if (key.startsWith('wallp:')) return ['plasterT', key.slice(6)];   // (a painted wall: build3d.js paintedExt)

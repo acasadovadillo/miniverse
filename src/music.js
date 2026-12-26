@@ -19,9 +19,9 @@ import { Voices, Room, cacheBytes } from './musicvoices.js';
 // ---------------------------------------------------------------------------------------------------------------------
 // LegacyMusic: the music of before Plan J, kept as it was (?musica=0). Only render() is new, for the A/B review WAVs.
 
-// Música generada al vuelo (chiptune suave): cada ambiente tiene su tempo, su escala y sus acordes,
-// y la melodía sale de una semilla, así suena igual cada vez que vuelve. Cambia con la hora, el clima,
-// las cuevas y las mazmorras, con un fundido entre temas.
+// Music generated on the fly (soft chiptune): each mood has its tempo, its scale and its chords,
+// and the melody comes from a seed, so it sounds the same each time it comes back. It changes with the hour, the
+// weather, the caves and the dungeons, with a crossfade between themes.
 const MAJOR = [0, 2, 4, 7, 9], MINOR = [0, 3, 5, 7, 10], DORIAN = [0, 2, 3, 7, 9];
 const MOODS = {
   dia: { bpm: 104, root: 60, scale: MAJOR, chords: [0, 5, 3, 4], lead: 'square', density: 0.6, vol: 0.05, drums: true },
@@ -54,7 +54,7 @@ export const LegacyMusic = {
     this.venues.push(spec);
     return () => { const i = this.venues.indexOf(spec); if (i >= 0) this.venues.splice(i, 1); };
   },
-  // Elige el ambiente según dónde y cuándo estás
+  // Chooses the mood according to where and when you are
   pick(game) {
     const sc = game.scene, T = game.days;
     if (!game.player || !sc) return 'dia';
@@ -73,7 +73,7 @@ export const LegacyMusic = {
   play(mood) {
     const ac = this.ac = Audio.ctx;
     if (!ac) return;
-    // Fundido: el tema anterior se apaga en su propio canal
+    // Crossfade: the previous theme fades out on its own channel
     if (this.bus) { const old = this.bus; old.gain.setTargetAtTime(0, ac.currentTime, 0.6); setTimeout(() => old.disconnect(), 3000); }
     this.bus = ac.createGain();
     this.bus.gain.value = 0;
@@ -84,7 +84,7 @@ export const LegacyMusic = {
     this.next = ac.currentTime + 0.4;
     if (!this.timer) this.timer = setInterval(() => this.schedule(), 90);
   },
-  // Programa las notas de los próximos instantes (así no se oyen saltos aunque el juego vaya a tirones)
+  // Schedules the notes of the next moments (so no jumps are heard even if the game stutters)
   schedule(until) {
     const ac = this.ac, m = MOODS[this.mood];
     if (!ac || !m || !this.bus) return;
@@ -93,12 +93,12 @@ export const LegacyMusic = {
     while (this.next < end) {
       const s = this.step, bar = Math.floor(s / 8) % m.chords.length, inBar = s % 8, t = this.next;
       const deg = m.chords[bar], chordRoot = m.root + m.scale[deg % m.scale.length] + (deg >= m.scale.length ? 12 : 0);
-      if (inBar === 0) {   // bajo y acorde
+      if (inBar === 0) {   // bass and chord
         this.note(t, hz(chordRoot - 12), beat * 7.5, 'triangle', m.vol * 1.1);
         if (m.drone) this.note(t, hz(chordRoot - 24), beat * 8, 'sine', m.vol * 1.4);
         else for (const k of [0, 2, 4]) this.note(t, hz(m.root + m.scale[(deg + k) % 5] + 12 * Math.floor((deg + k) / 5)), beat * 6, 'sine', m.vol * 0.35);
       } else if (inBar === 4 && !m.drone) this.note(t, hz(chordRoot - 12 + 7), beat * 3.5, 'triangle', m.vol * 0.8);
-      // Melodía: notas de la escala elegidas con la semilla del compás (se repite cada 4 compases)
+      // Melody: notes of the scale chosen with the bar's seed (it repeats every 4 bars)
       const r = ihash(s % 32, Math.floor(s / 32) % 2, this.mood.length * 97);
       if (r < m.density) {
         const idx = Math.floor(ihash(s % 32, 7, this.mood.length) * 8), note = m.root + 12 + m.scale[idx % 5] + (idx >= 5 ? 12 : 0);

@@ -1,4 +1,4 @@
-// Sonidos sintetizados con Web Audio: pasos, puerta, diálogos y pájaros.
+// Sounds synthesized with Web Audio: steps, door, dialogues and birds.
 import { apagada } from './opciones.js';
 let ac = null, on = true, noise = null, master = null, sfx = null, musicBus = null;
 // voices: the voices & ambience bus (murmurs, laughs, birds, crickets, owls and the ambience beds), beside the effects' with a
@@ -479,8 +479,8 @@ export const Audio = {
   // knock under it. The swish is the throw's, not this
   punch(f = 210, d = 0.07, v = 0.45) { Audio.noiseHit(f, d, v, 'lowpass'); Audio.noiseHit(1100, 0.035, 0.3); tone([[90, 0.07, 'sine', 0.12]]); },
   till() { Audio.noiseHit(300, 0.12, 0.3); },
-  // La pala: al cavar, el filo que entra raspando y el golpe sordo del bloque que sale; al soltar la tierra, el golpe blando
-  // y unos terrones que caen detrás
+  // The shovel: on digging, the edge going in scraping and the dull thud of the block coming out; on dropping the earth, the
+  // soft thud and some clods falling behind
   dig() { Audio.noiseHit(1800, 0.07, 0.12, 'highpass'); setTimeout(() => { Audio.noiseHit(260, 0.16, 0.42); tone([[95, 0.09, 'triangle', 0.07]]); }, 70); },
   dump() { Audio.noiseHit(170, 0.2, 0.5, 'lowpass'); tone([[80, 0.1, 'sine', 0.08]]); for (let i = 0; i < 3; i++) setTimeout(() => Audio.noiseHit(700 + Math.random() * 600, 0.04, 0.09), 90 + i * 55 + Math.random() * 30); },
   fell: () => tone([[180, 0.08, 'triangle', 0.08], [120, 0.1, 'triangle', 0.08], [80, 0.16, 'triangle', 0.08]]),
@@ -510,7 +510,7 @@ export const Audio = {
   craft() { Audio.clink(); setTimeout(() => tone([[660, 0.05, 'square', 0.03], [880, 0.05, 'square', 0.03], [1320, 0.08, 'square', 0.03]]), 120); },
   love: () => tone([[523, 0.22, 'sine', 0.06], [659, 0.22, 'sine', 0.06], [784, 0.22, 'sine', 0.06], [659, 0.22, 'sine', 0.05], [880, 0.3, 'sine', 0.06], [784, 0.3, 'sine', 0.05], [1047, 0.7, 'sine', 0.06]]),
   unlock: () => tone([[523, 0.08, 'triangle', 0.06], [659, 0.08, 'triangle', 0.06], [784, 0.08, 'triangle', 0.06], [1047, 0.16, 'triangle', 0.06]]),
-  // Golpe de ruido filtrado (madera, piedra, tierra…)
+  // A filtered noise hit (wood, stone, earth…)
   noiseHit(freq, dur, vol, type = 'bandpass', out = sfx) {
     if (!ac || !on) return;
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
@@ -531,7 +531,7 @@ export const Audio = {
     else if (kind === 'stone') { Audio.noiseHit(1700 * f, 0.04, (hard ? 0.2 : 0.1) * k); tone([[190 * f, 0.04, 'triangle', 0.045 * k]]); }
     else if (kind === 'glass') { Audio.noiseHit(3200 * f, 0.03, (hard ? 0.12 : 0.05) * k); tone([[2100 * f, 0.05, 'sine', (hard ? 0.03 : 0.012) * k]]); }
   },
-  // Toc, toc, toc: llamar a una puerta
+  // Knock, knock, knock: knocking on a door
   knock() { for (let i = 0; i < 3; i++) setTimeout(() => { Audio.noiseHit(380, 0.07, 0.5); tone([[150, 0.05, 'triangle', 0.06]]); }, i * 170); },
   // The chapel's bell: the partials of a small bell (hum, prime, the minor third that makes it one, fifth, octave…), each
   // dying on its own, and the knock of the clapper. v: how loud; lo: the stroke back, a little duller
@@ -546,7 +546,7 @@ export const Audio = {
     }
     Audio.noiseHit(2600, 0.03, 0.06 * v);
   },
-  // Animales: el gallo al amanecer, el perro, el gato, el caballo y el silbato
+  // Animals: the rooster at dawn, the dog, the cat, the horse and the whistle
   crow() { tone([[520, 0.12, 'sawtooth', 0.025], [700, 0.1, 'sawtooth', 0.03], [880, 0.35, 'sawtooth', 0.025], [620, 0.2, 'sawtooth', 0.02]]); },
   bark() { tone([[320, 0.06, 'sawtooth', 0.05], [240, 0.08, 'square', 0.03]]); Audio.noiseHit(600, 0.08, 0.2); },
   // Wild animals (Plan R3): a deer's forefoot on the ground (a dull thud, twice), its bark of alarm (a short hoarse shout that
@@ -724,7 +724,7 @@ export const Audio = {
   // wood of the shafts creaking in a turn
   rumble(hard = false, k = 1) { Audio.noiseHit(hard ? 260 + Math.random() * 90 : 150 + Math.random() * 60, 0.12, (hard ? 0.16 : 0.1) * k, 'lowpass'); if (hard && Math.random() < 0.3) Audio.noiseHit(1800, 0.02, 0.03 * k); },
   creak(k = 1) { if (!ac || !on) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, f = 180 + Math.random() * 80; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.35, t + 0.22); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.018 * k, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(sfx); o.start(t); o.stop(t + 0.3); },
-  // Pesca: el corcho cae al agua, una picada de mentira, el chapuzón al clavar y el carrete al recoger
+  // Fishing: the float falls into the water, a fake bite, the splash on hooking and the reel on reeling in
   drip(k = 1) { const f = 900 + Math.random() * 500; tone([[f, 0.025, 'sine', 0.035 * k], [f * 1.6, 0.04, 'sine', 0.02 * k]]); Audio.noiseHit(2600, 0.02, 0.05 * k); },   // (a drop from a leaking roof)
   plop() { Audio.noiseHit(900, 0.12, 0.22, 'lowpass'); tone([[420, 0.05, 'sine', 0.05], [260, 0.08, 'sine', 0.04]]); },
   nibble: () => tone([[1200, 0.02, 'sine', 0.025], [1500, 0.02, 'sine', 0.02]]),
@@ -762,8 +762,8 @@ export const Audio = {
   glass(k = 1) { tone([[2350, 0.05, 'sine', 0.05 * k], [3120, 0.09, 'sine', 0.035 * k]]); Audio.noiseHit(5200, 0.02, 0.06 * k, 'highpass'); },   // (a pane or a bell of glass, set down or struck)
   gulp() { Audio.noiseHit(320, 0.09, 0.12, 'lowpass'); tone([[150, 0.05, 'sine', 0.045], [105, 0.08, 'sine', 0.035]]); },
   munch() { Audio.noiseHit(2600, 0.05, 0.05, 'bandpass'); setTimeout(() => Audio.noiseHit(900, 0.07, 0.04, 'bandpass'), 130); },
-  wade() { Audio.noiseHit(500 + Math.random() * 300, 0.18, 0.06, 'lowpass'); },   // (un paso con el agua por las rodillas)
-  swim() { Audio.noiseHit(700 + Math.random() * 300, 0.32, 0.1, 'lowpass'); setTimeout(() => Audio.noiseHit(2600, 0.12, 0.03, 'highpass'), 60); },   // (una brazada: el agua que se aparta)
+  wade() { Audio.noiseHit(500 + Math.random() * 300, 0.18, 0.06, 'lowpass'); },   // (a step with the water up to the knees)
+  swim() { Audio.noiseHit(700 + Math.random() * 300, 0.32, 0.1, 'lowpass'); setTimeout(() => Audio.noiseHit(2600, 0.12, 0.03, 'highpass'), 60); },   // (a stroke: the water being pushed aside)
   splash() { Audio.noiseHit(1400, 0.3, 0.35, 'lowpass'); Audio.noiseHit(4000, 0.15, 0.1, 'highpass'); },
   // The ambience's beds (see BED): { wind, leaves, water, sea, murmur } 0..1 each; indoors, as through the walls
   beds(levels, indoors = false) {
@@ -864,7 +864,8 @@ export const Audio = {
   // muffle comes after it)
   get sfxBus() { return sfx; },
   get volumes() { return { ...vol }; },
-  // Volúmenes de 0 a 1: general, música, efectos y voces y ambiente (voices); with optionsplus, the ambience (amb) and the interface (ui) apart
+  // Volumes from 0 to 1: master, music, effects and voices and ambience (voices); with optionsplus, the ambience (amb) and the interface (ui)
+  // apart
   setVolumes(v) {
     Object.assign(vol, v);
     if (!ac) return;

@@ -1,5 +1,5 @@
-// Barra del modo construcción: categorías (las piezas de casa y los muebles y estaciones), cada cosa con su coste, y las
-// herramientas de mover y de quitar.
+// Build mode bar: categories (the house pieces and the furniture and stations), each thing with its cost, and the
+// moving and removing tools.
 import { STATIONS } from '../recipes.js';
 import { PIECES } from '../pieces.js';
 import { pieceSprite, BUILD_IDS, ALL_CATS, DEF, matText } from '../build.js';
@@ -18,14 +18,14 @@ const $ = id => document.getElementById(id);
 export function initBuildBar(game) {
   const b = game.build;
   let cat = ALL_CATS[0];
-  let pinned = null;   // una pestaña abierta para mirarla sin tener aún nada suyo que elegir (todo pide plano): { cat, piece }
+  let pinned = null;   // a tab opened to look at it without yet having anything of its own to choose (everything needs a plan): { cat, piece }
   const icons = {};
   const iconOf = id => (icons[id] ||= (BUILDABLE[id] ? itemIcon(id) : pieceIcon(pieceSprite(id))).toDataURL());
   const TOOLS = { ...(ROOM_ON ? { Room: 'room' } : {}), ...(PAINT_ON ? { Paint: 'paint' } : {}), Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
   const PLANS_TAB = 'Planos', catKey = c => 'build.cat.' + (c === 'Cocina y baño' ? 'Kitchen' : c);   // (a tab's name in the language files)
   const plansIcons = new Map();
   const plansIcon = q => { const k = q.ref + '|' + q.name + '|' + planCost(q.bp).n; if (!plansIcons.has(k)) plansIcons.set(k, footprintIcon(q.bp).toDataURL()); return plansIcons.get(k); };
-  // Dónde se compra el plano de lo que lo pide (la primera tienda que lo vende)
+  // Where the plan of what needs one is bought (the first shop that sells it)
   const planAt = id => Object.values(SHOPS).find(s => s.title && s.stock.some(e => e.plan === id))?.title.split(' de ').pop();   // (a shop with a name: the hamlets' and the pedlar's have none)
 
   function render() {
@@ -38,7 +38,7 @@ export function initBuildBar(game) {
     const locked = c => BUILD_IDS.filter(id => DEF(id).cat === c && PLANS.has(id) && !b.available(id));
     $('bb-cats').textContent = '';
     for (const c of [...ALL_CATS, ...(WORKS_ON ? [PLANS_TAB] : []), ...(ROOM_ON ? ['Room'] : []), ...(PAINT_ON ? ['Paint'] : []), 'Mover', 'Quitar', ...(WORKS_ON ? ['Copiar'] : [])]) {
-      if (c !== PLANS_TAB && !TOOLS[c] && !shown(c).length && !locked(c).length) continue;   // (una categoría de la que aún no se conoce nada no sale, salvo que lo suyo pida plano)
+      if (c !== PLANS_TAB && !TOOLS[c] && !shown(c).length && !locked(c).length) continue;   // (a category of which nothing is known yet does not show, unless its things need a plan)
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = has(catKey(c)) ? t(catKey(c)) : c;
@@ -67,7 +67,7 @@ export function initBuildBar(game) {
       btn.onclick = () => b.select(id);
       box.append(btn);
     }
-    // Lo de esta pestaña que aún pide su plano: se ve, en gris, con la tienda donde se compra
+    // What on this tab still needs its plan: it is seen, in grey, with the shop where it is bought
     for (const id of locked(cat)) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'bb-piece poor'; btn.disabled = true; btn.title = DEF(id).name;

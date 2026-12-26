@@ -1,4 +1,4 @@
-// Utilidades: azar con semilla, ruido, color y dibujo píxel a píxel (sin antialias).
+// Utilities: seeded randomness, noise, colour and pixel-by-pixel drawing (without antialiasing).
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -17,7 +17,7 @@ export function rng(seed) {
 }
 export const pickWith = r => arr => arr[Math.floor(r() * arr.length)];
 
-// Número entre 0 y 1 que depende solo de (x, y, s)
+// A number between 0 and 1 that depends only on (x, y, s)
 export function ihash(x, y, s = 0) {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -49,7 +49,7 @@ export function hsl(h, s, l) {
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
   return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('');
 }
-// Rampa de tonos: sombras más frías, luces más cálidas
+// Tone ramp: cooler shadows, warmer lights
 export function ramp(hex) {
   const [h, s, l] = hexToHsl(hex);
   return { d2: hsl(h - 14, s + 0.06, l - 0.25), d: hsl(h - 8, s + 0.04, l - 0.12), b: hex, l: hsl(h + 6, s - 0.03, l + 0.11), l2: hsl(h + 10, s - 0.06, l + 0.2) };
@@ -60,7 +60,7 @@ export function mixHex(a, b, t) {
 }
 export const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 
-// ---------- dibujo ----------
+// ---------- drawing ----------
 export function poly(g, pts, color) {
   let minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }

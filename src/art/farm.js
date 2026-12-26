@@ -1,14 +1,14 @@
-// Animales de la granja: sus datos y su dibujo de lado (el icono de la tienda).
+// Farm animals: their data and their side drawing (the shop icon).
 import { mk, ellipse, blob, outlined } from '../util.js';
 import { t } from '../i18n.js';
 
 const cache = new Map();
 const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 
-// Animales: de granja (viven en su casa, home, y dan su producto cada `every` días; los muy felices, a veces,
-// `special`; `also`: algo más, con su probabilidad), el caballo (se monta), las mascotas (siguen a su dueño)
-// y los salvajes (solo pasean por el mundo). baby: cómo se llama la cría; breeds: sus razas o pelajes.
-// w y h: el tamaño del dibujo de lado para la tienda, mirando a la derecha.
+// Animals: farm ones (they live in their house, home, and give their product every `every` days; the very happy ones,
+// sometimes, `special`; `also`: something more, with its chance), the horse (it is ridden), the pets (they follow their
+// owner) and the wild ones (they only roam the world). baby: what the young is called; breeds: its breeds or coats.
+// w and h: the size of the side drawing for the shop, facing right.
 export const ANIMALS = {
   gallina: { get name() { return t('animal.name.gallina'); }, w: 16, h: 16, product: 'huevo', every: 1, get verb() { return t('animal.verb.egg'); }, home: 'gallinero', bird: true, special: 'huevo_oro', get baby() { return t('ranch.baby.gallina'); }, breeds: ['blanca', 'parda', 'negra', 'dorada', 'gallo'], names: ['Pepa', 'Turuleta', 'Clotilde', 'Pío', 'Plumas', 'Cocó', 'Canela', 'Gertru'] },
   pato: { get name() { return t('animal.name.pato'); }, w: 18, h: 16, product: 'huevo_pato', every: 2, get verb() { return t('animal.verb.egg'); }, home: 'gallinero', bird: true, special: 'huevo_oro', also: ['plumas', 0.5], get baby() { return t('ranch.baby.pato'); }, breeds: ['blanco', 'real'], names: ['Cuac', 'Lucas', 'Patricia', 'Chapuzón', 'Remo', 'Pata'] },
@@ -27,7 +27,7 @@ export const ANIMALS = {
   lobo: { get name() { return t('animal.name.lobo'); }, wild: true, predator: true },
   zorro: { get name() { return t('animal.name.zorro'); }, wild: true, predator: true },
 };
-// Cómo se llama un pelaje o una raza, para enseñarlo
+// What a coat or a breed is called, to show it
 export const BREED_NAMES = {   // (only which ones exist: the name shown is ranch.breed.*)
   blanca: 'blanca', parda: 'parda', negra: 'negra', dorada: 'dorada', gallo: 'gallo', blanco: 'blanco', real: 'real', pinta: 'pinta', rosa: 'rosa', manchado: 'manchado',
   gris: 'gris', marron: 'marrón', castano: 'castaño', negro: 'negro', tordo: 'tordo', pio: 'pío', palomino: 'palomino', canela: 'canela', naranja: 'naranja', tricolor: 'tricolor',

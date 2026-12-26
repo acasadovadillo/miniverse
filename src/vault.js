@@ -1,8 +1,8 @@
-// Cifrado de las cuentas. Cada cuenta tiene una sal; de su contraseña (o, antes de ponerla, de su código de
-// invitación) y esa sal sale una clave AES-GCM de 256 bits (PBKDF2 con SHA-256 y 310 000 vueltas). Con esa
-// clave se cifran su partida, en el archivo <usuario>-miniverse-data.enc, y su token de guardado. Las
-// contraseñas y los tokens nunca se guardan tal cual.
-// Formato del archivo: "MVENC1" + sal (16 bytes) + iv (12 bytes) + el JSON de la partida cifrado.
+// Account encryption. Each account has a salt; from its password (or, before setting it, from its invitation
+// code) and that salt comes a 256-bit AES-GCM key (PBKDF2 with SHA-256 and 310 000 rounds). With that
+// key its saved game is encrypted, in the file <user>-miniverse-data.enc, and its saving token. The
+// passwords and the tokens are never stored as they are.
+// File format: "MVENC1" + salt (16 bytes) + iv (12 bytes) + the encrypted JSON of the saved game.
 import { t } from './i18n.js';
 
 const MAGIC = new TextEncoder().encode('MVENC1');
@@ -20,7 +20,7 @@ export async function deriveKey(secret, salt) {
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-// Un texto cifrado como { iv, data } en base64 (para el token de guardado)
+// A text encrypted as { iv, data } in base64 (for the saving token)
 export async function encryptText(key, text) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return { iv: toB64(iv), data: toB64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text)))) };
@@ -29,7 +29,7 @@ export async function decryptText(key, box, wrong = t('vault.wrong_password')) {
   try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data))); } catch { throw new Error(wrong); }
 }
 
-// La partida cifrada, como archivo
+// The encrypted saved game, as a file
 export const seal = async (key, salt, data) => sealText(key, salt, JSON.stringify(data));
 // (the same, its JSON already as text: chunksave.js)
 export async function sealText(key, salt, json) {
@@ -54,7 +54,7 @@ export async function unseal(bytes, key, salt) {
   try { return JSON.parse(json); } catch { throw cannotOpen(); }
 }
 
-// Código de invitación: 12 letras y números fáciles de dictar (sin 0/O ni 1/I/L), en tres grupos
+// Invitation code: 12 letters and digits easy to dictate (without 0/O nor 1/I/L), in three groups
 const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function inviteCode() {
   const r = crypto.getRandomValues(new Uint8Array(12)), s = Array.from(r, b => CODE[b % CODE.length]).join('');

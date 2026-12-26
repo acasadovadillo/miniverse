@@ -1,4 +1,4 @@
-// Tienda de un vecino: comprar lo que vende y venderle lo que lleves.
+// A neighbour's shop: buying what they sell and selling them what you carry.
 import { ITEMS, TIERS, LEGACY_ITEMS, clothesText } from '../items.js';
 import { DYES } from '../looks.js';
 import { FITS, FITTED, cutOf } from '../clothing.js';
@@ -44,7 +44,7 @@ export function initShopUI(game, { onClose }) {
   function stock() {
     // (a festival's costumes only while it lasts, and only its own: festivals.js)
     const s = SHOPS[shop], season = game.days.season, feast = festivalOn()?.id;
-    return s.stock.filter(e => (!e.seasons || e.seasons.includes(season)) && (!e.feasts || e.feasts.includes(feast)) && (e.animal || (e.refill ? !!ITEMS[e.gives] && !!ITEMS[e.refill] : e.horse ? !racesOff() : e.house ? WORKS_ON && !!HOUSE_PLANS[e.house] : e.plan ? PLANS.has(e.plan) : ITEMS[e.id] && !LEGACY_ITEMS[e.id])));   // (lo que ahora se construye no se vende, ya no es un objeto: se vende su plano)
+    return s.stock.filter(e => (!e.seasons || e.seasons.includes(season)) && (!e.feasts || e.feasts.includes(feast)) && (e.animal || (e.refill ? !!ITEMS[e.gives] && !!ITEMS[e.refill] : e.horse ? !racesOff() : e.house ? WORKS_ON && !!HOUSE_PLANS[e.house] : e.plan ? PLANS.has(e.plan) : ITEMS[e.id] && !LEGACY_ITEMS[e.id])));   // (what is now built is not sold, it is no longer an item: its plan is sold)
   }
   const animalIcon = type => animalSprite(type, 0).toDataURL();
 
@@ -190,7 +190,7 @@ export function initShopUI(game, { onClose }) {
           el.querySelector('div').insertAdjacentHTML('beforeend', statBars(raceStats(e.horse), 'small'));
           continue;
         }
-        if (e.plan) {   // (un plano: se compra una vez y enseña a construir eso con B)
+        if (e.plan) {   // (a plan: it is bought once and teaches how to build that with B)
           const d = BUILDABLE[e.plan], has = game.craft.hasPlan(e.plan), S = d.needs && STATIONS[d.needs];
           const cost = fmt.list(d.cost.map(([m, n]) => t('shop.cost_part', { n, item: ITEMS[m] })));
           const offer = S ? t('shop.plan.offer_station', { price, cost, station: { name: S.name, g: S.fem ? 'f' : 'm' } }) : t('shop.plan.offer', { price, cost });
@@ -240,7 +240,7 @@ export function initShopUI(game, { onClose }) {
         }
         seen.add(s.id);
         const p = sellPrice(s.id), n = game.inv.count(s.id), def = ITEMS[s.id];
-        if (!p || (def.tool && (def.tier === 1 || TIERS[def.tier]))) continue;   // (las herramientas de siempre no se venden)
+        if (!p || (def.tool && (def.tier === 1 || TIERS[def.tier]))) continue;   // (the usual tools are not sold)
         if (!shopBuys(shop, s.id)) { refuse(s.id, `${def.name} ×${n}`); continue; }
         row(itemIconUrl(s.id), `${def.name} ×${n}`, [t('shop.each', { price: unitNow(s.id, p) }), glutNote(s.id)].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sell(s.id, 1, p), true], [t('shop.sell_all'), () => sell(s.id, n, p), n > 1]]);
       }

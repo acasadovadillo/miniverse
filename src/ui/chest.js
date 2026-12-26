@@ -84,7 +84,7 @@ function cell(parent, onDown) {
 }
 function paint(el, s) {
   const img = el.querySelector('img');
-  if (s) { const url = itemIconUrl(s.id, s.color); if (img.getAttribute('src') !== url) img.src = url; img.hidden = false; const of = catchText(s); el.title = (ITEMS[s.id]?.name || UNKNOWN_NAME) + (of ? ` (${of})` : ''); }   // (sin ITEMS: de una versión más nueva)
+  if (s) { const url = itemIconUrl(s.id, s.color); if (img.getAttribute('src') !== url) img.src = url; img.hidden = false; const of = catchText(s); el.title = (ITEMS[s.id]?.name || UNKNOWN_NAME) + (of ? ` (${of})` : ''); }   // (without ITEMS: from a newer version)
   else { img.hidden = true; el.title = ''; }
   catchMark(el, s);
   el.querySelector('b').textContent = s && s.n > 1 ? s.n : '';
@@ -99,9 +99,9 @@ function fill(chest, s, n, a, b) {
 
 export function initChestUI(game, { onClose }) {
   style();
-  // No se guarda el contenido: otro jugador, o quien lleva el mundo, puede cambiarlo o quitar el mueble con la ventana
-  // abierta. tile: dónde está el mueble (y scene, en qué escena); source: de dónde leer lo que no está en una casilla
-  // (las alforjas del caballo, que avisan con onChange)
+  // The content is not kept: another player, or whoever runs the world, may change it or remove the furniture with the
+  // window open. tile: where the furniture is (and scene, in which scene); source: where to read what is not in a tile
+  // from (the horse's saddlebags, which notify with onChange)
   let tile = null, scene = null, source = null, onChange = null, wardrobe = false, hintTimer = 0, shown = '';
   let titleOf = null, may = null;   // (the saddlebags: their title with the kg, and whether this game may move their stacks now)
   let fits = null, own = null;     // (a vehicle's, carbox.js: how many of a stack its compartment takes by weight; its own big things' row)
@@ -205,7 +205,7 @@ export function initChestUI(game, { onClose }) {
   function toBag(i, n = Infinity) {
     if (frozen()) return;
     const chest = current(), s = chest?.[i];
-    if (!s || !ITEMS[s.id]) return;   // (lo de una versión más nueva se queda en el cofre: aquí no se puede usar, y no se pierde)
+    if (!s || !ITEMS[s.id]) return;   // (what comes from a newer version stays in the chest: here it cannot be used, and it is not lost)
     const want = Math.min(n, s.n), left = game.inv.add(s.id, want, extraOf(s)), rest = s.n - want + left;
     chest[i] = rest ? { ...s, n: rest } : null;
     if (left < want) game.freshness?.own();   // (gone off in the chest: it turns now)
@@ -346,7 +346,8 @@ export function initChestUI(game, { onClose }) {
   $('ch-close').onclick = () => onClose();
   return {
     refresh,
-    // Cada poco, con la ventana abierta: si el mueble ya no está, false (hay que cerrarla); si ha cambiado, se repinta
+    // Every so often, with the window open: if the furniture is no longer there, false (it must be closed); if it has
+    // changed, it is repainted
     check() {
       const chest = current();
       if (!chest) return false;
@@ -356,7 +357,7 @@ export function initChestUI(game, { onClose }) {
       return true;
     },
     close() { if (tile) game.chestlock?.release(); if (tile && scene) game.carry?.sackClosed?.(scene, tile); tile = scene = source = onChange = titleOf = may = fits = own = null; loadsEl.style.display = 'none'; endDrag(); },
-    // src: lo que hay dentro, solo para lo que no está en una casilla: una función que lo devuelve
+    // src: what is inside, only for what is not in a tile: a function that returns it
     // opts: { title, may } (the saddlebags: see game.onChest in menus.js); a vehicle's (carbox.js) also { kind (its compartments,
     // COMPARTMENTS), into (its name as a noun, for the hint), fits(chest, s, n, compartment, out) (how many of s its weight
     // lets in), loads: { list(), most, take(i), wait(i), sig() } (its big things' row) }

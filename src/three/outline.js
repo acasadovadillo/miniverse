@@ -26,7 +26,7 @@ import { PIECES } from '../pieces.js';
 import { yawOf } from '../art/stations.js';
 import { UP_H } from '../world/storey.js';
 
-const WIDTH = 2.5;   // grosor, en píxeles de la pantalla
+const WIDTH = 2.5;   // thickness, in screen pixels
 // The mark is grown too, a little: separate pieces a pixel or two apart (the planks of a door, a bag on a back) close up,
 // and the line does not show through those seams. The line grows that much more, so it keeps its width outside
 const SEAM = 1.25;
@@ -141,7 +141,7 @@ export class Outline {
     this.pool = [];      // [mask, line] pairs of plain meshes
     this.skinned = [];   // [mask, line] pairs of SkinnedMesh (for people)
     this.inst = [];      // [mask, line] pairs of InstancedMesh (the parts of a tree), each with its own materials
-    this.models = new Map();   // (las piezas de cada modelo: [[geometría, matriz]])
+    this.models = new Map();   // (the pieces of each model: [[geometry, matrix]])
     this.bounds = new Map();   // model name → its local box
     this.list = [];      // what collect found: [geometry, world matrix, source mesh or null, tree part or null]
   }
@@ -169,7 +169,7 @@ export class Outline {
     for (const o of tmp.children) o.frustumCulled = false;
     r.compileAsync(tmp, this.view.camera).catch(() => {}).finally(() => { sk.skeleton.dispose(); for (const im of ims) im.dispose(); g.dispose(); });
   }
-  // Una forma más que dibujar: geometría, dónde y, si es de una malla con esqueleto, esa malla
+  // One more shape to draw: geometry, where and, if it belongs to a skinned mesh, that mesh
   add(geo, matrix, src = null) {
     const skin = !!src?.isSkinnedMesh, pool = skin ? this.skinned : this.pool, k = skin ? this.ns++ : this.np++;
     let pair = pool[k];
@@ -357,7 +357,7 @@ export class Outline {
     this.list.length = 0;
     return best === null ? null : best / Math.hypot(d[0], d[1], d[2]);
   }
-  // Las formas de lo apuntado
+  // The shapes of what is aimed at
   fill(a, scene, me) {
     this.np = this.ns = this.ni = 0;
     if (this.collect(a, scene, me)) {

@@ -1,15 +1,15 @@
-// Base de datos del navegador (IndexedDB). Cabe mucho más que en localStorage,
-// que es lo que hace falta cuando el mundo infinito empiece a guardar cambios.
+// The browser's database (IndexedDB). Much more fits than in localStorage,
+// which is what is needed when the infinite world starts saving changes.
 const NAME = 'pueblo-brotes';
 const STORES = {
   accounts: { keyPath: 'id' },
   saves: { keyPath: 'accountId' },
-  chunks: {},   // cambios del jugador en cada trozo del mundo (desde la fase 2)
-  vaults: {},   // la partida cifrada de cada cuenta (como <usuario>-miniverse-data.enc), por usuario
+  chunks: {},   // the player's changes in each chunk of the world (since phase 2)
+  vaults: {},   // each account's encrypted saved game (as <user>-miniverse-data.enc), per user
 };
 let opening = null;
 
-// Abre la base de datos y crea las tablas que falten (si falta alguna, sube la versión para poder crearla)
+// Opens the database and creates the missing tables (if any is missing, it bumps the version to be able to create it)
 function openVersion(version) {
   return new Promise((resolve, reject) => {
     const req = version ? indexedDB.open(NAME, version) : indexedDB.open(NAME);
@@ -19,7 +19,7 @@ function openVersion(version) {
     };
     req.onsuccess = () => {
       const db = req.result;
-      // Si otra pestaña necesita actualizar la base de datos, cerramos esta conexión para no bloquearla
+      // If another tab needs to update the database, we close this connection so as not to block it
       db.onversionchange = () => { db.close(); opening = null; };
       resolve(db);
     };
@@ -54,7 +54,7 @@ export const db = {
   put: (store, value, key) => run(store, 'readwrite', s => s.put(value, key)),
   del: (store, key) => run(store, 'readwrite', s => s.delete(key)),
   count: store => run(store, 'readonly', s => s.count()),
-  // Todas las entradas cuya clave empieza por `prefix`, como [clave, valor]
+  // All the entries whose key starts with `prefix`, as [key, value]
   async entries(store, prefix) {
     const out = [];
     await run(store, 'readonly', s => {

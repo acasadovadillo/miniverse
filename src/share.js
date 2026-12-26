@@ -1,11 +1,11 @@
-// Las partidas de las versiones de antes, guardadas sin cifrar en este navegador: sus datos, para cifrarlos.
+// The saved games of the earlier versions, kept unencrypted in this browser: their data, to encrypt them.
 import { Saves } from './save.js';
 import { WorldStore } from './worldstore.js';
 
 const FORMAT = 'pueblo-brotes';
 
-// La partida de una cuenta como datos para un archivo: { format, version, exportedAt, save, deltas } (save
-// es null si todavía no hay partida)
+// An account's saved game as data for a file: { format, version, exportedAt, save, deltas } (save
+// is null if there is no saved game yet)
 export async function gameData(accountId) {
   const save = (await Saves.load(accountId)) || null;
   const deltas = save ? [...(await WorldStore.load(accountId))] : [];

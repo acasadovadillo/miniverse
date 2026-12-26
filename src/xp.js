@@ -1,16 +1,18 @@
-// Experiencia y niveles, como en Minecraft: picar carbón y piedras preciosas, matar criaturas, sacar lo fundido del
-// horno, pescar, dar de comer a los animales para que tengan crías, cocinar y comerciar con los vecinos dan
-// experiencia, y cada nivel cuesta más que el anterior. Los niveles se gastan en el yunque.
-// Al morir se pierden (salvo con keepInventory). Es de cada uno, como la vida; la barra verde, en supervivencia.
+// Experience and levels, as in Minecraft: mining coal and gems, killing creatures, taking what is smelted out of the
+// furnace, fishing, feeding the animals so they have young, cooking and trading with the neighbours give
+// experience, and each level costs more than the previous one. The levels are spent at the anvil.
+// On dying they are lost (except with keepInventory). It belongs to each one, like the health; the green bar, in
+// survival.
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
-// Lo que cuesta pasar del nivel l al siguiente, y lo que hay que tener en total para llegar a l
+// What it costs to go from level l to the next, and what one must have in total to reach l
 export const xpFor = l => (l >= 31 ? 9 * l - 158 : l >= 16 ? 5 * l - 38 : 2 * l + 7);
 export const xpTo = l => (l <= 16 ? l * l + 6 * l : l <= 31 ? 2.5 * l * l - 40.5 * l + 360 : 4.5 * l * l - 162.5 * l + 2220);
 export const roll = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-// Lo que da cada cosa: al picar (si suelta esto), al matar y, por cada uno, al sacarlo del horno o del alambique
+// What each thing gives: on mining (if it drops this), on killing and, for each one, on taking it out of the furnace or
+// the still
 export const XP_ORE = { carbon: [0, 2], amatista: [3, 7], esmeralda: [3, 7], rubi: [3, 7], diamante: [3, 7] };
 export const XP_MOB = { limo: [1, 2], murcielago: [1, 2], esqueleto: [5, 5] };
 
@@ -18,7 +20,7 @@ export class Experience {
   constructor(game) {
     this.game = game;
     this.points = 0; this.level = 0; this.into = 0;
-    this.part = 0;   // (lo que se gana a trozos: fundir un lingote da 0,7)
+    this.part = 0;   // (what is earned in pieces: smelting an ingot gives 0.7)
   }
   reset(save) { this.set(save.xp || 0); this.part = 0; }
   save(out) { out.xp = this.points; }
@@ -29,7 +31,7 @@ export class Experience {
     this.level = l; this.into = this.points - xpTo(l);
     this.paint();
   }
-  // Ganar experiencia (n puede tener decimales: se van juntando)
+  // Earning experience (n may have decimals: they add up)
   add(n) {
     if (!(n > 0) || !this.game.player) return;
     this.part += n;
@@ -41,7 +43,7 @@ export class Experience {
     this.game.gather.float(`+${whole} XP`, '#e8d48a');
     if (this.level > was) { Audio.unlock(); hud.big({ title: t('big.level', { n: this.level }), line: t('xp.level', { n: this.level }) }); }
   }
-  // Gastar niveles (lo que se llevaba del nivel de ahora se conserva). En creativo no se gastan
+  // Spending levels (what was carried of the current level is kept). In creative they are not spent
   spend(levels) {
     if (this.game.inv.infinite) return true;
     if (this.level < levels) return false;

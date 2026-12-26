@@ -1,6 +1,6 @@
-// Escenas de rejilla: las cuevas de antes (niveles infinitos hacia abajo; las de ahora y las minas, world/cavegen.js) y mazmorras de los templos (salas en fila
-// con puzles: palanca, llave y bloque sobre placa, y el tesoro al final). Se generan con la semilla y
-// lo que cambia (vetas picadas, cofres abiertos, rejas abiertas) se guarda con el resto del mundo.
+// Grid scenes: the caves of before (infinite levels downward; the current ones and the mines, world/cavegen.js) and the temples' dungeons (rooms in a row
+// with puzzles: lever, key and block on a plate, and the treasure at the end). They are generated with the seed and
+// what changes (mined veins, opened chests, opened gratings) is saved with the rest of the world.
 import { ihash } from '../util.js';
 import { t } from '../i18n.js';
 import { LIGHT } from '../art/stations.js';
@@ -25,16 +25,16 @@ export class GridScene {
   blocked(x, y) { return this.wall(Math.floor(x), Math.floor(y)); }
   water() { return null; }
 
-  // Objetos vivos (sin lo ya picado, con los cofres abiertos y lo colocado)
+  // Live objects (without what is already mined, with the chests opened and what is placed)
   live() {
     if (this.cacheV === this.game.frameNo) return this.cache;
     const st = this.state, out = [];
     for (const o of this.items) {
-      if (o.kind && st.removed[o.key] !== undefined) continue;   // las vetas picadas no vuelven
+      if (o.kind && st.removed[o.key] !== undefined) continue;   // the mined veins do not come back
       if (o.gate !== undefined) o.open = !!st.flags['g' + o.gate];
       out.push(o);
     }
-    // Bloques que se empujan (su casilla actual se guarda)
+    // Blocks that are pushed (their current tile is saved)
     for (const b of this.blocks || []) {
       const [tx, ty] = st.flags['b' + b.room] || b.home;
       out.push({ x: tx + 0.5, y: ty + 0.5, tile: [tx, ty], solid: true, box: { x0: tx + 0.05, y0: ty + 0.05, x1: tx + 0.95, y1: ty + 0.95 }, block: b });
@@ -62,7 +62,7 @@ export class GridScene {
     }
     return out;
   }
-  // Solo se pueden poner antorchas y candiles (y quitarlas)
+  // Only torches and oil lamps can be placed (and removed)
   at(layer, tx, ty) { return layer === 'placed' ? this.state.placed[`${tx},${ty}`] : undefined; }
   // Is the oil lamp at this tile burning? Until when (Date.now ms; 0, never lit): st.fire, kept with the scene (game.js fireAction)
   fireEnd(tx, ty) { const v = this.state.fire?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
@@ -77,7 +77,7 @@ export class GridScene {
   chestAt() { return null; }
   chestTouched() {}
   roofAt() { return false; }
-  // Empujar un bloque una casilla; si cae en su placa, se abre la reja
+  // Pushing a block one tile; if it lands on its plate, the grating opens
   push(o, dx, dy) {
     const [tx, ty] = o.tile, nx = tx + dx, ny = ty + dy;
     if (this.wall(nx, ny) || this.live().some(q => q.solid && q !== o && !q.open && q.tile && q.tile[0] === nx && q.tile[1] === ny)) return false;
@@ -124,7 +124,7 @@ export class GridScene {
     this.game.world.dirty.add('u:' + this.id);
   }
   seenMask() { return { w: this.w, h: this.h, bits: this.seenBits(), v: this.seenV }; }
-  // Una casilla de suelo libre al azar (determinista)
+  // A free floor tile at random (deterministic)
   freeTiles() { const out = []; for (let ty = 1; ty < this.h - 1; ty++) for (let tx = 1; tx < this.w - 1; tx++) if (!this.wall(tx, ty)) out.push([tx, ty]); return out; }
 }
 
@@ -145,7 +145,7 @@ export function makeCave(game, caveId, depth, snow) {
     }
     grid = next;
   }
-  // Quedarse con la zona de suelo más grande (todo conectado)
+  // Keeping the largest floor area (all connected)
   const region = new Int32Array(W * H).fill(-1), sizes = [];
   for (let i = 0; i < W * H; i++) {
     if (grid[i] || region[i] >= 0) continue;
@@ -160,7 +160,7 @@ export function makeCave(game, caveId, depth, snow) {
   const free = sc.freeTiles(), cx = W / 2, cy = H / 2;
   free.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
   const up = free[0], down = free.reduce((a, b) => (Math.hypot(b[0] - up[0], b[1] - up[1]) > Math.hypot(a[0] - up[0], a[1] - up[1]) ? b : a));
-  // Se aparece junto a la escalera, en una casilla libre (abajo si se puede; al subir, mejor a su derecha)
+  // One appears next to the ladder, on a free tile (below if possible; on going up, preferably to its right)
   const beside = ([tx, ty], dirs) => {
     const [dx, dy] = dirs.find(([dx, dy]) => !sc.wall(tx + dx, ty + dy)) || [0, 0];
     return { x: tx + 0.5 + dx * 0.8, y: ty + 0.5 + dy * 0.8 };
@@ -185,7 +185,7 @@ export function makeCave(game, caveId, depth, snow) {
       taken.add(`${tx},${ty}`);
     }
   }
-  // Un cofre en algunos niveles
+  // A chest on some levels
   if (ihash(caveId, depth, seed + 4) < 0.45) {
     const t = free[Math.floor(free.length * (0.6 + ihash(caveId, depth, 5) * 0.35))];
     if (t && !taken.has(`${t}`)) sc.items.push({ chest: true, x: t[0] + 0.5, y: t[1] + 0.5, key: 'cofre', tile: t, solid: true, r: 0.35, loot: depth });
@@ -199,14 +199,14 @@ export function makeCave(game, caveId, depth, snow) {
   return sc;
 }
 
-// ---------- Mazmorras: cuatro salas en fila, cada una con su puzle ----------
+// ---------- Dungeons: four rooms in a row, each one with its puzzle ----------
 const RW = 9, RH = 9;
 export function makeDungeon(game, dungeonId) {
   const seed = game.world.seed + dungeonId * 389, rooms = 4, W = rooms * (RW + 1) + 1, H = RH + 2;
   const grid = new Uint8Array(W * H).fill(1);
   for (let r = 0; r < rooms; r++) for (let y = 1; y <= RH; y++) for (let x = 1; x <= RW; x++) grid[y * W + r * (RW + 1) + x] = 0;
   const doorY = 1 + Math.floor(RH / 2);
-  for (let r = 0; r < rooms - 1; r++) grid[doorY * W + (r + 1) * (RW + 1)] = 0;   // huecos entre salas (con reja)
+  for (let r = 0; r < rooms - 1; r++) grid[doorY * W + (r + 1) * (RW + 1)] = 0;   // gaps between rooms (with a grating)
   const sc = new GridScene(game, { id: `d${dungeonId}`, w: W, h: H, grid, style: 'temple', get name() { return t('place.old_temple'); }, dark: 0.7 });
   sc.dungeonId = dungeonId;
   const x0 = r => r * (RW + 1) + 1;
@@ -230,7 +230,7 @@ export function makeDungeon(game, dungeonId) {
     }
     if (r > 0) for (let i = 0; i < 1 + r; i++) sc.spawns = (sc.spawns || []).concat([[r === 2 ? 'esqueleto' : 'limo', rx + 2 + i * 2 + 0.5, 1 + RH - 3 + 0.5]]);
   }
-  // Sala del tesoro
+  // Treasure room
   const fx = x0(rooms - 1);
   sc.items.push({ chest: true, x: fx + RW / 2, y: doorY + 0.5, key: 'tesoro', tile: [fx + Math.floor(RW / 2), doorY], solid: true, r: 0.4, loot: 'templo' });
   for (const [dx, dy] of [[1, 1], [RW - 2, 1], [1, RH - 2], [RW - 2, RH - 2]]) sc.items.push({ color: '#f8c030', x: fx + dx + 0.5, y: 1 + dy + 0.5, shine: 60, tile: [fx + dx, 1 + dy], solid: true, r: 0.3 });

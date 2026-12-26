@@ -1,6 +1,6 @@
-// Vista previa en 3D del personaje en el creador: el mismo modelo que en el juego, andando en el sitio sobre
-// una tarima de madera, girado hacia donde se elija (con un giro suave) y, para ver la cara, con la cámara
-// acercándose a la cabeza.
+// 3D preview of the character in the creator: the same model as in the game, walking on the spot on
+// a wooden platform, turned toward where one chooses (with a smooth turn) and, to see the face, with the camera
+// coming close to the head.
 import * as THREE from 'three';
 import { mat } from './geo.js';
 import { planks } from './textures.js';
@@ -8,8 +8,8 @@ import { RealPerson } from './realperson.js';
 import { kitOn } from './actors.js';
 import { TONE_MAPPING, CURVA, renderUngraded } from './look.js';
 
-// Las luces del estudio, de las de antes (pensadas para la curva ACES): con la del juego, al 70 %, el color de la mejilla
-// sale como en el juego a mediodía (docs/pruebas-arte/t10/artev2.js)
+// The studio lights, of the old ones (meant for the ACES curve): with the game's, at 70 %, the cheek's colour
+// comes out as in the game at noon (docs/pruebas-arte/t10/artev2.js)
 export const STUDIO = 0.7;
 
 export class CharacterPreview {
@@ -18,12 +18,12 @@ export class CharacterPreview {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // (la curva y la exposición del juego, y las luces del estudio a su medida: la piel y la ropa, como al jugar)
+    // (the game's curve and exposure, and the studio lights to match: the skin and the clothes, as when playing)
     this.renderer.toneMapping = TONE_MAPPING; this.renderer.toneMappingExposure = CURVA.exp;
     this.renderer.shadowMap.enabled = true;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(26, 0.8, 0.1, 20);
-    // Encuadres: el cuerpo entero o la cabeza (posición de la cámara y punto al que mira)
+    // Framings: the whole body or the head (camera position and the point it looks at)
     this.shots = { body: [[0, 1.25, 4.1], [0, 0.68, 0]], face: [[0, 1.24, 2.05], [0, 1.1, 0]] };
     this.shot = 'body'; this.cam = this.shots.body.map(v => new THREE.Vector3(...v));
     this.camera.position.copy(this.cam[0]);
@@ -42,9 +42,9 @@ export class CharacterPreview {
     this.lateBody = false;
   }
   setLook(look) {
-    if (this.person) { this.scene.remove(this.person.root); this.person.dispose(); }   // (suelta su malla: ver persona.js release)
+    if (this.person) { this.scene.remove(this.person.root); this.person.dispose(); }   // (it releases its mesh: see persona.js release)
     this.look = look;
-    // (si no se puede hacer, el escenario se queda vacío y el creador sigue: se avisa una vez)
+    // (if it cannot be made, the stage stays empty and the creator goes on: it warns once)
     try { this.person = new RealPerson({ ...look }); }
     catch (err) { this.person = null; if (!this.warned) { this.warned = true; console.warn('Miniverse: no se pudo hacer la persona', err); } }
     this.frame();
@@ -54,7 +54,7 @@ export class CharacterPreview {
     this.person.root.rotation.y = this.angle;
     this.scene.add(this.person.root);
   }
-  // Encuadres a la altura de quien se ve: el cuerpo entero y la cara
+  // Framings at the height of whoever is seen: the whole body and the face
   frame() {
     const h = this.person?.height ?? 1.7, face = h - 0.12;
     this.shots = { body: [[0, h * 0.72, 4.9], [0, h * 0.52, 0]], face: [[0, face + 0.02, 1.75], [0, face - 0.1, 0]] };
@@ -64,9 +64,9 @@ export class CharacterPreview {
     this.kitIds = ids;
     if (this.person) kitOn(this.person, ids);
   }
-  // Ángulo hacia el que mira (0: de frente a la cámara)
+  // Angle it faces (0: facing the camera)
   setAngle(a) { this.want = a; }
-  // Encuadre: 'body' o 'face'
+  // Framing: 'body' or 'face'
   focus(shot) { this.shot = shot; }
   resize(w, h) { this.renderer.setSize(w, h, false); this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px'; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   render(t) {

@@ -1,12 +1,12 @@
-// Chat, como en Minecraft: T lo abre (o / con la barra ya escrita), Intro envía y Esc cierra.
-// Lo que empieza por / es un comando (ver commands.js). Los mensajes se van apagando a los pocos segundos; con el
-// chat abierto se ven todos los últimos.
+// Chat, as in Minecraft: T opens it (or / with the slash already typed), Enter sends and Esc closes.
+// What starts with / is a command (see commands.js). The messages fade after a few seconds; with the
+// chat open all the latest ones are seen.
 import { hud } from './hud.js';
 import { clearKeys } from '../input.js';
 import { runCommand } from '../commands.js';
 
 const $ = id => document.getElementById(id);
-const FADE = 10000;   // milisegundos que un mensaje se queda a la vista con el chat cerrado
+const FADE = 10000;   // milliseconds a message stays in view with the chat closed
 
 export function initChat(game) {
   const box = $('chat'), log = $('chat-log'), input = $('chat-input');
@@ -43,7 +43,7 @@ export function initChat(game) {
     input.blur();
   }
   function send(text) {
-    if (!text.startsWith('/')) { say(`<${game.player?.name || 'Tú'}> ${text}`); game.live.chat(text); return; }   // (en directo, también a los demás)
+    if (!text.startsWith('/')) { say(`<${game.player?.name || 'Tú'}> ${text}`); game.live.chat(text); return; }   // (live, also to the others)
     runCommand(game, text, say);
   }
 

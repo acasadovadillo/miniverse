@@ -1,5 +1,5 @@
-// Tablón de encargos: cada día, tres vecinos piden algo a cambio de monedas y amistad. (The village's projects that were
-// paid here are gone: the village is built from day one, villagesites.js)
+// Errand board: each day, three neighbours ask for something in exchange for coins and friendship. (The village's
+// projects that were paid here are gone: the village is built from day one, villagesites.js)
 import { CROPS } from './items.js';
 import { priceOf } from './economy.js';
 import { BOARD, hasBuilding } from './world/village.js';
@@ -23,10 +23,10 @@ export class Board {
     this.done = save.boardDone || { day: -1, ids: [] };
   }
   save(out) { out.boardDone = this.done; }
-  // Jugando juntos en directo, como los tiene el anfitrión (an old game's peer may send its projects too: not wanted)
+  // Playing together live, as the host has them (an old game's peer may send its projects too: not wanted)
   share(v) { this.shared = true; this.done = v?.done || { day: -1, ids: [] }; }
 
-  // Encargos del día (siempre los mismos para un día y una semilla)
+  // The day's errands (always the same for a day and a seed)
   requests() {
     const T = this.game.days, day = T.dayIndex, seed = this.world.seed, people = ['nilo', 'rosa', 'lia', 'bruno', ...(hasBuilding('dani') ? ['dani'] : [])];
     const pool = POOL.concat(Object.keys(CROPS).filter(c => CROPS[c].seasons.includes(T.season)).map(c => [c, 3]));
