@@ -1,4 +1,4 @@
-// Entidades: cualquier cosa con posición que se mueve o se dibuja por sí misma (jugador, vecinos…).
+// Entities: anything with a position that moves or draws itself (player, neighbours…).
 import { kbAt } from './strikes.js';
 import { lerp, clamp } from './util.js';
 import { fromView, toView } from './iso.js';
@@ -21,29 +21,29 @@ export class Person {
     Object.assign(this, { x, y, look, view, flip, vx: 0, vy: 0, step: 0 });
   }
   get moving() { return Math.hypot(this.vx, this.vy) > 0.3; }
-  // Hacia dónde mira en el mundo (su vista depende de la cámara; al girarla, sigue mirando hacia el mismo sitio).
-  // dir: la dirección de verdad, si se sabe (andando o al mirar a alguien); si no, la de su vista
+  // Which way it faces in the world (its view depends on the camera; when it turns, it keeps facing the same spot).
+  // dir: the true direction, if known (walking or looking at someone); if not, that of its view
   worldDir() {
     if (this.dir) return this.dir;
-    const [sx, sy] = screenDirOf(this.view, this.flip);   // en pantalla, una casilla es el doble de ancha que de alta
+    const [sx, sy] = screenDirOf(this.view, this.flip);   // on screen, a tile is twice as wide as it is tall
     return fromView((sx / 2 + sy) / 2, (sy - sx / 2) / 2);
   }
   faceTo(dx, dy) { const [x, y] = toView(dx, dy); this.dir = [dx, dy]; [this.view, this.flip] = viewFor((x - y) * 2, x + y); }
 }
 
 const RADIUS = 0.28;
-const JUMP = 5.0, GRAVITY = 15;   // velocidad al saltar (m/s) y gravedad: sube unos 83 cm y está 0,67 s en el aire
-const HOP = 0.35;                  // saltando, por encima de esta altura se pasa sobre lo bajo (vallas, puertas de valla)
-// Junto a lo cavado con la pala (ver scenes.js, digH): lo que queda más de STEP_UP por encima de los pies frena como un
-// muro (medio bloque se sube andando; un bloque, 0,5 m, saltando, que sube 83 cm; dos, no) y al pasar a una casilla más
-// baja se cae
+const JUMP = 5.0, GRAVITY = 15;   // jump speed (m/s) and gravity: it rises about 83 cm and is 0.67 s in the air
+const HOP = 0.35;                  // jumping, above this height one passes over low things (fences, gates)
+// Next to what is dug with the shovel (see scenes.js, digH): what is more than STEP_UP above the feet stops one like a
+// wall (half a block is climbed walking; a block, 0.5 m, jumping, which rises 83 cm; two, no) and on passing to a lower
+// tile one falls
 const STEP_UP = 0.3;
-// Nadar: en el agua que cubre más que la cintura (SWIM_IN de hondo; ver scenes.js, waterDepth) se nada, y se vuelve a
-// andar al llegar a menos de SWIM_OUT (entre las dos, se sigue como se iba: así no cambia a cada paso en el borde). A
-// caballo no se nada: el caballo vadea hasta HORSE_DEEP (cruza los ríos, con el agua al cuello en lo más hondo; el mar y
-// los lagos, no).
-// SWIM_ROOT: lo que quedan los pies (la raíz de la persona) bajo el agua nadando, para saltar a la orilla desde ahí. SINK:
-// lo que se hunde agachado (la cabeza, bajo el agua)
+// Swimming: in water deeper than the waist (SWIM_IN deep; see scenes.js, waterDepth) one swims, and goes back to
+// walking on reaching less than SWIM_OUT (between the two, one keeps going as before: so it does not switch at every step
+// at the edge). On horseback one does not swim: the horse wades up to HORSE_DEEP (it crosses the rivers, with the water up
+// to its neck at the deepest; the sea and the lakes, no).
+// SWIM_ROOT: how far the feet (the person's root) stay under the water when swimming, to jump to the bank from there.
+// SINK: how far one sinks crouching (the head, under the water)
 export const SWIM_IN = 1.0, SWIM_OUT = 0.85;
 const HORSE_DEEP = 1.25, SWIM_ROOT = 1.1, SINK = 0.55, SWIM_SPEED = 1.5, SWIM_RUN = 2.2;
 // The three speeds (input.js gaitOf: 0 walk, 1 jog, 2 sprint), in m/s before speedMul (the load, the bow, a potion): a
@@ -88,21 +88,21 @@ const POND_SINK = 0.38, POND_DIVE = 1.5;
 // hole, on foot, where there are ICE_ROOM m of water or more; off the hole the head is kept
 // ICE_HEAD m under (sink + dive), pushed down at ICE_PUSH m/s. One caught under by the first ice of a day keeps a hole open where one is
 const ICE_ROOM = 1.75, ICE_HEAD = 0.7, ICE_PUSH = 3;
-// En el agua de lo cavado (un canal: ver scenes.js, reflood), nadando se pasa por encima de todo lo que queda bajo el agua y
-// solo frena lo que asoma (sus paredes por encima del agua). Para salir, la orilla de tierra de un canal es una pared: el
-// salto desde el agua (nadando, o de pie con el agua por encima de WADE_CLIMB: se toma impulso en el fondo) llega hasta
-// CLIMB más de lo que hace falta para subirla, si no asoma más de CLIMB_MAX del agua. En seco, un hoyo de dos bloques no
-// deja salir (hay que cavar escalones); con agua, sí
+// In the water of what is dug (a channel: see scenes.js, reflood), swimming passes over everything that stays under the
+// water and only what sticks out stops one (its walls above the water). To get out, a channel's earth bank is a wall: the
+// jump from the water (swimming, or standing with the water above WADE_CLIMB: one pushes off the bottom) reaches
+// CLIMB more than needed to climb it, if it does not stick out more than CLIMB_MAX from the water. On dry ground, a hole two
+// blocks deep does not let one out (steps must be dug); with water, it does
 const CLIMB = 0.12, CLIMB_MAX = 0.8, WADE_CLIMB = 0.5;
-// La altura del suelo en (x, y) por las rocas (las que tienen top): una cúpula de su altura y algo más ancha que su
-// colisión, para subir andando por el borde
+// The ground height at (x, y) from the rocks (those that have a top): a dome of their height and somewhat wider than
+// their collision, to walk up over the edge
 export function floorAt(x, y, list, z = 0) {
   let h = 0;
   for (const c of list) {
     if (c.stair) { const f = stairFloor(c.stair, x, y, z); if (f !== null) h = Math.max(h, f); continue; }   // (a stairs one built: world/storey.js)
     if (c.deck !== undefined) { const f = deckFloor(c, x, y, z); if (f !== null) h = Math.max(h, f); continue; }   // (a scaffold's deck: storey.js)
     if (c.top === undefined) { if (c.mattress && onMattress(c.mattress, x, y, z)) h = Math.max(h, c.mattress.h); continue; }
-    if (c.spiral) { const f = towerFloor(c, x, y, z); if (f !== null) return f; continue; }   // (la escalera de la torre manda)
+    if (c.spiral) { const f = towerFloor(c, x, y, z); if (f !== null) return f; continue; }   // (the tower's stairs rule)
     if (c.gallery) { const f = galleryFloor(c, x, y, z); if (f !== null) return f; continue; }
     const R = c.r + 0.18, d = Math.hypot(x - c.x, y - c.y);
     if (d < R) h = Math.max(h, c.top * Math.sqrt(1 - (d / R) ** 2));
@@ -208,13 +208,13 @@ export class Player extends Person {
     // (which boat: none, the rowing one; 'sail' or 'motor', and the outboard's fuel in litres: boats.js)
     this.boatKind = typeof data.bk === 'string' ? data.bk : undefined; this.boatFuel = Number.isFinite(data.bf) ? Math.max(0, data.bf) : 0;
     this.mount = !!data.mount;
-    Object.assign(this, { horseId: data.horseId, horseCoat: data.horseCoat, horseBags: !!data.horseBags });   // el caballo que monta
-    this.face = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };   // dirección a la que mira, en la rejilla
-    this.z = 0; this.vz = 0;   // altura sobre el suelo (saltando o encima de una roca) y su velocidad
-    this.floor = 0;            // la altura de lo que pisa (una roca), sobre el suelo
-    this.spawn = data.spawn || null;   // dónde reaparece al morir (/spawnpoint); sin él, en casa
-    this.ghost = false;                // espectador: atraviesa todo
-    this.swim = false; this.sink = 0;  // nadando, y lo que se hunde (agachado) o se asoma (con espacio) bajo la línea de flotar
+    Object.assign(this, { horseId: data.horseId, horseCoat: data.horseCoat, horseBags: !!data.horseBags });   // the horse they ride
+    this.face = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };   // direction they face, on the grid
+    this.z = 0; this.vz = 0;   // height above the ground (jumping or on top of a rock) and its speed
+    this.floor = 0;            // the height of what they stand on (a rock), above the ground
+    this.spawn = data.spawn || null;   // where they respawn on dying (/spawnpoint); without it, at home
+    this.ghost = false;                // spectator: passes through everything
+    this.swim = false; this.sink = 0;  // swimming, and how far they sink (crouching) or rise (with space) below the floating line
     this.dive = 0;                     // diving: metres of extra depth below sink (Shift held; see DIVE_*); never saved
     this.forceRise = false;            // (set by needs.js out of air: up at DIVE_UP until the head is out, then cleared here)
     this.sprinting = false; this.fastSwim = false;   // (for needs.js stamina: sprinting on foot, swimming fast; see update)
@@ -222,12 +222,12 @@ export class Player extends Person {
     this.gait = 0;                     // the gait it moves with (0 walk, 1 jog or trot, 2 sprint or gallop): the drawing and the network
     this.noSprint = false; this.noJog = false;   // (set by game.js each step: a load, the arms, exhaustion; the wheelbarrow)
     this.sleeping = false;             // (asleep in a bed: needs.js sleep sets it, rest.js stand clears it; st.zz)
-    this.depth = 0;                    // lo hondo del agua donde está (0 en tierra)
+    this.depth = 0;                    // the depth of the water where they are (0 on land)
     this.pond = 0;                     // m of a dell's pond's water over the feet, on foot or swimming in it (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
     this.wl = WATER_Y;                 // the level of the water one is in: the world's, or that pond's (pondLv: game.js)
     this.iceIn = false; this.wasCrouch = false;   // (swimming under a frozen pond's ice, or in a hole in it: inWater)
     this.ice = 0;                      // m of a frozen pond's ice top over the ground under it: walked on there, as a floor (pondIce: needs.js; dells.js pondFrozen)
-    this.bank = null;                  // en el agua junto a la pared de un canal, la altura de su borde (para salir de un salto)
+    this.bank = null;                  // in the water next to a channel's wall, the height of its edge (to get out with a jump)
     this.pushing = null;               // the wheelbarrow pushed (its model key: barrow.js); not saved
     this.driving = null;               // the cart driven (its model key: cart.js), and where it is: cartPose { x, y, yaw, roll } (its axle); not saved
     this.cartPose = null; this.cartHit = false;
@@ -243,16 +243,17 @@ export class Player extends Person {
   get airborne() { return this.z > this.floor + 0.01; }
   // The head under water (needs.js drains air; the view goes under): only swimming, and never with ?buceo=0
   get headUnder() { return diving && this.swim && this.sink + this.dive > HEAD_UNDER; }
-  // Saltar (desde el suelo; en barca no)
+  // Jumping (from the ground; not in a boat)
   jump() {
     if (this.boat || this.aboard || this.airborne || this.pushing || this.driving || this.down) return;   // (pushing the wheelbarrow, no jumping; nor with a cart behind)
-    // Nadando, el espacio sube (lo mira update); junto a la orilla, salta a ella: sale del agua desde donde flota
+    // Swimming, space rises (update checks it); next to the bank, it jumps onto it: it leaves the water from where it
+    // floats
     if (this.swim) {
       if (!this.shore || this.dive >= 0.05) return;   // (diving, Space only comes up: the jump out is at the surface)
       this.swim = false; this.sink = 0; this.dive = 0;
       const deep = this.depth || this.pond;   // (a dell's pond: its own depth and level)
       this.z = Math.max(0, deep - SWIM_ROOT); this.vz = JUMP * 1.15;
-      // (a la pared de un canal: hasta su borde, con lo que suba el salto de más; ver inWater, bank)
+      // (to a channel's wall: up to its edge, with the jump's extra rise; see inWater, bank)
       const need = this.bank === null ? 0 : this.bank + CLIMB - (this.wl - deep + this.z);
       if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need);
       this.onExert?.(0.05); this.onSplash?.(this.x, this.y, 10, this.wl); this.onJump?.();
@@ -264,16 +265,16 @@ export class Player extends Person {
     const R = this.mount && this.ride.on ? this.ride : null;
     if (R) { R.clears = R.v >= CLEAR_V; R.slide = 0; R.fence = R.blocked = false; R.max = R.obs = Infinity; }
     this.vz = JUMP * (this.mount ? 1.1 * (R ? Math.max(jumpK(R.v), this.byHole ? 1 : 0) : 1) : 1) * (this.jumpMul ?? 1);   // (jumpMul: loaded or carrying something, carry.js; never too low to leave a hole)
-    // (con el agua por la cintura junto a la pared de un canal: hasta su borde, ver CLIMB)
+    // (with the water at the waist next to a channel's wall: up to its edge, see CLIMB)
     if (this.bank !== null && !this.mount && (this.depth || this.pond) >= WADE_CLIMB) { const need = this.bank + CLIMB - (this.wl - (this.depth || this.pond) + this.floor); if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need); }
     this.z = this.floor + 0.001;
     this.vaultAsk = !this.mount;   // (on foot: over a fence, a vault, planned with the colliders at the next step: speedvault.js)
     this.onExert?.(0.05); this.onJump?.();   // (onJump: the stamina of a jump, needs.js)
     Audio.swish();
   }
-  // Movimiento con las teclas, que siguen la pantalla: arriba es hacia donde mira la cámara
+  // Movement with the keys, which follow the screen: up is where the camera looks
   update(dt, keys, scene) {
-    if (this.mount || this.boat || this.pushing) this.crouch = false;   // (agachado no se monta ni se rema; nor pushing the wheelbarrow)
+    if (this.mount || this.boat || this.pushing) this.crouch = false;   // (crouching one does not ride or row; nor pushing the wheelbarrow)
     // (getting up from a seat, a bed or the floor: still for a moment, rest.js stand)
     // (riseCut, rest.js stand: its last third, running (the second or third W) lets them off; the way drawn catches up)
     const now = performance.now(), cut = !!this.riseCut && this.riseCut.until === this.riseUntil && now > this.riseCut.from && gaitOf(keys) > 0;
@@ -283,8 +284,8 @@ export class Player extends Person {
     const st = !sx && !sy && this.steer && !rising ? this.steer : null;
     const l = st ? 1 : Math.hypot(sx, sy);
     if (this.mount || this.boat || this.aboard || this.ghost || this.pose) { this.swim = false; this.dive = 0; }
-    // (en el agua: nadando, más despacio y agachado no frena, que es para hundirse; andando, cuanto más hondo más cuesta)
-    // (a dell's pond: as shallow water, by its own depth at the feet)
+    // (in the water: swimming, slower, and crouching does not slow one, since it is for sinking; walking, the deeper the
+    // harder) (a dell's pond: as shallow water, by its own depth at the feet)
     const wade = this.wading ? 1 - 0.45 * clamp(this.depth / SWIM_OUT, 0, 1) : this.pond > 0 ? 1 - 0.45 * clamp(this.pond / SWIM_OUT, 0, 1) : 1;
     // The tier the keys ask for, as far as it can be: noJog (the wheelbarrow, overloaded: carry.js) walks; noSprint (loaded,
     // something in the arms, out of breath: carry.js, needs.js) jogs at most
@@ -322,11 +323,12 @@ export class Player extends Person {
     const p = { x: this.x + this.vx * dt, y: this.y + this.vy * dt };
     let near = null;
     const ask = this.vaultAsk; this.vaultAsk = false;
-    // (cerca de lo cavado: dónde están los pies, de verdad, para las paredes de los hoyos y los montones de tierra)
-    // (nadando, los pies van flotando: solo frena lo que asoma del agua, ver CLIMB)
+    // (near what is dug: where the feet really are, for the walls of the holes and the heaps of earth)
+    // (swimming, the feet are floating: only what sticks out of the water stops one, see CLIMB)
     const dug = !this.boat && !this.ghost && !!scene.digNear?.(this.x, this.y), feet = !dug ? 0 : this.swim ? this.wl - STEP_UP - 0.02 : scene.surfaceAt(this.x, this.y) + this.z;
     if (!this.boat && !this.ghost) {
-      // (las rocas no frenan: se sube uno encima; y saltando, a pie o a caballo, se pasa por encima de las vallas)
+      // (the rocks do not stop one: one climbs on top; and jumping, on foot or on horseback, one passes over the
+      // fences)
       near = scene.collidersNear(p.x, p.y);
       // (a jump just begun on foot, with a fence ahead it clears: a speed vault, speedvault.js. Not with anything in the arms
       // (they hop nothing), crouched, pushing, wading deep or in the water)
@@ -351,15 +353,15 @@ export class Player extends Person {
         return !!this.matSlip?.includes(M);
       };
       // (the inn's upper floor, world/inn.js: its walls and furniture, for the player up there only)
-      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && offMat(c))), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only; mattress: a bed jumped onto, on foot)
+      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && offMat(c))), RADIUS);   // (zmax: what only stops one low down; zmin: up there only; mattress: a bed jumped onto, on foot)
       if (this.matSlip) for (const M of this.matSlip) this.slipOff(M, p, dt);
       if (!this.mount) for (const c of near) if (c.mattress && c.mattress.over > c.mattress.h) this.keepIn(c.mattress, p);
-      if (dug) collide(p, scene.digWalls(p.x, p.y, feet, this.airborne ? 0.05 : STEP_UP), RADIUS);   // (en el aire, sin el escalón: se sube lo que da el salto)
+      if (dug) collide(p, scene.digWalls(p.x, p.y, feet, this.airborne ? 0.05 : STEP_UP), RADIUS);   // (in the air, without the step: one climbs what the jump gives)
     }
     // (the horse hit something: head on at speed, a stumble)
     if (R) this.hit(R, dt, p);
-    // En barca, no salir a tierra; a caballo, no entrar en lo que cubre al caballo; a pie se nada (en el mundo: en las
-    // cuevas, blocked son sus paredes). Si se puede, deslizarse por la orilla
+    // In a boat, not going ashore; on horseback, not entering what covers the horse; on foot one swims (in the world:
+    // in the caves, blocked are their walls). If possible, slide along the bank
     const world = !!scene.waterDepth;
     // (and with something in the arms, on foot, into nothing that would have to be swum: carry.js)
     // (and pushing the wheelbarrow, into nothing deeper than BARROW.DEEP)
@@ -367,12 +369,12 @@ export class Player extends Person {
     const blocked = this.ghost ? null : this.boat ? (x, y) => !(scene.boatWater ? scene.boatWater(x, y) : scene.water?.(x, y)) : world ? (this.mount ? (x, y) => wetAt(scene, x, y) >= deepH : push && !this.swim ? (x, y) => scene.waterDepth(x, y) >= BARROW.DEEP || this.pondDeep(x, y, BARROW.DEEP) : this.carrying && !this.swim ? (x, y) => scene.waterDepth(x, y) >= SWIM_IN || this.pondDeep(x, y, SWIM_IN) : null) : scene.blocked?.bind(scene);
     if (blocked) {
       const wet = (x, y) => blocked(x, y) || blocked(x + RADIUS, y) || blocked(x - RADIUS, y) || blocked(x, y + RADIUS) || blocked(x, y - RADIUS);
-      // (a caballo ya en lo hondo, llevado allí de otra forma: que pueda salir hacia lo menos hondo, y no se quede quieto
-      // para siempre; hacia lo más hondo, no, o se cabalgaría por el fondo del mar. También deslizándose: el fondo no
-      // siempre sube derecho hacia la orilla)
+      // (on horseback already in deep water, taken there some other way: so it can get out toward shallower water, and
+      // not stay still forever; toward deeper, no, or one would ride along the seabed. Also sliding: the bottom does not
+      // always rise straight toward the bank)
       const out = (this.mount || this.carrying || push) && world && wet(this.x, this.y), here = out ? wetAt(scene, this.x, this.y) : 0;
-      // (en barca, por un canal cavado solo si cabe el casco: ver scenes.js, boatFits. Si ya está donde no cabe, amarrada ahí
-      // antes de que se estrechara, se rema como siempre, para poder salir)
+      // (in a boat, along a dug channel only if the hull fits: see scenes.js, boatFits. If it is already where it does not
+      // fit, moored there before it narrowed, one rows as always, so as to be able to get out)
       const fits = this.boat && scene.boatFits && scene.boatFits(this.x, this.y) ? (x, y) => scene.boatFits(x, y) : null;
       const ok = (x, y) => (!wet(x, y) || (out && wetAt(scene, x, y) <= here)) && (!fits || fits(x, y));
       if (!ok(p.x, p.y)) {
@@ -420,11 +422,11 @@ export class Player extends Person {
     }
     const moved = Math.hypot(p.x - this.x, p.y - this.y);
     if (R && moved < Math.abs(R.v) * dt * 0.6) R.v = R.v < 0 ? -moved / dt : Math.max(moved / dt, Math.min(R.v, SLIP_V));   // (stopped by something: it slips along it slowly; a glancing touch goes on at its speed)
-    if (tier && !this.crouch && !this.mount && !this.boat) this.onExert?.(moved * EXERT[tier]);   // (correr da hambre)
-    // (al pasar de una casilla a otra junto a lo cavado, los pies se quedan a su altura: a una más baja se cae; a una algo más
-    // alta, z queda por debajo de 0 y sube suave, como un escalón)
-    // (en lo cavado y al entrar o salir de ello, los pies ya van así a su altura: en el agua de un canal, el agua no los vuelve
-    // a mover, ver inWater)
+    if (tier && !this.crouch && !this.mount && !this.boat) this.onExert?.(moved * EXERT[tier]);   // (running makes one hungry)
+    // (on passing from one tile to another next to what is dug, the feet stay at their height: to a lower one one falls; to a
+    // slightly higher one, z stays below 0 and rises smoothly, like a step)
+    // (in what is dug and on entering or leaving it, the feet already go like that at their height: in a channel's water, the
+    // water does not move them again, see inWater)
     const pit = dug && (scene.digH(Math.floor(this.x), Math.floor(this.y)) !== null || scene.digH(Math.floor(p.x), Math.floor(p.y)) !== null);
     if (pit && (Math.floor(p.x) !== Math.floor(this.x) || Math.floor(p.y) !== Math.floor(this.y))) this.z = feet - scene.surfaceAt(p.x, p.y);
     this.x = p.x; this.y = p.y;
@@ -441,16 +443,16 @@ export class Player extends Person {
     const kx = push ? dx : wx, ky = push ? dy : wy;
     let want = null;
     if (sx || sy || st) { const fl = Math.hypot(kx, ky); if (fl > 1e-9) { want = { x: kx / fl, y: ky / fl }; this.dir = [kx, ky]; } }
-    // Arriba o abajo: de espaldas o de frente; solo a los lados: de perfil
-    // Mira hacia donde anda: 8 direcciones (de frente, de espaldas, los dos perfiles y las cuatro diagonales)
+    // Up or down: from behind or from the front; only to the sides: in profile
+    // It faces where it walks: 8 directions (front, back, the two profiles and the four diagonals)
     if (sx || sy) [this.view, this.flip] = viewFor(sx, sy);
-    // En primera persona se mira hacia donde mira la cámara (y lo de delante es lo que se ve)
+    // In first person one faces where the camera looks (and what is ahead is what is seen)
     if (CAM.first) { const [fx, fy] = screenToWorld(0, -1); want = { x: fx, y: fy }; this.dir = [fx, fy]; [this.view, this.flip] = viewFor(0, -1); }
     if (R) { this.face = R.face; this.dir = R.dir; this.pushPen = 0; }   // (the horse turns at its own rate: the camera and the keys only say where to)
     else if (!push) { if (lock) { this.face = { x: lock.x, y: lock.y }; this.dir = [lock.x, lock.y]; } else if (want) this.face = want; this.pushPen = 0; }
     else { this.turnPushed(want, dt, scene, B, bfeet); this.dir = [this.face.x, this.face.y]; }   // (the body faces as the wheelbarrow does: the drawing turns it by dir)
-    // Lo que se pisa: subiendo a una roca, se sube con ella (deprisa, sin saltar); bajando poco, se baja con ella; si
-    // no, se cae
+    // What one stands on: climbing onto a rock, one rises with it (fast, without jumping); going down a little, one
+    // goes down with it; if not, one falls
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
     if (!this.mount && !this.swim) { const f = scene?.upperFloor?.(this.x, this.y, this.z); if (f != null) this.floor = Math.max(this.floor, f); }   // (an upper floor one built: world/storey.js)
     if (this.ice > this.floor) this.floor = this.ice;   // (a dell's pond frozen over: on its ice, at the water's level; inWater)
@@ -466,12 +468,12 @@ export class Player extends Person {
       else if (V.cut === undefined && V.t < V.mid && Math.hypot(this.vx, this.vy) < V.v * VAULT.cutV) V.cut = V.t;
       else if (V.cut === undefined && V.t >= V.D && V.t - dt < V.D && this.airborne) Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof));
     }
-    if (this.swim) {   // (nadando no se salta ni se cae: flota; lo que se hunde va aparte, en sink)
+    if (this.swim) {   // (swimming one does not jump or fall: one floats; how far one sinks goes apart, in sink)
       this.z = 0; this.vz = 0;
-      return;   // (las brazadas, con sus gotas y su sonido, las lleva el dibujo: three/actors.js, swimY)
+      return;   // (the strokes, with their drops and their sound, are handled by the drawing: three/actors.js, swimY)
     }
     if (this.vz === 0 && this.z - this.floor < 0.3) { this.z += (this.floor - this.z) * Math.min(1, dt * 14); if (Math.abs(this.z - this.floor) < 0.005) this.z = this.floor; }
-    // El salto: sube y baja con la gravedad (en el aire no suenan los pasos)
+    // The jump: up and down with gravity (in the air the steps make no sound)
     else if (this.z > this.floor || this.vz > 0) {
       this.vz -= GRAVITY * dt;
       this.z += this.vz * dt;
@@ -549,14 +551,15 @@ export class Player extends Person {
     R.v = 0; R.slide = 0; R.fence = false;
     this.onRide?.('crash');
   }
-  // El agua donde se está: lo hondo (depth), si se vadea (wading) o se nada (swim), lo que se hunde (sink) y si hay orilla
-  // delante a la que saltar (shore)
-  // pit: se está en lo cavado o se acaba de salir de ello (ahí el fondo es llano y los pies ya los ha puesto update)
+  // The water where one is: the depth (depth), whether one wades (wading) or swims (swim), how far one sinks (sink) and
+  // whether there is a bank ahead to jump onto (shore)
+  // pit: one is in what is dug or has just left it (there the bottom is flat and update has already placed the feet)
   // ahead: the swimming speed the keys ask for (first person: W follows the look pitch while diving)
   inWater(dt, keys, scene, world, pit = false, ahead = 0) {
     const d = world && !this.boat && !this.aboard && !this.ghost ? scene.waterDepth(this.x, this.y) : 0;
-    // (en el aire, z va sobre el fondo de donde se está: al pasar sobre otro más alto o más bajo, se sigue a la misma altura
-    // de verdad. Así se cae al agua desde la orilla y se sale de un salto, en vez de subir y bajar con el fondo)
+    // (in the air, z is over the bottom of where one is: passing over a higher or lower one, one stays at the same real
+    // height. So one falls into the water from the bank and gets out with a jump, instead of rising and dropping with the
+    // bottom)
     if (world && !this.swim && !pit && (this.vz !== 0 || this.z > this.floor + 0.01) && d !== this.depth) {
       const base = h => (h > 0 ? WATER_Y - h : 0);   // (el fondo; en tierra, a ras: both from the level of the water there, whatever it is)
       this.z += base(this.depth) - base(d);
@@ -574,7 +577,8 @@ export class Player extends Person {
     const pl = this.pond > 0 ? this.pondLv?.(this.x, this.y) : NaN, deep = d || (Number.isFinite(pl) ? this.pond : 0);   // (the water one is in, whichever it is)
     this.wl = Number.isFinite(pl) ? pl : world ? waterY(this.x, this.y) : WATER_Y;
     if (!this.mount && !this.pose && deep > 0) {
-      // Se empieza a nadar al entrar en lo hondo con los pies abajo (cayendo de un salto, al llegar a donde se flota)
+      // One starts swimming on entering deep water with the feet down (falling from a jump, on reaching where one
+      // floats)
       if (!this.swim && deep >= SWIM_IN && this.z - this.floor <= Math.max(0.01, deep - SWIM_ROOT) && this.vz <= 0) {
         this.swim = true; this.sink = 0; this.crouch = false;
         if (this.vz < -2 || this.z > 0.2) this.onSplash?.(this.x, this.y, 16, this.wl);
@@ -582,10 +586,10 @@ export class Player extends Person {
       } else if (this.swim && deep < SWIM_OUT) { this.swim = false; this.z = 0; this.vz = 0; this.sink = 0; this.crouch = false; }
     } else this.swim = false;
     this.wading = !this.swim && d > 0;
-    // La pared de un canal delante (a 0,9 m), si se está en el agua con lo cavado cerca: lo alto que está su borde (ver CLIMB;
-    // la orilla de verdad, que sube poco a poco, no hace falta)
+    // A channel's wall ahead (at 0.9 m), if one is in the water with what is dug nearby: how high its edge is (see CLIMB;
+    // the real bank, which rises gradually, is not needed)
     const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (deep >= WADE_CLIMB && !this.mount), inPond = !d && deep > 0;
-    // (solo desde el agua de lo cavado: desde un río, a un montón de tierra de la orilla, no hay salto de más)
+    // (only from the water of what is dug: from a river, to a heap of earth on the bank, there is no extra jump)
     const wall = deepish && scene.digNear?.(this.x, this.y, 1) && (inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.floodAt?.(Math.floor(this.x), Math.floor(this.y)) !== undefined && scene.waterDepth(ax, ay) < SWIM_OUT);
     const top = wall ? scene.surfaceAt(ax, ay) : null;
     this.bank = top !== null && top - this.wl <= CLIMB_MAX ? top : null;
@@ -594,7 +598,7 @@ export class Player extends Person {
     const dd = inPond && deep < POND_DIVE && !this.iceIn ? Math.min(deep, 0.55 + POND_SINK) : deep;
     if (diving) this.diveStep(dt, keys, dd, ahead);
     else {
-      // Con espacio, se asoma más; agachado, se hunde (sin tocar el fondo)
+      // With space, one rises more; crouching, one sinks (without touching the bottom)
       const want = keys.space ? -0.12 : this.crouch ? Math.min(SINK, Math.max(0, dd - 0.55)) : 0;
       this.sink += (want - this.sink) * Math.min(1, dt * 3);
     }
@@ -603,9 +607,9 @@ export class Player extends Person {
       const need = Math.min(ICE_HEAD - this.sink - this.dive, ICE_PUSH * dt), s = Math.max(0, Math.min(need, SINK - this.sink));
       if (need > 0) { this.sink += s; this.dive += need - s; }
     }
-    // La orilla: delante se hace pie
+    // The bank: ahead one finds footing
     this.shore = this.iceIn ? hole : inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.waterDepth(ax, ay) < SWIM_OUT;
-    this.onExert?.(Math.hypot(this.vx, this.vy) * dt * 0.04);   // (nadar cansa algo más que andar)
+    this.onExert?.(Math.hypot(this.vx, this.vy) * dt * 0.04);   // (swimming tires a little more than walking)
   }
   // In a frozen pond, under m deep here: is one in its water (under the ice, or in a hole in it) and not on the ice? Going in: the
   // crouch pressed on a hole, on foot with the hands free. One who is under when it freezes over stays under, and in both cases there

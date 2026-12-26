@@ -1,18 +1,18 @@
-// Texturas pintadas por código en lienzos (yeso, tablas, tejas, piedra, madera, corteza,
-// toldo y el detalle del suelo). Se repiten por metro: los modelos usan coordenadas de textura en metros. Las que llevan
-// foto comparten una sola textura por foto (ver photoTex).
+// Textures painted by code on canvases (plaster, boards, tiles, stone, wood, bark,
+// awning and the ground detail). They repeat per metre: the models use texture coordinates in metres. Those that carry
+// a photo share a single texture per photo (see photoTex).
 import * as THREE from 'three';
 import { PHOTOS, photo, photoNow } from './photos.js';
 import { SURF_ON } from './surface3d.js';
 
-// Azar con semilla (siempre igual)
+// Seeded randomness (always the same)
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const hex = (c, k = 0) => { const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 
-// scale: el lienzo, a más resolución con el mismo dibujo (lo que se mira de cerca: cuadros, alfombras, el tablón)
+// scale: the canvas, at higher resolution with the same drawing (what is looked at up close: pictures, rugs, the board)
 function make(w, h, draw, { color = true, scale = 1 } = {}) {
   const c = document.createElement('canvas');
   c.width = w * scale; c.height = h * scale;
@@ -25,38 +25,39 @@ function make(w, h, draw, { color = true, scale = 1 } = {}) {
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-// Las que no llevan foto y se piden igual más de una vez (el cuadro del valle, los surcos…): una sola textura en la
-// gráfica, y a cada uno una copia (clone) que comparte la imagen, para que cambiar su repetición no toque a los demás
+// Those that carry no photo and are requested the same more than once (the valley picture, the furrows…): a single
+// texture on the graphics card, and to each one a copy (clone) that shares the image, so changing its repeat does not
+// affect the others
 const SMALL = new Map();
 const once = (id, fn) => { let t = SMALL.get(id); if (!t) SMALL.set(id, (t = fn())); return copyOf(t); };
-// Una copia que comparte la imagen. (clone() marca needsUpdate, y eso sube la versión de la imagen compartida: la gráfica
-// la volvería a subir entera, con sus mipmaps, la primera vez que se usara cualquiera de sus copias. Con la versión de
-// antes, la copia encuentra ya subida la de la base y no sube nada)
+// A copy that shares the image. (clone() sets needsUpdate, and that bumps the shared image's version: the graphics card
+// would upload it again whole, with its mipmaps, the first time any of its copies were used. With the previous
+// version, the copy finds the base's already uploaded and uploads nothing)
 function copyOf(b) {
   const v = b.source.version, t = b.clone();
   t.source.version = v;
   return t;
 }
 
-// ---------- fotos ----------
-// Una sola textura de la gráfica por foto, para todas sus variantes: la madera de las vigas, la de los postigos y la de
-// los muebles son la misma foto con otro tinte, y antes cada una era una copia teñida de 512² (unos 43 MB de fotos para
-// 13 distintas). Ahora el tinte va en el color del material (mat(), en geo.js): la textura es la de la foto tal cual, y el
-// material la multiplica por el color medio de su lienzo pintado, que es lo que hacía antes la copia.
-// (en lineal, como pinta la gráfica: el factor de cada canal es el que deja la media de la foto teñida igual que la de la
-// copia de antes, sacado del histograma de la foto; y donde la copia recortaba en 255, el material recorta igual: ver
-// PHOTO_CLAMP en geo.js)
+// ---------- photos ----------
+// A single graphics texture per photo, for all its variants: the wood of the beams, that of the shutters and that of
+// the furniture are the same photo with another tint, and before each was a tinted 512² copy (some 43 MB of photos for
+// 13 different ones). Now the tint goes in the material's colour (mat(), in geo.js): the texture is the photo as it is,
+// and the material multiplies it by the mean colour of its painted canvas, which is what the copy did before.
+// (in linear, as the graphics card paints: each channel's factor is the one that leaves the tinted photo's mean the same
+// as that of the previous copy, taken from the photo's histogram; and where the copy clipped at 255, the material clips
+// the same: see PHOTO_CLAMP in geo.js)
 const lin = x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 const BASES = new Map(), AVG = new Map();
-// La base de una foto: la imagen tal cual (la pizarra, con su contraste rebajado: ver photos.js, prep), o el detalle del
-// suelo horneado una vez en gris sobre la media de su lienzo
+// The base of a photo: the image as it is (the slate, with its contrast lowered: see photos.js, prep), or the ground
+// detail baked once in grey over the mean of its canvas
 function sharedBase(key, ph, grey) {
   const id = grey ? `${key}|${grey.avg0.toFixed(2)}|${grey.k}|${grey.aniso}` : key;
   let b = BASES.get(id);
   if (b) return b;
   let src = ph.img;
   if (grey) {
-    // (como antes: la media de su lienzo y el contraste de la foto por k; la media de lo que queda, para meanOf)
+    // (as before: the mean of its canvas and the photo's contrast by k; the mean of what is left, for meanOf)
     const p = PHOTOS[key], c = document.createElement('canvas'), data = new ImageData(ph.w, ph.h), d = data.data, R = ph.red;
     c.width = ph.w; c.height = ph.h;
     let sum = 0;
@@ -65,14 +66,14 @@ function sharedBase(key, ph, grey) {
   }
   const t = new THREE.Texture(src);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = grey?.aniso || 8;   // (la de sus copias: con otra, la gráfica la subiría dos veces)
+  t.anisotropy = grey?.aniso || 8;   // (that of its copies: with another, the graphics card would upload it twice)
   t.colorSpace = grey ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.needsUpdate = true;
   BASES.set(id, (b = { t, hist: ph.hist, k: new Map() }));
   return b;
 }
-// El tinte en lineal de una variante (k: lo que multiplicaba cada canal de la foto en la copia de antes, en sRGB) y si
-// alguna parte se recortaba en 255
+// The linear tint of a variant (k: what multiplied each channel of the photo in the previous copy, in sRGB) and whether
+// any part was clipped at 255
 function tintFor(b, k) {
   const id = k.map(x => x.toFixed(4)).join(',');
   let T = b.k.get(id);
@@ -88,9 +89,9 @@ function tintFor(b, k) {
   b.k.set(id, (T = { K, over }));
   return T;
 }
-// La media de cada canal (de 0 a 255) del lienzo pintado de una variante: su color. Se pinta una vez en memoria (no se
-// sube a la gráfica). (a su tamaño: pintado a un cuarto cuesta lo mismo, porque lo que pesa son las llamadas, y la media
-// se mueve hasta 1,3/255)
+// The mean of each channel (0 to 255) of a variant's painted canvas: its colour. It is painted once in memory (it is not
+// uploaded to the graphics card). (at its size: painted at a quarter it costs the same, because what weighs is the
+// calls, and the mean moves by up to 1.3/255)
 function paintAvg(id, w, h, draw) {
   let a = AVG.get(id);
   if (a) return a;
@@ -104,11 +105,12 @@ function paintAvg(id, w, h, draw) {
   AVG.set(id, a);
   return a;
 }
-// Las texturas de las fotos que hay ya hechas (una por foto), para subirlas a la gráfica antes de jugar (engine.js, idle)
+// The textures of the photos already made (one per photo), to upload them to the graphics card before playing (engine.js,
+// idle)
 export const photoBases = () => [...BASES.values()].map(b => b.t);
-// La textura de una variante: una copia (clone, la misma imagen en la gráfica) de la base de su foto, con su tinte
-// apuntado para mat() y del tamaño que mide la foto de verdad (meters: lo que mide el lienzo pintado). Si la foto aún
-// no ha llegado, el lienzo pintado con la foto encima cuando llegue (photoOver): lo de antes
+// The texture of a variant: a copy (clone, the same image on the graphics card) of its photo's base, with its tint
+// noted for mat() and at the size the real photo measures (meters: what the painted canvas measures). If the photo has
+// not arrived yet, the painted canvas with the photo on top when it arrives (photoOver): as before
 function photoTex(id, key, opts, w, h, draw, mk) {
   const ph = photoNow(key);
   if (!ph) return photoOver(make(w, h, draw, mk), key, opts);
@@ -117,24 +119,25 @@ function photoTex(id, key, opts, w, h, draw, mk) {
   const p = PHOTOS[key], b = sharedBase(key, ph), t = copyOf(b.t), T = tintFor(b, avg.map(a => a / p.mean));
   t.userData.photoTint = T.K;
   if (T.over) t.userData.photoClamp = true;
-  // (después del repeat que ponga quien la pide, como cuando la foto llegaba más tarde: se multiplica. Lo hace mat(), en
-  // geo.js, al hacer su material: todos ponen su repeat antes, y así lo que se hace y se dibuja en el mismo fotograma, como
-  // una cueva al entrar, sale ya a su tamaño. Si nadie la pasa por mat(), al acabar lo que se está haciendo)
+  // (after the repeat set by whoever requests it, as when the photo arrived later: it is multiplied. mat() does it, in
+  // geo.js, when making its material: they all set their repeat before, and so what is made and drawn on the same frame,
+  // like a cave on entering, already comes out at its size. If no one passes it through mat(), when what is being done
+  // ends)
   if (opts.meters) { t.userData.photoScale = [opts.meters / p.m[0], opts.meters / p.m[1]]; queueMicrotask(() => photoScaleOf(t)); }
   return t;
 }
-// Aplica, una vez, el tamaño de la foto a una textura de photoTex (multiplica su repeat)
+// Applies, once, the photo's size to a photoTex texture (it multiplies its repeat)
 export function photoScaleOf(t) {
   const k = t?.userData.photoScale;
   if (!k || t.userData.photoScaled) return;
   t.userData.photoScaled = true;
   t.repeat.set(t.repeat.x * k[0], t.repeat.y * k[1]);
 }
-// Lo de antes, cuando la foto aún no está: la foto de la clave encima del lienzo cuando llegue, su dibujo
-// teñido con el color medio de lo que había pintado, y del tamaño que mide de verdad (meters: lo que mide el lienzo
-// pintado; sin él, el tamaño no cambia: el suelo la muestrea a su escala). grey: en gris, sobre la media del lienzo y
-// con el contraste por k (el suelo la usa de detalle, dividida por su media de siempre). Correcto, pero cada variante
-// es su propia copia en la gráfica
+// As before, when the photo is not there yet: the key's photo over the canvas when it arrives, its drawing
+// tinted with the mean colour of what was painted, and at the size it really measures (meters: what the painted
+// canvas measures; without it, the size does not change: the ground samples it at its scale). grey: in grey, over the
+// canvas's mean and with the contrast by k (the ground uses it as detail, divided by its usual mean). Correct, but each
+// variant is its own copy on the graphics card
 function photoOver(t, key, { meters, grey } = {}) {
   const p = PHOTOS[key], wait = photo(key);
   if (wait) wait.then(img => {
@@ -150,16 +153,17 @@ function photoOver(t, key, { meters, grey } = {}) {
     else { const k = avg.map(a => a / p.mean), soft = p.k ?? 1, m = p.mean * (1 - soft); for (let i = 0; i < d.length; i += 4) { d[i] = (m + d[i] * soft) * k[0]; d[i + 1] = (m + d[i + 1] * soft) * k[1]; d[i + 2] = (m + d[i + 2] * soft) * k[2]; } }
     g.putImageData(data, 0, 0);
     if (meters) t.repeat.set(t.repeat.x * meters / p.m[0], t.repeat.y * meters / p.m[1]);
-    // (un lienzo nuevo, de otro tamaño: la textura ya subida a la gráfica tiene su sitio reservado al tamaño de antes, y
-    // escribir encima uno mayor da error y puede tumbar el contexto; dispose() la libera y se vuelve a subir entera)
+    // (a new canvas, of another size: the texture already uploaded to the graphics card has its space reserved at the
+    // previous size, and writing a bigger one over it gives an error and can bring down the context; dispose() frees it
+    // and it is uploaded again whole)
     t.dispose(); t.image = c; t.needsUpdate = true;
   });
   return t;
 }
 
-// La media (de 0 a 1, del canal rojo) de lo que tiene ahora una textura en gris: el suelo divide su detalle por ella
-// (terrain.js). Una vez por lienzo: la de la foto la apuntan sharedBase o photoOver al hornearla, y la del lienzo pintado se
-// mide al pedirla
+// The mean (0 to 1, of the red channel) of what a grey texture has now: the ground divides its detail by it
+// (terrain.js). Once per canvas: the photo's is noted by sharedBase or photoOver when baking it, and the painted canvas's is
+// measured when requested
 const MEANS = new WeakMap();
 export function meanOf(t) {
   const img = t.image;
@@ -177,7 +181,7 @@ export function meanOf(t) {
 const ROWED = new Set(['stone', 'flag', 'tile', 'floor', 'boards']);
 function kindOf(kind, t) { t.userData.surf = ROWED.has(kind) && !t.userData.photoTint ? 'gravel' : kind; return t; }
 
-// Ruido de motas: n puntos de tamaño s con colores alrededor de base
+// Speckle noise: n dots of size s with colours around base
 function speckle(g, w, h, r, base, n, s, spread) {
   for (let i = 0; i < n; i++) { g.fillStyle = hex(base, (r() - 0.5) * spread); g.fillRect(r() * w, r() * h, s, s); }
 }
@@ -198,7 +202,7 @@ const limePlaster = () => once('plaster', () => {
   t.repeat.set(1 / 1.6, 1 / 1.6);
   return t;
 });
-// Yeso claro con manchas suaves (?materiales=0: as before)
+// Light plaster with soft stains (?materiales=0: as before)
 export const plaster = () => kindOf('plaster', SURF_ON ? limePlaster() : oldPlaster());
 const oldPlaster = () => once('plaster', () => make(256, 256, (g, w, h) => {
   const r = rng(1);
@@ -207,7 +211,7 @@ const oldPlaster = () => once('plaster', () => make(256, 256, (g, w, h) => {
   speckle(g, w, h, r, '#efe6d6', 1600, 1, 0.05);
 }));
 
-// Suelo de tablas: el lienzo son 2 × 2 m, con doce hileras de tablas de largo variado, vetas, nudos y juntas
+// Plank floor: the canvas is 2 × 2 m, with twelve rows of planks of varied length, grain, knots and joints
 export const planks = () => kindOf('floor', photoTex('planks', 'entarimado', { meters: 2 }, 512, 512, (g, w, h) => {
   const r = rng(2), rows = 12, ph = h / rows, cols = ['#b8875c', '#b08056', '#bc8c62', '#ad7d52', '#b5845a'];
   for (let k = 0; k < rows; k++) {
@@ -215,7 +219,7 @@ export const planks = () => kindOf('floor', photoTex('planks', 'entarimado', { m
     let x = -r() * w * 0.4;
     while (x < w) {
       const len = w * (0.3 + r() * 0.35), x0 = Math.max(0, x), x1 = Math.min(w, x + len), c = cols[Math.floor(r() * cols.length)];
-      // (la tabla que se sale por la derecha sigue por la izquierda: el lienzo se repite sin costura)
+      // (the plank that runs off the right continues on the left: the canvas repeats without a seam)
       const parts = x + len > w ? [[x0, w], [0, x + len - w]] : [[x0, x1]];
       for (const [a, b] of parts) {
         g.fillStyle = c; g.fillRect(a, y, b - a, ph);
@@ -230,7 +234,7 @@ export const planks = () => kindOf('floor', photoTex('planks', 'entarimado', { m
   }
 }));
 
-// Tejas de barro en filas (una fila cada 25 cm), cada una con su borde redondeado y su sombra
+// Clay tiles in rows (a row every 25 cm), each with its rounded edge and its shadow
 export const roofTiles = (color, photoKey = 'teja') => kindOf(photoKey === 'pizarra' ? 'slate' : 'tile', photoTex(`roof|${color}|${photoKey}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(3), rows = 4, cols = 6;
   g.fillStyle = hex(color, -0.35); g.fillRect(0, 0, w, h);
@@ -249,7 +253,7 @@ export const roofTiles = (color, photoKey = 'teja') => kindOf(photoKey === 'piza
   speckle(g, w, h, r, color, 900, 1, 0.3);
 }));
 
-// Piedra: sillares irregulares con mortero
+// Stone: irregular ashlars with mortar
 export const stone = (base = '#a59e92', photoKey = 'piedra') => kindOf(photoKey === 'roca' ? 'rock' : 'stone', photoTex(`stone|${base}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(4);
   g.fillStyle = '#6e685f'; g.fillRect(0, 0, w, h);
@@ -282,7 +286,7 @@ export const bricks = (base = '#9a5a44') => kindOf('brick', once(`bricks|${base}
   speckle(g, w, h, r, base, 900, 1, 0.3);
 }, { scale: 2 })));
 
-// La cara de una roca suelta (sin sillares): manchas y motas, con la foto de la roca encima cuando llega
+// The face of a loose rock (without ashlars): stains and speckles, with the rock's photo on top when it arrives
 export const rockFace = (base = '#d8d4cc') => kindOf('rock', photoTex(`rock|${base}`, 'roca', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(9);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -292,7 +296,7 @@ export const rockFace = (base = '#d8d4cc') => kindOf('rock', photoTex(`rock|${ba
   speckle(g, w, h, r, base, 2500, 1, 0.4);
 }));
 
-// Madera para vigas, marcos y muebles: vetas a lo largo
+// Wood for beams, frames and furniture: grain along its length
 export const wood = (base = '#6a4428') => kindOf('wood', photoTex(`wood|${base}`, 'madera', { meters: 1 }, 128, 128, (g, w, h) => {
   const r = rng(5);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -313,7 +317,7 @@ export const awning = (red = '#d23c3c', white = '#f6f0e4') => once(`awning|${red
   g.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 8; i++) g.fillRect((i * w) / 8, 0, 2, h);
 }));
 
-// Alfombra: borde rojo oscuro, centro rojo y un rombo dorado
+// Rug: a dark red border, a red centre and a golden rhombus
 export const rug = () => once('rug', () => make(128, 128, (g, w, h) => {
   g.fillStyle = '#7e3030'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#b8503e'; g.fillRect(10, 10, w - 20, h - 20);
@@ -323,8 +327,8 @@ export const rug = () => once('rug', () => make(128, 128, (g, w, h) => {
   for (let x = 4; x < w; x += 8) { g.fillStyle = '#e8d8b0'; g.fillRect(x, 0, 2, 4); g.fillRect(x, h - 4, 2, 4); }
 }, { scale: 2 }));
 
-// Las otras alfombras (el dibujo, a lo largo: de arriba abajo del lienzo): persa, de rayas, de rombos y trenzada
-// (ovalada: fuera del óvalo, transparente)
+// The other rugs (the pattern, along its length: from top to bottom of the canvas): Persian, striped, diamond and
+// braided (oval: outside the oval, transparent)
 export const rugDesign = kind => once('rug|' + kind, () => make(128, 128, (g, w, h) => {
   const fringe = c => { for (let x = 4; x < w; x += 8) { g.fillStyle = c; g.fillRect(x, 0, 2, 5); g.fillRect(x, h - 5, 2, 5); } };
   const diamond = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - ry); g.lineTo(x + rx, y); g.lineTo(x, y + ry); g.lineTo(x - rx, y); g.closePath(); g.fill(); };
@@ -368,7 +372,7 @@ export const rugDesign = kind => once('rug|' + kind, () => make(128, 128, (g, w,
   }
 }, { scale: 2 }));
 
-// Papeles del tablón
+// Notice-board papers
 export const notes = () => once('notes', () => make(128, 96, (g, w, h) => {
   const r = rng(9);
   g.fillStyle = '#8a5a34'; g.fillRect(0, 0, w, h);
@@ -380,7 +384,7 @@ export const notes = () => once('notes', () => make(128, 96, (g, w, h) => {
   }
 }, { scale: 2 }));
 
-// Detalle del suelo (en gris neutro: multiplica el color del terreno). Hierba: briznas y motas; tierra: piedrecitas
+// Ground detail (in neutral grey: it multiplies the terrain's colour). Grass: blades and speckles; earth: pebbles
 export const grassDetail = () => photoTex('grassD', 'hierba', { grey: 0.8 }, 256, 256, (g, w, h) => {
   const r = rng(10);
   g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, w, h);
@@ -401,9 +405,9 @@ export const soilDetail = () => photoTex('soilD', 'tierra', { grey: 0.8 }, 256, 
     g.fillStyle = 'rgba(80,80,80,.5)'; g.beginPath(); g.ellipse(x + 1, y + 1, s, s * 0.7, 0, 0, Math.PI); g.fill();
   }
 }, { color: false });
-// Roca de las cuestas del suelo (terrain.js), en gris: manchas y grietas que bajan; encima, la foto de las rocas (la misma
-// que ya se descarga para ellas)
-// (con menos anisotropía que las demás: se lee en tres planos, y así cuesta menos en las cuestas)
+// Rock of the ground's slopes (terrain.js), in grey: stains and cracks running down; on top, the photo of the rocks (the
+// same one already downloaded for them)
+// (with less anisotropy than the others: it is read on three planes, and so it costs less on the slopes)
 export const rockDetail = () => { const t = photoTex('rockD', 'roca', { grey: 0.9, aniso: 4 }, 256, 256, (g, w, h) => {
   const r = rng(13);
   g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h);
@@ -412,7 +416,7 @@ export const rockDetail = () => { const t = photoTex('rockD', 'roca', { grey: 0.
   for (let i = 0; i < 14; i++) { g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += r() * 24; g.lineTo(x, y); } g.stroke(); }
 }, { color: false }); t.anisotropy = 4; return t; };
 
-// Tablas horizontales de una pared de madera (cinco por metro), con juntas y vetas
+// Horizontal boards of a wooden wall (five per metre), with joints and grain
 export const siding = () => kindOf('boards', photoTex('siding', 'tablas', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(12), rows = 5, rh = h / rows;
   for (let k = 0; k < rows; k++) {
@@ -425,7 +429,7 @@ export const siding = () => kindOf('boards', photoTex('siding', 'tablas', { mete
   }
 }));
 
-// Losas de piedra para el suelo (cuatro por metro, a tresbolillo)
+// Stone slabs for the floor (four per metre, staggered)
 export const flagstone = () => kindOf('flag', photoTex('flag', 'losa', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(13), n = 4, s = w / n;
   g.fillStyle = '#5e5850'; g.fillRect(0, 0, w, h);
@@ -437,7 +441,7 @@ export const flagstone = () => kindOf('flag', photoTex('flag', 'losa', { meters:
   speckle(g, w, h, r, '#9a958a', 1200, 1, 0.3);
 }));
 
-// Grava del camino: piedrecitas sobre tierra
+// Path gravel: pebbles over earth
 export const gravel = () => kindOf('gravel', photoTex('gravel', 'grava', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(14);
   g.fillStyle = '#b8a07a'; g.fillRect(0, 0, w, h);
@@ -449,7 +453,7 @@ export const gravel = () => kindOf('gravel', photoTex('gravel', 'grava', { meter
   }
 }));
 
-// Paja de un tejado: manojos en filas, cuesta abajo
+// Thatch of a roof: bundles in rows, downhill
 export const thatch = () => kindOf('thatch', photoTex('thatch', 'paja', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(15);
   g.fillStyle = '#b8903e'; g.fillRect(0, 0, w, h);
@@ -460,7 +464,7 @@ export const thatch = () => kindOf('thatch', photoTex('thatch', 'paja', { meters
   }
 }));
 
-// Tierra labrada: surcos oscuros y húmedos
+// Tilled earth: dark, damp furrows
 export const furrows = () => once('furrows', () => make(128, 128, (g, w, h) => {
   const r = rng(16);
   g.fillStyle = '#6a4a30'; g.fillRect(0, 0, w, h);
@@ -472,7 +476,8 @@ export const furrows = () => once('furrows', () => make(128, 128, (g, w, h) => {
   speckle(g, w, h, r, '#6a4a30', 700, 2, 0.4);
 }));
 
-// Los cuadros (128 × 96, pintados al doble: se miran de cerca): el valle, el mar al atardecer, un jarrón de flores y el pueblo de noche
+// The pictures (128 × 96, painted at double size: they are looked at up close): the valley, the sea at sunset, a vase of flowers and
+// the village at night
 export function artwork(kind) {
   return once('art|' + kind, () => make(128, 96, (g, w, h) => {
     const path = pts => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) p.length > 2 ? g.quadraticCurveTo(...p) : g.lineTo(...p); g.fill(); };

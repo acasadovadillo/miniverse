@@ -1,11 +1,12 @@
-// Iconos hechos desde los modelos 3D: lo que se coloca (muebles, estaciones, cosas del rancho), las herramientas y
-// armas, y la comida, la bebida, los peces y las pociones (los modelos de food3d.js, los mismos que se ven en la mano y en
-// el suelo) se dibujan una vez con el mismo modelo que en el mundo, de tres cuartos, en un lienzo pequeño (ICON3D
-// píxeles, con contorno, como los iconos de píxel), y se guardan. Los materiales, las semillas, los cultivos que no se
-// comen, los bichos, la ropa, las alfombras y los cuadros siguen a píxel (art/items.js): a 16 píxeles se leen mejor
-// dibujados a mano. También da el modelo en miniatura de lo que se tira al suelo.
-// Se hacen cuando se piden (la primera vez que se ven); al empezar la partida, prewarmIcons adelanta en ratos libres los
-// programas de la comida y los iconos de lo que se lleva, para que abrir la mochila o una tienda no dé un tirón.
+// Icons made from the 3D models: what is placed (furniture, stations, ranch things), the tools and
+// weapons, and the food, drink, fish and potions (the models of food3d.js, the same ones seen in the hand and on
+// the ground) are drawn once with the same model as in the world, three-quarter view, on a small canvas (ICON3D
+// pixels, with an outline, like the pixel icons), and kept. The materials, seeds, crops that are not
+// eaten, the bugs, the clothes, the rugs and the pictures stay pixel art (art/items.js): at 16 pixels they read better
+// drawn by hand. It also gives the miniature model of what is dropped on the ground.
+// They are made when requested (the first time they are seen); at the start of the game, prewarmIcons gets ahead in idle
+// moments with the food's programs and the icons of what is carried, so that opening the backpack or a shop does not
+// stutter.
 import { foodModel, hasFood, foodView, seabedFind } from './food3d.js';
 import { roundDrop } from './kit3d.js';
 import * as THREE from 'three';
@@ -16,25 +17,26 @@ import { horseModel, disposeAnimal } from './animals.js';
 import { ITEMS } from '../items.js';
 import { mk, outlined } from '../util.js';
 
-export const ICON3D = 36;   // píxeles del icono (la interfaz los escala, como a los de píxel)
-const SS = 4;               // se dibuja a SS veces el tamaño y se reduce, para suavizar los bordes
-// Desde dónde se mira (el frente del modelo mira a +z). La comida, según su familia (food3d.js, foodView): de tres cuartos,
-// más desde arriba lo plano (platos, cuencos, carnes), más de lado lo alto (jarras, vasos, botellas, frascos) y el pez
-// tumbado en diagonal, de lado, como los de píxel
+export const ICON3D = 36;   // icon pixels (the interface scales them, like the pixel ones)
+const SS = 4;               // it is drawn at SS times the size and shrunk, to smooth the edges
+// Where it is viewed from (the model's front faces +z). The food, by its family (food3d.js, foodView): three-quarter view,
+// more from above for flat things (plates, bowls, meats), more from the side for tall things (jugs, glasses, bottles,
+// flasks) and the fish lying diagonally, from the side, like the pixel ones
 const VIEW = { placed: [-1, 0.95, 1.2], tool: [0.25, 0.5, 1], food: [-1, 1.15, 1.2], flat: [-0.6, 1.8, 1.0], drink: [-1, 0.7, 1.3], fish: [0.15, 0.55, 1], horse: [1, 0.3, 0.25] };
-const PIXEL = new Set(['cana', 'cana_fibra', 'red']);   // (largos y finos: a 36 píxeles no se leen; siguen a píxel)
-const LIT = [['lamp', 1.5], ['shade', 0.6], ['lens', 2]];   // (el brillo de los que se encienden de noche, para el icono)
+const PIXEL = new Set(['cana', 'cana_fibra', 'red']);   // (long and thin: at 36 pixels they cannot be read; they stay pixel art)
+const LIT = [['lamp', 1.5], ['shade', 0.6], ['lens', 2]];   // (the glow of those that light up at night, for the icon)
 const FLAME = new THREE.MeshBasicMaterial({ color: '#ffb040' }), FLAME_GEO = new THREE.SphereGeometry(0.08, 8, 6);
 const cache = new Map();
 let R = null, idle = 0;
-// Este renderizador es otro contexto de la gráfica, con su propia copia de cada textura y cada programa que usa. Solo hace
-// falta mientras se piden iconos (al abrir la mochila o el inventario creativo): medio minuto después del último se suelta
-// entero, y se vuelve a crear si hace falta otro. (no menos: al pasar por el inventario creativo los iconos se piden poco
-// a poco, y recrearlo cada rato sería compilar otra vez)
+// This renderer is another graphics context, with its own copy of each texture and each program it uses. It is only
+// needed while icons are requested (on opening the backpack or the creative inventory): half a minute after the last one
+// it is let go entirely, and created again if another is needed. (not less: going through the creative inventory the icons
+// are requested little by little, and recreating it every so often would mean compiling again)
 const IDLE_MS = 30000;
-// (al soltarlo, también los oyentes de 'dispose' que puso en los materiales, texturas y geometrías que comparte con el
-// juego: Three no los quita, y cada uno retendría entero el renderizador ya muerto, uno más cada vez que se vuelve a crear.
-// Se apuntan mientras dibuja: en ese rato, lo que se añade es suyo)
+// (on letting it go, also the 'dispose' listeners it put on the materials, textures and geometries it shares with the
+// game: Three does not remove them, and each would hold on to the whole dead renderer, one more each time it is created
+// again.
+// They are noted while it draws: in that time, what is added is its own)
 const OWN = [];
 function release() {
   if (!R) return;
@@ -142,8 +144,8 @@ function setup() {
   return (R = { renderer, scene, camera });
 }
 
-// De qué clase es el modelo de un objeto: 'tool' (herramienta o arma), 'placed' (lo que se coloca), 'food' (la comida, la
-// bebida, los peces y las pociones) o nada (va a píxel)
+// What kind an object's model is: 'tool' (tool or weapon), 'placed' (what is placed), 'food' (the food, the
+// drink, the fish and the potions) or nothing (it goes pixel art)
 export function modelKind(id) {
   const def = ITEMS[id];
   if (!def || def.wear || PIXEL.has(id)) return null;
@@ -153,7 +155,7 @@ export function modelKind(id) {
   return null;
 }
 
-// El modelo de un objeto como grupo de mallas (made: las geometrías hechas aquí, para poder soltarlas)
+// An object's model as a group of meshes (made: the geometries made here, so they can be let go)
 function build(id, kind, made) {
   const g = new THREE.Group();
   if (kind === 'tool') { const t = toolModel(id); t.rotation.set(0, 0, 0); g.add(t); return g; }
@@ -171,7 +173,7 @@ export function horseIconUrl(race) {
   if (!HORSE_URL.has(race)) HORSE_URL.set(race, typeof document === 'undefined' ? '' : shot('horse:' + race, 'horse', made => { const h = horseModel('castano', false, false, 1, false, race === 'espanol' ? '' : race); made.push(h); return h; }).toDataURL());
   return HORSE_URL.get(race);
 }
-// El icono de un objeto con modelo 3D (lienzo de ICON3D × ICON3D con contorno), o null si va a píxel
+// The icon of an object with a 3D model (an ICON3D × ICON3D canvas with an outline), or null if it goes pixel art
 export function modelIcon(id) {
   if (cache.has(id)) return cache.get(id);
   const kind = modelKind(id);
@@ -181,12 +183,12 @@ function shot(id, kind, make) {
   const { renderer, scene, camera } = R || setup(), made = [];
   let g = make(made);
   const view = kind === 'food' ? foodView(id) : kind;
-  if (kind === 'tool') g.rotation.z = -0.75;   // (el mango abajo a la izquierda y la cabeza arriba a la derecha)
+  if (kind === 'tool') g.rotation.z = -0.75;   // (the handle at the bottom left and the head at the top right)
   if (kind === 'food') g = forIcon(g, view);
   scene.add(g);
   g.updateMatrixWorld(true);
-  // La cámara, mirando al centro del modelo desde su lado; el encuadre, justo el que ocupan sus esquinas (la comida, con
-  // algo más de margen: es redondeada y el contorno no debe tocar el borde)
+  // The camera, looking at the model's centre from its side; the framing, just what its corners take up (the food, with
+  // a little more margin: it is rounded and the outline must not touch the edge)
   const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(...VIEW[view]).normalize();
   camera.position.copy(c).addScaledVector(dir, 10);
   camera.lookAt(c);
@@ -199,16 +201,17 @@ function shot(id, kind, make) {
   const half = Math.max(x1 - x0, y1 - y0) / 2 * (kind === 'food' ? 1.12 : 1.08), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   Object.assign(camera, { left: cx - half, right: cx + half, top: cy + half, bottom: cy - half, near: 0.1, far: 30 });
   camera.updateProjectionMatrix();
-  // (la comida, algo más expuesta: sus colores, apagados para el mundo, con esta curva salían oscuros a este tamaño)
+  // (the food, somewhat more exposed: its colours, toned down for the world, came out dark with this curve at this
+  // size)
   renderer.toneMappingExposure = kind === 'food' ? 1.15 : kind === 'horse' ? 1.6 : 1;   // (a bay horse, so that it reads on the dark rows)
-  // (los faroles, las pantallas y la lente comparten material con el mundo, que los enciende de noche: el icono, siempre
-  // con su brillo de encendido, sea la hora que sea al pedirlo)
+  // (the lanterns, the shades and the lens share a material with the world, which lights them at night: the icon, always
+  // with its lit glow, whatever the time when it is requested)
   const lit = kind === 'placed' ? LIT.map(([k, v]) => { const m = modelMat(k), was = m.emissiveIntensity; m.emissiveIntensity = v; return [m, was]; }) : [];
   try { drawOwn(renderer, scene, camera); } finally { for (const [m, was] of lit) m.emissiveIntensity = was; }
   renderer.toneMappingExposure = 1;
   scene.remove(g);
   for (const geo of made) geo.isObject3D ? disposeAnimal(geo) : geo.dispose();
-  if (made.length) { const gone = new Set(made); for (let i = OWN.length; i--;) if (gone.has(OWN[i][0])) OWN.splice(i, 1); }   // (ya soltadas: Three ha quitado su oyente)
+  if (made.length) { const gone = new Set(made); for (let i = OWN.length; i--;) if (gone.has(OWN[i][0])) OWN.splice(i, 1); }   // (already let go: Three has removed its listener)
   const out = mk(ICON3D, ICON3D), ctx = out.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(renderer.domElement, 0, 0, ICON3D, ICON3D);
@@ -218,9 +221,9 @@ function shot(id, kind, make) {
   return icon;
 }
 
-// La comida para su icono: el pez, tumbado en diagonal con la cabeza arriba a la izquierda; el vidrio, menos transparente
-// (en la ranura oscura, el vaso o el tarro casi no se verían; lo de dentro se sigue viendo). Los frascos de las pociones
-// (userData.clear) se quedan finos: lo que se lee es su color. Es un clon: los materiales de la mano no cambian
+// The food for its icon: the fish, lying diagonally with the head at the top left; the glass, less transparent
+// (in the dark slot, the glass or the jar would hardly be seen; what is inside is still seen). The potion flasks
+// (userData.clear) stay thin: what is read is their colour. It is a clone: the hand's materials do not change
 const ICON_GLASS = new Map();
 function forIcon(g, view) {
   g.traverse(o => {
@@ -252,7 +255,7 @@ function shellDrop(id) {
 export function dropModel(id) {
   const own = roundDrop(id) || (id === 'seashell' || id === 'mussel' ? shellDrop(id) : null);
   if (own) return own;
-  const kind = modelKind(id), food = kind === 'food';   // (la comida y la bebida, con su modelo de food3d.js)
+  const kind = modelKind(id), food = kind === 'food';   // (the food and the drink, with their model from food3d.js)
   if (!kind) return null;
   const g = build(id, kind);
   if (kind === 'tool') g.rotation.z = -0.75;
@@ -267,11 +270,11 @@ export function dropModel(id) {
   return root;
 }
 
-// Adelantar los iconos en ratos libres, al empezar la partida: primero se compilan sin parar el juego los programas de la
-// comida (con su vidrio, sus dos caras y su metal: el primer icono de comida los compilaría de golpe, de 50 a 200 ms), y
-// luego se dibujan, de uno en uno y solo en ratos libres de verdad, los de lo que se lleva (first) y los de toda la comida,
-// la bebida y los peces. draw: el que hace el icono y lo guarda (art/items.js, itemIcon). Nada se guarda en el navegador: en memoria
-// ocupan poco y así no se llena el almacenamiento, que comparte el sitio con otros juegos
+// Getting ahead with the icons in idle moments, at the start of the game: first the food's programs are compiled without stopping
+// the game (with its glass, its two faces and its metal: the first food icon would compile them all at once, 50 to 200 ms), and
+// then, one by one and only in real idle moments, those of what is carried (first) and those of all the food,
+// drink and fish are drawn. draw: the one that makes the icon and keeps it (art/items.js, itemIcon). Nothing is stored in the
+// browser: in memory they take little and so the storage does not fill up, which the site shares with other games
 // still(): whether the player is standing still (game.js; none: always). Making this renderer is a second graphics context,
 // some 150-450 ms of the page on the Air: in the middle of a ride it was a jolt. So the steps that would make it wait till the
 // player stops (the bag's icons, when it is opened, are made then as always)
@@ -283,24 +286,24 @@ export function prewarmIcons(first, draw, still = null) {
   const mine = new Set(first().filter(id => ITEMS[id] && !cache.has(id)));
   const list = [...new Set([...mine, ...food])].filter(id => !cache.has(id));
   if (!list.length) return;
-  // (un rato libre de verdad, con margen: el juego va justo y un icono cuesta varios milisegundos, sobre todo al copiarlo
-  // de la gráfica. Si el rato llega por plazo vencido, la ventana no ha tenido ninguno: solo se adelanta lo de la mochila,
-  // que se va a ver enseguida, y de uno en uno; lo demás espera a un rato libre o a que se pida)
+  // (a real idle moment, with margin: the game runs tight and an icon costs several milliseconds, above all when copying
+  // it from the graphics card. If the moment comes because a deadline passed, the window has had none: only the backpack's
+  // is done ahead, which will be seen straight away, and one by one; the rest waits for an idle moment or until requested)
   const free = deadline => !deadline.didTimeout && deadline.timeRemaining() > 8;
-  // 1) Las mallas de la comida, unas pocas en cada rato (montarlas todas de golpe ya es un tirón): una de cada material
+  // 1) The food's meshes, a few in each moment (assembling them all at once is already a stutter): one of each material
   const g = new THREE.Group(), seen = new Set(), todo = food.slice();
   const gather = deadline => {
     if (run !== warmT) return;
     const t0 = performance.now(), budget = free(deadline) ? Math.min(10, deadline.timeRemaining() - 4) : 3;
     while (todo.length && performance.now() - t0 < budget) {
       const id = todo.shift();
-      try { forIcon(build(id, 'food'), foodView(id)).traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); g.add(new THREE.Mesh(o.geometry, o.material)); } }); } catch { /* (se hará cuando se pida) */ }
+      try { forIcon(build(id, 'food'), foodView(id)).traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); g.add(new THREE.Mesh(o.geometry, o.material)); } }); } catch { /* (it will be done when requested) */ }
     }
     later(todo.length ? gather : compile);
   };
-  // 2) Sus programas, sin parar el juego: compile los pide sin esperar a que estén (y apunta sus oyentes como suyos);
-  // compileAsync espera a que la gráfica los acabe, con un plazo por si el renderizador se suelta mientras (si no, su
-  // sondeo fallaría y no se seguiría nunca)
+  // 2) Their programs, without stopping the game: compile requests them without waiting for them (and notes their
+  // listeners as its own); compileAsync waits until the graphics card finishes them, with a deadline in case the
+  // renderer is let go meanwhile (otherwise, its polling would fail and it would never go on)
   const compile = async () => {
     if (run !== warmT) return;
     if (!R && still && !still()) { later(compile); return; }
@@ -314,12 +317,12 @@ export function prewarmIcons(first, draw, still = null) {
     } catch (e) { console.warn('Iconos: no se han podido adelantar los programas', e); }
     later(step);
   };
-  // 3) Los iconos, de uno en uno por rato libre
+  // 3) The icons, one per idle moment
   const step = deadline => {
     if (run !== warmT) return;
     if (!R && still && !still()) { later(step); return; }
     const i = free(deadline) ? 0 : list.findIndex(id => mine.has(id));
-    if (i >= 0 && list.length) { const [id] = list.splice(i, 1); if (!cache.has(id)) try { draw(id); } catch { /* (se hará cuando se pida) */ } }
+    if (i >= 0 && list.length) { const [id] = list.splice(i, 1); if (!cache.has(id)) try { draw(id); } catch { /* (it will be done when requested) */ } }
     if (list.length) later(step);
   };
   later(gather);

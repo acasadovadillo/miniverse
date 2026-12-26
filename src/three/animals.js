@@ -35,12 +35,12 @@ const LIFE = !apagada('caballovivo');
 // (ROADMAP FASE 5 «Mejor modelo», horse3d.js: the horse of one skin, with its muscles, joints, mane and tail; ?caballoreal=0, as before)
 const REAL = !apagada('caballoreal');
 
-// (menos de dibujos animados: pelaje apagado y con variación de tono, ojos pequeños sin punto de brillo, patas más finas
-// por debajo de la rodilla y, en los cabezones, la cabeza algo más pequeña)
+// (less cartoonish: dull fur with a variation of tone, small eyes without a highlight, thinner legs
+// below the knee and, on the big-headed ones, a somewhat smaller head)
 const SMALL_HEAD = { perro: 0.84, gato: 0.84, cerdo: 0.88, oveja: 0.88, conejo: 0.86, gallina: 0.9, pato: 0.92 };
 const tone = c => (typeof c === 'string' ? sobrio(c) : c);
 
-// Colores de cada raza o pelaje: b, el cuerpo; d, lo oscuro (manchas, crin, patas); l, lo claro (o la cara)
+// Colours of each breed or coat: b, the body; d, the dark (patches, mane, legs); l, the light (or the face)
 const COATS = {
   gallina: { blanca: ['#f6f2ea', '#e8dcc8'], parda: ['#b8743a', '#7a4422'], negra: ['#2e2a30', '#1a1a22'], dorada: ['#e8b830', '#c88a18'], gallo: ['#c0582a', '#2a4a3a'] },
   pato: { blanco: ['#f6f4ee', '#e8e2d4'], real: ['#b8b4a8', '#2a6a3a', '#8a5a3a'] },
@@ -66,7 +66,7 @@ function coatOf(type, breed) { const c = COATS[type]; return c ? c[breed] || Obj
 // ---------- herramientas ----------
 const C = new THREE.Color(), C2 = new THREE.Color(), WHITE = M('#ffffff'), EYE = M('#120e0e', { roughness: 0.12 });
 const mixc = (a, b, k) => C.set(a).lerp(C2.set(b), k);
-// Ruido suave en 3D (manchas, rayas, lana)
+// Soft noise in 3D (patches, stripes, wool)
 const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
 function noise(x, y, z) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
@@ -75,8 +75,8 @@ function noise(x, y, z) {
   const c = (dx, dy, dz) => hash(xi + dx, yi + dy, zi + dz);
   return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v), L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
-// Una forma de una pieza: una esfera de radio 1 que shape(v, n) deforma (n: el punto de la esfera; v: dónde
-// queda) y paint(n, v) colorea (devuelve un THREE.Color)
+// A one-piece shape: a sphere of radius 1 that shape(v, n) deforms (n: the point on the sphere; v: where
+// it ends up) and paint(n, v) colours (it returns a THREE.Color)
 const BLOBS = new Map();
 function blob(key, seg, shape, paint) {
   if (key && BLOBS.has(key)) return BLOBS.get(key);
@@ -94,11 +94,11 @@ function blob(key, seg, shape, paint) {
   if (key) BLOBS.set(key, g);
   return g;
 }
-// Un cuerpo de cuadrúpedo: medio largo L (z), medio ancho W y medio alto H, más estrecho en los extremos,
-// con barriga (belly), pecho adelantado (chest) y el lomo algo plano
+// A quadruped body: half length L (z), half width W and half height H, narrower at the ends,
+// with a belly (belly), a forward chest (chest) and the back somewhat flat
 const Gs = (x, s) => Math.exp(-x * x / (2 * s * s)), sm = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-// Con anatomía: la cruz y la cadera marcadas, el lomo que cae un poco entre ellas, el pecho hondo delante, los
-// ijares recogidos hacia atrás y el costillar más ancho que la cintura
+// With anatomy: the withers and the hip marked, the back dropping a little between them, the deep chest in front, the
+// flanks tucked toward the back and the ribcage wider than the waist
 const trunk = ({ L, W, H, belly = 0.05, chest = 0.04, flat = 0.1, withers = 0.14, hips = 0.09 }) => (v, n) => {
   const t = n.z, up = Math.max(0, n.y), down = Math.max(0, -n.y), taper = 1 - 0.22 * t ** 4;
   v.x = n.x * W * taper * (1 + 0.07 * Gs(t - 0.15, 0.35) - 0.07 * Gs(t + 0.45, 0.16) + 0.04 * Gs(t + 0.75, 0.12));
@@ -107,16 +107,16 @@ const trunk = ({ L, W, H, belly = 0.05, chest = 0.04, flat = 0.1, withers = 0.14
   v.y -= H * down * (0.1 * Gs(t - 0.4, 0.22) + belly * 2.2 * Gs(t - 0.05, 0.4)) - H * down * 0.2 * sm(-0.2, -0.85, t);
   v.z = n.z * L + (t > 0.2 ? chest * (t - 0.2) * Math.max(0, 0.5 - n.y * 0.5) : 0);
 };
-// El color de una piel: el base, más oscuro en el lomo y más claro en la tripa; spots(n): manchas (0 a 1)
+// The colour of a hide: the base, darker on the back and lighter on the belly; spots(n): patches (0 to 1)
 const coat = (base, { back = 0.12, belly = null, spot = null, spots = null } = {}) => n => {
   C.set(tone(base));
   if (belly && n.y < -0.25) C.lerp(C2.set(tone(belly)), Math.min(1, (-n.y - 0.25) * 2.2));
   if (n.y > 0) C.multiplyScalar(1 - back * n.y);
   if (spots && spot) { const k = spots(n); if (k > 0) C.lerp(C2.set(tone(spot)), k); }
-  C.multiplyScalar(0.9 + noise(n.x * 7 + 3, n.y * 7, n.z * 7) * 0.12 + noise(n.x * 23, n.y * 23 + 5, n.z * 23) * 0.06);   // (el pelo, con su variación)
+  C.multiplyScalar(0.9 + noise(n.x * 7 + 3, n.y * 7, n.z * 7) * 0.12 + noise(n.x * 23, n.y * 23 + 5, n.z * 23) * 0.06);   // (the hair, with its variation)
   return C;
 };
-// Manchas grandes (vaca, caballo pío, perro manchado): umbral de un ruido
+// Big patches (cow, piebald horse, spotted dog): a threshold of a noise
 const patches = (freq, seed, thr = 0.58) => n => { const v = noise(n.x * freq + seed, n.y * freq + seed * 2, n.z * freq * 0.8 + seed * 3); return Math.max(0, Math.min(1, (v - thr) * 7)); };
 // Rayas (gato atigrado): bandas de ruido a lo largo del cuerpo
 // The white spots of a calf, in rows along its back and flanks
@@ -129,7 +129,7 @@ const dapples = n => {
 // The stripes of a piglet, along the body
 const bands = n => (n.y < -0.35 ? 0 : Math.max(0, Math.min(1, (Math.cos(Math.atan2(n.x, n.y) * 5.2 + noise(n.z * 3, 2, 5) * 0.8) - 0.15) * 2.2)) * (1 - sm(0.7, 0.98, Math.abs(n.z))));
 const stripes = n => { const v = Math.sin(n.z * 9 + noise(n.x * 3, n.y * 3, n.z * 3) * 3); return n.y > -0.2 && v > 0.55 ? 0.7 : 0; };
-// Un tubo que se estrecha entre dos puntos (cuello, cola, cuernos)
+// A tube that narrows between two points (neck, tail, horns)
 const UP = new THREE.Vector3(0, 1, 0);
 function tube(m, a, b, r0, r1, parent, seg = 10) {
   const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length();
@@ -137,26 +137,27 @@ function tube(m, a, b, r0, r1, parent, seg = 10) {
   o.quaternion.setFromUnitVectors(UP, d.normalize());
   return o;
 }
-// El cuello de los que pastan, aparte del cuerpo, para que baje: un grupo en su base (girado para que su y vaya de la base
-// a la punta) con el tubo dentro, y la cabeza en la punta (se recoloca al moverlo: neckPose). graze, cómo queda pastando:
-// beta, cuánto baja el cuello por debajo de la horizontal, y S, el morro visto desde la cabeza [y, z]. Con eso (y el
-// tamaño de la cabeza, que se pone después: settleNeck) sale cuánto se estira y cuánto se inclina la cabeza para que el
-// morro quede entre la hierba. pts: lo que va pegado al cuello (la crin), en coordenadas del cuerpo
+// The neck of the grazers, apart from the body, so it can drop: a group at its base (turned so its y goes from the base
+// to the tip) with the tube inside, and the head at the tip (it is repositioned when it moves: neckPose). graze, how it
+// looks grazing: beta, how far the neck drops below the horizontal, and S, the muzzle seen from the head [y, z]. From that
+// (and the head's size, which is set afterwards: settleNeck) comes how much it stretches and how much the head tilts so
+// the muzzle ends up in the grass. pts: what is attached to the neck (the mane), in body coordinates
 function neckRig(body, u, m, base, tip, r0, r1, seg, graze, pts = []) {
   const vy = tip[1] - base[1], vz = tip[2] - base[2], L = Math.hypot(vy, vz), a0 = Math.atan2(vz, vy);
   const neck = new THREE.Group(); neck.position.set(0, base[1], base[2]); neck.rotation.x = a0; body.add(neck); u.neck = neck;
   tube(m, [0, 0, 0], [0, L, 0], r0, r1, neck, seg);
-  // (la unión con el cuerpo, redonda y con el cuello, que engorda con él: al bajarlo, la boca plana del tubo no asoma por
-  // encima de la cruz)
+  // (the joint with the body, round and with the neck, which thickens with it: when it drops, the tube's flat mouth does
+  // not show over the withers)
   mesh(G.ball, m, { s: [r0 * 1.03, r0 * 1.03, r0 * 1.03] }, neck);
   const c = Math.cos(a0), s = Math.sin(a0);
   for (const [mm, p, o, geo] of pts) { const dy = p[1] - base[1], dz = p[2] - base[2]; mesh(geo || G.ball, mm, { ...o, p: [p[0], dy * c + dz * s, -dy * s + dz * c], r: o.r && [o.r[0] - a0, o.r[1], o.r[2]] }, neck); }
   u.rig = { by: base[1], bz: base[2], L, a0, ...graze };
 }
-// (con la cabeza ya de su tamaño) El morro, inclinado SNOUT por debajo de la horizontal (la cabeza casi de pie, como
-// pastan) y a YT del suelo, entre las hojas: primero baja el cuello lo suyo (beta); si no llega, se estira, como mucho
-// STRETCH (más, parece de llama), y si aun así no llega, baja más empinado, hasta BETA; lo que falte se queda en las
-// hojas, que son más altas que eso. Si llega sin estirarlo, baja menos. Y lo que se inclina la cabeza
+// (with the head already at its size) The muzzle, tilted SNOUT below the horizontal (the head almost upright, as they
+// graze) and YT above the ground, among the leaves: first the neck drops its share (beta); if it does not reach, it
+// stretches, at most STRETCH (more, it looks like a llama's), and if it still does not reach, it drops more steeply,
+// down to BETA; what is missing stays in the leaves, which are taller than that. If it reaches without stretching, it
+// drops less. And how far the head tilts
 const SNOUT = 1.45, YT = 0.13, STRETCH = 1.3, BETA = 1.3;
 function settleNeck(u) {
   const r = u.rig, k = u.head.scale.x, S = Math.hypot(...r.S) * k, need = r.by - YT - S * Math.sin(SNOUT);
@@ -166,19 +167,19 @@ function settleNeck(u) {
   else if (st > STRETCH) { st = STRETCH; beta = Math.max(beta, Math.min(BETA, Math.asin(Math.min(1, need / (r.L * STRETCH))))); }
   r.s = st; r.ag = Math.PI / 2 + beta;
 }
-// El cuello y la cabeza, de levantados (g = 0) a pastando (g = 1). Al estirarse engorda algo (si no, se ve fino)
-// (da: an extra turn of the neck, + down: the horse's gallop pumps it, a rear lifts it)
+// The neck and the head, from raised (g = 0) to grazing (g = 1). When it stretches it thickens somewhat (otherwise it
+// looks thin) (da: an extra turn of the neck, + down: the horse's gallop pumps it, a rear lifts it)
 function neckPose(u, g, da = 0) {
   const r = u.rig, a = r.a0 + (r.ag - r.a0) * g + da, s = 1 + (r.s - 1) * g, w = 1 + (s - 1) * 0.6;
   u.neck.rotation.x = a; u.neck.scale.set(w, s, w);
   u.head.position.set(0, r.by + Math.cos(a) * r.L * s, r.bz + Math.sin(a) * r.L * s);
 }
-// Ojos: negros y pequeños (sin punto de luz, que los hacía de dibujos animados)
+// Eyes: black and small (without a highlight, which made them cartoonish)
 function eyes(parent, x, y, z, r, tilt = 0) {
   r *= 0.72;
   for (const s of [-1, 1]) {
     mesh(G.ball, EYE, { p: [s * x, y, z], s: r }, parent);
-    if (tilt) mesh(G.ball, M('#000000'), { p: [s * x, y + r * 0.75, z + r * 0.15], s: [r * 1.15, r * 0.35, r * 0.9], r: [0, 0, s * tilt] }, parent);   // párpado
+    if (tilt) mesh(G.ball, M('#000000'), { p: [s * x, y + r * 0.75, z + r * 0.15], s: [r * 1.15, r * 0.35, r * 0.9], r: [0, 0, s * tilt] }, parent);   // eyelid
   }
 }
 // A horseshoe under the hoof (of a leg whose pastern is r2): a flat iron arc, open at the heel, a little wider than the wall
@@ -200,20 +201,20 @@ function featherGeo(k, r2) {
   }, n => C.set('#ffffff').multiplyScalar((0.78 + 0.22 * noise(n.x * 6, n.y * 1.5, n.z * 6)) * (0.62 + 0.38 * sm(0.95, 0.1, n.y)))));
   return FEATHERS.get(key);
 }
-// Una pata con rodilla: su músculo arriba (paletilla o muslo), fina abajo y, en las de atrás (z < 0), con el corvejón hacia
-// atrás: el muslo baja hacia atrás y la caña vuelve hacia delante, con el pie debajo de la cadera
+// A leg with a knee: its muscle at the top (shoulder or thigh), thin below and, on the hind ones (z < 0), with the hock
+// toward the back: the thigh drops backward and the cannon comes back forward, with the foot under the hip
 function leg(body, legs, { x, y, z, up, low, r0, r1, r2, color, foot, footColor, paw = false, phase = 0, shoe = false, feather = 0, hair = null }) {
   const hind = z < 0, kz = hind ? -up * 0.24 : up * 0.05, fz = hind ? up * 0.24 : -up * 0.03, c = M(color);
   r1 *= paw ? 0.95 : 0.8; r2 *= paw ? 0.9 : 0.7;
   const hip = new THREE.Group(); hip.position.set(x, y, z); body.add(hip);
-  if (up >= (paw ? 0.08 : 0.2)) mesh(G.ball, c, paw ? { p: [-Math.sign(x) * r0 * 0.25, up * 0.15, 0], s: [r0 * 0.7, up * 0.5, r0 * (hind ? 1.15 : 0.9)] } : { p: [-Math.sign(x) * r0 * 0.35, up * 0.1, hind ? -0.01 : 0.01], s: [r0 * (hind ? 0.9 : 0.75), up * 0.55, r0 * (hind ? 1.4 : 0.95)] }, hip);   // (el músculo, metido en el cuerpo)
+  if (up >= (paw ? 0.08 : 0.2)) mesh(G.ball, c, paw ? { p: [-Math.sign(x) * r0 * 0.25, up * 0.15, 0], s: [r0 * 0.7, up * 0.5, r0 * (hind ? 1.15 : 0.9)] } : { p: [-Math.sign(x) * r0 * 0.35, up * 0.1, hind ? -0.01 : 0.01], s: [r0 * (hind ? 0.9 : 0.75), up * 0.55, r0 * (hind ? 1.4 : 0.95)] }, hip);   // (the muscle, tucked into the body)
   tube(c, [0, up * 0.1, 0], [0, -up, kz], r0 * (paw ? 0.85 : 0.7), r1, hip, 10);
   const knee = new THREE.Group(); knee.position.set(0, -up, kz); hip.add(knee);
   mesh(G.ball, c, { s: [r1 * 0.95, r1 * 0.9, r1 * 0.95] }, knee);
   tube(c, [0, 0, 0], [0, -low, fz], r1 * 0.95, r2, knee, 10);
   if (paw) mesh(G.ball, M(footColor || color), { p: [0, -low, fz + r2 * 0.6], s: [r2 * 1.35, r2 * 0.8, r2 * 1.7] }, knee);
   else if (foot) {
-    mesh(G.ball, M(footColor || color), { p: [0, -low + foot * 0.2, fz], s: [r2 * 1.2, r2 * 1.1, r2 * 1.2] }, knee);   // (la cuartilla)
+    mesh(G.ball, M(footColor || color), { p: [0, -low + foot * 0.2, fz], s: [r2 * 1.2, r2 * 1.1, r2 * 1.2] }, knee);   // (the pastern)
     mesh(new THREE.CylinderGeometry(r2 * 1.05, r2 * 1.35, foot, 10).translate(0, -low - foot / 2, fz + r2 * 0.25), M(footColor || '#2a2420', { roughness: 0.5 }), {}, knee);
     if (feather > 0.05) mesh(featherGeo(feather, r2), hair, { p: [0, -low - foot * 0.1, fz] }, knee);
     if (shoe) mesh(shoeGeo(r2), M('#767c83'), { p: [0, -low - foot + 0.0045, fz + r2 * 0.25] }, knee);
@@ -262,7 +263,7 @@ export function disposeAnimal(root) {
   }
   u.shared = null;
 }
-const TROT = [0, Math.PI, Math.PI, 0];   // patas: delante izquierda y detrás derecha a la vez, y al revés
+const TROT = [0, Math.PI, Math.PI, 0];   // legs: front left and hind right together, and the other way round
 
 // ---------- los animales ----------
 // (legend: a legend's coat, lookOf; only the stag and the male boar have one)
@@ -282,14 +283,14 @@ const BUILD = {
   vaca({ body, legs, u, cb, cd, k, breed }) {
     const pinta = breed !== 'parda';
     mesh(blob(k + ':b', pinta ? 64 : 40, trunk({ L: 0.62, W: 0.34, H: 0.32, belly: 0.06 }), coat(cb, { back: 0.06, belly: '#f8f4ee', spot: cd, spots: pinta ? patches(2.2, 3.1) : null })), WHITE, { p: [0, 0.82, 0] }, body);
-    // La ubre, con sus pezones
+    // The udder, with its teats
     mesh(G.ball, M('#f0b0b0'), { p: [0, 0.5, -0.22], s: [0.13, 0.08, 0.12] }, body);
     for (const [x, z] of [[-0.05, -0.18], [0.05, -0.18], [-0.05, -0.27], [0.05, -0.27]]) mesh(G.cyl, M('#e89a9a'), { p: [x, 0.43, z], s: [0.014, 0.05, 0.014] }, body);
-    // Cuello y cabeza
+    // Neck and head
     const head = new THREE.Group(); head.position.set(0, 1.0, 0.66); body.add(head); u.head = head;
     neckRig(body, u, M(cb), [0, 0.86, 0.42], [0, 1.0, 0.66], 0.24, 0.17, 14, { beta: 1.0, S: [-0.14, 0.34] });
     mesh(blob(k + ':h', 28, (v, n) => { const f = Math.max(0, n.z); v.set(n.x * 0.14 * (1 - 0.3 * f + 0.15 * f ** 4), n.y * 0.15 * (1 - 0.22 * f) - 0.06 * f * f, n.z * 0.31); }, n => coat(cb, { back: 0.05, spot: cd, spots: pinta ? n2 => (n2.x > 0.3 && n2.y > -0.2 ? 0.9 : 0) : null })(n)), WHITE, { p: [0, 0.02, 0.06] }, head);
-    mesh(G.ball, M('#b8908a'), { p: [0, -0.12, 0.29], s: [0.105, 0.075, 0.08] }, head);                   // hocico
+    mesh(G.ball, M('#b8908a'), { p: [0, -0.12, 0.29], s: [0.105, 0.075, 0.08] }, head);                   // snout
     for (const s of [-1, 1]) {
       mesh(G.ball, M('#5a2a2a'), { p: [s * 0.05, -0.08, 0.36], s: [0.02, 0.014, 0.01] }, head);         // ollares
       mesh(G.ball, M(cb), { p: [s * 0.2, 0.08, 0.02], s: [0.1, 0.035, 0.055], r: [0, s * 0.3, s * 0.35] }, head);   // orejas
@@ -297,7 +298,7 @@ const BUILD = {
       tube(M('#ece2c8'), [s * 0.1, 0.16, 0.0], [s * 0.2, 0.25, 0.04], 0.03, 0.012, head, 8);           // cuernos
     }
     eyes(head, 0.13, 0.06, 0.2, 0.028);
-    // La cola, con su borla
+    // The tail, with its tassel
     const tail = new THREE.Group(); tail.position.set(0, 0.98, -0.6); body.add(tail); u.tail = tail;
     tube(M(cb), [0, 0, 0], [0, -0.42, -0.05], 0.025, 0.018, tail, 6);
     mesh(G.ball, M(cd), { p: [0, -0.46, -0.05], s: [0.045, 0.08, 0.045] }, tail);
@@ -307,7 +308,7 @@ const BUILD = {
     const lumpy = (v, n) => { const r = 1 + (noise(n.x * 4, n.y * 4, n.z * 4) - 0.5) * 0.22; v.set(n.x * 0.34 * r, n.y * 0.3 * r, n.z * 0.42 * r); };
     mesh(blob(k + ':b', 40, lumpy, n => C.set(cb).multiplyScalar(0.9 + noise(n.x * 6, n.y * 6, n.z * 6) * 0.15)), WHITE, { p: [0, 0.64, 0] }, body);
     const head = new THREE.Group(); head.position.set(0, 0.82, 0.46); body.add(head); u.head = head;
-    neckRig(body, u, M(cb), [0, 0.66, 0.3], [0, 0.8, 0.44], 0.13, 0.1, 12, { beta: 1.15, S: [-0.07, 0.26] });   // (de lana: casi todo dentro del cuerpo hasta que baja)
+    neckRig(body, u, M(cb), [0, 0.66, 0.3], [0, 0.8, 0.44], 0.13, 0.1, 12, { beta: 1.15, S: [-0.07, 0.26] });   // (woolly: almost all inside the body until it drops)
     mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.12 * (1 - 0.25 * Math.max(0, n.z)), n.y * 0.14, n.z * 0.19), () => C.set(cd)), WHITE, { p: [0, -0.02, 0.06] }, head);
     mesh(blob(k + ':c', 24, (v, n) => { const r = 1 + (noise(n.x * 5, n.y * 5, n.z * 5) - 0.5) * 0.3; v.set(n.x * 0.14 * r, n.y * 0.08 * r, n.z * 0.12 * r); }, () => C.set(cb)), WHITE, { p: [0, 0.1, 0.0] }, head);
     for (const s of [-1, 1]) mesh(G.ball, M(cd), { p: [s * 0.15, 0.03, 0.0], s: [0.08, 0.03, 0.045], r: [0, 0, s * -0.3] }, head);
@@ -322,9 +323,9 @@ const BUILD = {
     const head = new THREE.Group(); head.position.set(0, 0.98, 0.46); body.add(head); u.head = head;
     neckRig(body, u, M(cb), [0, 0.7, 0.3], [0, 0.98, 0.46], 0.13, 0.08, 12, { beta: 1.0, S: [-0.07, 0.27] });
     mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.1 * (1 - 0.3 * Math.max(0, n.z)), n.y * 0.11, n.z * 0.18), () => C.set(cb)), WHITE, { p: [0, 0, 0.08] }, head);
-    tube(M(cb), [0, -0.09, 0.14], [0, -0.22, 0.12], 0.035, 0.006, head, 6);                             // barba
+    tube(M(cb), [0, -0.09, 0.14], [0, -0.22, 0.12], 0.035, 0.006, head, 6);                             // beard
     for (const s of [-1, 1]) {
-      tube(M('#a89878'), [s * 0.05, 0.1, 0.0], [s * 0.08, 0.2, -0.1], 0.025, 0.008, head, 6);             // cuernos hacia atrás
+      tube(M('#a89878'), [s * 0.05, 0.1, 0.0], [s * 0.08, 0.2, -0.1], 0.025, 0.008, head, 6);             // horns swept back
       mesh(G.ball, M(cb), { p: [s * 0.13, 0.04, 0.0], s: [0.08, 0.025, 0.04], r: [0, 0, s * -0.4] }, head);
     }
     eyes(head, 0.075, 0.04, 0.15, 0.02);
@@ -337,14 +338,14 @@ const BUILD = {
     mesh(blob(k + ':b', breed === 'manchado' ? 56 : 36, trunk({ L: 0.47, W: 0.24, H: 0.24, belly: 0.06, flat: 0.12, withers: 0.04, hips: 0.06 }), coat(cb, { back: 0.05, spot: cd, spots: breed === 'manchado' ? patches(2.4, 7.7, 0.6) : null })), WHITE, { p: [0, 0.44, 0] }, body);
     const head = new THREE.Group(); head.position.set(0, 0.5, 0.42); body.add(head); u.head = head;
     mesh(blob(k + ':h', 24, (v, n) => { const f = Math.max(0, n.z); v.set(n.x * 0.15 * (1 - 0.35 * f), n.y * 0.15 * (1 - 0.3 * f), n.z * 0.2 * (n.z > 0 ? 1.25 : 1)); }, () => C.set(cb)), WHITE, { p: [0, 0, 0.04] }, head);
-    mesh(G.cyl, M('#e88a86'), { p: [0, -0.03, 0.22], s: [0.075, 0.06, 0.06], r: [Math.PI / 2, 0, 0] }, head);   // el morro
+    mesh(G.cyl, M('#e88a86'), { p: [0, -0.03, 0.22], s: [0.075, 0.06, 0.06], r: [Math.PI / 2, 0, 0] }, head);   // the muzzle
     for (const s of [-1, 1]) {
       mesh(G.ball, M('#8a4a48'), { p: [s * 0.025, -0.03, 0.252], s: [0.013, 0.017, 0.006] }, head);
-      mesh(blob('oreja-cerdo', 12, (v, n) => v.set(n.x * 0.07, n.y * 0.09 + (n.y > 0 ? 0.03 * n.y : 0), n.z * 0.02), () => C.set('#ffffff')), M(cb), { p: [s * 0.12, 0.14, 0.04], r: [0.7, 0, s * -0.4] }, head);   // orejas caídas
+      mesh(blob('oreja-cerdo', 12, (v, n) => v.set(n.x * 0.07, n.y * 0.09 + (n.y > 0 ? 0.03 * n.y : 0), n.z * 0.02), () => C.set('#ffffff')), M(cb), { p: [s * 0.12, 0.14, 0.04], r: [0.7, 0, s * -0.4] }, head);   // floppy ears
     }
     eyes(head, 0.08, 0.06, 0.14, 0.018);
     const tail = new THREE.Group(); tail.position.set(0, 0.52, -0.42); body.add(tail); u.tail = tail;
-    mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 12, Math.PI * 1.6), M(cb), { p: [0, 0, -0.03], r: [0, Math.PI / 2, 0] }, tail);   // el rabo en tirabuzón
+    mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 12, Math.PI * 1.6), M(cb), { p: [0, 0, -0.03], r: [0, Math.PI / 2, 0] }, tail);   // the corkscrew tail
     [[-0.16, 0.22], [0.16, 0.22], [-0.16, -0.22], [0.16, -0.22]].forEach(([x, z], i) => leg(body, legs, { x, y: 0.26, z, up: 0.12, low: 0.1, r0: 0.07, r1: 0.05, r2: 0.045, color: cb, foot: 0.04, footColor: '#6a4a48', phase: TROT[i] }));
   },
   jabali({ body, legs, u, k, breed, legend }) {
@@ -359,7 +360,7 @@ const BUILD = {
       return C;
     }), WHITE, { p: [0, 0.48, 0] }, body);
     if (baby) mesh(G.ball, M(dark), { p: [0, 0.71, 0], s: [0.035, 0.03, 0.26] }, body);   // (the dark line of the back)
-    if (!baby) for (let i = 0; i < (sow ? 5 : 7); i++) mesh(G.cone, M(old ? (i < 4 ? SILVER : '#7e786e') : dark), { p: [0, 0.8 - i * 0.015, 0.25 - i * 0.09], s: sow ? [0.03, 0.065, 0.05] : [0.035, old ? 0.12 : 0.1, 0.05], r: [-0.3, 0, 0] }, body);   // crin del lomo
+    if (!baby) for (let i = 0; i < (sow ? 5 : 7); i++) mesh(G.cone, M(old ? (i < 4 ? SILVER : '#7e786e') : dark), { p: [0, 0.8 - i * 0.015, 0.25 - i * 0.09], s: sow ? [0.03, 0.065, 0.05] : [0.035, old ? 0.12 : 0.1, 0.05], r: [-0.3, 0, 0] }, body);   // mane along the back
     const head = new THREE.Group(); head.position.set(0, 0.5, baby ? 0.4 : 0.46); if (baby) head.scale.setScalar(1.12); body.add(head); u.head = head;
     mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.16 * (1 - 0.45 * Math.max(0, n.z)), n.y * 0.16 * (1 - 0.35 * Math.max(0, n.z)), n.z * 0.28), n => { C.set(base).multiplyScalar(0.9 + noise(n.x * 8, n.y * 8, n.z * 8) * 0.2); if (old) C.lerp(C2.set('#8e887c'), Math.max(0, Math.min(1, n.z * 1.6 - 0.2)) * (0.5 + 0.5 * noise(n.x * 19, n.y * 19 + 3, n.z * 19))); return C; }), WHITE, { p: [0, -0.02, 0.1] }, head);
     mesh(G.cyl, M(dark), { p: [0, -0.04, 0.37], s: [0.055, 0.04, 0.05], r: [Math.PI / 2, 0, 0] }, head);
@@ -375,7 +376,7 @@ const BUILD = {
     const calf = breed === 'calf', hind = breed === 'hind', king = legend === 'stag' && !calf && !hind;
     const fur = king ? '#d8d0be' : calf ? '#a5713e' : hind ? '#94683e' : '#9a6a3a';
     mesh(blob(k + ':b', calf ? 64 : 36, trunk({ L: calf ? 0.44 : 0.48, W: calf ? 0.205 : hind ? 0.22 : 0.24, H: calf ? 0.22 : hind ? 0.24 : 0.26, belly: hind ? 0.045 : 0.03 }), coat(fur, { back: king ? 0.08 : 0.18, belly: king ? '#ece6d8' : '#e8dcc0', ...(calf ? { spot: '#efe4cc', spots: dapples } : {}) })), WHITE, { p: [0, 0.98, 0] }, body);
-    mesh(G.ball, M('#f4ecdc'), { p: [0, 1.0, -0.47], s: [0.12, 0.14, 0.06] }, body);   // el culo blanco
+    mesh(G.ball, M('#f4ecdc'), { p: [0, 1.0, -0.47], s: [0.12, 0.14, 0.06] }, body);   // the white rump
     const head = new THREE.Group(); head.position.set(0, 1.45, 0.62); body.add(head); u.head = head;
     neckRig(body, u, M(fur), [0, 1.05, 0.38], [0, 1.45, 0.62], calf ? 0.1 : hind ? 0.115 : 0.14, calf ? 0.07 : hind ? 0.072 : 0.08, 12, { beta: 1.1, S: [-0.05, 0.29] });
     if (calf) head.scale.setScalar(1.15);
@@ -385,7 +386,7 @@ const BUILD = {
       mesh(G.ball, M(fur), { p: [s * 0.13, 0.08, -0.02], s: calf || hind ? [0.095, 0.034, 0.05] : [0.08, 0.03, 0.045], r: [0, 0, s * 0.4] }, head);
       if (calf || hind) continue;
       const stage = breed === 'none' || breed === 'bud' ? breed : breed === 'velvet' || breed === 'velvet5' ? 'velvet' : 'hard';
-      for (const g of rack(s, stage, breed === 'velvet5' || breed === 'hard5')) mesh(g, WHITE, {}, head);   // cuernas, con sus puntas
+      for (const g of rack(s, stage, breed === 'velvet5' || breed === 'hard5')) mesh(g, WHITE, {}, head);   // antlers, with their tips
     }
     eyes(head, 0.08, 0.05, 0.14, 0.02);
     const tail = new THREE.Group(); tail.position.set(0, 1.12, -0.48); body.add(tail); u.tail = tail;
@@ -397,7 +398,7 @@ const BUILD = {
   zorro: (o) => canid(o, true),
   gato: (o) => pet(o, false),
   conejo({ body, legs, u, cb, cd, k }) {
-    // (un huevo con la grupa ancha y alta, y las orejas largas y finas)
+    // (an egg with a wide, high rump, and the ears long and thin)
     mesh(blob(k + ':b', 28, (v, n) => { const r = Math.max(0, -n.z); v.set(n.x * 0.115 * (1 + 0.18 * r), n.y * 0.12 * (1 + 0.15 * r) + 0.03 * r * Math.max(0, n.y), n.z * 0.19); }, coat(cb, { back: 0.08, belly: '#ffffff' })), WHITE, { p: [0, 0.17, -0.02] }, body);
     const head = new THREE.Group(); head.position.set(0, 0.3, 0.13); body.add(head); u.head = head;
     mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.085, n.y * 0.08, n.z * 0.09 * (n.z > 0 ? 1.1 : 1)), () => C.set(cb)), WHITE, {}, head);
@@ -411,7 +412,7 @@ const BUILD = {
     mesh(G.ball, M('#d88a92'), { p: [0, -0.015, 0.092], s: 0.013 }, head);
     const tail = new THREE.Group(); tail.position.set(0, 0.2, -0.19); body.add(tail); u.tail = tail;
     mesh(G.ball, M('#ffffff'), { s: 0.045 }, tail);
-    for (const s of [-1, 1]) mesh(G.ball, M(cb), { p: [s * 0.085, 0.08, -0.08], s: [0.05, 0.075, 0.11] }, body);   // las patas de atrás, recogidas
+    for (const s of [-1, 1]) mesh(G.ball, M(cb), { p: [s * 0.085, 0.08, -0.08], s: [0.05, 0.075, 0.11] }, body);   // the hind legs, tucked in
     [[-0.05, 0.08], [0.05, 0.08]].forEach(([x, z], i) => leg(body, legs, { x, y: 0.09, z, up: 0.05, low: 0.04, r0: 0.025, r1: 0.02, r2: 0.018, color: cb, paw: true, phase: i ? 0 : 0 }));
   },
   gallina: o => bird(o, false),
@@ -495,12 +496,12 @@ export function shedModel(five = false) {
   return g;
 }
 
-// Perro (más grande, orejas caídas, hocico) o gato (más pequeño, orejas de punta, cola larga, bigotes)
+// Dog (bigger, floppy ears, snout) or cat (smaller, pointed ears, long tail, whiskers)
 function pet({ body, legs, u, cb, cd, cl, k, breed }, dog) {
   const L = dog ? 1 : 0.78, spots = breed === 'manchado' ? patches(2.6, 4.4, 0.55) : breed === 'tricolor' ? n => Math.max(patches(2.4, 1.3, 0.6)(n) * 1, 0) : (!dog && (breed === 'naranja' || breed === 'gris')) ? stripes : null;
   const third = breed === 'tricolor' ? cl : cd;
-  // Más de verdad: patas más largas (todo lo de encima sube dy), el cuerpo más estrecho y con cruz y cadera, el
-  // cráneo más pequeño y, en el perro, el hocico más largo
+  // More realistic: longer legs (everything above rises dy), the body narrower and with withers and hip, the
+  // skull smaller and, on the dog, the snout longer
   const lh = dog ? 1.45 : 1.25, dy = (lh - 1) * 0.21 * L;
   const paint = n => { const c = coat(cb, { back: 0.12, belly: dog && breed === 'negro' ? cd : '#f4f0e8', spot: third, spots })(n); if (breed === 'tricolor' && patches(2.2, 8.8, 0.62)(n) > 0.5) c.set(cd); return c; };
   mesh(blob(k + ':b', spots ? 56 : 32, trunk({ L: 0.26 * L, W: (dog ? 0.1 : 0.095) * L, H: (dog ? 0.12 : 0.105) * L, belly: 0, chest: dog ? 0.05 : 0.02, withers: dog ? 0.08 : 0.03, hips: dog ? 0.04 : 0.1 }), paint), WHITE, { p: [0, 0.32 * L + dy, 0] }, body);
@@ -509,12 +510,12 @@ function pet({ body, legs, u, cb, cd, cl, k, breed }, dog) {
   tube(M(cb), [0, 0.34 * L + dy, 0.16 * L], [0, hy, hz], 0.075 * L, 0.055 * L, body, 10);
   mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * (dog ? 0.095 : 0.09) * L, n.y * (dog ? 0.09 : 0.08) * L, n.z * (dog ? 0.105 : 0.088) * L), n => coat(cb, { back: 0.08, spot: third, spots: breed === 'manchado' ? (m => (m.x > 0.4 ? 0.9 : 0)) : null })(n)), WHITE, {}, head);
   const muzzle = M(dog ? (breed === 'negro' ? cd : mixc(cb, '#000000', 0.12).getStyle()) : mixc(cb, '#ffffff', 0.45).getStyle());
-  if (dog) {   // el hocico largo, que se estrecha hacia la nariz, con la boca debajo
+  if (dog) {   // the long snout, narrowing toward the nose, with the mouth underneath
     mesh(blob('a2:hocico-perro', 16, (v, n) => { const f = Math.max(0, n.z); v.set(n.x * 0.05 * (1 - 0.25 * f) * L, n.y * 0.045 * (1 - 0.2 * f) * L, n.z * 0.1 * L); }, () => C.set('#ffffff')), muzzle, { p: [0, -0.03 * L, 0.1 * L] }, head);
     mesh(G.ball, M('#1a1010', { roughness: 0.25 }), { p: [0, -0.012 * L, 0.2 * L], s: [0.022 * L, 0.017 * L, 0.015 * L] }, head);
   } else {
     mesh(blob('a2:hocico-gato', 16, (v, n) => v.set(n.x * 0.042 * L, n.y * 0.03 * L, n.z * 0.045 * L), () => C.set('#ffffff')), muzzle, { p: [0, -0.035 * L, 0.075 * L] }, head);
-    mesh(G.ball, M('#c88a8a', { roughness: 0.25 }), { p: [0, -0.012 * L, 0.115 * L], s: [0.016 * L, 0.012 * L, 0.016 * L] }, head);   // la nariz
+    mesh(G.ball, M('#c88a8a', { roughness: 0.25 }), { p: [0, -0.012 * L, 0.115 * L], s: [0.016 * L, 0.012 * L, 0.016 * L] }, head);   // the nose
   }
   eyes(head, 0.045 * L, 0.025 * L, (dog ? 0.085 : 0.08) * L, (dog ? 0.02 : 0.024) * L);
   for (const s of [-1, 1]) {
@@ -577,14 +578,14 @@ function canid({ body, legs, u, k }, fox) {
   });
 }
 
-// Gallina (o gallo) y pato: cuerpo de gota, alas, cola, cabeza con cresta o pico plano, patas finas con dedos
+// Hen (or rooster) and duck: a drop-shaped body, wings, tail, a head with a comb or a flat bill, thin legs with toes
 function bird({ body, legs, u, cb, cd, cl, k, breed }, duck) {
   const rooster = breed === 'gallo', real = breed === 'real', col = cb;
   mesh(blob(k + ':b', 28, (v, n) => { const r = n.z < 0 ? 1 : 1 - 0.25 * n.z; v.set(n.x * (duck ? 0.17 : 0.14) * r, n.y * (duck ? 0.12 : 0.14) * (n.y < 0 ? 1.05 : 1), n.z * (duck ? 0.26 : 0.22) + (n.z < 0 ? 0.03 * Math.max(0, n.y) * -n.z : 0)); }, n => { C.set(tone(col)); if (real && n.z > 0.2) C.lerp(C2.set(tone(cl)), Math.min(1, (n.z - 0.2) * 2)); if (n.y > 0) C.multiplyScalar(1 - 0.08 * n.y); C.multiplyScalar(0.9 + noise(n.x * 9, n.y * 9 + 2, n.z * 9) * 0.14); return C; }), WHITE, { p: [0, duck ? 0.24 : 0.32, 0] }, body);
-  // Alas
-  // (pegadas al cuerpo, finas)
+  // Wings
+  // (close to the body, thin)
   for (const s of [-1, 1]) mesh(blob(k + ':ala', 14, (v, n) => v.set(n.x * 0.022, n.y * 0.08, n.z * 0.15 + (n.z < 0 ? -0.03 : 0)), n => C.set(tone(cd || col)).lerp(C2.set(tone(col)), 0.4 + n.y * 0.3)), WHITE, { p: [s * (duck ? 0.15 : 0.125), duck ? 0.27 : 0.34, -0.03], r: [0.15, 0, s * 0.05] }, body);
-  // Cola: abanico de plumas (el gallo, largas y curvas)
+  // Tail: a fan of feathers (the rooster's, long and curved)
   const tail = new THREE.Group(); tail.position.set(0, duck ? 0.3 : 0.4, duck ? -0.24 : -0.17); body.add(tail); u.tail = tail;
   const n = rooster ? 5 : duck ? 2 : 4;
   for (let i = 0; i < n; i++) {
@@ -592,11 +593,11 @@ function bird({ body, legs, u, cb, cd, cl, k, breed }, duck) {
     if (rooster) { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.sin(a) * 0.05, len * 0.7, -len * 0.3), new THREE.Vector3(Math.sin(a) * 0.08, len * 0.6, -len * 0.9)]); tail.add(new THREE.Mesh(new THREE.TubeGeometry(c, 10, 0.018, 5), M(i % 2 ? cd : '#1a3a2a'))); }
     else mesh(G.ball, M(i % 2 ? (cd || col) : col), { p: [Math.sin(a) * 0.05, len * 0.6, -len * 0.4], s: [0.02, len * 0.6, 0.05], r: [-0.7, 0, a] }, tail);
   }
-  // Cabeza (con el cuello del pato)
+  // Head (with the duck's neck)
   const head = new THREE.Group(); head.position.set(0, duck ? 0.5 : 0.53, duck ? 0.2 : 0.13); body.add(head); u.head = head;
   const hc = duck && real ? cd : col;
   if (duck) tube(M(hc), [0, -0.2, -0.02], [0, -0.03, 0], 0.06, 0.045, head, 10);
-  // La cabeza pequeña, con su cuello (la gallina), el pico más fino y la cresta y la barbilla más pequeñas
+  // The small head, with its neck (the hen), the beak thinner and the comb and the wattle smaller
   const hk = 0.7;
   if (!duck) tube(M(hc), [0, 0.4, 0.06], [0, 0.53, 0.13], 0.08, 0.045, body, 10);
   mesh(G.ball, M(hc), { s: duck ? [0.075 * hk * 1.1, 0.075 * hk * 1.1, 0.09 * hk * 1.1] : [0.085 * hk, 0.09 * hk, 0.085 * hk * 1.1] }, head);
@@ -605,11 +606,11 @@ function bird({ body, legs, u, cb, cd, cl, k, breed }, duck) {
     if (real) mesh(G.cyl, M('#f4f0e8'), { p: [0, -0.1, -0.01], s: [0.058, 0.018, 0.058] }, head);
   } else {
     mesh(G.cone, M('#d8a848'), { p: [0, -0.01 * hk, 0.1 * hk], s: [0.028 * hk, 0.06 * hk, 0.028 * hk], r: [Math.PI / 2 + 0.2, 0, 0] }, head);
-    for (let i = 0; i < 3; i++) mesh(G.ball, M('#d8352a'), { p: [0, (0.09 + (i === 1 ? 0.02 : 0)) * hk, (-0.03 + i * 0.035) * hk], s: (rooster ? [0.022, 0.045, 0.025] : [0.016, 0.03, 0.018]).map(x => x * hk) }, head);   // cresta
-    mesh(G.ball, M('#d8352a'), { p: [0, -0.07 * hk, 0.07 * hk], s: [0.018 * hk, (rooster ? 0.045 : 0.03) * hk, 0.015 * hk] }, head);                                                      // barbilla
+    for (let i = 0; i < 3; i++) mesh(G.ball, M('#d8352a'), { p: [0, (0.09 + (i === 1 ? 0.02 : 0)) * hk, (-0.03 + i * 0.035) * hk], s: (rooster ? [0.022, 0.045, 0.025] : [0.016, 0.03, 0.018]).map(x => x * hk) }, head);   // comb
+    mesh(G.ball, M('#d8352a'), { p: [0, -0.07 * hk, 0.07 * hk], s: [0.018 * hk, (rooster ? 0.045 : 0.03) * hk, 0.015 * hk] }, head);                                                      // wattle
   }
   eyes(head, duck ? 0.045 : 0.05, 0.015, duck ? 0.025 : 0.03, 0.016);
-  // Patas finas, con dedos (el pato, con la pata palmeada)
+  // Thin legs, with toes (the duck, with a webbed foot)
   const feet = M(duck ? '#f09a20' : '#e8a020');
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * 0.06, duck ? 0.14 : 0.2, 0.01); body.add(hip);
@@ -621,7 +622,7 @@ function bird({ body, legs, u, cb, cd, cl, k, breed }, duck) {
   }
 }
 
-// ---------- cómo se mueven ----------
+// ---------- how they move ----------
 const SIT_LEAN = { perro: -0.62, gato: -0.7, lobo: -0.58, zorro: -0.62 };
 const PREDATOR = { lobo: 1, zorro: 1 };   // (resting, w.bedded, they sit; a wolf howls sitting, e.howl 0..1: the nose up)
 // A wounded wild animal (Plan G §8.2; wildlife.js sets e.lying and e.limp, 0..1, and sends them). Bedded: the belly on the
@@ -695,8 +696,8 @@ export function animateAnimal(m, dt, t, e, st = null) {
   const u = m.root.userData;
   if (u.horse) { animateHorse(m.root, m.speed, t, e, dt, e?.lead ? e.leadGait : undefined, st); return; }   // (led by the reins, its gait: horselead.js)
   const { body, legs, type, head, tail } = u, k = Math.min(1, m.speed / 0.8);
-  // Sentado (el perro y el gato): la grupa en el suelo, el cuerpo inclinado hacia arriba, las patas de atrás
-  // dobladas y las de delante rectas; la cabeza derecha, mirando alrededor, y la cola barriendo el suelo
+  // Sitting (the dog and the cat): the rump on the ground, the body tilted upward, the hind legs
+  // bent and the front ones straight; the head upright, looking around, and the tail sweeping the ground
   if ((e?.sit || (PREDATOR[type] && (e?.bedded || e?.howl >= 0))) && legs.length === 4) {
     const lean = SIT_LEAN[type] ?? -0.6;
     body.rotation.set(lean, 0, 0); body.position.y = 0; body.scale.set(1, 1, 1);
@@ -710,18 +711,18 @@ export function animateAnimal(m, dt, t, e, st = null) {
   for (const l of legs) {
     const s = Math.sin(m.phase + l.phase);
     l.hip.rotation.x = s * (l.bird ? 0.5 : 0.55) * k;
-    l.knee.rotation.x = l.bird ? 0 : Math.max(0, Math.sin(m.phase + l.phase + 1.2)) * 0.8 * k;   // la rodilla se dobla al levantar la pata
+    l.knee.rotation.x = l.bird ? 0 : Math.max(0, Math.sin(m.phase + l.phase + 1.2)) * 0.8 * k;   // the knee bends when the leg is lifted
   }
   // (limping: the bad leg barely swings; while it bears the weight, the body sinks and rolls towards it)
   const limp = e?.limp > 0 && legs.length === 4 ? Math.min(1, e.limp) * k : 0, bear = limp ? Math.max(0, -Math.sin(m.phase + legs[3].phase)) * limp : 0;
   if (limp) { legs[3].hip.rotation.x *= 1 - LIMP_SWING * limp; legs[3].knee.rotation.x *= 1 - LIMP_SWING * 0.6 * limp; }
   body.position.y = Math.abs(Math.sin(m.phase)) * (type === 'conejo' ? 0.1 : 0.025) * k - bear * LIMP_DIP;
-  body.rotation.z = type === 'pato' ? Math.sin(m.phase) * 0.12 * k : -bear * LIMP_ROLL;   // el pato se bambolea
-  body.scale.set(1, e?.sleep ? 0.62 : 1, 1);   // durmiendo, hecho una bola
+  body.rotation.z = type === 'pato' ? Math.sin(m.phase) * 0.12 * k : -bear * LIMP_ROLL;   // the duck waddles
+  body.scale.set(1, e?.sleep ? 0.62 : 1, 1);   // asleep, curled up in a ball
   if (tail) tail.rotation.set(type === 'perro' ? -0.3 : 0, 0, Math.sin(t * (type === 'perro' ? 12 : 2.2) + u.seed) * (type === 'perro' ? 0.5 : type === 'vaca' || type === 'ciervo' ? 0.35 : 0.15));
   if (e?.sleep) { body.position.y = 0; body.rotation.x = 0; if (head) head.rotation.x = 0.3; return; }
-  // Pastando (ranch.js y wildlife.js, e.grazing): bajan el cuello y la cabeza hasta la hierba y mordisquean; si no, miran a
-  // un lado y a otro
+  // Grazing (ranch.js and wildlife.js, e.grazing): they drop the neck and the head to the grass and nibble; if not, they
+  // look to one side and the other
   // (drinking at a bank, wildlife.js e.drinking: the neck further down and out to the water, the forelegs a little apart)
   const dr = u.dr = (u.dr || 0) + ((e?.drinking && e.grazing ? 1 : 0) - (u.dr || 0)) * Math.min(1, dt * 2);
   if (dr < 1e-3) u.dr = 0;
@@ -731,8 +732,8 @@ export function animateAnimal(m, dt, t, e, st = null) {
     head.rotation.x += ((u.rig ? u.rig.hr * g : g * 0.6) + bite - head.rotation.x) * Math.min(1, dt * 3);
     if (!u.al) head.rotation.y = Math.sin(t * 0.6 + u.seed * 2) * 0.25 * (1 - k) * (1 - g * 0.7);
   }
-  if (type === 'gallina' || type === 'pato') body.rotation.x = k ? Math.sin(m.phase * 2) * 0.08 : Math.max(0, Math.sin(t * 1.3 + m.phase) - 0.7) * 1.2;   // picotea
-  else if (type === 'cerdo' && e?.digging) body.rotation.x = 0.25 + Math.sin(t * 9) * 0.06;   // hoza
+  if (type === 'gallina' || type === 'pato') body.rotation.x = k ? Math.sin(m.phase * 2) * 0.08 : Math.max(0, Math.sin(t * 1.3 + m.phase) - 0.7) * 1.2;   // pecks
+  else if (type === 'cerdo' && e?.digging) body.rotation.x = 0.25 + Math.sin(t * 9) * 0.06;   // roots
   else body.rotation.x = Math.sin(t * 0.8 + m.phase) * 0.01;
   if ((dr || u.drOn) && legs.length === 4) {
     u.drOn = dr > 0;
@@ -741,7 +742,7 @@ export function animateAnimal(m, dt, t, e, st = null) {
     for (let i = 2; i < 4; i++) { legs[i].hip.rotation.x += DRINK.hind * dr; legs[i].knee.rotation.x += DRINK.hind * 1.4 * dr; }
     if (head) head.rotation.x += DRINK.head * dr;
   }
-  body.scale.x = body.scale.z = 1 + Math.sin(t * 2 + u.seed) * 0.01 * (1 - k);   // respira
+  body.scale.x = body.scale.z = 1 + Math.sin(t * 2 + u.seed) * 0.01 * (1 - k);   // breathes
   if (e?.alert || e?.staring || u.al > 0) onGuard(m, u, e, k, t, dt);
   if ((type === 'ciervo' || type === 'jabali') && e) callOut(u, e, dt);
   if (type === 'perro' && e) dogOut(u, e, dt);
@@ -859,28 +860,28 @@ export function horseModel(breed = 'castano', bags = false, alone = false, fill 
   root.add(body);
   const [cb, cd, cl] = coatOf('caballo', breed), k = `caballo:${breed}${race && ':' + race}`, mane = M(cl || cd), pio = breed === 'pio', { dy, wk } = P;
   mesh(blob(k + ':b', pio || breed === 'tordo' ? 64 : 40, trunk({ L: P.L, W: P.W, H: P.H, belly: P.belly, chest: P.chest, hips: P.hips, withers: P.withers }), coat(cb, { back: 0.12, spot: cd, spots: pio ? patches(2, 5.5, 0.55) : breed === 'tordo' ? (n => noise(n.x * 9, n.y * 9, n.z * 9) > 0.62 ? 0.45 : 0) : null })), WHITE, { p: [0, P.by, 0] }, body);
-  // Cuello y cabeza, con la crin
+  // Neck and head, with the mane
   const head = new THREE.Group(); head.position.set(0, P.n1y, P.n1z); body.add(head); u.head = head;
   u.neckAt = { y0: P.n0y, z0: P.n0z, y1: P.n1y, z1: P.n1z, r: P.r0, w: P.W };   // (where a cart's collar goes: cart3d.js)
-  neckRig(body, u, M(cb), [0, P.n0y, P.n0z], [0, P.n1y, P.n1z], P.r0, P.r1, 14, { beta: 0.95, S: [-0.24, 0.36] }, maneOf(P, race, mane));   // (la crin, con el cuello)
+  neckRig(body, u, M(cb), [0, P.n0y, P.n0z], [0, P.n1y, P.n1z], P.r0, P.r1, 14, { beta: 0.95, S: [-0.24, 0.36] }, maneOf(P, race, mane));   // (the mane, with the neck)
   const morro = M(cl && breed === 'palomino' ? cb : breed === 'blanco' ? '#d8cfc4' : mixc(cb, '#000000', 0.25).getStyle()), mz = P.muzzle;
-  // La cabeza larga, en cuña: ancha en la frente y las quijadas y estrecha hacia el morro, con los ojos a los lados
-  // (its profile, hollow under the eyes or rounded: dish)
+  // The long head, wedge-shaped: wide at the forehead and the jaws and narrow toward the muzzle, with the eyes at the
+  // sides (its profile, hollow under the eyes or rounded: dish)
   const headShape = (v, n) => { const f = (n.z + 1) / 2, jaw = Gs(n.z + 0.45, 0.3) * Math.max(0, -n.y); v.set(n.x * (0.085 - (0.03 + 0.008 * Math.max(0, P.dish) - 0.055 * Math.max(0, mz - 1)) * f + 0.02 * jaw), n.y * (0.105 - (0.04 - 0.06 * Math.max(0, mz - 1)) * f) - 0.03 * jaw + P.dish * Math.max(0, n.y) * (0.012 * Gs(n.z + 0.45, 0.25) - 0.022 * Gs(n.z - 0.2, 0.28)), n.z * 0.3); };
   mesh(blob(k + ':h', 28, headShape, n => coat(cb, { back: 0.06 })(n)), WHITE, { p: [0, -0.06, 0.12], r: [0.6, 0, 0] }, head);
   if (!NO_REINS) bridleOn(head, u, headShape, race, P);
-  mesh(G.ball, morro, { p: [0, -0.2, 0.31], s: [0.052 * Math.min(mz, 1.1), 0.05 * Math.min(mz, 1.1), 0.07 * (0.6 + 0.4 * mz)], r: [0.6, 0, 0] }, head);   // el morro
+  mesh(G.ball, morro, { p: [0, -0.2, 0.31], s: [0.052 * Math.min(mz, 1.1), 0.05 * Math.min(mz, 1.1), 0.07 * (0.6 + 0.4 * mz)], r: [0.6, 0, 0] }, head);   // the muzzle
   if (breed === 'blanco' || breed === 'tordo' || breed === 'palomino' || pio) mesh(G.ball, M('#f8f4ee'), { p: [0, -0.057 - 0.02 * P.dish, 0.243 - 0.014 * P.dish], s: [0.028, 0.012, 0.085], r: [0.76, 0, 0] }, head);   // the blaze, lying on the face
   for (const s of [-1, 1]) {
     if (LIFE) earOn(head, u, s, M(cb), P.ear);
     else mesh(G.cone, M(cb), { p: [s * 0.045, 0.1, -0.06], s: [0.025, 0.08 * P.ear, 0.02], r: [-0.25, 0, -s * 0.12] }, head);
     mesh(G.ball, M('#2a1a14'), { p: [s * 0.026 * mz, -0.205, 0.345], s: [0.012, 0.015, 0.012], r: [0.6, 0, 0] }, head);   // ollares
   }
-  mesh(G.ball, mane, race ? { p: [0, 0.07, 0.02], s: [0.032, 0.03, 0.05] } : { p: [0, 0.08, 0.02], s: [0.035, 0.045, 0.055] }, head);   // el flequillo
+  mesh(G.ball, mane, race ? { p: [0, 0.07, 0.02], s: [0.032, 0.03, 0.05] } : { p: [0, 0.08, 0.02], s: [0.035, 0.045, 0.055] }, head);   // the forelock
   if (race) mesh(G.ball, mane, { p: [0, 0.04 - 0.012 * (P.brow - 1), 0.075 + 0.02 * (P.brow - 1)], s: [0.026 * P.brow, 0.02, 0.05 + 0.035 * (P.brow - 1)], r: [0.66, 0, 0] }, head);   // (and down the forehead, as long as the breed has it)
   eyes(head, 0.075, 0.0, 0.07, 0.024 * P.eye);
   if (P.head !== 1) head.scale.setScalar(P.head);
-  // Silla: manta, asiento con borrén, estribos; alforjas a los lados
+  // Saddle: blanket, seat with a cantle, stirrups; saddlebags at the sides
   const saddle = M('#6a2a1e'), blanket = M('#3a5a8a'), steel = M('#b8c0c8', { metalness: 0.6, roughness: 0.35 });
   mesh(G.cyl, blanket, { p: [0, 1.13 + dy, -0.02], s: [0.3 * wk, 0.025, 0.34] }, body);
   mesh(blob('silla', 20, (v, n) => v.set(n.x * 0.2, n.y * 0.05 + (Math.abs(n.z) > 0.6 && n.y > 0 ? 0.04 * (Math.abs(n.z) - 0.6) * 4 : 0), n.z * 0.24), () => C.set('#ffffff')), saddle, { p: [0, 1.16 + dy, -0.02], s: [(1 + wk) / 2, 1, 1] }, body);
@@ -1244,7 +1245,7 @@ export function prewarmHorse(renderer, camera, scene) {
   renderer.compileAsync(o, camera, scene).catch(() => {}).finally(() => g.dispose());
 }
 
-// Cuánto está pastando (de 0 a 1, poco a poco: baja la cabeza en algo más de un segundo); andando, nada
+// How much it is grazing (from 0 to 1, gradually: it drops its head in a little over a second); walking, none
 function graze(u, e, k, dt) {
   const want = e?.grazing && k < 0.15 ? 1 : 0;
   u.g = (u.g || 0) + (want - (u.g || 0)) * Math.min(1, dt * 2.2);
@@ -1359,8 +1360,8 @@ export function animateHorse(h, speed, t, e, dt = 1 / 60, gait, st = null) {
   if (act === 'shy') u.shySide = st.side < 0 ? -1 : 1;
   const w = st?.winded > 0 ? Math.min(1, st.winded) : 0, breath = Math.sin(t * TAU * WINDED.hz);
   if (u.tail) u.tail.rotation.set((0.25 + (u.tailUp || 0)) * k + gk * (GALLOP.tail + 0.07 * Math.sin(2 * u.phase + 1)), 0, Math.sin(t * 1.8 + u.seed) * 0.25 * (1 - k * 0.6) + gk * 0.06 * Math.sin(u.phase));
-  // (pastando, baja el cuello hasta la hierba; si no, de vez en cuando, parado, agacha un poco la cabeza. Winded, low; at
-  // the gallop it pumps; rearing or tossing it, up)
+  // (grazing, it drops the neck to the grass; if not, now and then, standing still, it lowers its head a little. Winded,
+  // low; at the gallop it pumps; rearing or tossing it, up)
   const eats = EATING[act] && speed < 0.6 && (st.at || 0) < HORSE_ACTS[act] - 0.4 ? EATING[act] * (act === 'drink' ? 1 - 0.2 * Math.min(1, (st.deep || 0) / 0.6) : 1) : 0;   // (standing in the water, it is that much nearer)
   u.eat = (u.eat || 0) + (eats - (u.eat || 0)) * Math.min(1, dt * EAT_EASE);
   if (u.eat < 1e-3) u.eat = 0;
