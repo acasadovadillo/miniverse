@@ -1,13 +1,13 @@
-// Modelos en 3D de lo que se coloca y de lo que hay en el mundo: estaciones de trabajo (banco, horno, yunque,
-// telar, cocina), muebles (cama, mesa, sillas, estanterías, lámparas, cofres, alfombras, macetas, vitrinas),
-// cosas del rancho y del huerto (gallinero, establo, colmena, comedero, aspersor, cultivos en cada fase), el
-// hogar con chimenea, las cosas del pueblo (puestos, tablón, fuente, muelle, buzón, farola
-// y cartel), los lugares que se descubren (campamento, torre, barco hundido, templo, altar, cueva,
-// faro) y los cofres del tesoro.
+// 3D models of what is placed and of what is in the world: workstations (bench, oven, anvil,
+// loom, stove), furniture (bed, table, chairs, shelves, lamps, chests, rugs, flowerpots, display cases),
+// things for the ranch and the garden (henhouse, stable, beehive, feeder, sprinkler, crops at each stage), the
+// hearth with a chimney, the village's things (stalls, board, fountain, pier, mailbox, street lamp
+// and sign), the places to discover (camp, tower, shipwreck, temple, altar, cave,
+// lighthouse) and the treasure chests.
 //
-// Cada modelo se hace una vez, en coordenadas locales (el suelo en y = 0, el centro de su casilla en el origen
-// y el frente mirando a +z), con sus piezas agrupadas por material para juntarlas luego con las del resto del
-// trozo en unas pocas mallas. Lo que no se junta (fuego, cristal, agua) va aparte, igual que sus luces.
+// Each model is made once, in local coordinates (the ground at y = 0, the centre of its tile at the origin
+// and the front facing +z), with its pieces grouped by material to merge them later with those of the rest of the
+// chunk into a few meshes. What is not merged (fire, glass, water) goes apart, as do its lights.
 import * as THREE from 'three';
 import { flowerBunch } from './flowers3d.js';
 import { Builder, mat, rockGeo, snowCap } from './geo.js';
@@ -37,8 +37,8 @@ import { weeds, eaten, slugs, holed, scarecrow } from './pests3d.js';
 import { KIT, PLACE_MATS, placeMat } from './places3d.js';
 import { ROAD_KIT, ROAD_MATS } from './roads3d.js';
 
-// Las cajas de los modelos con los cantos biselados, según su material: redondeadas en lo blando (mantas, sábanas,
-// cojines, cuero), con el canto gastado en la madera y un poco en la piedra
+// The models' boxes with bevelled edges, by their material: rounded on soft things (blankets, sheets,
+// cushions, leather), with the edge worn on wood and a little on stone
 const BEVEL = Object.assign(
   Object.fromEntries(['quilt', 'quiltB', 'quiltK', 'quiltK2', 'pillowK', 'sheet', 'cloth', 'sofa', 'sofaB', 'leather', 'leatherD', 'baby'].map(k => [k, 0.04])),
   Object.fromEntries(['wood', 'dark', 'light', 'plank', 'hull'].map(k => [k, 0.012])),
@@ -59,7 +59,7 @@ import { COACH, coachGeos } from './coachgeo.js';
 let MATS;
 export function modelMats() {
   if (MATS) return MATS;
-  // (todos los colores apagados, para que no chillen sobre el mundo sobrio: ver apagado() en arte.js; lo que brilla, no)
+  // (all colours muted, so they do not clash with the sober world: see apagado() in arte.js; what glows is not)
   const c = (color, o = {}) => mat({ color: apagado(color), surf: o.emissive || o.transparent || o.metalness === 1 ? 'off' : o.metalness > 0.3 ? 'metal' : o.roughness >= 0.95 ? 'cloth' : 'plain', ...o }), wood = b => wood0(apagado(b)), stone = (b, photo) => stone0(apagado(b), photo);
   MATS = {
     wood: mat({ map: wood('#8a5a34'), roughness: 0.7 }), dark: mat({ map: wood('#5e3b22'), roughness: 0.7 }), light: mat({ map: wood('#b88454'), roughness: 0.7 }),
@@ -88,23 +88,23 @@ export function modelMats() {
     rug_persa: mat({ map: rugDesign('persa'), roughness: 1 }), rug_rayas: mat({ map: rugDesign('rayas'), roughness: 1 }), rug_rombos: mat({ map: rugDesign('rombos'), roughness: 1 }),
     rug_trenzada: mat({ map: rugDesign('trenzada'), roughness: 1, alphaTest: 0.5 }),
     art_valle: mat({ map: artwork('valle'), roughness: 0.9 }), art_mar: mat({ map: artwork('mar'), roughness: 0.9 }), art_flores: mat({ map: artwork('flores'), roughness: 0.9 }), art_noche: mat({ map: artwork('noche'), roughness: 0.9 }),
-    // La piedra de los lugares, sin sillares pintados: cada sillar es una pieza
+    // The places' stone, without painted ashlars: each ashlar is a piece
     ashlar: mat({ map: rockFace(apagado('#b4ab9a')), roughness: 0.92 }), marble: mat({ map: rockFace(apagado('#d2c8b0')), roughness: 0.75 }), marbleD: mat({ map: rockFace(apagado('#9a907e')), roughness: 0.85 }),
     crag: mat({ map: rockFace(apagado('#8e887e')), flatShading: true, roughness: 0.95 }), snowcap: snowCap({ flatShading: true }),
     towerWall: towerCut(mat({ map: stone('#a8a090'), roughness: 0.92 })), towerStone: towerCut(mat({ map: rockFace(apagado('#9a907e')), roughness: 0.9 })),
     towerDark: towerCut(mat({ color: '#1c1714', roughness: 1 })),
-    // (lo de dentro de la boca de la cueva: roca oscura, que se ve hacia el fondo)
+    // (what is inside the cave's mouth: dark rock, seen toward the back)
     cavein: mat({ map: rockFace(apagado('#5a524a')), color: '#4a4440', flatShading: true, roughness: 1, side: THREE.BackSide }),
-    // (el pozo: su forro de piedra, más oscuro hacia el fondo con el color por vértice, y el agua quieta de abajo, oscura y
-    // lisa como un espejo: lo que se ve en ella es el cielo de la boca, apagado, que de noche se apaga con él)
+    // (the well: its stone lining, darker toward the bottom with the vertex colour, and the still water below, dark and
+    // smooth as a mirror: what is seen in it is the sky of the opening, dimmed, which at night goes dark with it)
     wellShaft: mat({ map: rockFace(apagado('#8e867a')), vertexColors: true, roughness: 0.95 }), wellWater: c('#b4c6cc', { metalness: 1, roughness: 0.08 }),
     baby: c('#f4e6c8', { roughness: 0.95 }), mirror: c('#d8eef4', { metalness: 0.6, roughness: 0.08 }), plate: c('#f0ece0', { roughness: 0.4 }), plateB: c('#5a7ab8', { roughness: 0.4 }),
   };
   return MATS;
 }
 
-// La torre por dentro: mientras el jugador está dentro (y no en primera persona), lo que le taparía no se pinta: lo que
-// queda por encima de su cabeza y la pared del lado de la cámara (lo pone engine.js cada fotograma)
+// The tower from inside: while the player is inside (and not in first person), what would hide them is not painted:
+// what is above their head and the wall on the camera's side (engine.js sets it every frame)
 export const TOWER_CUT = { player: { value: new THREE.Vector3() }, toCam: { value: new THREE.Vector2(0, 1) }, inside: { value: 0 } };
 function towerCut(m) {
   m.onBeforeCompile = sh => {
@@ -121,8 +121,9 @@ function towerCut(m) {
   return m;
 }
 
-// ---------- un modelo en construcción ----------
-// (cada pieza apunta también su caja en solids: lo que ocupa el modelo, para no ponerlo cortando otra cosa)
+// ---------- a model being built ----------
+// (each piece also notes its box in solids: what the model takes up, so it is not placed cutting through something
+// else)
 class Model {
   constructor() { this.parts = new Map(); this.extras = []; this.lights = []; this.fires = []; this.smoke = []; this.solids = []; }
   B(key) { let b = this.parts.get(key); if (!b) { this.parts.set(key, (b = new Builder())); b.grain = grainOf(key); } return b; }
@@ -140,7 +141,7 @@ class Model {
     this.solids.push([bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]);
     return this;
   }
-  // Cilindro con la base en y (r0 abajo, r1 arriba)
+  // A cylinder with its base at y (r0 at the bottom, r1 at the top)
   cyl(key, x, y, z, r0, r1, h, seg = 10, rot) { return this.geo(key, cylGeo(r0, r1, h, seg), x, y, z, rot); }
   ball(key, x, y, z, sx, sy = sx, sz = sx, seg = 10) { return this.geo(key, SPHERE[seg] ||= new THREE.SphereGeometry(1, seg, Math.max(4, seg - 2)), x, y, z, [0, 0, 0], [sx, sy, sz]); }
   extra(o) { this.extras.push(o); return this; }
@@ -153,7 +154,7 @@ function cylGeo(r0, r1, h, seg) {
   if (!CYL.has(k)) { const g = new THREE.CylinderGeometry(r1, r0, h, seg); g.translate(0, h / 2, 0); CYL.set(k, g); }
   return CYL.get(k);
 }
-// Un barril de duelas: torno de dieciséis caras con la panza en medio, sombreado plano para que cada duela se vea
+// A stave barrel: a sixteen-sided turning with the belly in the middle, flat-shaded so each stave shows
 let BARREL;
 function barrelGeo() {
   if (BARREL) return BARREL;
@@ -165,9 +166,9 @@ function barrelGeo() {
 }
 const CONE = new THREE.ConeGeometry(1, 1, 10), ICO = new THREE.IcosahedronGeometry(1, 0), ICO1 = new THREE.IcosahedronGeometry(1, 1), TORUS = new THREE.TorusGeometry(1, 0.08, 6, 20), DODECA = new THREE.DodecahedronGeometry(1, 0);
 
-// ---------- piezas de revolución (el pozo) ----------
-// Un cuadrilátero con una normal por vértice (y, si va con color por vértice, su tono), girado si hace falta para que
-// mire hacia donde dicen sus normales
+// ---------- pieces of revolution (the well) ----------
+// A quad with a normal per vertex (and, if it goes with vertex colour, its tone), turned if needed so it
+// faces where its normals say
 function quad4(B, ps, ns, uvs, cs) {
   const [a, b, c] = ps, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], n = [0, 1, 2].map(k => ns[0][k] + ns[1][k] + ns[2][k] + ns[3][k]);
@@ -179,9 +180,9 @@ function quad4(B, ps, ns, uvs, cs) {
   }
   B.idx.push(...(flip ? [i, i + 2, i + 1, i, i + 3, i + 2] : [i, i + 1, i + 2, i, i + 2, i + 3]));
 }
-// Una pieza de revolución: el perfil (puntos [r, y], en orden, cerrado) barrido de a0 a a1 alrededor del eje y, con cada
-// lado del perfil liso a lo largo del giro y las dos caras de los extremos planas (una piedra del brocal, la albardilla).
-// s: metros por repetición de la textura
+// A piece of revolution: the profile (points [r, y], in order, closed) swept from a0 to a1 around the y axis, with each
+// side of the profile smooth along the turn and the two end faces flat (a stone of the well's rim, the coping).
+// s: metres per repetition of the texture
 function sweep(B, prof, a0, a1, s = 0.6) {
   const seg = Math.max(2, Math.ceil((a1 - a0) / 0.2)), n = prof.length;
   let cr = 0, cy = 0;
@@ -190,14 +191,14 @@ function sweep(B, prof, a0, a1, s = 0.6) {
     const [r0, y0] = prof[e], [r1, y1] = prof[(e + 1) % n];
     let nr = y1 - y0, ny = r0 - r1, l = Math.hypot(nr, ny) || 1;
     nr /= l; ny /= l;
-    if (nr * ((r0 + r1) / 2 - cr) + ny * ((y0 + y1) / 2 - cy) < 0) { nr = -nr; ny = -ny; }   // (hacia fuera del perfil)
+    if (nr * ((r0 + r1) / 2 - cr) + ny * ((y0 + y1) / 2 - cy) < 0) { nr = -nr; ny = -ny; }   // (outward from the profile)
     for (let i = 0; i < seg; i++) {
       const aa = a0 + ((a1 - a0) * i) / seg, ab = a0 + ((a1 - a0) * (i + 1)) / seg, P = (r, y, a) => [Math.cos(a) * r, y, Math.sin(a) * r], N = a => [Math.cos(a) * nr, ny, Math.sin(a) * nr];
       const U = (a, r) => (a * (r0 + r1)) / 2 / s, V = (r, y) => (Math.abs(ny) > 0.7 ? r : y) / s;
       quad4(B, [P(r0, y0, aa), P(r0, y0, ab), P(r1, y1, ab), P(r1, y1, aa)], [N(aa), N(ab), N(ab), N(aa)], [[U(aa), V(r0, y0)], [U(ab), V(r0, y0)], [U(ab), V(r1, y1)], [U(aa), V(r1, y1)]]);
     }
   }
-  // (los extremos: el perfil en abanico desde su centro)
+  // (the ends: the profile as a fan from its centre)
   for (const [a, sg] of [[a0, -1], [a1, 1]]) {
     const nn = [-Math.sin(a) * sg, 0, Math.cos(a) * sg], P = (r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], c = P(cr, cy);
     for (let e = 0; e < n; e++) {
@@ -206,8 +207,8 @@ function sweep(B, prof, a0, a1, s = 0.6) {
     }
   }
 }
-// Un tubo (la cara de dentro o de fuera de un cilindro), liso, por las alturas ys; inward: mirando hacia el eje. tone(y):
-// el tono por vértice a cada altura (para lo que va con color por vértice)
+// A tube (the inner or outer face of a cylinder), smooth, through the heights ys; inward: facing the axis. tone(y):
+// the tone per vertex at each height (for what goes with vertex colour)
 function tube(B, r, ys, inward, { seg = 28, s = 0.6, tone = null } = {}) {
   const sg = inward ? -1 : 1;
   for (let i = 0; i < seg; i++) for (let j = 0; j < ys.length - 1; j++) {
@@ -216,23 +217,24 @@ function tube(B, r, ys, inward, { seg = 28, s = 0.6, tone = null } = {}) {
     quad4(B, [P(a, y0), P(b, y0), P(b, y1), P(a, y1)], [N(a), N(b), N(b), N(a)], [[(a * r) / s, y0 / s], [(b * r) / s, y0 / s], [(b * r) / s, y1 / s], [(a * r) / s, y1 / s]], tone ? [t0, t0, t1, t1] : null);
   }
 }
-const BAIL = new THREE.TorusGeometry(0.128, 0.007, 4, 12, Math.PI);   // (el asa del cubo: medio aro)
+const BAIL = new THREE.TorusGeometry(0.128, 0.007, 4, 12, Math.PI);   // (the bucket's handle: half a ring)
 
-// ---------- muebles y estaciones ----------
+// ---------- furniture and stations ----------
 let DOME;
-// El «?» de lo que este juego no conoce (de una versión más nueva): cinco por siete cuadritos, de arriba abajo
+// The «?» of what this game does not know (from a newer version): five by seven little squares, top to bottom
 const QUESTION = ['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'];
 // The tub's measures (BUILD.banera), in its local frame: the outside from z0 to z1 (two tiles along +z), half-width x,
 // wall thickness t, the floor inside at `floor` and the water at `water`. actors.js puts the bather and the foam by them
 export const TUB = { z0: -0.4, z1: 1.38, x: 0.42, t: 0.07, floor: 0.3, water: 0.52 };
 const BUILD = {
-  // Lo de una versión más nueva del juego que este no conoce (ver unknownObject en world/scenes.js): una caja de madera
-  // con un «?» dorado en cada lado, para que se vea que ahí hay algo que hay que recargar la página para ver
+  // What comes from a newer version of the game that this one does not know (see unknownObject in world/scenes.js): a
+  // wooden box with a golden «?» on each side, so it shows that there is something there for which the page must be
+  // reloaded to see it
   unknown(m) {
     const H = 0.7, R = 0.35, P = 0.07, E = 0.012;
     m.box('wood', -R, 0, -R, R, H, R);
     for (const y of [0, H - 0.06]) { m.box('dark', -R - 0.01, y, -R - 0.01, R + 0.01, y + 0.06, -R + 0.05); m.box('dark', -R - 0.01, y, R - 0.05, R + 0.01, y + 0.06, R + 0.01); }
-    // (cada cuadrito, en las cuatro caras: u a lo ancho de la cara, v hacia abajo desde arriba)
+    // (each little square, on the four faces: u across the face, v down from the top)
     QUESTION.forEach((row, v) => [...row].forEach((ch, u) => {
       if (ch !== '#') return;
       const a = -2.5 * P + u * P, y1 = H - 0.1 - v * P, y0 = y1 - P;
@@ -240,7 +242,7 @@ const BUILD = {
       m.box('gold', R, y0, -a - P, R + E, y1, -a).box('gold', -R - E, y0, a, -R, y1, a + P);
     }));
   },
-  // (un cuadro o una alfombra de una versión más nueva: un tablón con el «?», colgado del muro o plano en el suelo)
+  // (a picture or a rug from a newer version: a plank with the «?», hung on the wall or flat on the floor)
   unknown_hang(m) {
     const R = 0.3, y1 = 1.78, P = 0.07, z = -0.02;
     m.box('wood', -R, y1 - 0.62, -0.05, R, y1, z);
@@ -259,54 +261,54 @@ const BUILD = {
     m.box('quilt', -W / 2 + 0.01, 0.42, z0 + 0.62, W / 2 - 0.01, 0.53, z1 - 0.1).box('quilt', -W / 2 - 0.005, 0.2, z0 + 0.62, -W / 2 + 0.01, 0.53, z1 - 0.1).box('quilt', W / 2 - 0.01, 0.2, z0 + 0.62, W / 2 + 0.005, 0.53, z1 - 0.1);
     m.box('quiltB', -W / 2 + 0.005, 0.425, z0 + 0.62, W / 2 - 0.005, 0.535, z0 + 0.74).box('sheet', -0.34, 0.5, z0 + 0.14, 0.34, 0.64, z0 + 0.46);
   },
-  // Cama de matrimonio: dos casillas de ancho (hacia +x) y dos de largo, con dos almohadas
-  sofa(m) {   // de dos plazas (la casilla y la de su derecha, +x): patas, asiento con dos cojines, respaldo y brazos
+  // Double bed: two tiles wide (toward +x) and two long, with two pillows
+  sofa(m) {   // two-seater (its tile and the one to its right, +x): legs, seat with two cushions, back and arms
     const x0 = -0.46, x1 = 1.46, z0 = -0.42, z1 = 0.4;
     for (const x of [x0 + 0.04, x1 - 0.1]) for (const z of [z0 + 0.04, z1 - 0.1]) m.box('dark', x, 0, z, x + 0.06, 0.12, z + 0.06);
-    m.box('sofa', x0, 0.12, z0, x1, 0.3, z1);                                                       // la base
-    m.box('sofaB', x0 + 0.14, 0.3, z0 + 0.16, 0.47, 0.44, z1 - 0.01).box('sofaB', 0.53, 0.3, z0 + 0.16, x1 - 0.14, 0.44, z1 - 0.01);   // los cojines del asiento
-    m.box('sofa', x0, 0.3, z0, x1, 0.86, z0 + 0.18);                                                 // el respaldo
-    for (const x of [x0, x1 - 0.14]) m.box('sofa', x, 0.3, z0, x + 0.14, 0.6, z1);                // los brazos
-    m.box('sofaB', 0.15, 0.44, z0 + 0.16, 0.42, 0.7, z0 + 0.26, 0.5).box('quiltB', 0.7, 0.44, z0 + 0.17, 0.92, 0.66, z0 + 0.26);   // dos cojines de respaldo
+    m.box('sofa', x0, 0.12, z0, x1, 0.3, z1);                                                       // the base
+    m.box('sofaB', x0 + 0.14, 0.3, z0 + 0.16, 0.47, 0.44, z1 - 0.01).box('sofaB', 0.53, 0.3, z0 + 0.16, x1 - 0.14, 0.44, z1 - 0.01);   // the seat cushions
+    m.box('sofa', x0, 0.3, z0, x1, 0.86, z0 + 0.18);                                                 // the back
+    for (const x of [x0, x1 - 0.14]) m.box('sofa', x, 0.3, z0, x + 0.14, 0.6, z1);                // the arms
+    m.box('sofaB', 0.15, 0.44, z0 + 0.16, 0.42, 0.7, z0 + 0.26, 0.5).box('quiltB', 0.7, 0.44, z0 + 0.17, 0.92, 0.66, z0 + 0.26);   // two back cushions
   },
-  // Sillón de cuero, de una plaza: patas, base, cojín del asiento, respaldo alto con orejas, brazos y un cojín
+  // Leather armchair, single seat: legs, base, seat cushion, high wing back, arms and a cushion
   sillon(m) {
     const X = 0.42, z0 = -0.4, z1 = 0.38, a = 0.13;
     for (const x of [-X + 0.04, X - 0.1]) for (const z of [z0 + 0.04, z1 - 0.1]) m.box('dark', x, 0, z, x + 0.06, 0.1, z + 0.06);
-    m.box('leather', -X, 0.1, z0, X, 0.3, z1);                                                       // la base
-    m.box('leather', -X + a, 0.3, z0 + 0.18, X - a, 0.43, z1 - 0.01, 0.6);                          // el cojín del asiento
-    m.box('leather', -X, 0.3, z0, X, 1.02, z0 + 0.18);                                               // el respaldo
+    m.box('leather', -X, 0.1, z0, X, 0.3, z1);                                                       // the base
+    m.box('leather', -X + a, 0.3, z0 + 0.18, X - a, 0.43, z1 - 0.01, 0.6);                          // the seat cushion
+    m.box('leather', -X, 0.3, z0, X, 1.02, z0 + 0.18);                                               // the back
     for (const s of [-1, 1]) {
       const x0 = s < 0 ? -X : X - a, x1 = x0 + a;
-      m.box('leather', x0, 0.3, z0 + 0.18, x1, 0.6, z1);                                             // los brazos
-      m.box('leatherD', x0 - 0.01, 0.6, z0 + 0.18, x1 + 0.01, 0.64, z1 + 0.01);                       // con su remate
-      m.box('leather', x0, 0.64, z0 + 0.18, x1, 0.96, z0 + 0.34);                                    // las orejas
+      m.box('leather', x0, 0.3, z0 + 0.18, x1, 0.6, z1);                                             // the arms
+      m.box('leatherD', x0 - 0.01, 0.6, z0 + 0.18, x1 + 0.01, 0.64, z1 + 0.01);                       // with their trim
+      m.box('leather', x0, 0.64, z0 + 0.18, x1, 0.96, z0 + 0.34);                                    // the wings
     }
     m.box('leatherD', -X, 0.98, z0 - 0.01, X, 1.04, z0 + 0.19);
-    m.box('quiltB', -0.17, 0.43, z0 + 0.19, 0.17, 0.74, z0 + 0.3, 0.5);                              // el cojín
+    m.box('quiltB', -0.17, 0.43, z0 + 0.19, 0.17, 0.74, z0 + 0.3, 0.5);                              // the cushion
   },
-  // Mesa baja de centro: tablero, patas, un estante abajo con dos libros y, encima, una taza y un libro
+  // Low coffee table: top, legs, a shelf below with two books and, on top, a cup and a book
   mesa_baja(m) {
     const X = 0.46, Z = 0.3;
     m.box('light', -X, 0.38, -Z, X, 0.44, Z);
     for (const [a, b] of [[-X + 0.03, -Z + 0.03], [X - 0.09, -Z + 0.03], [-X + 0.03, Z - 0.09], [X - 0.09, Z - 0.09]]) m.box('wood', a, 0, b, a + 0.06, 0.38, b + 0.06);
-    m.box('wood', -X + 0.04, 0.1, -Z + 0.04, X - 0.04, 0.13, Z - 0.04);                              // el estante
+    m.box('wood', -X + 0.04, 0.1, -Z + 0.04, X - 0.04, 0.13, Z - 0.04);                              // the shelf
     m.B('books1').box(-0.3, 0.13, -0.12, -0.02, 0.17, 0.1, { s: 0.5 }); m.B('books3').box(-0.27, 0.17, -0.1, -0.05, 0.2, 0.08, { s: 0.5 });
-    m.cyl('plate', 0.22, 0.44, 0.04, 0.045, 0.05, 0.08, 10).cyl('soot', 0.22, 0.52, 0.04, 0.04, 0.04, 0.002, 10);   // una taza
+    m.cyl('plate', 0.22, 0.44, 0.04, 0.045, 0.05, 0.08, 10).cyl('soot', 0.22, 0.52, 0.04, 0.04, 0.04, 0.002, 10);   // a cup
     m.geo('plate', new THREE.TorusGeometry(0.025, 0.008, 4, 8), 0.275, 0.48, 0.04);
     m.B('books4').box(-0.22, 0.44, -0.14, 0.04, 0.47, 0.06, { s: 0.5 });
   },
-  // Mesita de noche: patas, cuerpo, un cajón con tirador y, debajo, un hueco con un libro
+  // Bedside table: legs, body, a drawer with a pull and, below, an opening with a book
   mesita(m) {
     const X = 0.25, z0 = -0.2, z1 = 0.18;
     for (const x of [-X, X - 0.05]) for (const z of [z0, z1 - 0.05]) m.box('dark', x, 0, z, x + 0.05, 0.08, z + 0.05);
     m.box('wood', -X, 0.08, z0, X, 0.12, z1).box('wood', -X, 0.12, z0, -X + 0.03, 0.58, z1).box('wood', X - 0.03, 0.12, z0, X, 0.58, z1).box('wood', -X, 0.12, z0, X, 0.58, z0 + 0.03);
-    m.box('wood', -X + 0.03, 0.36, z0 + 0.03, X - 0.03, 0.39, z1);                                  // el suelo del cajón
-    m.box('dark', -X + 0.03, 0.39, z1 - 0.03, X - 0.03, 0.56, z1 + 0.01).ball('brass', 0, 0.475, z1 + 0.025, 0.022);   // el cajón
+    m.box('wood', -X + 0.03, 0.36, z0 + 0.03, X - 0.03, 0.39, z1);                                  // the drawer's bottom
+    m.box('dark', -X + 0.03, 0.39, z1 - 0.03, X - 0.03, 0.56, z1 + 0.01).ball('brass', 0, 0.475, z1 + 0.025, 0.022);   // the drawer
     m.box('light', -X - 0.02, 0.58, z0 - 0.02, X + 0.02, 0.62, z1 + 0.02);
     m.B('books0').box(-0.16, 0.12, -0.1, -0.12, 0.32, 0.1, { s: 0.5 }); m.B('books5').box(-0.11, 0.12, -0.1, -0.07, 0.3, 0.1, { s: 0.5 });
   },
-  // Cómoda: tres cajones grandes con dos tiradores cada uno, encimera y zócalo
+  // Chest of drawers: three big drawers with two pulls each, top and plinth
   comoda(m) {
     const X = 0.46, z0 = -0.24, z1 = 0.2;
     for (const x of [-X + 0.02, X - 0.08]) for (const z of [z0 + 0.02, z1 - 0.06]) m.box('dark', x, 0, z, x + 0.06, 0.08, z + 0.06);
@@ -320,24 +322,24 @@ const BUILD = {
   cama_doble(m) {
     const L = 1.9, x0 = -0.47, x1 = 1.47, z0 = -0.46, z1 = z0 + L;
     m.box('dark', x0, 0, z0, x0 + 0.09, 1.1, z0 + 0.09).box('dark', x1 - 0.09, 0, z0, x1, 1.1, z0 + 0.09).box('wood', x0 + 0.09, 0.35, z0 + 0.01, x1 - 0.09, 1.0, z0 + 0.07);
-    m.box('light', x0 + 0.3, 0.72, z0 + 0.075, x1 - 0.3, 0.9, z0 + 0.085);   // (un panel más claro en el cabecero)
+    m.box('light', x0 + 0.3, 0.72, z0 + 0.075, x1 - 0.3, 0.9, z0 + 0.085);   // (a lighter panel on the headboard)
     m.box('dark', x0, 0, z1 - 0.09, x0 + 0.09, 0.62, z1).box('dark', x1 - 0.09, 0, z1 - 0.09, x1, 0.62, z1).box('wood', x0 + 0.09, 0.3, z1 - 0.07, x1 - 0.09, 0.55, z1 - 0.01);
     m.box('wood', x0, 0.22, z0 + 0.09, x1, 0.34, z1 - 0.09).box('sheet', x0 + 0.03, 0.34, z0 + 0.1, x1 - 0.03, 0.5, z1 - 0.1);
     m.box('quilt', x0 + 0.01, 0.42, z0 + 0.66, x1 - 0.01, 0.53, z1 - 0.1).box('quilt', x0 - 0.005, 0.2, z0 + 0.66, x0 + 0.01, 0.53, z1 - 0.1).box('quilt', x1 - 0.01, 0.2, z0 + 0.66, x1 + 0.005, 0.53, z1 - 0.1);
     m.box('quiltB', x0 + 0.005, 0.425, z0 + 0.66, x1 - 0.005, 0.535, z0 + 0.78);
     m.box('sheet', x0 + 0.12, 0.5, z0 + 0.14, 0.42, 0.64, z0 + 0.46).box('sheet', 0.58, 0.5, z0 + 0.14, x1 - 0.12, 0.64, z0 + 0.46);
   },
-  // Cama de niño: como la tuya, pero más corta y baja, con edredón azul
+  // Child's bed: like yours, but shorter and lower, with a blue quilt
   cama_nino(m) {
     const L = 1.62, W = 0.86, z0 = -0.42, z1 = z0 + L;
     m.box('light', -W / 2, 0, z0, -W / 2 + 0.07, 0.8, z0 + 0.07).box('light', W / 2 - 0.07, 0, z0, W / 2, 0.8, z0 + 0.07).box('wood', -W / 2 + 0.07, 0.3, z0 + 0.01, W / 2 - 0.07, 0.72, z0 + 0.06);
-    m.geo('pillowK', ICO, 0, 0.62, z0 + 0.04, [0, 0, 0], [0.09, 0.09, 0.02]);   // (una estrella en el cabecero)
+    m.geo('pillowK', ICO, 0, 0.62, z0 + 0.04, [0, 0, 0], [0.09, 0.09, 0.02]);   // (a star on the headboard)
     m.box('light', -W / 2, 0, z1 - 0.07, -W / 2 + 0.07, 0.5, z1).box('light', W / 2 - 0.07, 0, z1 - 0.07, W / 2, 0.5, z1).box('wood', -W / 2 + 0.07, 0.26, z1 - 0.06, W / 2 - 0.07, 0.44, z1 - 0.01);
     m.box('wood', -W / 2, 0.18, z0 + 0.07, W / 2, 0.28, z1 - 0.07).box('sheet', -W / 2 + 0.03, 0.28, z0 + 0.08, W / 2 - 0.03, 0.42, z1 - 0.08);
     m.box('quiltK', -W / 2 + 0.01, 0.35, z0 + 0.5, W / 2 - 0.01, 0.45, z1 - 0.08).box('quiltK', -W / 2 - 0.005, 0.17, z0 + 0.5, -W / 2 + 0.01, 0.45, z1 - 0.08).box('quiltK', W / 2 - 0.01, 0.17, z0 + 0.5, W / 2 + 0.005, 0.45, z1 - 0.08);
     m.box('pillowK', -0.28, 0.42, z0 + 0.12, 0.28, 0.54, z0 + 0.38);
   },
-  // Cuna: de barrotes, con colchón y una mantita
+  // Cot: with bars, a mattress and a little blanket
   cuna(m) {
     const x = 0.4, z = 0.3, h = 0.78;
     for (const [a, b] of [[-x, -z], [x - 0.06, -z], [-x, z - 0.06], [x - 0.06, z - 0.06]]) m.box('light', a, 0, b, a + 0.06, h, b + 0.06);
@@ -346,14 +348,14 @@ const BUILD = {
     for (let i = 1; i < 8; i++) { const u = -x + i * (2 * x / 8); m.box('light', u - 0.012, 0.33, -z + 0.005, u + 0.012, h - 0.05, -z + 0.03).box('light', u - 0.012, 0.33, z - 0.03, u + 0.012, h - 0.05, z - 0.005); }
     for (let i = 1; i < 5; i++) { const v = -z + i * (2 * z / 5); m.box('light', -x + 0.005, 0.33, v - 0.012, -x + 0.03, h - 0.05, v + 0.012).box('light', x - 0.03, 0.33, v - 0.012, x - 0.005, h - 0.05, v + 0.012); }
   },
-  // Cocina: fregadero de piedra sobre un mueble, con su grifo
+  // Kitchen: a stone sink on a cabinet, with its tap
   fregadero(m) {
     m.box('wood', -0.45, 0, -0.3, 0.45, 0.82, 0.24).box('dark', -0.4, 0.08, 0.24, -0.02, 0.74, 0.26).box('dark', 0.02, 0.08, 0.24, 0.4, 0.74, 0.26);
     m.ball('brass', -0.06, 0.44, 0.27, 0.02).ball('brass', 0.06, 0.44, 0.27, 0.02);
     m.box('stone', -0.47, 0.82, -0.32, 0.47, 0.9, 0.27).box('soot', -0.3, 0.9, -0.18, 0.3, 0.902, 0.16).box('water', -0.27, 0.902, -0.15, 0.27, 0.905, 0.13);
     m.cyl('brass', 0, 0.9, -0.26, 0.025, 0.025, 0.22, 8).box('brass', -0.016, 1.08, -0.26, 0.016, 1.11, -0.1).ball('brass', 0, 1.13, -0.27, 0.035);
   },
-  // Alacena: armario bajo con puertas y, encima, estantes con platos y tarros
+  // Dresser: a low cupboard with doors and, on top, shelves with plates and jars
   alacena(m) {
     m.box('wood', -0.46, 0, -0.26, 0.46, 0.86, 0.2).box('light', -0.48, 0.86, -0.28, 0.48, 0.92, 0.22);
     m.box('dark', -0.42, 0.08, 0.2, -0.02, 0.78, 0.22).box('dark', 0.02, 0.08, 0.2, 0.42, 0.78, 0.22).ball('brass', -0.07, 0.46, 0.235, 0.022).ball('brass', 0.07, 0.46, 0.235, 0.022);
@@ -362,7 +364,7 @@ const BUILD = {
     for (let i = 0; i < 4; i++) { const u = -0.3 + i * 0.2; m.cyl(i % 2 ? 'plateB' : 'plate', u, 1.335, -0.12, 0.1, 0.1, 0.018, 14, [Math.PI / 2 - 0.25, 0, 0]); }
     for (const [u, k, h] of [[-0.28, 'pot', 0.16], [-0.08, 'glass', 0.2], [0.12, 'pot', 0.13], [0.3, 'copper', 0.18]]) m.cyl(k, u, 1.655, -0.1, 0.06, 0.055, h, 10);
   },
-  // Armario: alto, de dos puertas con cuarterones, con cornisa y patas
+  // Wardrobe: tall, with two panelled doors, a cornice and legs
   armario(m) {
     m.box('wood', -0.46, 0.08, -0.3, 0.46, 2.0, 0.22).box('light', -0.5, 2.0, -0.33, 0.5, 2.08, 0.26).box('dark', -0.48, 0.08, -0.31, 0.48, 0.14, 0.24);
     for (const x of [-0.44, 0.39]) for (const z of [-0.28, 0.17]) m.box('dark', x, 0, z, x + 0.05, 0.08, z + 0.05);
@@ -370,7 +372,7 @@ const BUILD = {
     for (const [x0, x1] of [[-0.36, -0.07], [0.07, 0.36]]) m.box('wood', x0, 0.34, 0.245, x1, 0.92, 0.256).box('wood', x0, 1.1, 0.245, x1, 1.78, 0.256);
     m.ball('brass', -0.045, 1.02, 0.26, 0.022).ball('brass', 0.045, 1.02, 0.26, 0.022);
   },
-  // Mueble de baño: bajo y blanco, con un cajón y dos puertas, patas y, encima, dos toallas dobladas y una pastilla de jabón
+  // Bathroom cabinet: low and white, with a drawer and two doors, legs and, on top, two folded towels and a bar of soap
   mueble_bano(m) {
     m.box('white', -0.42, 0.08, -0.22, 0.42, 0.7, 0.14).box('porcelain', -0.45, 0.7, -0.24, 0.45, 0.74, 0.17);
     for (const x of [-0.39, 0.34]) for (const z of [-0.19, 0.08]) m.box('steel', x, 0, z, x + 0.05, 0.08, z + 0.05);
@@ -380,8 +382,8 @@ const BUILD = {
     m.box('quiltK', -0.34, 0.74, -0.18, -0.04, 0.8, 0.06).box('sheet', -0.32, 0.8, -0.16, -0.06, 0.85, 0.04);
     m.box('quiltK2', 0.18, 0.74, -0.06, 0.28, 0.77, 0.02);
   },
-  // Encimera con cajones: la parte de abajo de la alacena, con dos cajones encima de las puertas. a y b: lo que se
-  // alarga por la izquierda y por la derecha para unirse a lo de al lado (el tablero y, hasta su borde, el cuerpo)
+  // Counter with drawers: the dresser's lower part, with two drawers above the doors. a and b: how far it
+  // extends on the left and on the right to join what is beside it (the top and, up to its edge, the body)
   encimera(m, a, b) {
     const l = +a || 0, r = +b || 0, bl = l ? l + 0.02 : 0, br = r ? r + 0.02 : 0;
     m.box('wood', -0.46 - bl, 0, -0.26, 0.46 + br, 0.86, 0.2).box('light', -0.48 - l, 0.86, -0.28, 0.48 + r, 0.92, 0.22);
@@ -423,7 +425,7 @@ const BUILD = {
   },
   banera(m) {
     const { z0, z1, x, t } = TUB;
-    m.box('porcelain', -x, 0.14, z0, x, 0.3, z1);   // el fondo y, alrededor, las paredes con su borde
+    m.box('porcelain', -x, 0.14, z0, x, 0.3, z1);   // the bottom and, around it, the walls with their rim
     m.box('porcelain', -x, 0.3, z0, -x + t, 0.62, z1).box('porcelain', x - t, 0.3, z0, x, 0.62, z1).box('porcelain', -x, 0.3, z0, x, 0.62, z0 + t).box('porcelain', -x, 0.3, z1 - t, x, 0.62, z1);
     m.box('porcelain', -x - 0.03, 0.62, z0 - 0.03, x + 0.03, 0.66, z0 + t).box('porcelain', -x - 0.03, 0.62, z1 - t, x + 0.03, 0.66, z1 + 0.03);
     m.box('porcelain', -x - 0.03, 0.62, z0 + t, -x + t, 0.66, z1 - t).box('porcelain', x - t, 0.62, z0 + t, x + 0.03, 0.66, z1 - t);
@@ -462,8 +464,8 @@ const BUILD = {
     m.box('wood', -0.42, 0.62, -0.34, 0.42, 0.7, -0.3).box('wood', -0.42, 0.62, 0.3, 0.42, 0.7, 0.34).box('sheet', -0.18, 0.8, -0.18, 0.18, 0.81, 0.18);
     m.cyl('pot', 0, 0.81, 0, 0.06, 0.05, 0.15).geo('books0', ICO, 0, 1.02, 0, [0, 0, 0], 0.06);
   },
-  // Mesa grande, de w × h casillas: tablero, patas en las esquinas (las sillas caben entre ellas), faldón, un camino
-  // de mesa a lo largo, un jarrón con flores en medio y, a los lados, dos velas
+  // Big table, of w × h tiles: top, legs at the corners (the chairs fit between them), apron, a table
+  // runner along it, a vase with flowers in the middle and, at the sides, two candles
   mesa_grande(m, size = '2x1') {
     const [w, h] = size.split('x').map(Number), X = w / 2 - 0.04, Z = h / 2 - 0.04, along = w >= h;
     m.box('light', -X, 0.72, -Z, X, 0.8, Z);
@@ -477,11 +479,11 @@ const BUILD = {
     const L = (along ? X : Z) - 0.42;
     if (L > 0.2) for (const s of [-1, 1]) { const [cx, cz] = along ? [s * L, 0] : [0, s * L]; m.cyl('brass', cx, 0.806, cz, 0.05, 0.035, 0.03).cyl('candle', cx, 0.836, cz, 0.022, 0.022, 0.14); }
   },
-  valla(m) {   // (para su icono, su vista previa y tirada en el suelo; puesta en el mundo la dibuja build3d, unida a sus vecinas)
+  valla(m) {   // (for its icon, its preview and lying on the ground; placed in the world it is drawn by build3d, joined to its neighbours)
     m.box('wood', -0.055, 0, -0.055, 0.055, 0.92, 0.055).box('dark', -0.07, 0.92, -0.07, 0.07, 0.96, 0.07);
     for (const y of [0.36, 0.72]) m.box('wood', -0.5, y, 0.055, 0.5, y + 0.1, 0.09).box('wood', -0.5, y, -0.09, 0.5, y + 0.1, -0.055);
   },
-  puerta_valla(m) {   // (para su icono, su vista previa y tirada en el suelo; puesta en el mundo, build3d)
+  puerta_valla(m) {   // (for its icon, its preview and lying on the ground; placed in the world, build3d)
     for (const x of [-0.5, 0.5]) m.box('wood', x - 0.07, 0, -0.07, x + 0.07, 1.02, 0.07).box('dark', x - 0.09, 1.02, -0.09, x + 0.09, 1.07, 0.09);
     for (const y of [0.26, 0.5, 0.74]) m.box('wood', -0.43, y, -0.035, 0.43, y + 0.09, 0.035);
     for (const x of [-0.41, 0.34]) m.box('wood', x, 0.18, -0.045, x + 0.07, 0.92, 0.045);
@@ -516,7 +518,7 @@ const BUILD = {
     m.box('wood', -0.38, 0, -0.26, 0.38, 0.42, 0.26).box('dark', -0.4, 0.42, -0.28, 0.4, 0.58, 0.28);
     m.box('iron', -0.4, 0.05, -0.27, -0.34, 0.58, 0.27).box('iron', 0.34, 0.05, -0.27, 0.4, 0.58, 0.27).box('brass', -0.06, 0.32, 0.26, 0.06, 0.46, 0.29);
   },
-  vela(m) {   // una vela en su palmatoria
+  vela(m) {   // a candle in its candlestick
     m.cyl('brass', 0, 0, 0, 0.09, 0.08, 0.025, 12).cyl('brass', 0, 0.025, 0, 0.03, 0.035, 0.03, 10);
     m.geo('brass', new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), 0.085, 0.05, 0, [0, 0, -Math.PI / 2]);
     m.cyl('candle', 0, 0.05, 0, 0.022, 0.022, 0.14, 10).cyl('soot', 0, 0.19, 0, 0.003, 0.003, 0.02, 4);
@@ -528,7 +530,7 @@ const BUILD = {
     m.geo('pot', new THREE.TorusGeometry(0.03, 0.009, 4, 10, Math.PI), -0.09, 0.05, 0, [0, 0, Math.PI / 2]);
     m.fire(0.14, 0.1, 0, 0.12).light(0.14, 0.13, 0, { color: '#ffb860', intensity: 1, range: 4.5, flicker: true });
   },
-  mochila(m) {   // una mochila en el suelo, de pie: cuerpo, solapa con hebilla, bolsillo y correas
+  mochila(m) {   // a backpack on the floor, standing: body, flap with buckle, pocket and straps
     const bag = 'leather', dark = 'leatherD';
     m.box(bag, -0.17, 0, -0.1, 0.17, 0.42, 0.12).box(dark, -0.18, 0.3, -0.11, 0.18, 0.44, 0.135).box(dark, -0.12, 0.08, 0.12, 0.12, 0.22, 0.16);
     m.ball('brass', 0, 0.33, 0.14, 0.022, 0.022, 0.012);
@@ -563,28 +565,28 @@ const BUILD = {
     m.cyl('dark', 0, 0, 0, 0.04, 0.03, 1.05, 6).cyl('rope', 0, 0.92, 0, 0.055, 0.06, 0.14, 8);
     m.fire(0, 1.08, 0, 0.7).light(0, 1.25, 0, { color: '#ffa850', intensity: 3.2, range: 9, flicker: true, pool: 2.2 });
   },
-  // Las flores que se cogen: un ramillete de tres (lo que se lleva y se tira al suelo; ver flowers3d.js)
+  // The flowers that are picked: a posy of three (what is carried and dropped on the ground; see flowers3d.js)
   margarita(m) { flowerBunch(m, 'margarita'); },
   diente_leon(m) { flowerBunch(m, 'diente_leon'); },
   banco(m) {
     m.box('light', -0.55, 0.78, -0.32, 0.55, 0.86, 0.32);
     for (const [a, b] of [[-0.52, -0.29], [0.46, -0.29], [-0.52, 0.23], [0.46, 0.23]]) m.box('wood', a, 0, b, a + 0.06, 0.78, b + 0.06);
     m.box('wood', -0.5, 0.18, -0.28, 0.5, 0.22, 0.28).box('plank', -0.45, 0.22, -0.2, 0.4, 0.3, 0.15);
-    m.box('iron', 0.38, 0.86, 0.12, 0.52, 0.98, 0.3).box('iron', 0.43, 0.98, 0.18, 0.47, 1.06, 0.24);   // tornillo de banco
+    m.box('iron', 0.38, 0.86, 0.12, 0.52, 0.98, 0.3).box('iron', 0.43, 0.98, 0.18, 0.47, 1.06, 0.24);   // bench vice
     m.box('steel', -0.4, 0.865, -0.1, -0.05, 0.875, 0.04).box('dark', -0.48, 0.86, -0.08, -0.38, 0.9, 0.02);   // sierra
-    m.box('dark', 0.05, 0.86, -0.2, 0.3, 0.89, -0.17).box('iron', 0.24, 0.86, -0.24, 0.32, 0.92, -0.12);       // martillo
+    m.box('dark', 0.05, 0.86, -0.2, 0.3, 0.89, -0.17).box('iron', 0.24, 0.86, -0.24, 0.32, 0.92, -0.12);       // hammer
   },
-  // La mesa de cantero: dos caballetes recios con su bastidor, una losa gruesa encima y, sobre ella, un sillar a medio
-  // labrar (con el escalón de lo que falta por quitar), la maza, dos cinceles y la escuadra; debajo, un sillar ya
-  // hecho y cascotes
+  // The stonemason's table: two sturdy trestles with their frame, a thick slab on top and, on it, a half-
+  // dressed ashlar (with the step of what is still to remove), the mallet, two chisels and the square; underneath, a
+  // finished ashlar and rubble
   cantero(m) {
     for (const x of [-0.5, 0.38]) m.box('wood', x, 0, -0.3, x + 0.12, 0.62, -0.19).box('wood', x, 0, 0.19, x + 0.12, 0.62, 0.3).box('dark', x + 0.02, 0.2, -0.19, x + 0.1, 0.28, 0.19);
     m.box('wood', -0.5, 0.62, -0.32, 0.5, 0.7, 0.32);
     m.box('marbleD', -0.56, 0.7, -0.36, 0.56, 0.8, 0.36, 0.6);
     m.box('ashlar', -0.42, 0.8, -0.22, -0.06, 1.02, 0.14, 0.6).box('ashlar', -0.06, 0.8, -0.22, 0.04, 0.92, 0.14, 0.6);
-    m.box('wood', 0.24, 0.8, -0.06, 0.37, 0.91, 0.08).box('dark', 0.285, 0.835, 0.08, 0.325, 0.875, 0.32);   // la maza
-    m.box('steel', 0.1, 0.8, -0.3, 0.13, 0.825, -0.08).box('steel', 0.17, 0.8, -0.31, 0.2, 0.825, -0.12);    // los cinceles
-    m.box('iron', 0.26, 0.8, -0.32, 0.5, 0.81, -0.29).box('iron', 0.47, 0.8, -0.29, 0.5, 0.81, -0.14);        // la escuadra
+    m.box('wood', 0.24, 0.8, -0.06, 0.37, 0.91, 0.08).box('dark', 0.285, 0.835, 0.08, 0.325, 0.875, 0.32);   // the mallet
+    m.box('steel', 0.1, 0.8, -0.3, 0.13, 0.825, -0.08).box('steel', 0.17, 0.8, -0.31, 0.2, 0.825, -0.12);    // the chisels
+    m.box('iron', 0.26, 0.8, -0.32, 0.5, 0.81, -0.29).box('iron', 0.47, 0.8, -0.29, 0.5, 0.81, -0.14);        // the square
     m.box('ashlar', -0.3, 0, -0.14, 0.06, 0.2, 0.14, 0.6);
     for (const [x, z, s] of [[0.2, 0.06, 0.07], [0.28, -0.1, 0.05], [0.12, -0.08, 0.04], [-0.08, 0.38, 0.05], [0.3, 0.4, 0.04]]) m.ball('ashlar', x, s * 0.4, z, s, s * 0.5, s * 0.8, 6);
   },
@@ -618,22 +620,22 @@ const BUILD = {
     m.fire(0, 0.16, 0.3, 0.45).light(0, 0.4, 0.5, { color: '#ff8a3a', intensity: 1.8, range: 5, flicker: true });
     m.smoke.push([0.3, 1.9, -0.25]);
   },
-  // Noria: dos caballetes con el eje, la rueda de paletas (que gira, aparte: spin) y, a su derecha, la canaleta que
-  // lleva el agua que sube hasta la orilla
+  // Waterwheel: two trestles with the axle, the paddle wheel (which turns, apart: spin) and, to its right, the trough
+  // that carries the water that rises up to the bank
   noria(m) {
-    const H = 0.74, R = 0.95, M = modelMats();   // (el eje, algo más bajo que el radio: la rueda entra en el agua)
+    const H = 0.74, R = 0.95, M = modelMats();   // (the axle, a little lower than the radius: the wheel goes into the water)
     for (const x of [-0.34, 0.34]) {
-      m.box('dark', x - 0.05, 0, -0.56, x + 0.05, 0.08, 0.56);                                        // la zapata
-      m.cyl('dark', x, 0, -0.48, 0.04, 0.04, 1.02, 6, [0.45, 0, 0]).cyl('dark', x, 0, 0.48, 0.04, 0.04, 1.02, 6, [-0.45, 0, 0]);   // el caballete
-      m.box('iron', x - 0.06, H - 0.07, -0.07, x + 0.06, H + 0.07, 0.07);                             // el cojinete
+      m.box('dark', x - 0.05, 0, -0.56, x + 0.05, 0.08, 0.56);                                        // the footing
+      m.cyl('dark', x, 0, -0.48, 0.04, 0.04, 1.02, 6, [0.45, 0, 0]).cyl('dark', x, 0, 0.48, 0.04, 0.04, 1.02, 6, [-0.45, 0, 0]);   // the trestle
+      m.box('iron', x - 0.06, H - 0.07, -0.07, x + 0.06, H + 0.07, 0.07);                             // the bearing
     }
-    m.cyl('iron', -0.42, H, 0, 0.045, 0.045, 0.84, 8, [0, 0, -Math.PI / 2]);                         // el eje
+    m.cyl('iron', -0.42, H, 0, 0.045, 0.045, 0.84, 8, [0, 0, -Math.PI / 2]);                         // the axle
     const y = H + R - 0.1;
     m.box('wood', 0.26, y, -0.13, 1.5, y + 0.04, 0.13).box('wood', 0.26, y + 0.04, -0.13, 1.5, y + 0.14, -0.1).box('wood', 0.26, y + 0.04, 0.1, 1.5, y + 0.14, 0.13);
     m.box('water', 0.26, y + 0.04, -0.1, 1.5, y + 0.09, 0.1);
     m.box('dark', 1.34, 0, -0.05, 1.44, y, 0.05);
     const wheel = new THREE.Group(), add = (geo, mt, x, yy, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, yy, z); o.rotation.set(rx, ry, rz); wheel.add(o); };
-    add(new THREE.CylinderGeometry(0.12, 0.12, 0.46, 10), M.dark, 0, 0, 0, 0, 0, Math.PI / 2);      // el cubo
+    add(new THREE.CylinderGeometry(0.12, 0.12, 0.46, 10), M.dark, 0, 0, 0, 0, 0, Math.PI / 2);      // the hub
     const rim = new THREE.TorusGeometry(R, 0.035, 6, 32), spoke = new THREE.BoxGeometry(0.05, R * 2, 0.05), paddle = new THREE.BoxGeometry(0.44, 0.24, 0.035);
     for (const x of [-0.18, 0.18]) {
       add(rim, M.wood, x, 0, 0, 0, Math.PI / 2, 0);
@@ -642,13 +644,13 @@ const BUILD = {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(paddle, M.wood, 0, Math.cos(a) * (R - 0.08), Math.sin(a) * (R - 0.08), a); }
     wheel.position.set(0, H, 0); wheel.rotation.order = 'YXZ'; wheel.userData.spin = -0.7;
     m.extra(wheel);
-    m.solids.push([-0.24, 0, -R, 0.24, H + R, R]);   // (lo que ocupa la rueda: no se le pone nada encima)
+    m.solids.push([-0.24, 0, -R, 0.24, H + R, R]);   // (what the wheel takes up: nothing is put on it)
   },
-  // El pozo (n: los escalones de LV_STEP, 0,25 m, que baja hasta el fondo de su hoyo; sin n, para el icono y la vista
-  // previa, poco): una losa cuadrada que tapa el hoyo (y, por fuera, su forro de piedra hasta abajo: se ve desde un hoyo de
-  // al lado), el brocal redondo de sillares hasta la cintura con su albardilla, dentro el forro cada vez más oscuro y el
-  // agua quieta al fondo; dos postes de madera metidos en el brocal con el tejadillo de tablillas a dos aguas, el torno
-  // con la cuerda enrollada y su manivela, y el cubo colgando sobre la boca, lleno de agua
+  // The well (n: the steps of LV_STEP, 0.25 m, it goes down to the bottom of its hole; without n, for the icon and the
+  // preview, a little): a square slab that covers the hole (and, outside, its stone lining down to the bottom: it shows
+  // from a hole beside it), the round rim of ashlars up to the waist with its coping, inside the lining darker and darker
+  // and the still water at the bottom; two wooden posts set in the rim with the little gabled roof of shingles, the
+  // windlass with the rope wound and its crank, and the bucket hanging over the opening, full of water
   pozo(m, n) { wellBody(m, wellDepth(n)); },
   // The big well (big_well): the same well over 2 × 2 tiles (see wellStretch)
   big_well(m, n) { wellStretch(m, wellDepth(n)); },
@@ -656,41 +658,41 @@ const BUILD = {
     m.cyl('copper', 0, 0, 0, 0.12, 0.1, 0.06, 10).cyl('copper', 0, 0.06, 0, 0.025, 0.025, 0.3, 6).box('copper', -0.16, 0.34, -0.02, 0.16, 0.38, 0.02).box('copper', -0.02, 0.34, -0.16, 0.02, 0.38, 0.16);
     for (const [x, z] of [[0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) m.ball('steel', x, 0.36, z, 0.03);
   },
-  // Las casas con puerta se dibujan abiertas o cerradas ('shut'). Lo que asoma por delante (las hojas de la puerta, la
-  // rampa) no choca: se pasa por ahí
+  // Houses with a door are drawn open or closed ('shut'). What sticks out in front (the door leaves, the
+  // ramp) does not collide: one walks through there
   gallinero(m, shut) {
     const W = 1.2, D = 1, F = 0.36, H = 1.42, soft = (key, ...b) => m.B(key).box(...b, { s: 0.5 });
-    for (const x of [-W, W - 0.1]) for (const z of [-D, D - 0.1]) m.box('dark', x, 0, z, x + 0.1, H, z + 0.1);   // las patas y las esquinas
+    for (const x of [-W, W - 0.1]) for (const z of [-D, D - 0.1]) m.box('dark', x, 0, z, x + 0.1, H, z + 0.1);   // the legs and the corners
     m.box('wood', -W + 0.03, F, -D + 0.03, W - 0.03, H, D - 0.03);
     soft('dark', -W, F - 0.05, D - 0.02, W, F + 0.04, D + 0.01); soft('dark', -W, H - 0.08, D - 0.02, W, H, D + 0.01);
     roofPrism(m, 'red', -W - 0.16, W + 0.16, -D - 0.2, D + 0.2, H, 0.72);
-    soft('straw', -W + 0.1, 0, -D + 0.1, W - 0.1, 0.05, D - 0.1);   // (paja debajo)
-    // La puerta, con su marco, y la rampa con sus listones hasta el suelo
+    soft('straw', -W + 0.1, 0, -D + 0.1, W - 0.1, 0.05, D - 0.1);   // (straw underneath)
+    // The door, with its frame, and the ramp with its slats down to the ground
     soft('dark', -0.33, F, D - 0.02, 0.33, F + 0.72, D + 0.015);
     soft('soot', -0.27, F + 0.04, D, 0.27, F + 0.66, D + 0.025);
     if (shut) soft('wood', -0.26, F + 0.05, D + 0.01, 0.26, F + 0.65, D + 0.045), soft('dark', -0.26, F + 0.32, D + 0.04, 0.26, F + 0.38, D + 0.06), soft('iron', 0.14, F + 0.32, D + 0.05, 0.2, F + 0.38, D + 0.075);
     else soft('wood', 0.27, F + 0.05, D + 0.01, 0.31, F + 0.65, D + 0.52);
     for (let i = 0; i < 4; i++) soft('plank', -0.26, F - 0.08 - i * 0.09, D + i * 0.22, 0.26, F - 0.04 - i * 0.09, D + 0.24 + i * 0.22);
-    // Un ventanuco a cada lado de la puerta y un nido por fuera
+    // A small window on each side of the door and a nest outside
     for (const x of [-0.8, 0.8]) { soft('dark', x - 0.2, 0.82, D - 0.02, x + 0.2, 1.2, D + 0.012); soft('soot', x - 0.15, 0.87, D, x + 0.15, 1.15, D + 0.02); soft('iron', x - 0.012, 0.87, D, x + 0.012, 1.15, D + 0.03); soft('iron', x - 0.15, 1, D, x + 0.15, 1.02, D + 0.03); }
     m.box('wood', W - 0.04, 0.5, -0.5, W + 0.34, 0.92, 0.5);
     soft('straw', W + 0.02, 0.92, -0.46, W + 0.3, 0.95, 0.46);
     soft('red', W - 0.04, 0.98, -0.56, W + 0.42, 1.04, 0.56);
   },
-  // (arg: 'shut', con la puerta cerrada; 'in', sin tejado y con las paredes bajas, para ver dentro cuando se está en él)
+  // (arg: 'shut', with the door closed; 'in', with no roof and low walls, to see inside when one is in it)
   establo(m, arg) {
     const shut = arg === 'shut', cut = arg === 'in', W = 2, D = 1.5, H = cut ? 0.8 : 1.95, DW = 0.85, DH = cut ? 0.8 : 1.55, soft = (key, ...b) => m.B(key).box(...b, { s: 0.5 });
-    // Las paredes dejan el hueco de la puerta: abierta, se ve la paja, los cercados y el heno de dentro
+    // The walls leave the door's opening: open, the straw, the pens and the hay inside show
     m.box('red', -W, 0, -D, W, H, -D + 0.1).box('red', -W, 0, -D, -W + 0.1, H, D).box('red', W - 0.1, 0, -D, W, H, D);
     m.box('red', -W, 0, D - 0.1, -DW, H, D).box('red', DW, 0, D - 0.1, W, H, D);
-    if (!cut) { m.box('red', -DW, DH, D - 0.1, DW, H, D); soft('dark', -W + 0.05, H - 0.04, -D + 0.05, W - 0.05, H, D - 0.05); }   // (el dintel y el techo, por dentro)
+    if (!cut) { m.box('red', -DW, DH, D - 0.1, DW, H, D); soft('dark', -W + 0.05, H - 0.04, -D + 0.05, W - 0.05, H, D - 0.05); }   // (the lintel and the ceiling, from inside)
     soft('straw', -W + 0.1, 0, -D + 0.1, W - 0.1, 0.04, D - 0.1);
-    for (const x of [-1.05, 1.05]) soft('white', x - 0.04, 0.05, -D + 0.1, x + 0.04, 0.72, -0.25);   // los cercados
+    for (const x of [-1.05, 1.05]) soft('white', x - 0.04, 0.05, -D + 0.1, x + 0.04, 0.72, -0.25);   // the pens
     soft('hay', -W + 0.14, 0.04, -D + 0.14, -1.15, 0.62, -0.5); soft('hay', 1.15, 0.04, -D + 0.14, W - 0.14, 0.42, -0.5);
-    // Las esquinas y las vigas, en blanco
+    // The corners and the beams, in white
     for (const x of [-W - 0.03, W - 0.07]) for (const z of [-D - 0.03, D - 0.07]) m.box('white', x, 0, z, x + 0.1, H, z + 0.1);
     if (!cut) { soft('white', -W, H - 0.1, D, W, H, D + 0.02); soft('white', -W - 0.02, H - 0.1, -D, -W, H, D); soft('white', W, H - 0.1, -D, W + 0.02, H, D); roofPrism(m, 'dark', -W - 0.2, W + 0.2, -D - 0.25, D + 0.25, H, 1.1); }
-    // El marco de la puerta y sus dos hojas: juntas si está cerrada; abiertas hacia los lados si no
+    // The door's frame and its two leaves: together if it is closed; open to the sides if not
     soft('white', -DW - 0.08, 0, D, -DW, DH + 0.08, D + 0.03); soft('white', DW, 0, D, DW + 0.08, DH + 0.08, D + 0.03); soft('white', -DW - 0.08, DH, D, DW + 0.08, DH + 0.08, D + 0.03);
     const leaf = (x0, x1, z0, z1) => {
       soft('dark', x0, 0.02, z0, x1, DH - 0.02, z1);
@@ -699,14 +701,14 @@ const BUILD = {
     };
     if (shut) { leaf(-DW, -0.01, D, D + 0.05); leaf(0.01, DW, D, D + 0.05); }
     else { leaf(-DW - 0.05, -DW, D, D + DW); leaf(DW, DW + 0.05, D, D + DW); }
-    // Las ventanas de los lados y una bala de heno a la puerta
+    // The side windows and a bale of hay at the door
     if (!cut) for (const x of [-1.42, 1.42]) { soft('white', x - 0.3, 0.9, D, x + 0.3, 1.42, D + 0.015); soft('soot', x - 0.24, 0.96, D + 0.01, x + 0.24, 1.36, D + 0.02); soft('white', x - 0.02, 0.96, D + 0.01, x + 0.02, 1.36, D + 0.03); }
     soft('hay', 1.05, 0, D + 0.02, 1.75, 0.48, D + 0.5);
   },
-  barra(m) {   // la barra de la taberna: se une a la de al lado
+  barra(m) {   // the tavern's bar: it joins the one beside it
     m.box('wood', -0.5, 0, -0.26, 0.5, 0.86, 0.26).box('light', -0.5, 0.86, -0.34, 0.5, 0.93, 0.34).box('dark', -0.5, 0, 0.26, 0.5, 0.1, 0.3);
     for (const x of [-0.32, 0.32]) m.box('dark', x - 0.03, 0.1, 0.26, x + 0.03, 0.86, 0.28);
-    m.cyl('iron', 0.18, 0.93, 0.08, 0.055, 0.055, 0.13, 8).cyl('hay', 0.18, 1.06, 0.08, 0.05, 0.05, 0.015, 8);   // una jarra
+    m.cyl('iron', 0.18, 0.93, 0.08, 0.055, 0.055, 0.13, 8).cyl('hay', 0.18, 1.06, 0.08, 0.05, 0.05, 0.015, 8);   // a jug
   },
   // The site pile's pallet: three bearers and seven boards across; what is on it, site3d.js (piles)
   site_pile(m) {
@@ -714,11 +716,11 @@ const BUILD = {
     for (let i = 0; i < 7; i++) { const x = -0.48 + i * 0.14; m.box('light', x, 0.09, -0.46, x + 0.12, 0.12, 0.46); }
   },
   barril(m) {
-    // Panzudo, de dieciséis duelas que se ven una a una, tres aros de hierro y la tapa de tablas
+    // Pot-bellied, with sixteen staves seen one by one, three iron hoops and the plank lid
     m.geo('wood', barrelGeo(), 0, 0, 0);
     for (const y of [0.1, 0.42, 0.74]) { const r = 0.272 + 0.05 * Math.sin(Math.PI * (y + 0.02) / 0.84); m.cyl('iron', 0, y, 0, r, r, 0.045, 16); }
     for (let i = -2; i <= 2; i++) m.box('light', i * 0.1 - 0.048, 0.81, -0.24, i * 0.1 + 0.048, 0.83, 0.24);
-    m.box('dark', -0.03, 0.2, 0.3, 0.03, 0.26, 0.38);   // la espita
+    m.box('dark', -0.03, 0.2, 0.3, 0.03, 0.26, 0.38);   // the tap
   },
   taburete(m) {
     for (const [a, b] of [[-0.14, -0.14], [0.1, -0.14], [-0.14, 0.1], [0.1, 0.1]]) m.box('dark', a, 0, b, a + 0.04, 0.6, b + 0.04);
@@ -781,7 +783,7 @@ const BUILD = {
   wash_tub(m, level) { washTub(m, level); },
   rod_rest(m) { rodRest(m); },
   manure_heap(m, size) { manureHeap(m, +size || 2); },
-  // Granja, segunda parte
+  // Farm, second part
   silo(m) {
     m.cyl('stone', 0, 0, 0, 0.42, 0.42, 0.25, 16).cyl('white', 0, 0.25, 0, 0.4, 0.4, 1.9, 16);
     for (const y of [0.7, 1.2, 1.7]) m.cyl('iron', 0, y, 0, 0.41, 0.41, 0.04, 16);
@@ -811,7 +813,7 @@ const BUILD = {
     roofPrism(m, 'red', -0.42, 0.42, -0.38, 0.36, 0.5, 0.3);
     m.box('soot', -0.14, 0, 0.3, 0.14, 0.34, 0.31).box('dark', -0.17, 0.34, 0.3, 0.17, 0.38, 0.33);
     m.cyl('steel', 0.3, 0, 0.48, 0.1, 0.09, 0.06, 12).cyl('soil', 0.3, 0.04, 0.48, 0.08, 0.08, 0.02, 10);
-    m.box('white', -0.2, 0.01, 0.4, -0.02, 0.04, 0.46).ball('white', -0.22, 0.03, 0.43, 0.03).ball('white', 0, 0.03, 0.43, 0.03);   // un hueso
+    m.box('white', -0.2, 0.01, 0.4, -0.02, 0.04, 0.46).ball('white', -0.22, 0.03, 0.43, 0.03).ball('white', 0, 0.03, 0.43, 0.03);   // a bone
   },
   cojin(m) {
     m.cyl('quiltK', 0, 0, 0, 0.3, 0.28, 0.1, 16).cyl('cloth', 0, 0.1, 0, 0.22, 0.2, 0.02, 14);
@@ -822,7 +824,7 @@ const BUILD = {
     m.box('white', -0.3, 1.3, -0.24, 0.3, 1.72, 0.24).box('light', -0.34, 1.26, -0.28, 0.34, 1.3, 0.32);
     roofPrism(m, 'red', -0.38, 0.38, -0.3, 0.3, 1.72, 0.22);
     for (const x of [-0.15, 0.15]) { m.box('soot', x - 0.07, 1.42, 0.24, x + 0.07, 1.58, 0.25); m.box('light', x - 0.1, 1.38, 0.25, x + 0.1, 1.4, 0.32); }
-    m.ball('white', 0.16, 1.47, 0.29, 0.05, 0.045, 0.06).ball('steel', 0.16, 1.53, 0.31, 0.03);   // una paloma asomada
+    m.ball('white', 0.16, 1.47, 0.29, 0.05, 0.045, 0.06).ball('steel', 0.16, 1.53, 0.31, 0.03);   // a pigeon peeking out
   },
   incubadora(m) {
     m.box('copper', -0.3, 0, -0.24, 0.3, 0.42, 0.24).box('wood', -0.32, 0.42, -0.26, 0.32, 0.46, 0.26);
@@ -832,7 +834,7 @@ const BUILD = {
     m.box('lamp', -0.04, 0.6, -0.04, 0.04, 0.64, 0.04).ball('ember', 0.2, 0.28, 0.25, 0.025);
     m.light(0, 0.7, 0, { color: '#ffc070', intensity: 0.8, range: 2.5 });
   },
-  // Alambique: base de piedra, el quemador encendido, el soporte y tres frascos de colores
+  // Still: a stone base, the burner lit, the stand and three coloured flasks
   alambique(m) {
     m.cyl('stone', 0, 0, 0, 0.36, 0.34, 0.12, 12).cyl('dark', 0, 0.12, 0, 0.05, 0.05, 0.8, 8);
     m.cyl('iron', 0, 0.12, 0, 0.12, 0.1, 0.1, 10).ball('ember', 0, 0.26, 0, 0.05, 0.04, 0.05);
@@ -870,11 +872,11 @@ const wellDepth = n => (n ? Math.max(1, +n * 0.25) : 0.15);
 // roof's boards stay as thin)
 function wellBody(m, D, k = 1) {
   const R = rng2(41), TAU = Math.PI * 2, M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), E = new THREE.Euler();
-  const RI = 0.345, RO = 0.47, SQ = 0.52, TOP = 0.04, CAP = 0.77, H = 0.86;   // (el hueco, el brocal por fuera, media losa, su cara de arriba, la albardilla y su remate)
-  const WY = D > 1.2 ? Math.max(-D + 0.45, -1.1) : -D + 0.12;   // (el agua: a un metro largo bajo el suelo, como la del freático; en un hoyo justo, algo por encima de su fondo)
-  // (sin cajas de choque: las piezas menudas no cuentan; las grandes van al final)
+  const RI = 0.345, RO = 0.47, SQ = 0.52, TOP = 0.04, CAP = 0.77, H = 0.86;   // (the hole, the rim outside, half the slab, its top face, the coping and its cap)
+  const WY = D > 1.2 ? Math.max(-D + 0.45, -1.1) : -D + 0.12;   // (the water: a good metre below the ground, like the water table's; in a hole just deep enough, a little above its bottom)
+  // (no collision boxes: the small pieces do not count; the big ones go at the end)
   const put = (key, g, x, y, z, rot = [0, 0, 0], sc = [1, 1, 1]) => m.B(key).addGeometry(g, M.compose(new THREE.Vector3(x, y, z), Qt.setFromEuler(E.set(...rot)), new THREE.Vector3(...sc)));
-  // La losa: por los lados, el forro de piedra hasta el fondo; por arriba, de su borde cuadrado a la boca redonda
+  // The slab: on the sides, the stone lining down to the bottom; on top, from its square edge to the round opening
   const S = m.B('stone');
   S.box(-SQ, -D, -SQ, SQ, TOP, SQ, { s: 0.6, skip: 'py ny' });
   const NQ = 32, sq = a => { const c = Math.cos(a), sn = Math.sin(a), k = SQ / Math.max(Math.abs(c), Math.abs(sn)); return [c * k, sn * k]; };
@@ -882,13 +884,13 @@ function wellBody(m, D, k = 1) {
     const a = (i / NQ) * TAU, b = ((i + 1) / NQ) * TAU, [x0, z0] = sq(a), [x1, z1] = sq(b), up = [0, 1, 0];
     quad4(S, [[Math.cos(a) * RI, TOP, Math.sin(a) * RI], [Math.cos(b) * RI, TOP, Math.sin(b) * RI], [x1, TOP, z1], [x0, TOP, z0]], [up, up, up, up], [[Math.cos(a) * RI / 0.6, Math.sin(a) * RI / 0.6], [Math.cos(b) * RI / 0.6, Math.sin(b) * RI / 0.6], [x1 / 0.6, z1 / 0.6], [x0 / 0.6, z0 / 0.6]]);
   }
-  // El forro de dentro, de la boca al agua: más oscuro cuanto más hondo (lo que le llega de luz)
+  // The lining inside, from the opening to the water: darker the deeper it goes (the light that reaches it)
   const ys = [TOP, -0.25, -0.6, -1.1, -1.7, -2.5, -3.5, -5, -7, -10, -14, -20].filter(y => y > WY - 0.02).concat([WY - 0.02]);
   tube(m.B('wellShaft'), RI, ys, true, { tone: y => (y > 0 ? 0.92 : 0.16 + 0.72 * Math.exp(y / 0.55)) });
-  // El agua, quieta
+  // The water, still
   put('wellWater', CIRCLE, 0, WY, 0, [-Math.PI / 2, 0, 0], [RI + 0.01, RI + 0.01, 1]);
-  // El brocal: tres hiladas de sillares a matajunta (cada uno de su largo y algo salido o metido) sobre un núcleo de
-  // argamasa que asoma en las juntas, y encima la albardilla de losas que vuelan un poco por los dos lados
+  // The rim: three courses of ashlars in a staggered bond (each of its own length and a little proud or sunk) over a
+  // core of mortar that shows in the joints, and on top the coping of slabs that overhang a little on both sides
   const A = m.B('ashlar'), ch = 0.018;
   tube(m.B('sand'), RO - 0.012, [TOP, CAP], false, { seg: 24 });
   tube(m.B('sand'), RI + 0.015, [TOP, CAP], true, { seg: 24 });
@@ -897,7 +899,7 @@ function wellBody(m, D, k = 1) {
     let a = ((k % 2 ? 0.5 : 0) + R() * 0.2) * (TAU / nS);
     for (const l of lens) {
       const b = a + (l / sum) * TAU, out = RO + (R() - 0.5) * 0.016, inn = RI + 0.003 + R() * 0.006, gap = 0.012 / out;
-      sweep(R() < 0.28 ? m.B('marbleD') : A, [[inn, y0], [out, y0], [out, y1 - ch], [out - ch, y1], [inn + ch, y1], [inn, y1 - ch]], a + gap / 2, b - gap / 2, 0.55);   // (alguno, de otra cantera)
+      sweep(R() < 0.28 ? m.B('marbleD') : A, [[inn, y0], [out, y0], [out, y1 - ch], [out - ch, y1], [inn + ch, y1], [inn, y1 - ch]], a + gap / 2, b - gap / 2, 0.55);   // (some, from another quarry)
       a = b;
     }
   }
@@ -905,8 +907,8 @@ function wellBody(m, D, k = 1) {
     const a = (i / 8) * TAU + 0.2, b = ((i + 1) / 8) * TAU + 0.2, gap = 0.01 / 0.5, y1 = H - R() * 0.008;
     sweep(A, [[RI - 0.025, CAP], [RO + 0.04, CAP], [RO + 0.04, y1 - 0.02], [RO + 0.02, y1], [RI - 0.005, y1], [RI - 0.025, y1 - 0.02]], a + gap / 2, b - gap / 2, 0.55);
   }
-  // Los postes, metidos en el brocal, la cumbrera encima y el tejadillo de tablillas a dos aguas (las de arriba montan
-  // sobre las de abajo), con sus cabios y los remates de los lados
+  // The posts, set in the rim, the ridge beam on top and the little gabled roof of shingles (the upper ones lap
+  // over the lower ones), with their rafters and the side trims
   const PX = 0.405, YR = 2.36, TH = 0.6, ZE = 0.68, L = ZE / Math.cos(TH);
   for (const sx of [-1, 1]) m.box('wood', sx * PX - 0.055, 0.5, -0.055, sx * PX + 0.055, YR - 0.1, 0.055);
   m.box('dark', -0.66, YR - 0.12, -0.05, 0.66, YR - 0.02, 0.05);
@@ -921,27 +923,28 @@ function wellBody(m, D, k = 1) {
       }
     }
   }
-  put('dark', BOXG, 0, YR + 0.045, 0, [0, 0, 0], [1.38, 0.05, 0.13]);   // (el caballete de arriba)
+  put('dark', BOXG, 0, YR + 0.045, 0, [0, 0, 0], [1.38, 0.05, 0.13]);   // (the ridge on top)
   m.solids.push([-0.69, YR - 0.5, -ZE - 0.05, 0.69, YR + 0.08, ZE + 0.05]);
-  // El torno: el rollo con la cuerda enrollada, los pernos por los postes y la manivela por fuera, a la derecha
+  // The windlass: the drum with the rope wound, the pins through the posts and the crank outside, on the right
   const AY = 1.52;
   m.cyl('light', -0.35, AY, 0, 0.07, 0.07, 0.7, 12, [0, 0, -Math.PI / 2]);
   put('iron', cylGeo(0.022, 0.022, 1.02, 6), -0.51, AY, 0, [0, 0, -Math.PI / 2]);
   for (let i = 0; i < 13; i++) put('rope', cylGeo(0.084, 0.084, 0.02, 10), -0.16 + i * 0.025, AY, 0, [0, 0, -Math.PI / 2]);
   put('iron', BOXG, 0.5, AY - 0.1, 0, [0, 0, 0], [0.03, 0.24, 0.035]);
   put('dark', cylGeo(0.022, 0.022, 0.13, 8), 0.5, AY - 0.2, 0, [0, 0, -Math.PI / 2]);
-  // El cubo, colgado sobre la boca y lleno de agua: duelas, dos aros, el asa y la cuerda que baja del torno
+  // The bucket, hung over the opening and full of water: staves, two hoops, the handle and the rope that comes down
+  // from the windlass
   const BX = 0.05, BZ = 0.084, BY = 0.66, BH = 0.24;
   m.cyl('wood', BX, BY, BZ, 0.105, 0.13, BH, 14);
   for (const t of [0.04, 0.19]) put('iron', cylGeo(0.106 + t * 0.105 + 0.004, 0.106 + (t + 0.02) * 0.105 + 0.004, 0.02, 14), BX, BY + t, BZ);
   put('wellWater', CIRCLE, BX, BY + BH + 0.004, BZ, [-Math.PI / 2, 0, 0], [0.122, 0.122, 1]);
   put('iron', BAIL, BX, BY + BH, BZ);
   put('rope', cylGeo(0.011, 0.011, AY - (BY + BH + 0.128), 6), BX, BY + BH + 0.128, BZ);
-  // (la losa con su forro y el brocal, cada uno un anillo de cuatro cajas alrededor de la boca, que queda hueca: una
-  // flecha que entra por ella cae al agua, y la que da en la piedra se clava en la piedra, no en el aire de encima; y
-  // los postes. Al andar choca la caja que envuelve lo bajo: ver world/scenes.js, freeObject)
+  // (the slab with its lining and the rim, each a ring of four boxes around the opening, which stays hollow: an
+  // arrow that goes in through it falls into the water, and one that hits the stone sticks in the stone, not in the air
+  // above; and the posts. Walking, it collides with the box that wraps the low part: see world/scenes.js, freeObject)
   const ring = (y0, y1, o) => { const i = RI - 0.005; m.solids.push([-o, y0, -o, o, y1, -i], [-o, y0, i, o, y1, o], [-o, y0, -i, -i, y1, i], [i, y0, -i, o, y1, i]); };
-  ring(-D, TOP + 0.002, SQ); ring(TOP, H, RO + 0.04);   // (la losa, un pelo más alta: lo que no sube de 0,04 no cuenta, ver SOLIDS.of)
+  ring(-D, TOP + 0.002, SQ); ring(TOP, H, RO + 0.04);   // (the slab, a hair higher: what does not rise above 0.04 does not count, see SOLIDS.of)
   for (const sx of [-1, 1]) m.solids.push([sx * PX - 0.055, H, -0.055, sx * PX + 0.055, YR - 0.1, 0.055]);
 }
 // The big well: the small one twice as wide (x and z), and taller by less, so its rim stays at the waist (KNEE, the top of
@@ -979,14 +982,14 @@ function crop(M, id, stage, st = '') {
   const m = { geo: (k, g, x, y, ...r) => M.geo(k, g, x, y + BED, ...r), cyl: (k, x, y, ...r) => M.cyl(k, x, y + BED, ...r), ball: (k, x, y, ...r) => M.ball(k, x, y + BED, ...r) };
   if (st === 'e') return eaten(M, CROPS[id].leaf);   // (pests3d.js)
   if (st === 's') slugs(M, id, stage);
-  if (stage > 0) return crop2(m, id, stage, st);   // (con hojas de verdad: ver crop2)
+  if (stage > 0) return crop2(m, id, stage, st);   // (with real leaves: see crop2)
   m.geo('crumb', ICO1, 0, 0.005, 0, [0, 0, 0], [0.13, 0.045, 0.13]);
   if (stage < 0) { for (let i = 0; i < 4; i++) m.cyl('dry', Math.cos(i * 1.6) * 0.06, 0.02, Math.sin(i * 1.6) * 0.06, 0.01, 0.006, 0.18, 4, [Math.sin(i) * 0.6, 0, Math.cos(i) * 0.6]); return; }
   if (stage === 0) { for (let i = 0; i < 3; i++) m.ball('crumb', Math.cos(i * 2.1) * 0.08, 0.06, Math.sin(i * 2.1) * 0.08, 0.03, 0.02, 0.03, 6); }
 }
-// Cultivos con hojas de verdad: alargadas, con su nervio, curvadas hacia abajo y con algo de azar en cada
-// planta (fijo por especie y fase); trigo de muchas cañas con espiga, maíz de hojas largas con mazorcas, tomatera con
-// tutor y racimos, calabaza acostillada y raíces que asoman. Sin tope de piezas: van al mismo material por color
+// Crops with real leaves: elongated, with their vein, curved downward and with some randomness in each
+// plant (fixed per species and stage); wheat with many stalks and an ear, maize with long leaves and cobs, a tomato plant with
+// a stake and trusses, a ribbed pumpkin and roots that peek out. No cap on pieces: they go to the same material per colour
 // Its states (CROP_LOOK): the colour the leaves and the fruit tend to and how much, how far the leaves hang (rad) and how tall
 // it stands. The same shapes and the same shared materials (the colour goes per vertex)
 const CROP_LOOK = {
@@ -1014,7 +1017,8 @@ function crop2(m, id, stage, st) {
   if (WINTER.has(id)) return winterCrop(m, id, stage, st, L, c, mixHex, R, cut);
   m.geo('crumb', ICO1, 0, 0, 0, [0, 0, 0], [0.13, 0.04, 0.13]);
   const big = stage === 3 ? 1 : stage === 2 ? 0.75 : 0.45;
-  // Una mata de hojas en roseta: n hojas de largo len, saliendo con la inclinación rise (cuanto más negativa, más tumbadas)
+  // A tuft of leaves in a rosette: n leaves of length len, coming out with the tilt rise (the more negative, the flatter
+  // they lie)
   const rosette = (n, len, rise, y = 0.03, wide = 0.28, key = leafKey, from = 0.015) => {   // (from: how far from the middle they come out)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + R() * 0.6, l = len * (0.75 + R() * 0.45);
@@ -1035,14 +1039,14 @@ function crop2(m, id, stage, st) {
           for (let k = 0; k < 5; k++) { const q = R() * 6.3, up = (R() - 0.75) * 0.2; m.ball(fruitKey, x + 0.05 + Math.cos(q) * 0.026, h * s + up, z + up * 0.35 + Math.sin(q) * 0.026, 0.012, 0.012, 0.012, 5); }
           for (let k = 0; k < 3; k++) leaf('leafc:#b8aa70', x + 0.05, h * s - 0.12, z, [0.5, a + k * 2.1, 0], [0.06, 0.2, 0.2]);
         } else if (stage === 3) for (const s of [0.45, 0.6]) m.geo(fruitKey, SPIKE, x + 0.05, h * s, z, [0.35, a, 0], [0.04, 0.2, 0.04]);
-        m.geo(L.fruit ? fruitKey : 'fruit:#c9a36a', SPIKE, x, h, z, [0, 0, 0], [0.02, 0.14, 0.02]);   // (el penacho)
+        m.geo(L.fruit ? fruitKey : 'fruit:#c9a36a', SPIKE, x, h, z, [0, 0, 0], [0.02, 0.14, 0.02]);   // (the tassel)
       }
     }
     return;
   }
   if (id === 'tomate') {
     const h = 1.1 * big * TALL;
-    m.cyl('wood', 0.1, 0, 0, 0.012, 0.012, h + 0.15, 5);   // (el tutor)
+    m.cyl('wood', 0.1, 0, 0, 0.012, 0.012, h + 0.15, 5);   // (the stake)
     m.cyl(leafKey, 0.02, 0.02, 0, 0.012, 0.008, h, 5, [0, 0, -0.05]);
     for (let k = 0; k < Math.round(9 * big); k++) {
       const y = 0.15 + (k / 9) * h, a = k * 2.4 + R();
@@ -1062,7 +1066,7 @@ function crop2(m, id, stage, st) {
     else if (stage === 3) for (let k = 0; k < 7; k++) m.geo(fruitKey, CONE, Math.cos(k * 0.9) * 0.19, 0.04, Math.sin(k * 0.9) * 0.19, [Math.PI, 0, 0], [0.028, 0.05, 0.028]);
     return;
   }
-  // Raíces: la zanahoria con hojas finas y altas; el nabo, más anchas. Maduras, asoma la raíz
+  // Roots: the carrot with fine tall leaves; the turnip, wider. Ripe, the root peeks out
   rosette(id === 'zanahoria' ? 18 : 10, (id === 'zanahoria' ? 0.44 : 0.36) * big, id === 'zanahoria' ? -1.05 : -0.85, 0.02, id === 'zanahoria' ? 0.2 : 0.42);
   if (st === 'b') {   // (gone to seed: a tall stalk with its branches and their heads, yellow of the turnip, white umbels of the carrot)
     const H = id === 'zanahoria' ? 0.95 : 0.85, head = id === 'zanahoria' ? 'fruit:#e4e0d0' : 'fruit:#d8c23c';
@@ -1080,7 +1084,7 @@ function crop2(m, id, stage, st) {
   if (stage === 3) m.ball(fruitKey, 0, 0.04, 0, 0.07, id === 'nabo' ? 0.06 : 0.04, 0.07, 10);
 }
 const rng2 = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-// Hoja: lanceolada (ancha en el primer tercio, en punta), con el nervio marcado y curvada hacia abajo; sale hacia +z
+// Leaf: lanceolate (wide in the first third, pointed), with the vein marked and curved downward; it comes out toward +z
 const LEAF2 = (() => {
   const pos = [], N = 7;
   for (let i = 0; i <= N; i++) {
@@ -1093,9 +1097,9 @@ const LEAF2 = (() => {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((p.length / 3) * 2).fill(0), 2));
   return g;
 })();
-// Espiga o mazorca: un huso alargado
+// Ear or cob: an elongated spindle
 const SPIKE = (() => { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(Math.sin(Math.PI * t) * (0.8 + 0.2 * t), t * 2 - 1)); } return new THREE.LatheGeometry(pts, 8); })();
-// Calabaza: aplastada, con ocho costillas y el hueco del rabo
+// Pumpkin: squashed, with eight ribs and the hollow of the stalk
 const PUMPKIN = (() => {
   const g = new THREE.SphereGeometry(1, 32, 16), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = 1 + 0.07 * Math.cos(a * 8), dip = 1 - 0.25 * Math.max(0, y) ** 6; p.setXYZ(i, x * r, y * dip, z * r); }
@@ -1103,24 +1107,24 @@ const PUMPKIN = (() => {
 })();
 
 
-// Toldo de tela que cede entre los postes y con faldón ondulado en el borde de delante
+// A cloth awning that sags between the posts and has a wavy valance at the front edge
 let AWNING;
 function awningGeo() {
   if (AWNING) return AWNING;
   const g = new THREE.PlaneGeometry(2.3, 1.3, 16, 8), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), u = x / 1.15, v = (y + 0.65) / 1.3;   // (v = 0: el borde de delante, el que cuelga)
+    const x = p.getX(i), y = p.getY(i), u = x / 1.15, v = (y + 0.65) / 1.3;   // (v = 0: the front edge, the one that hangs)
     let z = -0.07 * (1 - u * u) * Math.sin(Math.PI * v) - 0.025 * (1 - u * u);
-    if (v < 0.12) z -= (0.12 - v) * 1.4 * (0.8 + 0.2 * Math.cos(u * Math.PI * 4));   // el faldón, con sus ondas
+    if (v < 0.12) z -= (0.12 - v) * 1.4 * (0.8 + 0.2 * Math.cos(u * Math.PI * 4));   // the valance, with its waves
     p.setZ(i, z);
   }
   g.computeVertexNormals();
   return (AWNING = g);
 }
 
-// ---------- cosas del pueblo ----------
+// ---------- village things ----------
 const VILLAGE = {
-  // Puesto de 2×1 casillas (el origen en su centro): mostrador, postes, toldo y cajas de fruta
+  // A 2×1-tile stall (the origin at its centre): counter, posts, awning and fruit crates
   stall(m, colors = ['#d8352a', '#f0a020', '#7ac040'], awn = 'awning') {
     m.box('wood', -0.9, 0, -0.1, 0.9, 0.9, 0.4).box('dark', -0.95, 0.9, -0.15, 0.95, 0.98, 0.45);
     for (const x of [-0.88, 0.88]) for (const z of [-0.42, 0.42]) m.box('dark', x - 0.05, 0, z - 0.05, x + 0.05, 2.2, z + 0.05);
@@ -1140,7 +1144,7 @@ const VILLAGE = {
   lamp(m) {
     m.cyl('stone', 0, 0, 0, 0.2, 0.16, 0.3, 10).cyl('iron', 0, 0.3, 0, 0.06, 0.045, 2.6, 8);
     m.cyl('lamp', 0, 2.84, 0, 0.1, 0.13, 0.32, 6).geo('iron', CONE, 0, 3.25, 0, [0, 0, 0], [0.2, 0.18, 0.2]);
-    m.light(0, 2.9, 0, { color: '#ffc070', intensity: 6, range: 12, pool: 3.5 });   // (pool: su charco de luz en el suelo, ver glow.js)
+    m.light(0, 2.9, 0, { color: '#ffc070', intensity: 6, range: 12, pool: 3.5 });   // (pool: its pool of light on the ground, see glow.js)
   },
   sign(m) {
     m.box('dark', -0.05, 0, -0.05, 0.05, 1.5, 0.05);
@@ -1149,18 +1153,18 @@ const VILLAGE = {
   },
   // The 3×3 plaza fountain: stone basin, baluster and bowl, real water, the jet, the falling sheet and the spray (fountain3d.js)
   fountain(m) { fountain(m, modelMats().water); },
-  // Muelle de 4×1 casillas sobre el agua
+  // A 4×1-tile pier over the water
   dock(m) {
     for (let i = 0; i < 9; i++) m.box('plank', -2 + i * 0.44, 0.0, -0.5, -2 + i * 0.44 + 0.4, 0.08, 0.5);
     for (const x of [-1.9, 0, 1.9]) for (const z of [-0.45, 0.45]) m.cyl('dark', x, -1, z, 0.07, 0.07, 1.25, 8);
   },
 };
 
-// ---------- lugares ----------
-// A la escala de las personas (puertas de 2 m y pico), con cada sillar y cada roca de verdad
+// ---------- places ----------
+// At the scale of people (doors of 2 m and a bit), with every ashlar and every rock for real
 const ROCKG = [];
 const rockG = i => (ROCKG[i] ||= rockGeo(i + 1));
-// Un tejado a dos aguas con la cumbrera a lo largo de z (los frontones, delante y detrás)
+// A gabled roof with the ridge along z (the gables, in front and behind)
 function roofPrismZ(m, key, x0, x1, z0, z1, y0, h) {
   const B = m.B(key), xm = (x0 + x1) / 2, A = [x0, y0, z1], Bp = [x1, y0, z1], C = [x1, y0, z0], D = [x0, y0, z0], E = [xm, y0 + h, z1], F = [xm, y0 + h, z0];
   B.quadN(D, A, E, F, [-0.6, 0.8, 0], [[z0, 0], [z1, 0], [z1, 1], [z0, 1]]);
@@ -1168,28 +1172,28 @@ function roofPrismZ(m, key, x0, x1, z0, z1, y0, h) {
   B.tri(A, Bp, E, [0, 0, 1], [[x0, 0], [x1, 0], [xm, h]]);
   B.tri(C, D, F, [0, 0, -1], [[x1, 0], [x0, 0], [xm, h]]);
 }
-// Una columna de tambores (con su basa y, si está entera, su capitel), de h metros; si no, rota a esa altura
+// A column of drums (with its base and, if it is whole, its capital), h metres tall; if not, broken at that height
 function column(m, key, x, z, h, whole, R, r = 0.24) {
   m.box(key, x - r * 1.25, 0, z - r * 1.25, x + r * 1.25, 0.18, z + r * 1.25, 0.6);
   for (let y = 0.18; y < h - 0.05; y += 0.55) { const top = Math.min(h, y + 0.55); m.cyl(key, x, y, z, r, r * 0.97, top - y - 0.012, 16, [0, R() * 6, 0]); }
   if (whole) m.box(key, x - r * 1.35, h, z - r * 1.35, x + r * 1.35, h + 0.2, z + r * 1.35, 0.6);
 }
-// La torre vieja, por dentro y por fuera (las medidas, de world/tower.js): el muro redondo con la puerta, las saeteras, el
-// pilar, la escalera de caracol, la terraza con su hueco y las almenas
+// The old tower, inside and out (the measurements, from world/tower.js): the round wall with the door, the arrow slits, the
+// pillar, the spiral staircase, the terrace with its opening and the battlements
 // (h: how tall; rock: of what stone: biomes.js, stoneOf. foot: how far down the base goes of one that is built, on ground that is
 // not level)
 function bigTower(m, h = TOWER.H, rock = 'limestone', foot = 0) {
   const tone = rock === 'granite' || rock === 'slate' ? '_' + rock : '', WALL = 'towerWall' + tone, STONE = 'towerStone' + tone;
   const T = TOWER, B = m.B(WALL), S = m.B(STONE), N = 56, TAU = Math.PI * 2, R = T.R, Ri = T.inner, H = h, DOOR = 2.2, TOPW = H + 0.5;
   const P = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
-  // El muro: por fuera y por dentro (junto a la puerta, desde lo alto de ella), y su remate con las almenas
+  // The wall: outside and inside (by the door, from its top), and its crown with the battlements
   for (let i = 0; i < N; i++) {
     const a0 = (i / N) * TAU, a1 = ((i + 1) / N) * TAU, am = (a0 + a1) / 2, door = am > T.door[0] && am < T.door[1], u0 = a0 * R, u1 = a1 * R, y0 = door ? DOOR : 0;
     B.quadN(P(a0, R, y0), P(a1, R, y0), P(a1, R, TOPW), P(a0, R, TOPW), [Math.sin(am), 0, Math.cos(am)], [[u0 / 2, y0 / 2], [u1 / 2, y0 / 2], [u1 / 2, TOPW / 2], [u0 / 2, TOPW / 2]]);
     B.quadN(P(a1, Ri, y0), P(a0, Ri, y0), P(a0, Ri, TOPW), P(a1, Ri, TOPW), [-Math.sin(am), 0, -Math.cos(am)], [[u1 / 2, y0 / 2], [u0 / 2, y0 / 2], [u0 / 2, TOPW / 2], [u1 / 2, TOPW / 2]]);
-    if (door) B.quadN(P(a0, Ri, DOOR), P(a1, Ri, DOOR), P(a1, R, DOOR), P(a0, R, DOOR), [0, -1, 0], [[0, 0], [1, 0], [1, 0.25], [0, 0.25]]);   // (el dintel por debajo)
+    if (door) B.quadN(P(a0, Ri, DOOR), P(a1, Ri, DOOR), P(a1, R, DOOR), P(a0, R, DOOR), [0, -1, 0], [[0, 0], [1, 0], [1, 0.25], [0, 0.25]]);   // (the lintel from below)
     B.quadN(P(a0, Ri, TOPW), P(a1, Ri, TOPW), P(a1, R, TOPW), P(a0, R, TOPW), [0, 1, 0], [[0, 0], [1, 0], [1, 0.25], [0, 0.25]]);
-    if (i % 2 === 0) {   // (una almena de cada dos tramos)
+    if (i % 2 === 0) {   // (a merlon every two sections)
       const b0 = a0 + 0.015, b1 = a1 - 0.015, z1 = H + T.parapet;
       B.quadN(P(b0, R, TOPW), P(b1, R, TOPW), P(b1, R, z1), P(b0, R, z1), [Math.sin(am), 0, Math.cos(am)], [[0, 0], [0.4, 0], [0.4, 0.3], [0, 0.3]]);
       B.quadN(P(b1, Ri, TOPW), P(b0, Ri, TOPW), P(b0, Ri, z1), P(b1, Ri, z1), [-Math.sin(am), 0, -Math.cos(am)], [[0, 0], [0.4, 0], [0.4, 0.3], [0, 0.3]]);
@@ -1197,20 +1201,20 @@ function bigTower(m, h = TOWER.H, rock = 'limestone', foot = 0) {
       B.quadN(P(b0, Ri, z1), P(b1, Ri, z1), P(b1, R, z1), P(b0, R, z1), [0, 1, 0], [[0, 0], [0.4, 0], [0.4, 0.25], [0, 0.25]]);
     }
   }
-  // Las jambas de la puerta (lo grueso del muro, a los lados)
+  // The door's jambs (the wall's thickness, at the sides)
   for (const [a, sg] of [[T.door[0], 1], [T.door[1], -1]]) B.quadN(P(a, Ri, 0), P(a, R, 0), P(a, R, DOOR), P(a, Ri, DOOR), [sg * Math.cos(a), 0, -sg * Math.sin(a)], [[0, 0], [0.25, 0], [0.25, 1.1], [0, 1.1]]);
-  // Saeteras: unas rendijas oscuras por fuera, a distintas alturas
+  // Arrow slits: some dark slits outside, at different heights
   for (let k = 0, y; (y = 3 + k * 1.3) < H - 1; k++) { const a = 1.2 + k * 0.85; m.geo('towerDark', BOXG, Math.sin(a) * (R + 0.01), y, Math.cos(a) * (R + 0.01), [0, a, 0], [0.16, 0.9, 0.04]); }
-  // El pilar y el suelo de dentro
+  // The pillar and the floor inside
   m.cyl(STONE, 0, 0, 0, T.r0, T.r0, H, 14);
   m.geo(STONE, CIRCLE, 0, foot ? 0.045 : 0.02, 0, [-Math.PI / 2, 0, 0], [Ri, Ri, 1]);
-  // La escalera: peldaños del pilar al muro, cada uno a la altura de la rampa que se anda
+  // The staircase: steps from the pillar to the wall, each at the height of the ramp that is walked
   const n = Math.round(H / T.pitch * T.stepsPerTurn), da = TAU / T.stepsPerTurn, rm = (T.r0 + Ri) / 2, len = Ri - T.r0 + 0.06;
   for (let k = 0; k < n; k++) {
     const a = (k + 0.5) * da, top = ((k + 0.75) / T.stepsPerTurn) * T.pitch;
     m.geo(STONE, BOXG, Math.sin(a) * rm, top - 0.14, Math.cos(a) * rm, [0, a, 0], [rm * da * 1.15, 0.28, len]);
   }
-  // La terraza: el suelo de arriba (y por debajo), menos el hueco por donde llega la escalera
+  // The terrace: the top floor (and its underside), except the opening where the staircase arrives
   const W = 40;
   for (let i = 0; i < W; i++) {
     const a0 = (i / W) * TAU, a1 = ((i + 1) / W) * TAU;
@@ -1231,16 +1235,16 @@ function bigTower(m, h = TOWER.H, rock = 'limestone', foot = 0) {
 }
 const BOXG = new THREE.BoxGeometry(1, 1, 1), CIRCLE = new THREE.CircleGeometry(1, 28), RAIL_RING = {};
 let HATCH_RING, CAP;   // (of the lighthouse: made with the first one)
-// Los lugares del mundo (poi:…): la torre grande, el templo y la cueva, y el campamento, el barco varado, el
-// altar y el faro
+// The world's places (poi:…): the big tower, the temple and the cave, and the camp, the beached ship, the
+// altar and the lighthouse
 const PLACES = {
   torre(m, snow, h, rock) { bigTower(m, +h || TOWER.H, rock); },
   templo(m) {
     const R = rng(7);
-    // Tres gradas, columnas alrededor de la cella (cuatro delante), arquitrabe y el frontón; la puerta, de 2,05 m, mira a +z
+    // Three steps, columns around the cella (four in front), architrave and the pediment; the door, 2.05 m tall, faces +z
     for (let i = 0; i < 3; i++) { const e = 1.65 - i * 0.14; m.box('marbleD', -e, i * 0.15, -e, e, (i + 1) * 0.15, e, 0.6); }
     const y0 = 0.45, H = 2.6;
-    const g = new Model();   // (las columnas, sobre las gradas)
+    const g = new Model();   // (the columns, on the steps)
     for (const [x, z] of [[-1.28, 1.28], [-0.43, 1.28], [0.43, 1.28], [1.28, 1.28], [-1.28, 0.2], [1.28, 0.2], [-1.28, -1.28], [1.28, -1.28], [-0.43, -1.28], [0.43, -1.28]]) column(g, 'marble', x, z, H, true, R, 0.19);
     for (const [k, B] of g.parts) m.B(k).addGeometry(B.geometry(), new THREE.Matrix4().makeTranslation(0, y0, 0));
     m.solids.push([-1.5, y0, -1.5, 1.5, y0 + H, 1.5]);
@@ -1248,22 +1252,22 @@ const PLACES = {
     m.box('marble', -1.5, top, -1.5, 1.5, top + 0.32, 1.5, 0.6);
     m.box('marbleD', -1.56, top + 0.32, -1.56, 1.56, top + 0.4, 1.56, 0.6);
     roofPrismZ(m, 'marbleD', -1.56, 1.56, -1.56, 1.56, top + 0.4, 0.85);
-    // La cella, con la puerta oscura
+    // The cella, with the dark door
     m.box('marble', -0.85, y0, -1.0, 0.85, top, 0.3, 0.6).box('dark0', -0.45, y0, 0.3, 0.45, y0 + 2.05, 0.33);
-    m.box('marbleD', -0.55, y0 + 2.05, 0.3, 0.55, y0 + 2.25, 0.36, 0.6);   // el dintel
+    m.box('marbleD', -0.55, y0 + 2.05, 0.3, 0.55, y0 + 2.25, 0.36, 0.6);   // the lintel
     for (const [x, z] of [[-1.5, 1.4], [1.45, -1.3], [1.5, 0.9]]) m.geo('moss', ICO1, x, 0.05, z, [0, x, 0], [0.35, 0.08, 0.25]);
     m.geo('crystal', ICO, 0, top + 1.55, 0, [0, 0.5, 0], 0.2).light(0, top + 1.5, 0, { color: '#7ad8ff', intensity: 2, range: 6, always: true });
   },
   cueva(m, snow) {
-    // Un risco de rocas grandes con la boca (2,2 m de alto) mirando a +z, enmarcada por dos jambas y un dintel de roca
+    // A crag of big rocks with the opening (2.2 m tall) facing +z, framed by two jambs and a lintel of rock
     for (const [x, y, z, sx, sy, sz, i] of [[0, 0, -1.25, 2.2, 2.6, 1.1, 0], [-1.55, 0, -0.3, 0.8, 2.0, 1.0, 1], [1.55, 0, -0.35, 0.85, 1.8, 1.0, 2], [-1.2, 0, 0.35, 0.42, 2.0, 0.5, 2], [1.2, 0, 0.35, 0.45, 1.95, 0.5, 0], [0, 2.1, 0.15, 1.5, 0.5, 0.65, 1], [-1.85, 0, 0.9, 0.45, 0.4, 0.45, 0], [1.75, 0, 1.0, 0.38, 0.32, 0.4, 1]])
-    { m.geo('crag', rockG(i), x, y + sy * 0.2, z, [0, x + z, 0], [sx, sy, sz]); if (snow) m.geo('snowcap', rockG(i), x, y + sy * 0.2 + 0.02, z, [0, x + z, 0], [sx * 1.03, sy * 1.03, sz * 1.03]); }   // (la nieve, pegada a la roca)
-    // La boca: por dentro, una bóveda de roca oscura que se ve hacia el fondo (no un hueco negro), y el suelo que entra
+    { m.geo('crag', rockG(i), x, y + sy * 0.2, z, [0, x + z, 0], [sx, sy, sz]); if (snow) m.geo('snowcap', rockG(i), x, y + sy * 0.2 + 0.02, z, [0, x + z, 0], [sx * 1.03, sy * 1.03, sz * 1.03]); }   // (the snow, stuck to the rock)
+    // The opening: inside, a vault of dark rock seen toward the back (not a black hole), and the floor that goes in
     m.geo('cavein', ICO1, 0, 0.0, -0.35, [0, 0, 0], [0.85, 2.15, 1.05]);
     m.box('soot', -0.62, 0, -1.2, 0.62, 0.012, 0.5);
   },
   campamento(m) {
-    // Tienda de lona, hoguera con piedras y troncos para sentarse
+    // A canvas tent, a campfire with stones and logs to sit on
     const B = m.B('canvas'), A = [-1.3, 0, -1.2], Bp = [0.2, 0, -1.2], C = [0.2, 0, 0.3], D = [-1.3, 0, 0.3], E = [-0.55, 1.3, -1.2], F = [-0.55, 1.3, 0.3];
     B.quadN(A, D, F, E, [-0.8, 0.6, 0], [[0, 0], [1.5, 0], [1.5, 1.5], [0, 1.5]]); B.quadN(C, Bp, E, F, [0.8, 0.6, 0], [[0, 0], [1.5, 0], [1.5, 1.5], [0, 1.5]]);
     m.B('tentStripe').tri(A, E, Bp, [0, 0, -1], [[0, 0], [0.5, 1], [1, 0]]);
@@ -1275,7 +1279,7 @@ const PLACES = {
     for (const [x, z, r] of [[1.9, 0.6, 0.3], [0.3, 1.9, 1.9]]) m.cyl('wood', x, 0.15, z, 0.14, 0.14, 0.7, 8, [0, r, Math.PI / 2]);
   },
   barco(m) {
-    // Casco tumbado y medio enterrado en la arena, con el mástil roto
+    // A hull lying on its side and half buried in the sand, with the broken mast
     const g = new THREE.Group();
     const hull = new Builder();
     for (let i = 0; i < 7; i++) { const z = -1.6 + i * 0.5, w = 0.9 - Math.abs(i - 3) * 0.15; hull.box(-w, 0, z, w, 0.12, z + 0.45); hull.box(-w - 0.1, 0.1, z, -w, 0.9 - Math.abs(i - 3) * 0.08, z + 0.45); hull.box(w, 0.1, z, w + 0.1, 0.9 - Math.abs(i - 3) * 0.08, z + 0.45); }
@@ -1332,12 +1336,12 @@ function lighthouse(m, livery = 'red', dark = false, foot = 0) {
     m.cyl('iron', 0, top, 0, L + 0.12, L + 0.12, 0.07, 24).geo(CAP_C, CAP ||= new THREE.SphereGeometry(1, 24, 8, 0, TAU, 0, Math.PI / 2), 0, top + 0.07, 0, [0, 0, 0], [L + 0.07, 0.48, L + 0.07]);
     m.cyl('iron', 0, top + 0.5, 0, 0.1, 0.09, 0.16, 12).ball('iron', 0, top + 0.72, 0, 0.1, 0.1, 0.1, 10).cyl('iron', 0, top + 0.75, 0, 0.014, 0.008, 0.6, 5);
     if (dark) return;
-    m.light(0, H + w + 0.58, 0, { color: '#fff0b0', intensity: 12, range: 30, halo: 3 });   // (se enciende de noche, con su haz y su lente: de día, un sol en lo alto)
+    m.light(0, H + w + 0.58, 0, { color: '#fff0b0', intensity: 12, range: 30, halo: 3 });   // (it lights at night, with its beam and its lens: by day, a sun up high)
     m.beacon = [0, H + w + 0.55, 0];
   }
 }
 
-// Cofre del tesoro: cerrado o, ya saqueado, abierto y vacío (por dentro, a oscuras)
+// Treasure chest: closed or, once looted, open and empty (dark inside)
 function treasure(m, open) {
   m.box('wood', -0.38, 0, -0.26, 0.38, 0.42, 0.26).box('iron', -0.4, 0.05, -0.27, -0.34, 0.45, 0.27).box('iron', 0.34, 0.05, -0.27, 0.4, 0.45, 0.27);
   if (open) { m.B('dark').orientedBox(0, -0.38, 0.8, 0.12, 0.42, 0.95, 0, {}); m.box('dark', -0.31, 0.4, -0.2, 0.31, 0.426, 0.2); }
@@ -1377,7 +1381,8 @@ const dirtDry = () => { const M = mat({ map: furrows(), roughness: 1 }); M.color
 const dirtRich = () => { const M = mat({ map: furrows(), roughness: 1 }); M.color.setRGB(0.52, 0.47, 0.44); return M; };
 const CRACK = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);   // (a flat strip lying on the soil)
 
-// Cuadros: marco con su fondo y el lienzo un poco hundido, a media altura, con la espalda contra el muro (z = -0.05)
+// Pictures: a frame with its backing and the canvas a little sunk, at mid height, with its back against the wall (z =
+// -0.05)
 function painting(m, art, frame) {
   const z0 = -0.05, z1 = -0.015, x = 0.42, y0 = 1.1, y1 = 1.8, b = 0.06, z = -0.032;
   m.box(frame, -x, y0, z0, x, y1, z0 + 0.01);
@@ -1475,10 +1480,10 @@ Object.assign(BUILD, {
   cuadro_flores: m => painting(m, 'art_flores', 'gold'), cuadro_noche: m => painting(m, 'art_noche', 'dark'),
 });
 
-// (las alfombras, 1 cm por encima del suelo: más pegadas, de lejos parpadeaban con él)
+// (the rugs, 1 cm above the floor: any closer, from afar they flickered with it)
 const RUG_Y = FLOOR_H + 0.01;
-// Alfombra de w × h casillas, un poco más pequeña que ellas, con el dibujo a lo largo (si es más ancha que
-// larga, girado)
+// A rug of w × h tiles, a little smaller than them, with the pattern lengthwise (if it is wider than
+// long, turned)
 const RUG_MAT = { alfombra: 'rug', alfombra_persa: 'rug_persa', alfombra_rayas: 'rug_rayas', alfombra_rombos: 'rug_rombos', alfombra_trenzada: 'rug_trenzada' };
 // The legends' rugs (legendtrophy.js): the whole pelt laid flat, head to +z, legs spread, as the wolf's; its edge, its coat and
 // the line of its back, each a fan from its middle. w, h: the rug's tiles (it is made as big as fits in them; along the
@@ -1515,9 +1520,10 @@ function rugModel(m, id, size) {
   m.B(RUG_MAT[ITEMS[id]?.rug || id] || 'rug').quad([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], [0, 1, 0], w > h ? [[0, 1], [0, 0], [1, 0], [1, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]]);
 }
 
-// ---------- caché ----------
+// ---------- cache ----------
 const CACHE = new Map();
-// Modelo de algo, por su nombre: 'banco', 'crop:tomate:3', 'poi:templo', 'village:stall', 'treasure:1', 'tilled:0'…
+// The model of something, by its name: 'banco', 'crop:tomate:3', 'poi:templo', 'village:stall', 'treasure:1',
+// 'tilled:0'…
 function grainSack(m) {
   const r = 0.15;
   m.cyl('tarp', 0.2, r, 0, r * 0.92, r, 0.36, 12, [0, 0, Math.PI / 2]);   // (from x 0.2 along −x)
@@ -1544,8 +1550,8 @@ export function getModel(name) {
   CACHE.set(name, m);
   return m;
 }
-// Las cajas que ocupa un modelo (sin las que no levantan del suelo, como una alfombra); si es muy menudo, la que
-// las envuelve a todas
+// The boxes a model takes up (without those that do not rise from the floor, like a rug); if it is very small, the one
+// that wraps them all
 SOLIDS.of = name => {
   const m = getModel(name);
   if (!m) return null;
@@ -1558,7 +1564,7 @@ SOLIDS.all = name => {
   m.allBoxes ||= m.solids.filter(b => b[4] > 0.04);
   return m.allBoxes.length ? m.allBoxes : null;
 };
-// Material de una pieza de modelo por su clave ('wood', 'books3', 'fruit:#e04a2a', 'leafc:#3f8a32'…)
+// The material of a model piece by its key ('wood', 'books3', 'fruit:#e04a2a', 'leafc:#3f8a32'…)
 const DYN = new Map();
 // (the big things carried in the arms: made the first time one is drawn)
 const OWN = {
@@ -1586,10 +1592,10 @@ export function modelMat(key) {
   }
   return DYN.get(key);
 }
-// Candelabro: cadena, aro de hierro, seis velas con su llama, colgado a la altura y0 (el techo)
+// Chandelier: a chain, an iron ring, six candles with their flame, hung at height y0 (the ceiling)
 function chandelier(m, y0) {
   m.cyl('iron', 0, y0 - 0.7, 0, 0.012, 0.012, 0.7, 4).geo('iron', TORUS, 0, y0 - 0.75, 0, [Math.PI / 2, 0, 0], [0.38, 0.38, 0.38 / 0.38]).ball('brass', 0, y0 - 0.75, 0, 0.06);
-  m.cyl('iron', 0, y0 - 0.04, 0, 0.07, 0.05, 0.04, 10);   // el florón del techo
+  m.cyl('iron', 0, y0 - 0.04, 0, 0.07, 0.05, 0.04, 10);   // the ceiling rose
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2, x = Math.cos(a) * 0.38, z = Math.sin(a) * 0.38;
     m.cyl('brass', x, y0 - 0.75, z, 0.04, 0.03, 0.03, 8).cyl('candle', x, y0 - 0.72, z, 0.022, 0.022, 0.14, 8);
@@ -2227,8 +2233,8 @@ BUILD.cart_wheel = m => {
   m.solids = [[-0.075, -R, -R, 0.075, R, R]];
 };
 
-// El que se cuelga (origen en el suelo, colgado del techo, con su luz)
-BUILD.candelabro = m => chandelier(m, WALL_H).light(0, WALL_H - 0.6, 0, { color: '#ffd08a', intensity: 4.5, range: 11, halo: 0 });   // (sin halo: lo llevan sus velas)
+// The hanging one (origin on the floor, hung from the ceiling, with its light)
+BUILD.candelabro = m => chandelier(m, WALL_H).light(0, WALL_H - 0.6, 0, { color: '#ffd08a', intensity: 4.5, range: 11, halo: 0 });   // (no halo: its candles carry it)
 
 // ---------- the bath (Plan E §5.4) ----------
 // The foam over the water while someone bathes (actors.js shows it with the bather, so another player's bath shows too):
