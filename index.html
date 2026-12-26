@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.6">
+<meta name="miniverse-version" content="2026-12-26.7">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1556,6 +1556,7 @@
   html body.mobile { --nd-x: calc(12px + env(safe-area-inset-left, 0px)); --nd-w: 150px; --ph-r: calc(10px + env(safe-area-inset-right, 0px)); --ph-l: calc(12px + env(safe-area-inset-left, 0px)); --ph-b: env(safe-area-inset-bottom, 0px); --ph-mid: calc(var(--nd-x) + 256px); }
   html body.mobile #nd-legend, html body.mobile #nd-tag { display: none; }
   /* (the joystick: 120 px, 14 px in from the safe corner) */
+  html body.mobile #touch { z-index: 6; }   /* (the buttons over the speech bubbles and the floating numbers, #floaters: 5; under the windows and the screens) */
   html body.mobile #joy { left: 14px; bottom: 12px; width: 120px; height: 120px; }
   html body.mobile #joy i { left: 30px; top: 30px; }
   /* (the minimap: in the corner, the distance and the heading inside it) */

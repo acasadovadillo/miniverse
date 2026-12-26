@@ -1954,6 +1954,13 @@ export class Game {
     document.body.classList.toggle('talking', this.busy || hud.asking);   // (hablando, las ventanas se apartan; a subtitle alone leaves them)
     this.onFrame?.();
     if (aimLock.locked) { const c = this.mouse ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; }
+    // (a phone in first person: the crosshair aims, as the mouse does on a computer, so only what it is on has rows; the user,
+    // 2026-12-26: «through the gate, its row still showed from behind: if I do not look at it with the crosshair, nothing».
+    // Out of first person, no cursor: what is nearest, game.js nearest)
+    if (this.touchCtx) {
+      if (CAM.first && this.mode === 'play') { const c = this.mouse ||= { virt: true }; if (c.virt) { c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; } }
+      else if (this.mouse?.virt) this.mouse = null;
+    }
     const p = this.player, m = this.mouse;
     // Lo apuntado con el cursor lleva un borde amarillo, y la opción sale a su lado. (Aislado: si falla lo que dice
     // una cosa apuntada, esa cosa no se usa, pero el mundo se sigue dibujando)

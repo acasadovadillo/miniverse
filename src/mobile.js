@@ -144,8 +144,8 @@ const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physO
 const TAP = new Set(['KeyT']);
 // [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
 // iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
-// (the gun's aim, crosshair.js, and the car's radio). Top to bottom: remove, action and use, which show only when they do
-// something (touchContext), then the tools, crouch and jump, always there and so always in the same place. #tcol shares its height out: the
+// (the gun's aim, crosshair.js, and the car's radio). Jump and crouch first, right under the minimap (the user, 2026-12-26),
+// always there and so always in the same place (CSS order); under them what shows only when it does something (touchContext). #tcol shares its height out: the
 // buttons are pills up to TK_H px high that grow thinner when more of them show (a gun in the hands), the use button
 // one more of them, the same size (the user, 2026-12-25: «all the buttons on the right the same size»), and the hidden
 // ones (seated, building, a talk) take no room
@@ -196,8 +196,9 @@ function initKeys(box) {
   /* (the row at the bottom, in the middle: 44 px squares 8 px apart, ROW) */
   #touch .tr, body.mobile #touch [data-k='pause'] { position: fixed; right: auto; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; padding: 0; margin: 0 0 env(safe-area-inset-bottom, 0px); }
   #touch .tr[data-key='Tab'] { border-radius: 50%; font-size: 22px; }   /* (the tool wheel, in the middle: round, as the wheel it opens) */
-  /* (the column: from under the minimap to the bottom, filled from the bottom up; the full interface's time goes left of it, index.html) */
-  #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: var(--mm, 104px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; pointer-events: none; }
+  /* (the column: from under the minimap to the bottom, filled from the top down; the full interface's time goes left of it, index.html) */
+  #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: var(--mm, 104px); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; pointer-events: none; }
+  #touch #tcol [data-key='Space'] { order: -2; } #touch #tcol [data-key='ShiftLeft'] { order: -1; }   /* (jump and crouch, always there: first, right under the minimap) */
   #touch #tcol > * { position: static !important; margin: 0 !important; pointer-events: auto; }
   #touch #tcol .tk { flex: 0 1 ${TK_H}px; width: 100%; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; font-size: 16px; box-sizing: border-box; }
   #touch #tcol .tk > span { flex: none; width: 18px; text-align: center; }
