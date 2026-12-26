@@ -6559,6 +6559,7 @@
  "health.water_sick.mild": "descomposición (agua sucia)",
  "health.water_sick.strong": "disentería (agua sucia)",
  "needs.drink_still": "Beber (agua estancada: puede sentarte mal)",
+ "needs.drink_still_short": "Beber (agua estancada)",
  "needs.canteen.boil": "Hervir el agua {item, del}",
  "needs.canteen.boiled": "Hervida: el agua {item, del} ya se puede beber",
  "needs.canteen.still": "{item, The} lleva agua estancada: hiérvela en un fuego antes de beber",
