@@ -95,52 +95,93 @@ const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of be
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
 const SKY_LAST = 1e6;   // the sky's draw order (see makeSky)
 
-// The near lights (hearths, torches…) are always the same six (see makeLights), and Three works them out in every
-// pixel even when they are off (by day) or the pixel is out of their reach: a good part of the graphics card's
-// work. Here each one is skipped where it gives no light (its colour, distance included, is zero): the result is the same,
-// because what was skipped added zero. (Before any material is compiled: the chunk is shared by all.)
+// The near lights (hearths, torches…) are at most six (see makeLights). They are not Three's PointLights: their uniform arrays,
+// with the boxes below 330 numbers, cost a third of the graphics card's frame on the Air (14 of 39 ms in the village, by day) in
+// every pixel, read or not. They go in a small texture (poolTex: a row a light), read only by the pixels within a light's reach,
+// where the sum is Three's own (getDistanceAttenuation, RE_Direct). A row: x y z and reach; the colour by its intensity, and
+// whether it has boxes; its boxes. poolBox: the box outside which each one adds nothing that is seen (its middle and its half
+// sides: where its light fades out, cut to its room), the only thing every pixel looks at: by day the six change 2 or 3 pixels in
+// a hundred. poolK: how many are lit (updateLights puts them first) and the whole metres all of it is measured from, so it is as
+// fine far from the origin. It is all put in before any material is compiled: the chunk is shared by
+// all, also by the other renderers (portraits, icons), where poolK says none is lit (render)
 // And each one only where it really reaches (structure.js lightRoom): a light inside a closed room does not go through its
 // walls, its roof or its floor, only out of its open doors and windows. POINT_ROOMS: per light, LIGHT_BOXES boxes of the world
-// (two vec4 each: x0 h0 y0 on, x1 h1 y1 soft), shared by every material (the same Vector4s in all their uniforms: ShaderLib's
-// array is copied, not its items); with its first box off, the light lights all round as before. The point of the pixel in the
-// world comes from the view one (the view matrix has no scale). ?roomlight=0: no clipping, as before
-const ROOM_LIGHT = !apagada('roomlight'), ROOM_W = LIGHT_BOXES * 2;
-export const POINT_ROOMS = Array.from({ length: 6 * ROOM_W }, () => new THREE.Vector4());
+// (two vec4 each: x0 h0 y0 on, x1 h1 y1 soft); with its first box off, the light lights all round. ?roomlight=0: no clipping
+const ROOM_LIGHT = !apagada('roomlight'), ROOM_W = LIGHT_BOXES * 2, POOL_N = 6, POOL_W = ROOM_W + 2, POOL_DECAY = 1.4;
+export const POINT_ROOMS = Array.from({ length: POOL_N * ROOM_W }, () => new THREE.Vector4());
+export const POOL_K = new Float32Array(4), POOL_BOX = new Float32Array(POOL_N * 8), POOL_DATA = new Float32Array(POOL_W * POOL_N * 4);
+export const POOL_TEX = new THREE.DataTexture(POOL_DATA, POOL_W, POOL_N, THREE.RGBAFormat, THREE.FloatType);
+POOL_TEX.isTexture = false;   // (Three clones a material's textures with its uniforms, and a clone would not hear of the changes: this way it is passed on as it is)
+POOL_TEX.needsUpdate = true;
 {
-  const C = THREE.ShaderChunk, from = C.lights_fragment_begin.indexOf('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {'), call = '\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
-  const head = '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )\n', top = C.lights_fragment_begin.indexOf(head);
-  const at = C.lights_fragment_begin.indexOf(call, from);
-  const clip = ROOM_LIGHT ? '\t\tif ( directLight.visible ) { float lrK = pointRoomK( UNROLLED_LOOP_INDEX, lrP ); directLight.color *= lrK; directLight.visible = lrK > 0.0; }\n' : '';
-  if (from >= 0 && at > from && top >= 0 && top < from) {
-    const L = C.lights_fragment_begin, pos = ROOM_LIGHT ? '\tvec3 lrP = ( vec4( geometryPosition - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;\n' : '';
-    C.lights_fragment_begin = L.slice(0, top + head.length) + pos + L.slice(top + head.length, at) + clip + '\t\tif ( directLight.visible ) ' + call.trimStart() + L.slice(at + call.length);
-    if (ROOM_LIGHT) {
-      C.lights_pars_begin += `
-#if NUM_POINT_LIGHTS > 0
-uniform vec4 pointRooms[ NUM_POINT_LIGHTS * ${ROOM_W} ];
+  const C = THREE.ShaderChunk, head = '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )\n', top = C.lights_fragment_begin.indexOf(head);
+  if (top >= 0 && C.lights_pars_begin.includes('float getDistanceAttenuation(')) {
+    C.lights_fragment_begin = C.lights_fragment_begin.slice(0, top) + `#if defined( RE_Direct )
+	if ( poolK.x > 0.5 ) {
+		vec3 plP = ( vec4( geometryPosition, 0.0 ) * viewMatrix ).xyz + ( cameraPosition - poolK.yzw );
+		for ( int i = 0; i < ${POOL_N}; i ++ ) {
+			if ( float( i ) > poolK.x - 0.5 ) break;
+			vec3 plB = abs( plP - poolBox[ i * 2 ].xyz ) - poolBox[ i * 2 + 1 ].xyz;
+			if ( max( plB.x, max( plB.y, plB.z ) ) >= 0.0 ) continue;
+			vec4 pl = texelFetch( poolTex, ivec2( 0, i ), 0 );
+			vec3 plV = pl.xyz - plP;
+			float plD = dot( plV, plV );
+			if ( plD >= pl.w * pl.w ) continue;
+			vec4 plC = texelFetch( poolTex, ivec2( 1, i ), 0 );
+			float plR = plC.a > 0.5 ? pointRoomK( i, plP ) : 1.0;
+			if ( plR <= 0.0 ) continue;
+			plD = sqrt( plD );
+			directLight.color = plC.rgb * ( plR * getDistanceAttenuation( plD, pl.w, ${POOL_DECAY.toFixed(1)} ) );
+			directLight.direction = ( viewMatrix * vec4( plV / max( plD, 1e-4 ), 0.0 ) ).xyz;
+			directLight.visible = true;
+			RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+		}
+	}
+#endif
+` + C.lights_fragment_begin.slice(top);
+    C.lights_pars_begin += `
+uniform vec4 poolK;
+uniform vec4 poolBox[ ${POOL_N * 2} ];
+uniform highp sampler2D poolTex;
 float pointRoomK( const in int i, const in vec3 p ) {
-	if ( pointRooms[ i * ${ROOM_W} ].w < 0.5 ) return 1.0;
 	float k = 0.0;
 	for ( int b = 0; b < ${LIGHT_BOXES}; b ++ ) {
-		vec4 lo = pointRooms[ i * ${ROOM_W} + b * 2 ], hi = pointRooms[ i * ${ROOM_W} + b * 2 + 1 ];
+		vec4 lo = texelFetch( poolTex, ivec2( 2 + b * 2, i ), 0 );
 		if ( lo.w < 0.5 ) break;
+		vec4 hi = texelFetch( poolTex, ivec2( 3 + b * 2, i ), 0 );
 		float d = length( max( max( lo.xyz - p, p - hi.xyz ), 0.0 ) );
 		k = max( k, hi.w > 0.0 ? 1.0 - smoothstep( 0.0, hi.w, d ) : step( d, 0.0 ) );
 	}
 	return k;
+}`;
+    for (const S of Object.values(THREE.ShaderLib)) if (S.uniforms?.pointLights) { S.uniforms.poolK = { value: POOL_K }; S.uniforms.poolBox = { value: POOL_BOX }; S.uniforms.poolTex = { value: POOL_TEX }; }
+  } else console.warn('Luces de cerca: el trozo de Three ha cambiado y no se ven');
 }
-#endif`;
-      for (const S of Object.values(THREE.ShaderLib)) if (S.uniforms?.pointLights) S.uniforms.pointRooms = { value: POINT_ROOMS };
-    }
-  } else console.warn('Luces de cerca: el trozo de Three ha cambiado y no se ahorran');
+
+// The order of what is opaque: the near things first, then the ground and, last, the far trees, so that what is behind them is not worked
+// out to be covered straight after. Three goes by material (and only then by depth, by an object's own origin, which for the
+// world's meshes is the world's): in the village each pixel was worked out 1.9 times, and this way 1.4, a quarter less of the
+// graphics card's frame on the Air, for the same picture. By steps, each twice as far as the one before, and by material inside
+// each: with the exact distance the materials changed twice as often, which is paid in JavaScript.
+// ORDER: the frame (the step is worked out once a frame for each object), the camera, and the groups that go late
+const ORDER = { n: 0, at: new THREE.Vector3(), late: new Map() }, ORDER_C = new THREE.Vector3();
+function orderStep(o) {
+  if (o.orderN === ORDER.n) return o.orderK;
+  o.orderN = ORDER.n;
+  let late = 0;
+  for (let q = o; q && !late; q = q.parent) late = ORDER.late.get(q) || 0;
+  const b = (o.isInstancedMesh && o.boundingSphere) || o.geometry?.boundingSphere;
+  const d = b ? Math.max(0, ORDER_C.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(ORDER.at) - b.radius * 0.5) : 0;
+  return (o.orderK = late * 100 + Math.floor(Math.log2(1 + d)));
 }
+const nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || orderStep(a.object) - orderStep(b.object) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
 
 const ROOM_EVERY = 250;   // ms (see lightBoxes)
 // Three sends a uniform array again each time the material changes (its single values it keeps, the arrays not): with a light near,
-// pointRooms (6 lights × LIGHT_BOXES × 2 vec4: 288 numbers) and the sun's shadow matrices went for each of some 260 draws a frame, a
-// third of the frame's JavaScript in the village, most of it waiting on the graphics process. A program keeps what it was given last:
+// the sun's shadow matrices went for each of some 260 draws a frame (and, before their texture, the near lights' boxes: a third of the
+// frame's JavaScript in the village), most of it waiting on the graphics process. A program keeps what it was given last:
 // the same numbers are not sent to it again. Each program once, as it appears (draw; a look at the list each frame: some come as others go)
-const KEEP_ARRAYS = ['pointRooms', 'directionalShadowMatrix'], keptProgs = new WeakSet();
+const KEEP_ARRAYS = ['poolBox', 'directionalShadowMatrix'], keptProgs = new WeakSet();
 // (only once the graphics card has made it: getUniforms on one still compiling waits for it there and then, so a program asked
 // ahead by gate or prepare, KHR_parallel_shader_compile, stalled this frame anyway, 50-250 ms on the Air while riding. One drawn
 // meanwhile sends its arrays as before; the next frame after it is ready keeps them)
@@ -156,9 +197,10 @@ function keepLast(u) {
   const send = u.setValue;
   let last = null;
   u.setValue = function (gl, v, tex) {
-    const n = Math.min(v?.length || 0, this.size);
+    const flat = typeof v?.[0] === 'number', n = flat ? 0 : Math.min(v?.length || 0, this.size);   // (flat: numbers in a row, not vectors)
     let same = !!last, i = 0;
     last ||= new Float64Array(this.size * 16);
+    if (flat) for (; i < v.length; i++) if (last[i] !== v[i]) { same = false; last[i] = v[i]; }
     for (let k = 0; k < n; k++) {
       const e = v[k], a = e.elements;
       if (a) { for (let j = 0; j < 16; j++, i++) if (last[i] !== a[j]) { same = false; last[i] = a[j]; } }
@@ -271,6 +313,7 @@ export class View3D {
     r.toneMappingExposure = CURVA.exp;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.setOpaqueSort(nearFirst);
     r.shadowMap.autoUpdate = false;   // what is fixed, only when needed; what moves, every frame (see sunshadow.js)
     r.info.autoReset = false;
     trackVram(r.getContext());   // (what it takes up on the graphics card, for F3 and the bench: see vram.js)
@@ -349,6 +392,7 @@ export class View3D {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
     if (BLOOM) this.shadowSize();
+    this.low = LOW_Q || Settings.preset === 'low';   // (see updateLights)
   }
   // The sun's shadow map's side (px): halved on ?q=low, and on the Low preset with bloom on
   shadowMapPx() { return LOW_Q || (BLOOM && Settings.preset === 'low') ? 1024 : 2048; }
@@ -425,7 +469,8 @@ export class View3D {
     this.scene.add(this.hemi);
     // Near lights (hearths, torches, lamps, candelabra, glass): always the same ones, shared out
     // each frame among the nearest sources (so the number of lights never changes)
-    this.pool = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ffb870', 0, 9, 1.4); this.scene.add(l); return l; });
+    // Plain records, not lights of the scene: they go to the shaders in a texture (POOL_TEX, above). visible: the bench's switch
+    this.pool = Array.from({ length: POOL_N }, () => ({ position: new THREE.Vector3(), color: new THREE.Color('#ffb870'), intensity: 0, distance: 9, visible: true }));
     this.makeEnv();
     this.envNow = -1;
     this.scene.traverse(o => { if (o.isLight) o.layers.enable(2); });
@@ -1193,7 +1238,9 @@ export class View3D {
   }
 
   // ---------- frame ----------
-  render(game) {
+  // (the near lights are this renderer's alone: put out for the others, which share the materials' code. See POOL_K)
+  render(game) { try { this.renderWorld(game); } finally { POOL_K[0] = 0; } }
+  renderWorld(game) {
     // (a jump about to be covered: the last picture stays while it fades to black; see Game.coverJump)
     if (this.hold) return;
     const dt = Math.min(0.05, this.clock.getDelta()), t = game.time;
@@ -1421,6 +1468,10 @@ export class View3D {
     const src = this.cave ? this.cave.lights() : this.world.lights(), lit = this.litNow ||= new Set();
     const near = src.concat(this.actors.lights, this.inn3d?.lights || []).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
     const t = game.time;
+    // (on Low, out in the daylight, what is lit inside the houses is not reckoned: it changes a pixel here and there, a beam under the
+    // eaves, for a third of the graphics card's work. Eased, for whoever goes in or comes out)
+    const inside = this.cave || (game.indoors && !game.underGlass), want = !this.low || inside ? 1 : Math.min(1, this.night * 5);
+    this.roomK = this.roomK === undefined ? want : this.roomK + Math.max(-0.05, Math.min(0.05, want - this.roomK));
     lit.clear();
     this.pool.forEach((l, i) => {
       const s = near[i]?.[0];
@@ -1431,10 +1482,53 @@ export class View3D {
       l.distance = s.range || 8;
       const flick = s.flicker ? 0.86 + Math.sin(t * 13 + i) * 0.07 + Math.sin(t * 29 + i * 2) * 0.06 : 1;
       l.intensity = (s.intensity ?? 3) * flick * (s.always ? 1 : 0.35 + 0.65 * Math.max(this.night, this.cave ? 1 : 0, game.indoors && !game.underGlass ? 0.8 : 0));
-      if (ROOM_LIGHT) this.clipLight(i, this.lightBoxes(s, scene, game));
+      if (ROOM_LIGHT) { const boxes = this.lightBoxes(s, scene, game); this.clipLight(i, boxes); if (boxes) { l.intensity *= this.roomK; if (l.intensity < 0.01) l.intensity = 0; } }
     });
     if (ROOM_LIGHT) for (let i = 0; i < this.pool.length; i++) if (!this.pool[i].intensity) POINT_ROOMS[i * ROOM_W].w = 0;
+    this.sendPool(target);
     return { src, lit };
+  }
+  // The lit ones, in the first rows of the texture the shaders read (POOL_TEX, 1.3 kB): sent only when something in it has changed
+  sendPool(target) {
+    const D = POOL_DATA, K = POOL_K, ax = Math.round(target.x), ay = Math.round(target.y), az = Math.round(target.z);
+    const seen = 0.003 + 0.02 * (this.cave ? 0 : 1 - this.night);   // (light under this is lost in the rest: by day, much more)
+    let n = 0, o = 0, changed = false;
+    const put = (x, y, z, w) => {
+      // (as it is kept, in 32 bits: otherwise it would always look changed)
+      x = Math.fround(x); y = Math.fround(y); z = Math.fround(z); w = Math.fround(w);
+      if (D[o] !== x || D[o + 1] !== y || D[o + 2] !== z || D[o + 3] !== w) { D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = w; changed = true; }
+      o += 4;
+    };
+    for (let i = 0; i < this.pool.length; i++) {
+      const l = this.pool[i], c = l.color, k = l.intensity;
+      if (!(k > 0) || !l.visible) continue;
+      const R = i * ROOM_W, rooms = ROOM_LIGHT && POINT_ROOMS[R].w > 0.5;
+      this.poolBox(n * 8, l, rooms ? R : -1, seen, ax, ay, az);
+      o = n++ * POOL_W * 4;
+      put(l.position.x - ax, l.position.y - ay, l.position.z - az, l.distance);
+      put(c.r * k, c.g * k, c.b * k, rooms ? 1 : 0);
+      if (rooms) for (let b = 0; b < ROOM_W; b++) { const q = POINT_ROOMS[R + b]; put(q.x - ax, q.y - ay, q.z - az, q.w); }
+    }
+    if (changed) POOL_TEX.needsUpdate = true;
+    K[0] = n; K[1] = ax; K[2] = ay; K[3] = az;
+  }
+  // The box of a near light in POOL_BOX (from o on): as far as it gives more than seen, and no further than its room's boxes (R, the first
+  // of them in POINT_ROOMS; -1, none) with their soft edge
+  poolBox(o, l, R, seen, ax, ay, az) {
+    const B = POOL_BOX, p = l.position, top = l.intensity * Math.max(l.color.r, l.color.g, l.color.b), d = l.distance;
+    let a = 0, b = d;   // (getDistanceAttenuation, turned round by halves: it only falls)
+    for (let i = 0; i < 8; i++) { const m = (a + b) / 2, q = 1 - (m / d) ** 4; if (top * q * q / Math.max(m ** POOL_DECAY, 0.01) > seen) a = m; else b = m; }
+    let x0 = p.x - b, x1 = p.x + b, y0 = p.y - b, y1 = p.y + b, z0 = p.z - b, z1 = p.z + b;
+    if (R >= 0) {
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+      for (let i = 0; i < ROOM_W && POINT_ROOMS[R + i].w > 0.5; i += 2) {
+        const lo = POINT_ROOMS[R + i], hi = POINT_ROOMS[R + i + 1], e = Math.max(0, hi.w) + 0.01;
+        u0 = Math.min(u0, lo.x - e); v0 = Math.min(v0, lo.y - e); w0 = Math.min(w0, lo.z - e); u1 = Math.max(u1, hi.x + e); v1 = Math.max(v1, hi.y + e); w1 = Math.max(w1, hi.z + e);
+      }
+      x0 = Math.max(x0, u0); x1 = Math.min(x1, u1); y0 = Math.max(y0, v0); y1 = Math.min(y1, v1); z0 = Math.max(z0, w0); z1 = Math.min(z1, w1);
+    }
+    B[o] = (x0 + x1) / 2 - ax; B[o + 1] = (y0 + y1) / 2 - ay; B[o + 2] = (z0 + z1) / 2 - az;
+    B[o + 4] = (x1 - x0) / 2; B[o + 5] = (y1 - y0) / 2; B[o + 6] = (z1 - z0) / 2;
   }
   // The boxes of a near light (structure.js lightRoom), kept on it: looked at again every ROOM_EVERY ms, and worked out again
   // only when something around it changed (a door, a wall, a window: areaVersion). In a cave, for one of the actors (a
@@ -1466,6 +1560,8 @@ export class View3D {
   // like a ghost)
   draw() {
     const r = this.renderer, first = this.first, mats = this.actors.playerMaterials(first), wet = this.wet && !first;
+    ORDER.n++; ORDER.at.copy(this.camera.position);
+    if (!ORDER.late.size) { ORDER.late.set(this.terrain.group, 1); ORDER.late.set(this.world.farRoot, 2); }
     r.autoClear = true;
     if (!wet && !first) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
     this.actors.fpBody(first ? this.camera : null, first && this.viewmodel.visible);

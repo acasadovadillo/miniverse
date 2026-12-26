@@ -101,7 +101,7 @@ import { KeyArt, KEY_ART, artNow, artOf, loadSet } from './ui/keyart.js';
 import { TIPS, tipText, recapText } from './ui/loading.js';
 import { RECAP_STATS, recapOf, Recap } from './recap.js';
 import { Audio as GameAudio } from './audio.js';
-import { View3D, POINT_ROOMS } from './three/engine.js';
+import { View3D, POINT_ROOMS, POOL_TEX, POOL_DATA, POOL_K } from './three/engine.js';
 import { sobrio, tonosSuelo } from './arte.js';
 import { tintOf } from './three/tints.js';
 import { PHOTOS, photo } from './three/photos.js';
@@ -10324,10 +10324,10 @@ async function soloTests(game) {
   });
   await test('room light (english): the shader clips the six near lights; the real thing in a house of the world, its door opened and shut', async () => {
     const C = THREE.ShaderChunk;
-    check(C.lights_fragment_begin.includes('pointRoomK( UNROLLED_LOOP_INDEX, lrP )') && C.lights_fragment_begin.includes('if ( directLight.visible ) RE_Direct') && C.lights_pars_begin.includes('uniform vec4 pointRooms['), 'the chunks');
-    check(THREE.ShaderLib.standard.uniforms.pointRooms?.value === POINT_ROOMS && THREE.ShaderLib.lambert.uniforms.pointRooms?.value === POINT_ROOMS && POINT_ROOMS.length === 6 * ST.LIGHT_BOXES * 2, 'the uniform');
+    check(C.lights_fragment_begin.includes('pointRoomK( i, plP )') && C.lights_pars_begin.includes('uniform highp sampler2D poolTex'), 'the chunks');
+    check(THREE.ShaderLib.standard.uniforms.poolTex?.value === POOL_TEX && THREE.ShaderLib.lambert.uniforms.poolK?.value === POOL_K && POINT_ROOMS.length === 6 * ST.LIGHT_BOXES * 2, 'the uniform');
     const v = game.view3d, W = w();
-    let shared = 0; v.scene.traverse(o => { if (!shared && o.isMesh && o.material?.isMeshStandardMaterial) { const u = v.renderer.properties.get(o.material).uniforms; if (u?.pointRooms) shared = u.pointRooms.value[0] === POINT_ROOMS[0] ? 1 : -1; } });
+    let shared = 0; v.scene.traverse(o => { if (!shared && o.isMesh && o.material?.isMeshStandardMaterial) { const u = v.renderer.properties.get(o.material).uniforms; if (u?.poolTex) shared = u.poolTex.value === POOL_TEX && u.poolK.value === POOL_K ? 1 : -1; } });
     check(shared === 1, `a material's uniform is not the shared one: ${shared}`);
     // A small house: walls round 0..5 × 0..5, its door at 2,5, a candelabro in the middle
     await goTo(game, 60, 36);
@@ -10349,6 +10349,8 @@ async function soloTests(game) {
       const i = v.pool.findIndex(l => l.intensity > 0 && Math.abs(l.position.x - s.x) < 0.01 && Math.abs(l.position.z - s.z) < 0.01);
       check(i >= 0, 'not among the near lights');
       const R = POINT_ROOMS, o = i * ST.LIGHT_BOXES * 2;
+      // (what the shaders read: the lit ones first, each with its reach and its colour; put out once the frame is drawn)
+      check(v.pool.filter(l => l.intensity > 0).length === POOL_K[0] && POOL_DATA[3] === v.pool.find(l => l.intensity > 0).distance, `sent: ${POOL_K[0]}`);
       const shut = v.lightBoxes(s, W, game);
       check(R[o].w === 1 && shut?.length === 1 && lightK(shut, X + 2.5, Y + 8, 0) === 0 && lightK(shut, X + 2.5, Y + 2.5, 0) === 1, `shut: ${JSON.stringify(shut)} w ${R[o].w}`);
       W.toggleDoor(X + 2, Y + 5); await sleep(400); await frames(4);

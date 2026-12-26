@@ -263,7 +263,7 @@ function tinted(file, { alpha = null, colour = '#2a1e1e', blendEdges = false, cu
   const map = tex(file, { onLoad: img => { const v = meanLinear(img), l = 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z; U.meanL.value = Number.isFinite(l) ? Math.max(0.02, l) : 0.3; } });
   const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha ? tex(alpha, { srgb: false }) : null, side: THREE.DoubleSide, roughness: rough, vertexColors: shade });
   if (env !== null) { m.envMapIntensity = env; m.userData.env = env; }
-  if (blendEdges) Object.assign(m, { transparent: true, depthWrite: false });
+  if (blendEdges) Object.assign(m, { transparent: true, depthWrite: false, forceSinglePass: true });   // (one sheet: Three would draw it twice, back and front)
   else if (cutout) Object.assign(m, { alphaTest: test, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);

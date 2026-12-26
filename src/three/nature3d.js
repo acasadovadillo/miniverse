@@ -335,7 +335,7 @@ const mats = () => (MATS ||= {
   rock2: matSurf({ map: rockFace(), flatShading: true, roughness: 0.92 }),
   frond2: sway(mat({ color: '#ffffff', side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85 }), 0.05, 1.2),
   cactus2: mat({ color: '#ffffff', roughness: 0.75 }), snowRock: snowCap({ flatShading: true }),
-  petal: mat({ roughness: 0.8, side: THREE.DoubleSide }), puff: mat({ roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),
+  petal: mat({ roughness: 0.8, side: THREE.DoubleSide }), puff: mat({ roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, forceSinglePass: true }),
 });
 // Leaf colours by season (0 spring … 3 winter): the palette's (arte.js: HOJAS and SAUCE), by clumps.
 // pickW: one of them, by how common each one is (u, from 0 to 1)

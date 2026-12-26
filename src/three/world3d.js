@@ -56,6 +56,7 @@ const paintOf = S => (x, y) => wallPaint(S, x, y);
 
 const NEAR = 3;          // chunks around the camera's one with everything
 const FLOWER_NEAR = 9;   // (m, as seen with a 30° view: the flowers' heads whole up to here)
+const CALM_MS = 700;      // from the last thing built to the houses' shared materials (World3D.calm)
 const NB = 2;            // nature and the ground cover go in blocks of NB × NB chunks (fewer meshes)
 const GROUND_R = 3;      // chunks around with grass tufts (each chunk, its own mesh)
 const COVER_R = 2;       // … with the ground cover (reeds, pebbles, mushrooms), per block
@@ -82,6 +83,8 @@ function tilledMask(scene, tx, ty, lift, lv) {
   return m;
 }
 
+// An object that stays where it is: its matrix, worked out now and never again (move it later, and it must be called again)
+const still = o => { o.updateMatrix(); o.matrixAutoUpdate = false; };
 export class World3D {
   constructor(view) {
     this.view = view;
@@ -124,6 +127,10 @@ export class World3D {
     // not updated; the seabed decor near the player, its own layer: seabed3d.js)
     this.farRoot = new THREE.Group(); this.farRoot.name = 'far';
     this.group.add(this.farRoot);
+    // (what is built and what grows does not move: its place is worked out once, not every frame for over a thousand objects; see still.
+    // Three passes on «work it all out again» from the scene down: not from here down)
+    still(this.group); still(this.farRoot);
+    this.group.updateMatrixWorld = function () { THREE.Object3D.prototype.updateMatrixWorld.call(this, false); };
     this.seabed = new Seabed(this);
     this.traps = new TrapsView(this);   // (the fish traps: traps3d.js)
     this.site = new Site3D(this);   // (what is drawn to be built, and its scaffolding: site3d.js)
@@ -405,8 +412,10 @@ export class World3D {
       group.add(g);
       this.wins.set(k, { g, amount, tile: w.tile, up: w.up });
     }
-    group.matrixAutoUpdate = true;
+    still(group);
+    for (const o of group.children) if (o.userData.own || (o.isInstancedMesh && !o.children.length)) still(o);   // (the rest may move: doors, shutters, bells, models)
     this.group.add(group);
+    this.calmDue = performance.now() + CALM_MS;
     this.stale(false, chunkBox(cx, cy));
     return c;
   }
@@ -461,7 +470,7 @@ export class World3D {
         const fresh = !b;
         if (!b) {
           b = { group: new THREE.Group(), nat: null, ground: new THREE.Group(), tufts: new Map(), cover: null, coverSig: null, bx, by };
-          b.group.add(b.ground); this.group.add(b.group); this.nature.set(k, b);
+          b.group.add(b.ground); still(b.group); still(b.ground); this.group.add(b.group); this.nature.set(k, b);
         }
         // (made by steps, natureSteps: what there was stays until the new one is whole; a job for what changed again is dropped)
         if (natSig !== b.natSig && natSig !== b.natJob?.sig) b.natJob = { sig: natSig, gen: buildNatureSteps(nat, scene.gen.here, gy, true), fresh: fresh || !!b.natJob?.fresh };
@@ -494,7 +503,7 @@ export class World3D {
         const job = b.groundJob, r = job.gen.next();
         if (r.done) {
           b.groundJob = null;
-          if (job.cover) { this.dropCover(b); b.cover = r.value; b.coverSig = job.coverSig; if (b.cover) b.ground.add(b.cover); }
+          if (job.cover) { this.dropCover(b); b.cover = r.value; b.coverSig = job.coverSig; if (b.cover) { still(b.cover); b.ground.add(b.cover); } }
         } else if (r.value && job.want.has(r.value.i) && b.rings[r.value.i] <= GROUND_R) this.setTufts(b, r.value, job.sigs[r.value.i]);
         if (performance.now() - t0 > budget) break;
       }
@@ -519,6 +528,7 @@ export class World3D {
       if (b.nat) { b.group.remove(b.nat.group); b.nat.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); if (b.fadeOn) b.fadeOn = null; }
       else b.born = instant || this.freshNature ? -Infinity : now;   // (the first time, it appears blending with the far things; at once, if one jumps or right after reset)
       b.nat = r.value;
+      still(b.nat.group); b.nat.group.children.forEach(still);
       b.group.add(b.nat.group);
       b.natSig = job.sig; b.shadow = null;
       this.stale(false, blockBox(b));
@@ -531,7 +541,7 @@ export class World3D {
     this.dropTufts(b, piece.i);
     const pc = { sig, parts: piece.parts };   // (parts: its quarters, { im, box, bounds }, nature3d.js buildGround)
     b.tufts.set(piece.i, pc);
-    for (const q of pc.parts) b.ground.add(q.im);   // (its level of detail is set by updateGrass, on this same frame)
+    for (const q of pc.parts) { still(q.im); b.ground.add(q.im); }   // (its level of detail is set by updateGrass, on this same frame)
   }
   dropTufts(b, i) {
     const pc = b.tufts.get(i);
@@ -700,8 +710,36 @@ export class World3D {
   fadeMat(fadeKey, key) {
     let m = this.fadeMats.get(fadeKey);
     if (!m) this.fadeMats.set(fadeKey, (m = new Map()));
-    if (!m.has(key)) { const own = key.endsWith(WORN) ? key.slice(0, -1) : key, base = this.mat(own), c = own === key ? base.clone() : wearTwin(base, own); if (!c.transparent) c.alphaHash = true; c.userData.base = c.opacity; m.set(key, c); this.faint(c, this.fade.get(fadeKey) ?? 1); }   // (made with the house already faded: a roof that wears or is mended from inside)
+    if (!m.has(key)) { const own = key.endsWith(WORN) ? key.slice(0, -1) : key, base = this.mat(own), c = own === key ? base.clone() : wearTwin(base, own); if (!c.transparent) { c.alphaHash = true; c.userData.fk = fadeKey; const all = this.mat(key); if (String(all.customProgramCacheKey()) === String(c.customProgramCacheKey())) c.userData.calm = all; } c.userData.base = c.opacity; m.set(key, c); this.faint(c, this.fade.get(fadeKey) ?? 1); }   // (made with the house already faded: a roof that wears or is mended from inside)
     return m.get(key);
+  }
+  // A house that is not fading needs none of its own materials: its walls and its roof take the ones everybody shares, with the same
+  // look. In the village there were some 150 of their own in view: each one is a change of state to send, and their alphaHash
+  // (a discard) takes away the graphics card's early rejection of what is covered. Looked at a while after something is built
+  // (calmDue), and swapped once the shared ones have their programs (engine.js gate); wake gives them back as a fade begins
+  calm() {
+    const now = performance.now(), list = [], asked = new Map(), P = new THREE.Group();
+    if (!this.calmDue || now < this.calmDue) return;
+    this.calmDue = 0;
+    this.eachHouseMesh(o => {
+      const m = o.material, c = m.userData?.calm;
+      if (!c || o.isInstancedMesh || (this.fade.get(m.userData.fk) ?? 1) < 1) return;
+      list.push([o, m, c]);
+      const k = c.uuid + Object.keys(o.geometry.attributes).join() + o.receiveShadow;
+      if (asked.has(k)) return;
+      const q = new THREE.Mesh(o.geometry, c);
+      q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; asked.set(k, q); P.add(q);
+    });
+    if (!list.length) return;
+    const swap = () => { for (const [o, m, c] of list) if (o.material === m && (this.fade.get(m.userData.fk) ?? 1) === 1) { c.envMapIntensity = m.envMapIntensity; o.userData.fadeOwn = m; o.material = c; } };   // (the sky's reflection: engine.js setEnv only reaches the materials in use)
+    if (this.view.gate) this.view.gate(P, swap); else swap();
+  }
+  wake(fk) { this.eachHouseMesh(o => { const m = o.userData.fadeOwn; if (m && m.userData.fk === fk) { m.envMapIntensity = o.material.envMapIntensity; o.material = m; o.userData.fadeOwn = null; } }); }
+  eachHouseMesh(f) {
+    const look = o => { if (o.isMesh) f(o); };
+    for (const c of this.chunks.values()) c.group.traverse(look);
+    for (const r of this.regions.values()) r.roof?.traverse(look);
+    this.spin.traverse(look);   // (a door half open: updateDoors)
   }
   // The twin of a material that draws the wear (key: the material's and '~')
   twin(key) {
@@ -758,6 +796,7 @@ export class World3D {
       g.userData.mode = mode; g.userData.sig = sig;
       if (old) this.dropFar(old);
       this.far.set(k, g);
+      still(g); g.children.forEach(still);
       this.farRoot.add(g);
       if (!old) this.view.gate?.(g, null, farBox(bx + dx, by + dy));   // (the new ones, on the horizon; those that are rebuilt, at once: they leave no gap)
     }
@@ -917,7 +956,8 @@ export class World3D {
     }
     this.villageNat = buildNatureChunk(nat, scene.gen.here, () => 0, true);
     g.add(this.villageNat.group);
-    for (const [k, B] of sinks) { const m = B.mesh(this.mat(k)); m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (const [k, B] of sinks) { const m = B.mesh(this.mat(k)); m.castShadow = m.receiveShadow = true; still(m); g.add(m); }
+    still(g); still(this.villageNat.group); this.villageNat.group.children.forEach(still);
     g.add(pondDecor());
     for (const l of c.lights) if (l.pool) poolGround(l, l.x, l.z, (x, z) => this.view.groundY(scene, x, z));
     this.villageLights = c;
@@ -1029,7 +1069,7 @@ export class World3D {
   updateRegions(scene) {
     for (const r of this.regions.values()) {
       if (!r.dirty) continue;
-      r.dirty = false;
+      r.dirty = false; this.calmDue = performance.now() + CALM_MS;
       const L = (r.level = this.regionLevel(scene, r.tiles));
       // (an upper floor has no roof of its own: its tiles are drawn with their chunks, upperTile; the camera goes over its railing)
       if (r.up) { this.upperRoof(scene, r, L); continue; }
@@ -1037,6 +1077,7 @@ export class World3D {
       r.roof = roofRegion(lookScene(scene, r.tiles), r.tiles, r.key);   // (the refit catalogue's roof, while it is open: lookScene)
       r.roof.position.y = L;
       r.roof.userData.chimneys = r.roof.userData.chimneys.map(([x, y, z]) => [x, y + L, z]);
+      r.roof.traverse(still);
       const mats = [];
       r.glass = r.tiles.some(([x, y]) => scene.glassRoofAt?.(x, y)); this.regionsV++;   // (one sees in, and the rain does not fall through it)
       r.roof.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; o.material = this.fadeMat(r.key + '|roof', matKeyOf(o.material) + (o.geometry.attributes.aWear ? WORN : '')); mats.push(o.material); } });
@@ -1166,6 +1207,7 @@ export class World3D {
       else if (inside && !up && region.charCodeAt(0) === 117 && !closeView()) { const u = this.regions.get(region); if (u && this.regionOf.get(`${u.tiles[0][0]},${u.tiles[0][1]}`) === inside) goal = 0; }
       const v = this.fade.get(fk) ?? 1;
       if (v === goal) continue;
+      if (v === 1) this.wake(fk); else if (goal === 1) this.calmDue = performance.now() + CALM_MS;
       const o = goal > v ? Math.min(goal, v + dt * 4) : Math.max(goal, v - dt * 4);
       this.fade.set(fk, o);
       // Fully hidden: it is not painted, but it stays opaque for the shadow map (the roof casts shadow inside). Three's
@@ -1173,6 +1215,7 @@ export class World3D {
       // shadow and there is no need to repaint the fixed things (stale) while it lasts
       for (const m of mats.values()) this.faint(m, o);
     }
+    this.calm();
   }
   faint(m, o) { const on = o > 0.01; m.opacity = m.userData.base * (on ? o : 1); if (m.colorWrite !== on) { m.colorWrite = on; m.depthWrite = on && !m.transparent; } }
 
