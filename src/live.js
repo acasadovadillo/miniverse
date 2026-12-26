@@ -1,17 +1,17 @@
-// Jugar juntos en directo. El admin abre su servidor (multijugador.py) y publica su dirección en GitHub; los
-// demás la encuentran al iniciar sesión. El mundo compartido lo lleva el juego del primero que entra (el
-// anfitrión, sea quien sea: también sin el admin), que lo guarda para todos en mundo.enc; los que llegan después
-// entran en él con su propio personaje (ver livesync.js: qué es de todos y cómo se reparten los cambios). Si el
-// anfitrión se va, lo sigue llevando el que antes llegó al servidor de los que quedan, sin cortar. Cada jugador manda a
-// los demás cómo va (dónde está, hacia dónde mira, si salta, qué lleva en la mano y cuándo lo usa, y su
-// aspecto con la ropa que lleva) y ve a los demás como una persona más, con su nombre encima. El chat llega a
-// todos, y lo que se tira al suelo lo puede recoger cualquiera. Por ahora, juntos solo en el mundo de fuera:
-// en las cuevas, cada uno va por su cuenta.
+// Playing together live. The admin opens their server (multijugador.py) and publishes its address on GitHub; the
+// others find it on signing in. The shared world is run by the game of the first one who comes in (the
+// host, whoever it is: also without the admin), which saves it for everyone in mundo.enc; those who come later
+// go into it with their own character (see livesync.js: what is everyone's and how the changes are shared out). If the
+// host leaves, whoever reached the server earliest of those left goes on running it, without a cut. Each player sends
+// the others how they are doing (where they are, where they face, whether they jump, what they hold and when they use
+// it, and their look with the clothes they wear) and sees the others as one more person, with their name above. The
+// chat reaches everyone, and what is dropped on the ground can be picked up by anyone. For now, together only in the
+// outside world: in caves, each one goes on their own.
 //
-// Con el mundo del servidor (server.js: el juego en un Chrome invisible que abre multijugador.py), el mundo lo lleva
-// siempre él, como un servidor de Minecraft: si llega cuando ya lo llevaba otro, le pide el mundo y ese juego se lo
-// pasa y sigue en él como uno más. Quien lleva el mundo no deja tocarlo lejos de donde está quien lo pide, ni cambiar
-// las reglas a quien no es op: se lo devuelve como estaba.
+// With the server's world (server.js: the game in an invisible Chrome that multijugador.py opens), the world is always
+// run by it, like a Minecraft server: if it arrives when someone else was already running it, it asks them for the
+// world and that game hands it over and stays in it as one more. Whoever runs the world does not let it be touched far
+// from where the one asking is, nor the rules be changed by someone who is not op: it gives it back to them as it was.
 import { cleanRr } from './rodrest.js';
 import { herdTail, heardAct } from './horseacts.js';
 import { Net } from './net.js';
@@ -43,9 +43,9 @@ import { t } from './i18n.js';
 import { RELIEF_ON, heardIce, iceNews } from './dells.js';
 import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 
-const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
-const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
-const POSES = ['sit', 'floorSit', 'lie', 'floorLie'];   // las posturas, por su número (en el estado de cada jugador)
+const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // seconds between messages of how one is doing: moving and still
+const SYNC_EVERY = 0.1;                   // how often the world's changes are sent
+const POSES = ['sit', 'floorSit', 'lie', 'floorLie'];   // the postures, by their number (in each player's state)
 // (the bath pose of Plan E, rest.js, goes as a sit, index 0, plus st.ba: never append 'bath' to POSES, an old client would
 // read index 4 as kind undefined; this way it sees someone sitting in the tub)
 const poseIndex = kind => (kind === 'bath' ? 0 : POSES.indexOf(kind));
@@ -56,12 +56,12 @@ function mudWire(p, B) {
   const horse = p.mount && p.horseDirt > 0, legs = !!B?.bd && B._surface?.mud > 0;
   return horse || legs ? 1 + (horse ? third(p.horseMudWet) : 0) + 4 * (legs ? third(B._surface.mudWet) : 0) : undefined;
 }
-const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // lo de todos, la hora y por dónde van los animales
+const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // what is everyone's, the time, and where the animals are going
 const HERD_FULL = 5;                       // s: the whole herd again, changed or not (sendHerd)
 const HERD_AGAIN = 1;                      // s: after a whole herd for somebody new or an animal come or gone, another one this soon
-const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánto manda entera la foto de lo de todos por elementos
+const FULL_EVERY = 30;                     // (whoever runs the world) how often it sends the whole snapshot of what is everyone's by items
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
-const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
+const SNAP = 4;                           // if someone appears more than this many tiles from where they were, they jump there
 const INTERP_ON = !apagada('interp');     // (drawn from a timed buffer, interp.js; ?interp=0: the lerp towards the last message, as before)
 // Taking from the ground, playing together: whoever runs the world says who gets it (grab and got), so two never take the
 // same thing. ?pickup=0: optimistic, as before. ASK_WAIT: s before a guest asks again; LEFT_KEEP: s the host remembers
@@ -75,13 +75,13 @@ const GRACE_ON = !apagada('reconnect'), GRACE = 20000;
 const PLACENO_ON = !apagada('placeno'), TAKE_LAYERS = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'rubble']), TOOK_WAIT = 10;   // (rubble: picked up, wreck.js)
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
-const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
-const GIVE_FIRST = 5;                     // y que lo que uno tira es solo para los demás (así se dan cosas)
-const WORLD_WAIT = 20000;                 // lo que se espera, como mucho, a que llegue el mundo del anfitrión
-const CLAIM_WAIT = 900;                   // al entrar sin anfitrión, lo que se espera por si otro también iba a llevarlo
-const HOST_WAIT = 6000;                   // y lo que se espera a que el que lo lleva diga que ya está
-const REACH = 3;                          // trozos del mundo alrededor de donde está cada uno que puede tocar
-const OP_BLOBS = new Set(['rules', 'worldSpawn', 'weatherLock', 'difficulty']);   // lo de todos que solo cambian los op
+const MINE_FIRST = 3;                     // seconds during which what something drops on breaking belongs only to whoever broke it
+const GIVE_FIRST = 5;                     // and during which what one drops is only for the others (that is how things are given)
+const WORLD_WAIT = 20000;                 // the longest it waits for the host's world to arrive
+const CLAIM_WAIT = 900;                   // on entering with no host, how long it waits in case someone else was also going to run it
+const HOST_WAIT = 6000;                   // and how long it waits for whoever runs it to say it is ready
+const REACH = 3;                          // chunks of the world around where each one is that they can touch
+const OP_BLOBS = new Set(['rules', 'worldSpawn', 'weatherLock', 'difficulty']);   // what is everyone's that only ops change
 // Another's fishing line (st.fb, fishing.js net): [x, y, phase 0-4, bite 0-4, weight class 0-3], or null if it is not that
 const cleanFb = f => (Array.isArray(f) && f.length === 5 && f.every(Number.isFinite) && f.slice(2).every(Number.isInteger) && f[2] >= 0 && f[2] <= 4 && f[3] >= 0 && f[3] <= 4 && f[4] >= 0 && f[4] <= 3 ? f : null);
 const ROD_OUT = { arm: -0.35, lean: 0 }, FISH_POSE = [null, ROD_OUT, ROD_OUT, { arm: -0.95, lean: -0.12 }, { arm: 0, lean: -0.04, both: true }];
@@ -101,10 +101,10 @@ const horseAct = h => {
 // slid after its walking rider until 'at' got there. Near or far: its new place or rider not yet sent ('at' not as last
 // shared; one flush, BLOB_EVERY), or sent and not yet applied there (pending until acknowledged)
 const herdLate = (S, a) => !!S && (S.pending(a.id, 'at') || S.pending(a.id, 'rider') || (S.base.has(a.id) && ((a.at !== undefined && !S.synced(a.id, 'at', a.at)) || !S.synced(a.id, 'rider', a.rider ?? undefined))));
-const herdTo = (a, p) => { a.netTo = p; a.inside = !!p[2]; a.grazing = !!p[3]; if (p[5] || a.dogK) a.dogNet(p[5] | 0); if (p[6]) heardAct(a, p[6]); };   // (por dónde va un animal, de quien lleva el mundo; p[6]: a horse's Bow or shy, horseacts.js)
-const session = Math.random().toString(36).slice(2, 6);   // (para que los objetos tirados tengan nombres únicos)
+const herdTo = (a, p) => { a.netTo = p; a.inside = !!p[2]; a.grazing = !!p[3]; if (p[5] || a.dogK) a.dogNet(p[5] | 0); if (p[6]) heardAct(a, p[6]); };   // (where an animal is going, from whoever runs the world; p[6]: a horse's Bow or shy, horseacts.js)
+const session = Math.random().toString(36).slice(2, 6);   // (so dropped objects have unique names)
 
-// Otro jugador, tal como lo ven los demás: va hacia donde dicen sus mensajes, suavizado
+// Another player, as the others see them: they go where their messages say, smoothed
 class RemotePlayer extends Person {
   constructor(peer) {
     super({ x: 0, y: 0, look: peer.look });
@@ -114,7 +114,7 @@ class RemotePlayer extends Person {
   // now: this game's clock (g.time), the start of a horse's new act (as the rider's own p.horseAct.t). at: when it arrived
   // (ms, performance.now: the tests pass their own)
   apply(st, now = 0, at = performance.now()) {
-    this.to = [st.x, st.y, st.z || 0]; this.floor = st.fl || 0;   // (fl: la roca que pisa)
+    this.to = [st.x, st.y, st.z || 0]; this.floor = st.fl || 0;   // (fl: the rock they stand on)
     // (with the buffer, a jump is measured from its last message, not from where it is drawn, ~0.1 s behind: a galloping
     // rider is not put ahead at every late message)
     if (this.fresh || (!this.track && Math.hypot(st.x - this.x, st.y - this.y) > SNAP)) { [this.x, this.y, this.z] = this.to; this.fresh = false; this.feet = null; this.track?.clear(); }
@@ -124,7 +124,7 @@ class RemotePlayer extends Person {
     else if (this.track?.push(st.x, st.y, st.z || 0, at, st.ts)) this.feet = null;
     // (ba: bathing in a tub, Plan E: the pose goes as a sit and is read back as 'bath'. A game from before sends no ba)
     this.bathing = !!st.ba && Array.isArray(st.po) && st.po[0] === 0;
-    this.pose = st.po ? { kind: this.bathing ? 'bath' : POSES[st.po[0]], yaw: st.po[1], h: st.po[2] } : null;   // (sentado o tumbado)
+    this.pose = st.po ? { kind: this.bathing ? 'bath' : POSES[st.po[0]], yaw: st.po[1], h: st.po[2] } : null;   // (sitting or lying)
     // (bd: what is on their body, packed, body.js packBd: dirt, mud, wet, snow, blood, shivering, sweat. Only sent when
     // nonzero; without it, clean. grime is null when clean and only changes when bd does, so the drawing (actors.js,
     // RealPerson.setGrime) rewrites its uniforms only then: compare bd)
@@ -161,7 +161,7 @@ class RemotePlayer extends Person {
       if (this.htSeq !== undefined && st.ht[1] !== this.htSeq && HORSE_ACTS[st.ht[0]]) this.horseAct = { kind: HORSE_ACTS[st.ht[0]], t: now, seq: st.ht[1] };
       this.htSeq = st.ht[1];
     }
-    this.swim = !!st.na; this.sinkTo = st.na ? st.hu || 0 : 0;   // (nadando, y lo que se hunde o se asoma)
+    this.swim = !!st.na; this.sinkTo = st.na ? st.hu || 0 : 0;   // (swimming, and how much they sink or peek out)
     // (dv: diving, the depth below sink, smoothed like it in update; zz: asleep in a bed, entities.js. A game from before
     // sends neither: a swimmer at the surface, and awake)
     // (fr: a soap bath lately, body.js fresh: a fainter scent for the wild animals, presence.js. A game from before sends none)
@@ -229,11 +229,11 @@ class RemotePlayer extends Person {
   }
   // (as the player's, entities.js: three/fx.js puts bubbles over a diver's head)
   get headUnder() { return this.swim && (this.sink || 0) + (this.dive || 0) > HEAD_UNDER; }
-  // w: el mundo, si está en él. z va sobre el suelo de donde pisa (surfaceAt); junto a lo cavado, ese suelo cambia de golpe
-  // de una casilla a otra, y suavizando z aparte de x e y se le veía subir antes de caer al hoyo o hundido en el fondo al
-  // salir. Ahí se suaviza la altura de los pies, y z sale de ella y del suelo de donde va ahora
-  // at: this game's clock in ms, as in apply. The buffer gives where it is now; a passenger (a boat's or a cart's bench) is
-  // put each frame by crew.js or cart.js in to, and goes there as before
+  // w: the world, if they are in it. z goes over the ground where they step (surfaceAt); next to dug ground that ground
+  // changes at once from one tile to the next, and smoothing z apart from x and y one saw them rise before falling into the
+  // hole, or sunk in the bottom on climbing out. There the feet's height is smoothed, and z comes from it and from the
+  // ground where they go now at: this game's clock in ms, as in apply. The buffer gives where it is now; a passenger (a
+  // boat's or a cart's bench) is put each frame by crew.js or cart.js in to, and goes there as before
   update(dt, w, at = performance.now()) {
     if (!this.to) return;
     const k = 1 - Math.exp(-dt * 12), T = this.track && !this.aboard ? this.track.sample(at, this.at3) : null;
@@ -246,8 +246,8 @@ class RemotePlayer extends Person {
     this.depthAt(w);
     return this.lift(dt, w, k, x, y, z, false);
   }
-  // (el agua donde va, para dibujarlo: con los pies en el fondo vadeando, o nadando; ver actors.js)
-  depthAt(w) { this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0; }   // (el espectador vuela: como en su juego, sin agua)
+  // (the water where they go, to draw them: with the feet on the bottom wading, or swimming; see actors.js)
+  depthAt(w) { this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0; }   // (the spectator flies: as in their game, no water)
   // The height, sinking and diving towards (x, y, z); placed: x and y are already there (the buffer), and z too away from digs
   lift(dt, w, k, x, y, z, placed) {
     this.sink = (this.sink || 0) + ((this.sinkTo || 0) - (this.sink || 0)) * k;
@@ -269,37 +269,38 @@ export class Live {
     this.url = null;
     this.status = 'off';      // off | connecting | nokey | on | error
     this.error = '';
-    this.joined = false;      // si uno está jugando con los demás
-    this.role = null;         // jugando juntos: 'host' (tu juego lleva el mundo compartido) o 'guest' (lo lleva otro)
-    this.claimAt = null;      // entrando sin anfitrión: cuándo se pidió llevar el mundo (gana quien lo pidió antes)
-    this.ops = null;          // los usuarios op (modo admin), como los da el servidor; null si no los da
-    this.serverConns = new Set();   // las conexiones del mundo del servidor (lo dice el propio servidor, no ellas)
-    this.idleMinutes = 0;     // (/setidletimeout en el terminal: a los tantos minutos sin moverse, te echa)
-    this.peers = new Map();   // conexión → { id, name, host, playing, look, entity, sc }
-    this.onChange = null;     // (para el menú: cambia el estado o quién hay)
-    this.onHostLeft = null;   // (para el menú: hay que salir del mundo compartido, por qué: 'lost' o 'conflict')
-    this.onHost = null;       // (para el menú: tu juego ha pasado a llevar el mundo)
-    this.onServerSave = null; // (para el menú: el servidor pide guardar ya, /save-all)
-    this.say = null;          // (para el chat: say(texto, tipo))
+    this.joined = false;      // whether one is playing with the others
+    this.role = null;         // playing together: 'host' (your game runs the shared world) or 'guest' (someone else runs it)
+    this.claimAt = null;      // entering with no host: when one asked to run the world (whoever asked first wins)
+    this.ops = null;          // the op users (admin mode), as the server gives them; null if it does not
+    this.serverConns = new Set();   // the server world's connections (the server itself says so, not they)
+    this.idleMinutes = 0;     // (/setidletimeout in the terminal: after so many minutes without moving, it kicks you)
+    this.peers = new Map();   // connection → { id, name, host, playing, look, entity, sc }
+    this.onChange = null;     // (for the menu: the state or who is here changes)
+    this.onHostLeft = null;   // (for the menu: one must leave the shared world, and why: 'lost' or 'conflict')
+    this.onHost = null;       // (for the menu: your game now runs the world)
+    this.onServerSave = null; // (for the menu: the server asks to save now, /save-all)
+    this.say = null;          // (for the chat: say(text, kind))
     this.sent = 0; this.lastSent = ''; this.swings = 0; this.lastSwing = 0; this.lastLook = null;
-    this.pending = new Set();     // trozos del mundo que han cambiado desde la última vez que se mandaron
-    this.synced = new Map();      // trozo → cómo estaba la última vez que se mandó (o llegó del anfitrión)
-    this.blobs = {};              // lo de todos que no va en los trozos, como se mandó la última vez
-    // (los animales, la familia y la granja, elemento a elemento: ver COLLECTIONS en livesync.js. seq: el número de tu
-    // último envío de esos cambios; syncMode: cómo se repartían en la última vuelta; wholeSent: lo mandado entero a los
-    // juegos de antes; ackHost: (invitado) a quién le mandas lo tuyo; fullDue: (quien lo lleva) toca mandar la foto entera)
+    this.pending = new Set();     // chunks of the world that changed since they were last sent
+    this.synced = new Map();      // chunk → how it was the last time it was sent (or came from the host)
+    this.blobs = {};              // what is everyone's that does not go in the chunks, as it was last sent
+    // (the animals, the family and the farm, item by item: see COLLECTIONS in livesync.js. seq: the number of your
+    // last sending of those changes; syncMode: how they were shared out last round; wholeSent: what was sent whole to the
+    // older games; ackHost: (guest) whom you send yours to; fullDue: (whoever runs it) it is time to send the whole
+    // snapshot)
     this.items = Object.fromEntries(Object.keys(COLLECTIONS).map(k => [k, new ItemSync(k)]));
     this.seq = 0; this.lastMode = null; this.wholeSent = {}; this.ackHost = null; this.fullDue = false;
     this.timers = { sync: 0, blob: 0, time: 0, herd: 0, full: 0, herdFull: Infinity };   // (herdFull: Infinity, the next herd goes whole)
-    this.clockBase = null;        // (invitado) la hora del anfitrión: { c, at, run, sh, db } (sh: lo que ha movido el reloj; db: su día 0)
-    this.solo = null;             // (invitado) su partida de siempre, con su mundo: lo que se guarda
-    this.wanted = null;           // (invitado) esperando el mundo del anfitrión
+    this.clockBase = null;        // (guest) the host's time: { c, at, run, sh, db } (sh: how much the clock was moved; db: its day 0)
+    this.solo = null;             // (guest) their usual game, with their world: what is saved
+    this.wanted = null;           // (guest) waiting for the host's world
     this.dropN = 0;
-    this.extraShared = {};        // (lo del mundo de una versión más nueva: se vuelve a guardar tal cual; ver unknownShared)
-    this.faultSent = -Infinity;   // (cuándo se mandó el último fallo de este juego al terminal del servidor)
-    this.newer = null;            // la versión más nueva que la tuya que tiene otro juego conectado (ver checkVersion)
-    this.onOutdated = null;       // (para el menú: hay una versión nueva, hay que recargar)
-    this.onServerRestart = null;  // (el mundo del servidor: /update en el terminal; guardar antes de que lo cierren)
+    this.extraShared = {};        // (the world's things from a newer version: saved again as they are; see unknownShared)
+    this.faultSent = -Infinity;   // (when this game's last fault was sent to the server's terminal)
+    this.newer = null;            // the version newer than yours that another connected game has (see checkVersion)
+    this.onOutdated = null;       // (for the menu: there is a new version, one must reload)
+    this.onServerRestart = null;  // (the server's world: /update in the terminal; save before it is closed)
     onFault(f => this.sendFault(f));
   }
   get host() { return [...this.peers.values()].find(p => p.host) || null; }
@@ -314,7 +315,7 @@ export class Live {
   changed() { this.onChange?.(); }
   setStatus(s, error = '') { this.status = s; this.error = error; this.changed(); }
 
-  // ---------- conexión ----------
+  // ---------- connection ----------
   async connect(url) {
     if (this.url === url && this.net) return;
     this.close();
@@ -325,7 +326,7 @@ export class Live {
     const net = this.net = new Net(url, key, {
       up: () => this.up(),
       down: () => this.lost(),
-      join: () => { if (this.status === 'nokey' && !Profile.server) this.net.sendPlain({ need: Profile.id }); },   // (por si es el admin, que llega)
+      join: () => { if (this.status === 'nokey' && !Profile.server) this.net.sendPlain({ need: Profile.id }); },   // (in case it is the admin, who arrives)
       leave: conn => this.drop(conn, true),
       msg: (conn, m) => this.receive(conn, m),
       plain: (conn, p) => this.plain(conn, p),
@@ -333,20 +334,20 @@ export class Live {
       welcome: m => this.welcome(m),
       server: m => this.fromServer(m),
     });
-    // (si no responde a la primera, se queda avisando del error pero sigue intentándolo: un túnel recién
-    // abierto tarda un poco en funcionar)
+    // (if it does not answer at first, it keeps showing the error but goes on trying: a freshly
+    // opened tunnel takes a little while to work)
     try { await net.open(); } catch (e) { if (this.net === net && !net.ready) this.setStatus('error', e.message); }
   }
-  // Se ha cortado (o no ha llegado a entrar): se sigue intentando. Si ya avisaba del error, sigue avisando;
-  // si estaba conectado, avisa al rato de no poder volver.
+  // It was cut (or never got in): it keeps trying. If it was already showing the error, it goes on showing it;
+  // if it was connected, it warns after a while of not getting back.
   lost() {
-    if (this.status === 'kicked') { this.dropAll(); return; }   // (te han echado o se ha cerrado: no se vuelve a intentar)
+    if (this.status === 'kicked') { this.dropAll(); return; }   // (you were kicked or it was closed: no new attempts)
     const out = this.joined && (this.guest || !Profile.admin);
     this.dropAll();
     // (a guest waits a moment for the connection to come back: cutOff; whoever ran the world goes out as before, the others
     // already run it without them)
     if (out && GRACE_ON && this.guest && !Profile.server && this.game.player && !this.leaving) this.cutOff();
-    else if (out) this.leave('lost');   // (sin servidor solo juega el admin: los demás salen, el anfitrión guardando el mundo)
+    else if (out) this.leave('lost');   // (with no server only the admin plays: the others leave, the host saving the world)
     if (this.status === 'error') return;
     this.setStatus('connecting');
     clearTimeout(this.lostTimer);
@@ -397,25 +398,26 @@ export class Live {
     this.dropAll();
     if (this.status !== 'off') this.setStatus('off');
   }
-  // Al entrar (o volver a entrar tras un corte): saludar o, sin la clave del mundo, pedírsela al admin
+  // On entering (or coming back after a cut): greet or, without the world's key, ask the admin for it
   up() {
-    // (al servidor: de qué cuenta es, para los op, los vetos y la lista blanca; el mundo del servidor, su pase)
+    // (to the server: whose account it is, for the ops, the bans and the whitelist; the server's world, its pass)
     const srv = Profile.server;
-    this.net.sendServer(srv ? { t: 'pase', pase: srv.pase, v: GAME_VERSION } : { t: 'ident', user: Profile.id, v: GAME_VERSION });   // (v: ver version.js)
+    this.net.sendServer(srv ? { t: 'pase', pase: srv.pase, v: GAME_VERSION } : { t: 'ident', user: Profile.id, v: GAME_VERSION });   // (v: see version.js)
     if (this.net.need) this.giveKeys();
-    // (el admin jugando solo en el mundo cuando aparece el servidor: lo lleva su juego, para que entren los demás)
-    if (this.net.key && Profile.admin && this.game.player && !this.joined && this.newer === null) this.join(null, 'host');   // (newer: con una versión vieja, no)
+    // (the admin playing alone in the world when the server appears: their game runs it, so the others can come in)
+    if (this.net.key && Profile.admin && this.game.player && !this.joined && this.newer === null) this.join(null, 'host');   // (newer: not with an old version)
     if (this.net.key) { this.setStatus('on'); this.hi(null, true); if (this.cut) this.rejoin(); }   // (back after a cut: cutOff)
-    else if (srv) this.setStatus('nokey');   // (el mundo del servidor: las claves se las da el servidor con su pase)
+    else if (srv) this.setStatus('nokey');   // (the server's world: the server gives it the keys with its pass)
     else { this.setStatus('nokey'); this.net.sendPlain({ need: Profile.id }); }
   }
-  // El admin, en el mismo ordenador que el servidor, le da las claves para el mundo del servidor (solo se las pide
-  // así, nunca por el túnel)
+  // The admin, on the same computer as the server, gives it the keys for the server's world (it only asks for them
+  // that way, never through the tunnel)
   giveKeys() {
     const s = Profile.serverSecrets();
     if (s) { this.net.sendServer({ t: 'secrets', ...s }); this.net.need = false; }
   }
-  // Lo mismo con el juego conectado al servidor por el túnel: por una conexión aparte, dentro del ordenador (url)
+  // The same with the game connected to the server through the tunnel: over a separate connection, inside the computer
+  // (url)
   handOver(url) {
     const s = Profile.serverSecrets();
     if (!s || this.handing === url) return;
@@ -445,33 +447,33 @@ export class Live {
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
-    // El admin da la clave del mundo a quien la pide (su archivo de claves dice si es de verdad esa cuenta:
-    // solo esa cuenta puede abrir lo que se le deja ahí)
+    // The admin gives the world's key to whoever asks for it (their keys file says whether it really is that account:
+    // only that account can open what is left for it there)
     if (p.need && Profile.admin) Profile.grant(p.need).then(() => this.net?.sendPlain({ granted: p.need }, conn)).catch(() => {});
     if (p.granted && p.granted === Profile.id && this.status === 'nokey') {
       Profile.reopenWorldKey().then(key => { if (key && this.net) { this.net.key = key; this.up(); } });
     }
   }
 
-  // ---------- op y el servidor ----------
-  // Los op los da el terminal del servidor (/op, /deop): pueden usar los comandos (/gamemode, /tp, /give…)
+  // ---------- ops and the server ----------
+  // The ops are given by the server's terminal (/op, /deop): they can use the commands (/gamemode, /tp, /give…)
   setOps(list) {
     const was = this.amOp;
     this.ops = Array.isArray(list) ? new Set(list.map(u => String(u).toLowerCase())) : null;
     if (this.game.player && this.amOp !== was) hud.toast(t(this.amOp ? 'live.op' : 'live.no_op'), 'net');
     this.changed();
   }
-  // ¿Es op esta cuenta? (null: el servidor no lo dice)
+  // Is this account op? (null: the server does not say)
   isOp(id) { return this.ops ? this.ops.has(String(id || '').toLowerCase()) : null; }
-  // ¿Lo eres tú? (sin un servidor que lo diga, solo el admin, que es el dueño del mundo)
-  get amOp() { return Profile.server || this.local ? true : this.isOp(Profile.id) ?? Profile.admin; }   // (local: en tu mundo local mandas tú, como en un mundo de un jugador)   // (el mundo del servidor, siempre: ejecuta los del terminal)
-  // Lo que dice el servidor al entrar: quién es el mundo del servidor, si se guarda el mundo y lo de no moverse
+  // Are you? (without a server that says so, only the admin, who owns the world)
+  get amOp() { return Profile.server || this.local ? true : this.isOp(Profile.id) ?? Profile.admin; }   // (local: in your local world you rule, as in a one-player world)   // (the server's world, always: it runs the terminal's)
+  // What the server says on entering: who the server's world is, whether the world is saved, and the idle limit
   welcome(m) {
     this.serverConns = new Set(m.servers || []);
     this.idleMinutes = m.idle || 0;
     if (m.autosave === false) this.game.worldSaving = false; else if (m.autosave === true) this.game.worldSaving = true;
   }
-  // Lo que manda el propio servidor desde su terminal
+  // What the server itself sends from its terminal
   fromServer(m) {
     if (m.t === 'say') { const said = t('live.server_says', { text: String(m.text) }); this.say?.(said, 'say'); hud.toast(said, 'net'); }
     else if (m.t === 'save') { this.say?.(Profile.server ? 'Guardando el mundo…' : t('live.server_saving'), 'sys'); this.onServerSave?.(); }
@@ -480,22 +482,22 @@ export class Live {
     else if (m.t === 'autosave') { this.game.worldSaving = !!m.on; this.say?.(t(m.on ? 'live.autosave_on' : 'live.autosave_off'), 'sys'); }
     else if (m.t === 'idle') this.idleMinutes = m.minutes || 0;
     else if (m.t === 'cmd' || m.t === 'tps') this.onServerCmd?.(m);
-    // /tp desde el terminal del servidor: a casa, o adonde está otro jugador (lo sabe tu juego)
+    // /tp from the server's terminal: home, or to where another player is (your game knows it)
     else if (m.t === 'tp') this.serverTp(m);
-    // (el mundo del servidor: sus claves, la primera vez que enseña su pase)
+    // (the server's world: its keys, the first time it shows its pass)
     else if (m.t === 'secretos') { if (Profile.server && !this.net?.key && m.key) this.onKeys?.(m); }
-    // (/update en el terminal: el mundo del servidor guarda y el servidor lo cierra para abrirlo con el código nuevo)
+    // (/update in the terminal: the server's world saves and the server closes it to open it with the new code)
     else if (m.t === 'restart') this.onServerRestart?.(m);
-    // (/restore y /backup en el terminal: el mundo del servidor abre esa copia del mundo, o hace una con nombre)
+    // (/restore and /backup in the terminal: the server's world opens that copy of the world, or makes one with a name)
     else if (m.t === 'restore' || m.t === 'keep') { if (Profile.server) (m.t === 'restore' ? this.onServerRestore : this.onServerKeep)?.(m); }
-    // (un aviso del servidor para el admin: su token caduca pronto)
+    // (a warning from the server for the admin: their token expires soon)
     else if (m.t === 'notice') this.onNotice?.(m);
     else if (m.t === 'kicked' || m.t === 'stop') {
-      if (m.outdated) this.outdated(typeof m.v === 'string' ? m.v : '');   // (el servidor tiene una versión más nueva)
+      if (m.outdated) this.outdated(typeof m.v === 'string' ? m.v : '');   // (the server has a newer version)
       const why = m.t === 'stop' ? t('live.closed') : m.reason || t('live.kicked');
       this.setStatus('kicked', why);
       if (this.joined) this.leave(m.t === 'stop' ? 'stop' : 'kicked', why);
-      else if (Profile.server) this.net?.sendServer({ t: 'saved' });   // (el mundo del servidor sin mundo abierto: nada que guardar)
+      else if (Profile.server) this.net?.sendServer({ t: 'saved' });   // (the server's world with no world open: nothing to save)
     }
   }
   serverTp(m) {
@@ -505,19 +507,19 @@ export class Live {
     const to = String(m.to || '').toLowerCase(), peer = this.others.find(p => p.playing && p.id === to);
     if (peer?.entity && peer.sc === 'world' && g.teleport(peer.entity.x, peer.entity.y, true)) hud.toast(t('live.taken', { name: peer.name }), 'net');
   }
-  // Una copia del mundo (ya cifrada con la clave del mundo: el servidor no puede abrirla) para que la guarde
-  // name: una copia fija con ese nombre (solo el mundo del servidor: /backup, antes de /update y de /restore), que el
-  // servidor no borra nunca
+  // A copy of the world (already encrypted with the world's key: the server cannot open it) for it to keep
+  // name: a fixed copy with that name (only the server's world: /backup, before /update and /restore), which the
+  // server never deletes
   backup(bytes, name = null) { if ((this.joined && this.role === 'host') || (name && Profile.server)) this.net?.sendServer({ t: 'backup', d: toB64(bytes), ...(name && { name }) }); }
-  // Los jugadores con ese nombre (el de su cuenta o el de su personaje, sin mayúsculas; @a: todos; @s: tú),
-  // de los que están jugando: [{ me: true } o { conn, peer }]
+  // The players with that name (their account's or their character's, ignoring case; @a: everyone; @s: you),
+  // among those playing: [{ me: true } or { conn, peer }]
   playersNamed(name) {
     const n = name.toLowerCase(), g = this.game, out = [];
     if (n === '@a' || n === '@s' || n === String(Profile.id).toLowerCase() || n === g.player?.name.toLowerCase()) out.push({ me: true });
     if (n !== '@s' && this.joined) for (const [conn, peer] of this.peers) if (peer.playing && !peer.server && (n === '@a' || peer.id === n || peer.name?.toLowerCase() === n)) out.push({ conn, peer });
     return out;
   }
-  // Llevar a otro jugador a un sitio ({ x, y }) o a casa ({ home: true }): lo hace su juego, si se lo pide un op
+  // Takes another player somewhere ({ x, y }) or home ({ home: true }): their game does it, if an op asks it
   sendTp(conn, where) { this.net?.send({ t: 'tp', ...where }, conn); }
 
   // ---------- mensajes ----------
@@ -535,8 +537,9 @@ export class Live {
       if (m.ask) this.hi(conn);
       if (this.joined && this.game.player && !peer.server && peer.playing !== !!was) hud.toast(t(peer.playing ? (Profile.server ? 'live.entered' : 'live.playing') : 'live.left', { name: peer.name }), 'net');
       if (peer.host) { this.hostName = peer.name; clearTimeout(this.waitTimer); }
-      // Dos llevando el mundo (uno se cortó y volvió, o entraron a la vez): sigue el que llegó antes al servidor. El
-      // mundo del servidor, siempre: si tu juego se lo acaba de dar, se lo pasa y sigue en él; si no, sale y vuelve
+      // Two running the world (one was cut and came back, or they came in at once): the one who reached the server
+      // first goes on. The server's world, always: if your game has just given it the world, it hands it over and stays
+      // in it; if not, it leaves and comes back
       if (peer.host && this.joined && this.role === 'host') {
         if (Profile.server) this.hi(conn);
         else if (peer.server) { if (this.gaveTo === conn) this.yieldTo(conn); else this.leave('conflict'); }
@@ -548,8 +551,8 @@ export class Live {
       this.changed();
       return;
     }
-    // Alguien entra sin anfitrión y pide llevar el mundo: si ya lo llevas, se lo dices; si tú también lo habías
-    // pedido, gana quien lo pidió antes (y, a la vez, quien llegó antes al servidor)
+    // Someone comes in with no host and asks to run the world: if you already run it, you tell them; if you had asked
+    // too, whoever asked first wins (and, at the same time, whoever reached the server first)
     if (m.t === 'claim') {
       if (this.joined && this.role === 'host') this.hi(conn);
       else if (this.claimAt !== null) {
@@ -564,7 +567,7 @@ export class Live {
       case 'st':
         if (!peer.playing) { peer.playing = true; this.changed(); this.tellIce(conn, peer); }
         if (!m.sc) { if (peer.sc === 'world') this.gone(peer); this.hide(peer); return; }   // (out of the world: to the menu, or into a cave)
-        if (m.sc === 'world') peer.at = [m.x, m.y];   // (para saber qué puede tocar)
+        if (m.sc === 'world') peer.at = [m.x, m.y];   // (to know what they can touch)
         if (!peer.entity && peer.look) peer.entity = new RemotePlayer(peer);
         peer.entity?.apply(m, g.time);
         // (a gesture of theirs goes in the same clean-up as the neighbors': drawn far away or never, it does not wait)
@@ -576,9 +579,9 @@ export class Live {
         if (peer.entity) peer.entity.look = m.look;
         break;
       case 'chat':
-        if (m.say) this.say?.(`[${peer.name}] ${m.k === 'reload' ? t('live.reload') : m.text}`, 'say');   // (/say de un op)
+        if (m.say) this.say?.(`[${peer.name}] ${m.k === 'reload' ? t('live.reload') : m.text}`, 'say');   // (an op's /say)
         else if (m.me) this.say?.(`* ${peer.name} ${m.text}`, 'me');   // (/me)
-        else if (m.adv) this.say?.(t('live.adv', { name: peer.name, what: m.text }), 'say');   // (con announceAdvancements)
+        else if (m.adv) this.say?.(t('live.adv', { name: peer.name, what: m.text }), 'say');   // (with announceAdvancements)
         else if (m.dm) this.say?.(t('live.dm', { name: peer.name, what: m.text }), 'dm');   // (/msg)
         else this.say?.(`<${peer.name}> ${m.text}`);
         break;
@@ -590,8 +593,8 @@ export class Live {
         if (peer.host) { peer.host = false; this.hostGone(); }
         this.changed();
         break;
-      // El mundo compartido
-      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (m.re) this.resend(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: con una versión vieja no entra; re: a guest back from a cut)
+      // The shared world
+      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (m.re) this.resend(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: with an old version it does not come in; re: a guest back from a cut)
       case 'world': if (this.wanted && peer.host) { clearTimeout(this.wanted.timer); this.wanted.resolve(m); this.wanted = null; } break;
       case 'w':
         if (fromHost) this.applyChunk(m.c, m.ops);
@@ -638,21 +641,22 @@ export class Live {
       case 's':
         if (!BLOBS[m.name]) { this.unknownBlob(peer, m, fromHost); break; }
         if (!(fromHost || this.takes(peer))) break;
-        if (!fromHost && peer.old) { this.net.send({ t: 's', name: m.name, v: BLOBS[m.name].get(g) }, conn); this.tellOld(conn, peer); break; }   // (con una versión vieja, no se deja)
+        if (!fromHost && peer.old) { this.net.send({ t: 's', name: m.name, v: BLOBS[m.name].get(g) }, conn); this.tellOld(conn, peer); break; }   // (with an old version it is not allowed)
         if (!fromHost && OP_BLOBS.has(m.name) && this.isOp(peer.id) === false) { this.net.send({ t: 's', name: m.name, v: BLOBS[m.name].get(g) }, conn); this.warn(peer, `${peer.name} ha intentado cambiar ${m.name} sin ser op (no se deja)`); break; }
         BLOBS[m.name].set(g, m.v);
-        if (fromHost) this.blobs[m.name] = JSON.stringify(BLOBS[m.name].get(g));   // (el anfitrión lo reparte a todos en su próxima vuelta)
-        if (fromHost && this.items[m.name]) this.items[m.name].reset(g);   // (entero, de un juego de antes: lo repartido parte de aquí)
+        if (fromHost) this.blobs[m.name] = JSON.stringify(BLOBS[m.name].get(g));   // (the host shares it out to everyone on its next round)
+        if (fromHost && this.items[m.name]) this.items[m.name].reset(g);   // (whole, from an older game: what is shared out starts from here)
         break;
-      // Lo de todos, elemento a elemento (ver COLLECTIONS en livesync.js). Al invitado le llega de quien lleva el mundo:
-      // antes, lo suyo sin mandar se le manda (para que no se pierda), y lo suyo que allí aún no han aplicado no se pisa
-      // (ack); con full, es la foto entera. A quien lo lleva, de un invitado: lo aplica (lo que no se deja, se le
-      // devuelve) y lo reparte en su vuelta. Al mundo del servidor, de quien lo llevaba mientras se lo pasa: como suyo
+      // What is everyone's, item by item (see COLLECTIONS in livesync.js). The guest gets it from whoever runs the
+      // world: first, their own unsent changes are sent (so they are not lost), and their own that were not applied
+      // there yet are not overwritten (ack); with full, it is the whole snapshot. Whoever runs it gets it from a guest:
+      // it applies it (what is not allowed is given back) and shares it out on its round. The server's world gets it
+      // from whoever ran it while it is handed over: as its own
       case 'el': {
         const sync = this.items[m.name];
         if (!sync || !Array.isArray(m.ops) || !this.joined) break;
         if (fromHost) {
-          if (this.ackHost !== conn) { this.retarget(conn); this.flushItems(); }   // (lo lleva otro: lo tuyo sin aplicar, a él)
+          if (this.ackHost !== conn) { this.retarget(conn); this.flushItems(); }   // (someone else runs it: your unapplied changes, to them)
           const mode = this.syncMode();
           if (mode !== this.lastMode) this.switchMode(mode);
           this.flushItems(m.name);
@@ -668,14 +672,15 @@ export class Live {
       case 'time': if (fromHost) this.clockBase = { c: m.c, at: g.time, run: m.run, sh: m.sh, db: m.db }; break;
       case 'herd':
         if (!fromHost || !Array.isArray(m.p)) break;
-        // (p[3]: si está pastando, con la cabeza abajo; p[4]: de qué animal es. Los de antes no lo mandan: van en el orden
-        // de la lista y, si ha nacido o muerto alguno y aún no ha llegado la lista nueva, se espera a ella. Por su id, uno
-        // que no está en la lista de quien lo lleva (de una clase que su juego no conoce: ver ranch.unknown) no para a los demás)
+        // (p[3]: whether it is grazing, head down; p[4]: which animal it is. The old ones do not send it: they go in the order
+        // of the list and, if one was born or died and the new list has not arrived yet, it waits for it. By its id, one
+        // that is not in the list of whoever runs it (of a kind their game does not know: see ranch.unknown) does not stop the
+        // others)
         if (m.p[0]?.length > 4) { const by = new Map(g.ranch.animals.map(a => [a.id, a])), S = this.items.animals; for (const p of m.p) { const a = by.get(p[4]); if (a && !herdLate(S, a)) herdTo(a, p); } }
         else if (m.p.length === g.ranch.animals.length) m.p.forEach((p, i) => herdTo(g.ranch.animals[i], p));
         if (m.k) g.family.place(m.k);
         break;
-      // Alguien llama a una puerta: suena si estás cerca (y, si es la tuya, te avisa)
+      // Someone knocks at a door: it sounds if you are near (and, if it is yours, it tells you)
       case 'greet': if (!Profile.server && this.joined) g.social.heard(conn, peer, m); break;   // (someone greets: social.js)
       case 'tk': if (!Profile.server && this.joined) g.talk?.heard(conn, peer, m); break;
       case 'bw': if (this.joined) g.brawl?.heard(conn, peer, m); break;   // (a fist fight: brawl.js; the server takes only where the neighbours lie)   // (someone talks with a neighbour: talk.js)
@@ -698,21 +703,21 @@ export class Live {
       case 'knock':
         if (this.joined && g.player && g.scene === g.world && Math.hypot(g.player.x - m.x, g.player.y - m.y) < 25) { Audio.knock(); if (Math.hypot(g.player.x - m.x, g.player.y - m.y) < 12) hud.toast(t('live.knock', { name: peer.name }), 'net'); }
         break;
-      // Tener un bebé: quien está al otro lado de la cama ha pulsado su corazón
+      // Having a baby: the one on the other side of the bed pressed their heart
       case 'love':
         if (this.joined) g.family.heard(conn);
         break;
-      // Un op te lleva a otro sitio (/tp), te da algo (/give), te mata (/kill), te pone dónde reaparecer
-      // (/spawnpoint) o te cambia el modo de juego (/gamemode). Lo hace tu juego, si lo pide un op
+      // An op takes you somewhere else (/tp), gives you something (/give), kills you (/kill), sets where you respawn
+      // (/spawnpoint) or changes your game mode (/gamemode). Your game does it, if an op asks
       case 'tp': case 'give': case 'kill': case 'spawn': case 'gamemode':
       case 'clear': case 'effect': case 'xp': case 'recipe': case 'achievement': case 'title':
         if (this.joined && g.player && !Profile.server && this.trusted(conn, peer)) g.fromOp(m, peer.server ? t('live.server') : peer.name);
         break;
-      // Lo que se le pide a quien lleva el mundo (/summon, /kill @e), si lo pide un op
+      // What is asked of whoever runs the world (/summon, /kill @e), if an op asks
       case 'summon': case 'killmobs':
         if (this.role === 'host' && g.player && this.trusted(conn, peer)) g.fromHost(m);
         break;
-      // Un op que juega en el mundo que lleva tu juego cambia la hora (/time)
+      // An op who plays in the world your game runs changes the time (/time)
       case 'settime':
         if (this.role !== 'host' || !this.isOp(peer.id) || !(m.madrid || (Number.isFinite(m.h) && m.h >= 0 && m.h < 24))) break;
         if (m.madrid) g.days.realHour(); else g.days.setHour(m.h);
@@ -720,19 +725,19 @@ export class Live {
         g.onSave?.();
         if (Profile.server) this.say?.(`${peer.name} ha cambiado la hora (/time)`, 'sys');
         break;
-      // Las criaturas de fuera (mobs.js): dónde están (de quien lleva el mundo), a cuál le pega quién (a quien lo
-      // lleva), a quién muerden y quién ha matado a una (de quien lo lleva)
+      // The creatures outside (mobs.js): where they are (from whoever runs the world), which one is hit by whom (to
+      // whoever runs it), whom they bite and who killed one (from whoever runs it)
       case 'noise': if (peer && this.joined && !this.guest) g.wildlife?.presence.heard(peer, m); break;   // (a loud thing where another player is, for the wild animals: presence.js)
       case 'ice': if (this.joined && peer.playing) heardIce(g, m); break;   // (holes broken in a pond's ice: dells.js)
       case 'fz': if (this.joined && peer.playing) g.fauna2?.share.heard(conn, peer, m); break;   // (another player's wild rabbits and gulls: faunashare.js)
       case 'fzhit': if (this.joined && peer.playing) g.fauna2?.share.taken(m); break;   // (one of mine, shot by them)
       case 'mobs': if (fromHost && Array.isArray(m.m)) g.mobs.netList(m.m); break;
       case 'wild': if (fromHost && Array.isArray(m.w)) g.wildlife.netList(m.w); break;
-      // Las flechas: las ve volar todo el mundo y la que ya no está, deja de verse (si se le da a alguien, to: a quién). La
-      // clavada del otro se le pide a él para recogerla (arrowtake: ver archery.js)
+      // Arrows: everyone sees them fly and the one that is gone stops being seen (if it hits someone, to: whom). One stuck
+      // from the other player is asked of them in order to pick it up (arrowtake: see archery.js)
       case 'arrow': g.archery.ghost(m, conn); break;
       case 'gunshot': if (this.joined) g.firearms?.heard(m, peer); break;   // (another player's shot, heard: firearms.js)
-      // (un fallo en el juego de otro: el mundo del servidor lo saca en su terminal, uno por minuto y jugador)
+      // (a fault in someone else's game: the server's world prints it in its terminal, one per minute and player)
       case 'fault': if (Profile.server && typeof m.text === 'string' && g.time - (peer.faultAt ?? -99) >= 60) { peer.faultAt = g.time; this.say?.(`Fallo en el juego de ${peer.name}: ${m.text.slice(0, 240)}`, 'sys'); } break;
       case 'arrowgone': g.archery.gone(m.id, Number.isFinite(m.to) ? m.to : null); break;
       case 'arrowtake': g.archery.asked(m.id, conn); break;
@@ -747,7 +752,7 @@ export class Live {
       case 'roar': if (fromHost) g.wildlife.roarHeard(m.x, m.y); break;
       case 'dsearch': if (this.takes(peer)) g.ranch.searchBy?.(peer, m); break;
       case 'mobdead': if (fromHost) g.mobs.killed(m); break;
-      // Lo que se tira al suelo
+      // What is dropped on the ground
       case 'drop':
         if (this.joined && g.world) {
           const d = { id: m.id, extra: m.extra, count: m.k || 1, ttl: m.ttl, x: m.x, y: m.y, z: m.z, vz: m.vz, t: m.dt, scene: g.world, nid: m.n, owner: peer.id, free: !!m.free, back: !!m.back, born: g.time };
@@ -778,18 +783,18 @@ export class Live {
       case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8), Array.isArray(m.r) ? m.r.slice(0, 8) : null); break;   // (a boat untied here was taken first: crew.js)
     }
   }
-  // Si lo que pide alguien vale como de un op: lo es, o es el mundo del servidor (lo dice el servidor)
+  // Whether what someone asks counts as an op's: they are one, or it is the server's world (the server says so)
   trusted(conn, peer) { return !!this.isOp(peer.id) || this.serverConns.has(conn); }
-  // (anfitrión) Los cambios del mundo que se aceptan: de los invitados (el mundo del servidor, también de quien lo
-  // llevaba hasta que llegó). Lo que se toca, cerca de donde está quien lo toca (los op, donde sea: /fill)
+  // (host) The world's changes that are accepted: the guests' (the server's world, also from whoever ran it
+  // until it arrived). What is touched, near where whoever touches it is (ops, anywhere: /fill)
   takes(peer) { return this.role === 'host' && (!peer.host || !!Profile.server); }
   mayEdit(peer, k) {
     if (!peer.at || this.isOp(peer.id)) return true;
     const [cx, cy] = k.split(',').map(Number);
     return Math.abs(wrapIndex(cx - Math.floor(peer.at[0] / CHUNK), CHUNK)) <= REACH && Math.abs(cy - Math.floor(peer.at[1] / CHUNK)) <= REACH;
   }
-  // No se deja: se le devuelve como está aquí lo que intentó cambiar (una capa que aquí no hay, vacía si era de
-  // casillas: su juego la vuelve a crear así, y quitársela del todo no acabaría nunca)
+  // Not allowed: what they tried to change is given back to them as it is here (a layer that is not here, empty if it
+  // was one of tiles: their game creates it again that way, and taking it away altogether would never end)
   refuse(conn, peer, k, ops) {
     const cur = this.game.world.deltas.get(k) || {}, isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
     const back = ops.map(([f, c, v]) => (c === undefined || c === null ? (cur[f] !== undefined ? [f, null, cur[f]] : isMap(v) ? [f, null, {}] : [f]) : cur[f]?.[c] === undefined ? [f, c] : [f, c, cur[f][c]]));
@@ -797,20 +802,21 @@ export class Live {
     if (peer.old) this.tellOld(conn, peer);
     else this.warn(peer, `${peer.name} ha intentado cambiar el mundo lejos de donde está (no se deja)`);
   }
-  // ---------- versiones ----------
-  // Cada juego dice su versión en el saludo (v; los de antes no la dicen: más viejos que cualquiera). El que tiene la
-  // vieja no toca el mundo: si es tu juego, sales del mundo compartido (guardando) y se te pide recargar la página; si es
-  // otro, quien lleva el mundo no le da el mundo ni le deja cambiarlo (old) y se lo dice. El mundo del servidor, si es él
-  // el viejo, sigue llevándolo (lo que no conoce lo guarda tal cual: ver knownItem en items.js) y avisa en su terminal
-  // de que hay que ponerlo al día (/update)
+  // ---------- versions ----------
+  // Each game says its version in the greeting (v; the older ones do not say it: older than any). The one with the
+  // old version does not touch the world: if it is your game, you leave the shared world (saving) and are asked to reload
+  // the page; if it is another, whoever runs the world does not give it the world nor let it change it (old) and tells it
+  // so. The server's world, if it is the old one, goes on running it (what it does not know it keeps as it is: see
+  // knownItem in items.js) and warns in its terminal that it must be brought up to date (/update)
   checkVersion(peer, conn) {
     const cmp = compareVersions(peer.v, GAME_VERSION), g = this.game;
-    // (al mundo del servidor viejo sí se le da el mundo: lo va a llevar igualmente. But to nobody of another world, worldversion.js)
+    // (the old server's world is given the world: it will run it anyway. But to nobody of another world, worldversion.js)
     peer.old = (cmp < 0 && !peer.server) || peer.w !== WORLD;
     if (cmp > 0) {
       if (Profile.server) { if (this.toldNewer !== peer.v) { this.toldNewer = peer.v; this.say?.(`${peer.name} tiene una versión más nueva del juego (${peer.v}) que este mundo del servidor (${GAME_VERSION}): escribe /update en este terminal para ponerlo al día (si no lo conoce, cierra multijugador.py y vuelve a abrirlo).`, 'sys'); } }
-      // (llevas el mundo y llega el mundo del servidor con la versión nueva, tras /update: antes de salir se lo das, con lo
-      // hecho mientras se abría, que si no se perdería. Sales al pasárselo (yieldTo) o, si no lo pide, al rato)
+      // (you run the world and the server's world arrives with the new version, after /update: before leaving you give it
+      // the world, with what was done while it was opening, which would otherwise be lost. You leave on handing it over
+      // (yieldTo) or, if it does not ask, after a while)
       else if (this.joined && this.role === 'host' && peer.server && this.serverConns.has(conn)) this.outdatedLater(peer.v);
       else this.outdated(peer.v);
     } else if (cmp < 0 && peer.server && !this.toldServerOld && (Profile.admin || this.amOp)) {
@@ -820,14 +826,14 @@ export class Live {
       this.changed();
     }
   }
-  // Hay una versión más nueva que la tuya (la tiene otro juego o el servidor): sales del mundo compartido y el menú lo dice
-  // (si ya se sabía, solo no se repite el aviso: si has llegado a entrar, sales igual)
+  // There is a version newer than yours (another game or the server has it): you leave the shared world and the menu says
+  // so (if it was already known, only the warning is not repeated: if you managed to get in, you leave all the same)
   outdated(v) {
     clearTimeout(this.outdatedTimer); this.pendingNewer = null;
     const fresh = this.newer === null || compareVersions(v, this.newer) > 0;
     if (fresh) this.newer = v;
     if (this.joined && this.game.player) {
-      if (this.guest && this.hostConn !== null && this.pending.size) this.flush();   // (lo último que has hecho, a quien lo lleva)
+      if (this.guest && this.hostConn !== null && this.pending.size) this.flush();   // (the last thing you did, to whoever runs it)
       this.leave('outdated');
     }
     if (fresh) this.onOutdated?.(v);
@@ -837,25 +843,26 @@ export class Live {
     this.pendingNewer = v;
     this.outdatedTimer = setTimeout(() => this.outdated(v), WORLD_WAIT + HOST_WAIT);
   }
-  // (anfitrión, o invitado que puede llegar a serlo) Lo de todos que este juego no conoce, de un juego más nuevo (o de
-  // quien lo lleva): se guarda tal cual con el mundo (extraShared, ver worldOf) y quien lo lleva se lo reparte a los
-  // demás, para que no vuelva atrás. (Por eso un blob nuevo de livesync.js se llama igual que su clave de SHARED)
+  // (host, or a guest who may become one) What is everyone's that this game does not know, from a newer game (or from
+  // whoever runs it): it is kept as it is with the world (extraShared, see worldOf) and whoever runs it shares it out
+  // to the others, so it does not go backward. (That is why a new blob in livesync.js is named the same as its SHARED
+  // key)
   unknownBlob(peer, m, fromHost) {
-    if (typeof m.name !== 'string' || !m.name || m.name in BLOBS || !(m.name in unknownShared({ [m.name]: 1 }))) return;   // (ni lo conocido ni lo retirado)
+    if (typeof m.name !== 'string' || !m.name || m.name in BLOBS || !(m.name in unknownShared({ [m.name]: 1 }))) return;   // (neither what is known nor what was retired)
     if (fromHost) { this.extraShared[m.name] = m.v; return; }
     if (!this.takes(peer) || peer.old || compareVersions(peer.v, GAME_VERSION) <= 0) return;
     this.extraShared[m.name] = m.v;
     this.net.send({ t: 's', name: m.name, v: m.v });
   }
-  // (anfitrión) A un juego con una versión vieja se le dice por el chat, que lo enseñan también los de antes de que se
-  // mandara la versión; una vez por conexión. Y en el terminal del servidor, una vez
+  // (host) A game with an old version is told through the chat, which the games from before the version was
+  // sent also show; once per connection. And in the server's terminal, once
   tellOld(conn, peer) {
     if (peer.toldOld) return;
     peer.toldOld = true;
     this.net.send({ t: 'chat', say: true, text: t('live.reload'), k: 'reload' }, conn);   // (k: whoever knows it reads it in their own language)
     if (Profile.server) this.say?.(`${peer.name} tiene una versión anterior del juego (${peer.v || 'sin número'}): no puede tocar el mundo hasta que recargue la página.`, 'sys');
   }
-  // (el mundo del servidor lo cuenta en el terminal; como mucho, una vez cada medio minuto por jugador)
+  // (the server's world reports it in the terminal; at most once every half minute per player)
   warn(peer, text) {
     if (!Profile.server || this.game.time - (peer.warned ?? -99) < 30) return;
     peer.warned = this.game.time;
@@ -877,10 +884,10 @@ export class Live {
     } else this.hide(peer);
   }
   dropAll() { for (const p of this.peers.values()) this.hide(p); this.peers.clear(); this.changed(); }
-  // El anfitrión se ha ido: lo sigue llevando el que antes llegó al servidor de los que quedan jugando (si eres
-  // tú, desde ya; si es otro, se espera a que lo diga y, si no, lo llevas tú)
+  // The host has left: whoever reached the server first among those still playing goes on running it (if it is
+  // you, from now; if it is someone else, it waits for them to say so and, if they do not, you run it)
   hostGone() {
-    if (!this.joined || !this.guest || !this.game.player || this.leaving || this.hostConn !== null) return;   // (ya lo lleva otro: el mundo del servidor)
+    if (!this.joined || !this.guest || !this.game.player || this.leaving || this.hostConn !== null) return;   // (someone else already runs it: the server's world)
     const me = this.net?.me;
     if (me === null || me === undefined) return this.leave('lost');
     const first = [...this.peers].filter(([, p]) => p.playing && !p.host).every(([c]) => c > me);
@@ -891,20 +898,20 @@ export class Live {
   becomeHost() {
     const g = this.game, was = this.hostName || t('live.host');
     this.role = 'host'; this.clockBase = null; this.hostName = g.player?.name || Profile.name;
-    // (lo de todos por elementos: lo que el de antes no llegó a repartir, o lo tuyo que no llegó a aplicar, lo tienes tú y
-    // no los demás, o al revés: la foto entera, ya, los deja a todos como tú)
+    // (what is everyone's by items: what the one before did not manage to share out, or yours that was not applied, you
+    // have and the others do not, or the other way round: the whole snapshot, now, leaves everyone as you are)
     for (const s of Object.values(this.items)) s.inflight.clear();
     Object.assign(this, { ackHost: null, fullDue: true });
     this.timers.herdFull = Infinity;   // (the whole herd first: sendHerd)
-    for (const a of g.ranch.animals) { delete a.netTo; a.grazing = false; }   // (los animales y los niños, ahora los mueve tu juego)
+    for (const a of g.ranch.animals) { delete a.netTo; a.grazing = false; }   // (the animals and the children, now your game moves them)
     for (const e of g.family.ents.values()) delete e.netTo;
     this.hi();
     hud.toast(t('live.you_host', { name: was }), 'net');
     this.onHost?.();
   }
-  // Ha llegado el mundo del servidor mientras tu juego llevaba el mundo: desde ya lo lleva él (tiene el mundo tal cual:
-  // se lo acaba de dar tu juego) y tú sigues jugando en él como uno más. En tu partida se guarda lo tuyo (el admin,
-  // que guarda el mundo en la suya, con el mundo de ahora)
+  // The server's world arrived while your game ran the world: from now on it runs it (it has the world as it is:
+  // your game has just given it) and you go on playing in it as one more. Your own things are saved in your game (the
+  // admin, who saves the world in theirs, with the world as it is now)
   yieldTo(conn) {
     const g = this.game;
     if (!this.solo) this.solo = { save: { ...g.snapshot(), worldAt: Date.now() }, deltas: new Map([...g.world.deltas].map(([k, d]) => [k, copy(d)])) };
@@ -912,18 +919,19 @@ export class Live {
     this.hi();
     hud.toast(t('live.server_hosts'), 'net');
     this.onYield?.();
-    if (this.pendingNewer) this.outdated(this.pendingNewer);   // (tiene una versión más nueva: ya tiene el mundo, sales)
+    if (this.pendingNewer) this.outdated(this.pendingNewer);   // (it has a newer version: it already has the world, you leave)
   }
-  // Salir del mundo compartido (se ha cortado la conexión, otro ya lo llevaba o el servidor te ha echado o se cierra)
+  // Leaving the shared world (the connection was cut, someone else already ran it, or the server kicked you or is
+  // closing)
   leave(why, text = '') {
     if (!this.game.player || this.leaving) return;
     this.leaving = true;
     this.onHostLeft?.(why, text);
   }
 
-  // ---------- entrar sin anfitrión ----------
-  // Se avisa a los demás de que vas a llevar el mundo y se espera un momento por si otro lo lleva o lo había
-  // pedido antes. Devuelve true si te toca (y hasta join, contestas a los demás que lo llevas tú)
+  // ---------- entering with no host ----------
+  // The others are told you are going to run the world, and it waits a moment in case someone else runs it or had
+  // asked before. Returns true if it is your turn (and until join, you answer the others that you run it)
   async claim() {
     this.claimAt = Date.now(); this.lostClaim = false;
     this.net.send({ t: 'claim', at: this.claimAt });
@@ -932,7 +940,7 @@ export class Live {
     return true;
   }
   unclaim() { this.claimAt = null; }
-  // Espera a que alguien diga que lleva el mundo (true) o a que pase un rato (false)
+  // Waits for someone to say they run the world (true) or for a while to pass (false)
   waitHost(ms = HOST_WAIT) {
     return new Promise(resolve => {
       const t0 = Date.now(), check = () => (this.host?.playing ? resolve(true) : Date.now() - t0 > ms ? resolve(false) : setTimeout(check, 150));
@@ -940,8 +948,8 @@ export class Live {
     });
   }
 
-  // ---------- entrar en el mundo del anfitrión (invitado) ----------
-  // Lo pide y espera a que llegue: { deltas, shared }
+  // ---------- entering the host's world (guest) ----------
+  // It asks for it and waits for it to arrive: { deltas, shared }
   // re: back from a cut (rejoin): whoever runs the world also sends again what is everybody's (resend)
   requestWorld(re = false) {
     const conn = this.hostConn;
@@ -959,7 +967,7 @@ export class Live {
     for (const [name, b] of Object.entries(BLOBS)) if (!COLLECTIONS[name]) this.net.send({ t: 's', name, v: b.get(g) }, conn);
     this.fullDue = true;
   }
-  // (anfitrión) Se lo manda: antes, lo que hubiera pendiente a los que ya están, para que todos partan de lo mismo
+  // (host) Sends it: first, whatever was pending to those already in, so everyone starts from the same
   sendWorld(conn) {
     const g = this.game, snap = g.snapshot();
     this.flush();
@@ -967,11 +975,11 @@ export class Live {
     for (const [k, d] of g.world.deltas) if (!k.startsWith('u:') && !this.synced.has(k)) this.synced.set(k, copy(d));
     this.net.send({ t: 'world', ...this.worldOf(snap, g.world.deltas) }, conn);
   }
-  // El mundo compartido tal como está (lo que se manda a quien entra y lo que guarda el anfitrión para todos), con
-  // la ficha de su planeta (cada planeta, su archivo)
+  // The shared world as it stands (what is sent to whoever comes in and what the host saves for everyone), with
+  // its planet's card (each planet, its file)
   // (shared.world: said twice, because a game of before the Earth that saves it again writes its own planet, but keeps what it does not know)
   worldOf(snap, deltas) { return { planet: PLANET, deltas: [...deltas].filter(([k]) => !k.startsWith('u:')), shared: { ...this.extraShared, ...Object.fromEntries(SHARED.map(k => [k, snap[k]])), world: WORLD } }; }
-  // La partida con la que empieza quien entra en el mundo compartido: la suya, con ese mundo (y sus propias cuevas)
+  // The game whoever enters the shared world starts with: their own, with that world (and their own caves)
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
@@ -980,8 +988,8 @@ export class Live {
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };
   }
-  // Lo que se guarda en la partida del invitado: lo suyo de ahora, con su mundo de siempre (no el compartido)
-  // y dónde se ha quedado en el compartido, para volver allí la próxima vez
+  // What is saved in the guest's game: their own things as they are now, with their usual world (not the shared one)
+  // and where they were left in the shared one, to go back there next time
   guestSave(snap, deltas) {
     const s = this.solo.save, { x, y, boat, mount, bk, bf, br, bw } = snap.player, out = { ...snap, livePos: { x, y, boat, mount, bk, bf, br, bw } };
     for (const k of SHARED) { if (k in s) out[k] = s[k]; else delete out[k]; }
@@ -991,10 +999,10 @@ export class Live {
     return { save: out, deltas: d };
   }
 
-  // ---------- en la partida ----------
-  // Empieza a jugar con los demás: llevando tú el mundo compartido ('host') o en el que lleva otro ('guest').
-  // solo: tu partida de siempre (lo que se guarda en la tuya; el admin, que guarda el mundo en la suya, sin ella
-  // cuando lo lleva). O deja de hacerlo, al salir al menú.
+  // ---------- in the game ----------
+  // Starts playing with the others: running the shared world yourself ('host') or in the one someone else runs
+  // ('guest'). solo: your usual game (what is saved in yours; the admin, who saves the world in theirs, without it
+  // when they run it). Or stops doing so, on going back to the menu.
   join(solo = null, role = solo ? 'guest' : 'host') {
     const g = this.game;
     Object.assign(this, { joined: true, role, solo, leaving: false, clockBase: null, claimAt: null, gaveTo: null, hostName: role === 'host' ? g.player?.name || '' : this.host?.name || '' });
@@ -1005,7 +1013,7 @@ export class Live {
     }
     for (const [name, b] of Object.entries(BLOBS)) this.blobs[name] = JSON.stringify(b.get(g));
     for (const s of Object.values(this.items)) { s.reset(g); s.gone.clear(); }
-    // (ackHost: a quien te ha dado el mundo; fullDue: el mundo del servidor que lo recibe de quien lo llevaba, la foto entera)
+    // (ackHost: whoever gave you the world; fullDue: the server's world that gets it from whoever ran it, the whole snapshot)
     Object.assign(this, { lastMode: null, wholeSent: {}, ackHost: role === 'guest' ? this.hostConn : null, fullDue: role === 'host' });
     this.timers.herdFull = Infinity;
     this.hi();
@@ -1020,13 +1028,14 @@ export class Live {
     for (const p of this.peers.values()) this.hide(p);
     for (const a of this.game.ranch.animals) { delete a.netTo; a.grazing = false; }
   }
-  // El nombre de un jugador por su cuenta (de quien está jugando, o de la lista de cuentas)
+  // A player's name by their account (from whoever is playing, or from the list of accounts)
   nameOf(id) {
     for (const peer of this.peers.values()) if (peer.id === id) return peer.name;
     return Profile.players?.().find(x => x.id === id)?.name || null;
   }
-  // Un fallo nuevo de este juego, al terminal del servidor (si se juega en él): quien lo lleva se entera aunque no
-  // mires el punto rojo. Solo lo que va cifrado al mundo del servidor (no a los demás), y como mucho uno por minuto
+  // A new fault of this game, to the server's terminal (if playing on it): whoever runs it learns of it even if you do
+  // not look at the red dot. Only what goes encrypted to the server's world (not to the others), and at most one per
+  // minute
   sendFault(f) {
     if (!this.joined || Profile.server || !this.net || !this.serverConns.size) return;
     const now = Date.now();
@@ -1036,18 +1045,18 @@ export class Live {
   }
   knock([x, y]) { if (this.joined) this.net?.send({ t: 'knock', x: x + 0.5, y: y + 0.5 }); }
   chat(text, extra = {}, to = null) { if (this.joined) this.net?.send({ t: 'chat', text, ...extra }, to); }
-  // Mandarle algo a otro jugador (lo que pide un op con un comando: ver fromOp en el juego)
+  // Sends something to another player (what an op asks with a command: see fromOp in the game)
   order(conn, m) { this.net?.send(m, conn); }
-  // Otro jugador que esté contigo y cumpla near(entidad) (por ejemplo, en tu casa): { conn, peer } o null
+  // Another player who is with you and meets near(entity) (for instance, in your house): { conn, peer } or null
   partner(near) {
     if (!this.joined) return null;
     for (const [conn, peer] of this.peers) if (peer.playing && peer.sc === 'world' && peer.entity && near(peer.entity)) return { conn, peer };
     return null;
   }
-  // Un trozo del mundo ha cambiado (lo avisa el mundo)
+  // A chunk of the world changed (the world reports it)
   touched(k) { if (this.joined && !k.startsWith('u:')) this.pending.add(k); }
 
-  // Manda los cambios de los trozos pendientes: el invitado, al anfitrión; el anfitrión, a todos
+  // Sends the changes of the pending chunks: the guest, to the host; the host, to everyone
   flush() {
     const w = this.game.world, to = this.guest ? this.hostConn : null;
     for (const k of this.pending) {
@@ -1057,8 +1066,8 @@ export class Live {
     }
     this.pending.clear();
   }
-  // Llegan cambios de un trozo. Al invitado le llegan del anfitrión (y quedan como lo último que se sabe); al
-  // anfitrión, de un invitado: los aplica y, en su próxima vuelta, los reparte a todos.
+  // A chunk's changes arrive. The guest gets them from the host (and they stand as the latest known); the
+  // host, from a guest: it applies them and, on its next round, shares them out to everyone.
   applyChunk(k, ops) {
     const w = this.game.world, [cx, cy] = k.split(',').map(Number);
     let mine = this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops;   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
@@ -1073,7 +1082,7 @@ export class Live {
     if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'rowed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'up_plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (tejados y vallas miran a sus vecinas)
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (roofs and fences look at their neighbours)
     }
     try { this.game.business?.onOps(k, ops); } catch (e) { reportFault(e, 'Business.onOps'); }   // (a sale, a new business)
     try { this.game.lots?.onOps(k, ops); } catch (e) { reportFault(e, 'Lots.onOps'); }   // (a plot bought)
@@ -1086,31 +1095,32 @@ export class Live {
     if (ops.some(o => o[0] === 'vehicles' || o[0] === 'vehicleBox')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? the glovebox's or the boot's lock: vehicles.js, carbox.js)
   }
 
-  // ---------- lo de todos, elemento a elemento ----------
-  // Cómo se reparten ahora los animales, la familia y la granja: 'items' (por elementos), 'whole' (enteros, como los juegos
-  // de antes: lo lleva uno de antes, como el mundo del servidor hasta que se pone al día) o null (sin nadie que lo lleve:
-  // lo cambiado espera a que haya)
+  // ---------- what is everyone's, item by item ----------
+  // How the animals, the family and the farm are shared out now: 'items' (by items), 'whole' (whole, as the older
+  // games did: an older one runs it, like the server's world until it is brought up to date) or null (nobody runs it:
+  // what changed waits until someone does)
   syncMode() {
     if (!this.guest) return 'items';
     const h = this.host;
     return h && this.hostConn !== null ? (h.perItem ? 'items' : 'whole') : null;
   }
-  // (de enteros a por elementos no hace falta nada: lo repartido ya es lo último que se mandó o llegó entero, ver tick, y
-  // lo cambiado desde entonces se manda; sin nadie que lo lleve, igual)
+  // (from whole to by items nothing is needed: what is shared out is already the last thing sent or received whole, see
+  // tick, and what changed since then is sent; with nobody running it, the same)
   switchMode(mode) {
     const g = this.game, was = this.lastMode;
     this.lastMode = mode;
-    // (de por elementos a enteros: lo tuyo entero no se manda de golpe, que pisaría lo que acaba de pasar allí)
+    // (from by items to whole: your own whole is not sent at once, as it would overwrite what has just happened there)
     if (mode === 'whole' && was === 'items') for (const name of Object.keys(COLLECTIONS)) this.blobs[name] = JSON.stringify(BLOBS[name].get(g));
   }
-  // (invitado) Lo lleva otro (o es el primero al que se lo mandas): lo tuyo que el de antes no llegó a aplicar vuelve a
-  // quedar por mandar, ahora a este, y sus números de envío aplicado son otros
+  // (guest) Someone else runs it (or it is the first you send it to): your own that the previous one did not manage to
+  // apply is left to send again, now to this one, and its numbers of applied sendings are different
   retarget(conn) {
     this.ackHost = conn;
     for (const s of Object.values(this.items)) s.unsend();
   }
-  // Lo cambiado de cada elemento: el invitado, a quien lleva el mundo (con su número); quien lo lleva, a todos (con hasta
-  // qué número ha aplicado de cada uno; si toca, la foto entera, aunque no haya nada). only: solo esa colección
+  // What changed in each item: the guest, to whoever runs the world (with its number); whoever runs it, to everyone (with
+  // up to which number it applied from each one; when due, the whole snapshot, even if there is nothing). only: just that
+  // collection
   flushItems(only = null) {
     const g = this.game, to = this.guest ? this.hostConn : null;
     if (!this.net || (this.guest && to === null)) return;
@@ -1126,14 +1136,14 @@ export class Live {
       else this.net.send({ t: 'el', name, ops, ack: this.acks() });
     }
   }
-  // (quien lleva el mundo) Hasta qué envío de cada uno ha aplicado: conexión → seq
+  // (whoever runs the world) Up to which sending of each one it applied: connection → seq
   acks() {
     const out = {};
     for (const [conn, p] of this.peers) if (p.seq !== undefined) out[conn] = p.seq;
     return out;
   }
-  // (quien lleva el mundo) A los juegos de antes que juegan en él (el mundo del servidor viejo mientras se le da el mundo),
-  // los animales, la familia y la granja, enteros, cuando cambian: no entienden los elementos
+  // (whoever runs the world) To the older games playing in it (the old server's world while it is given the world),
+  // the animals, the family and the farm, whole, when they change: they do not understand items
   sendWhole() {
     const old = [...this.peers].filter(([, p]) => p.playing && !p.perItem).map(([c]) => c);
     if (!old.length) { this.wholeSent = {}; return; }
@@ -1145,9 +1155,10 @@ export class Live {
     }
   }
 
-  // Lo que se tira al suelo (o suelta algo al romperse): lo ven todos y lo puede recoger cualquiera. Lo que
-  // suelta algo al romperse, los primeros segundos solo quien lo rompió; lo tirado a propósito (sale con t < 0,
-  // porque tarda en poderse recoger), los primeros segundos solo los demás: así se dan cosas.
+  // What is dropped on the ground (or something drops on breaking): everyone sees it and anyone can pick it up. What
+  // something drops on breaking, for the first seconds only whoever broke it; what is dropped on purpose (it comes with
+  // t < 0, because it takes a while before it can be picked up), for the first seconds only the others: that is how
+  // things are given.
   dropped(d) {
     const g = this.game;
     if (!this.joined || d.scene !== g.world || !this.net?.ready) return;
@@ -1255,19 +1266,19 @@ export class Live {
     if (any) { g.inv.changed?.(); hud.toast(t('net.taken_first'), 'warn'); Audio.error?.(); }
   }
 
-  // Cada paso, también con el juego en pausa o con el inventario abierto
+  // Every step, also with the game paused or the inventory open
   tick(dt) {
     const g = this.game, p = g.player;
     for (const peer of this.peers.values()) peer.entity?.update(dt, peer.sc === 'world' ? g.world : null);
     if (!this.joined || !p) return;
     try { g.crew?.tick(dt); } catch (e) { reportFault(e, 'Crew.tick'); }   // (the boats being rowed)
-    // El invitado: la hora y los animales, como los lleva el anfitrión
+    // The guest: the time and the animals, as the host runs them
     if (this.guest) {
       const b = this.clockBase;
       if (b) g.world.clock = b.c + (b.run ? g.time - b.at : 0);
       const k = 1 - Math.exp(-dt * 8);
       for (const a of g.ranch.animals) {
-        if (!a.netTo || a.inside || (a.lead && g.horselead?.follows(a))) continue;   // (dentro, en su sitio del establo; led by the reins, behind its leader: horselead.js)
+        if (!a.netTo || a.inside || (a.lead && g.horselead?.follows(a))) continue;   // (inside, in its place in the stable; led by the reins, behind its leader: horselead.js)
         // (moved at once, a called horse's jump-in, or across the planet's seam: never a sweep over the screen)
         const ddx = dxOf(a.netTo[0], a.x), ddy = a.netTo[1] - a.y;
         if (Math.abs(ddx) > HERD_SNAP || Math.abs(ddy) > HERD_SNAP || Math.abs(a.netTo[0] - a.x) > HERD_SNAP) { a.x = a.netTo[0]; a.y = a.netTo[1]; a.vx = a.vy = 0; continue; }
@@ -1278,19 +1289,19 @@ export class Live {
     if (!this.net?.ready || !this.net.key) return;
     const T = this.timers;
     for (const k in T) T[k] += dt;
-    // Los cambios del mundo y lo de todos
-    if (T.sync >= SYNC_EVERY) { T.sync = 0; if (this.pending.size && (!this.guest || this.hostConn !== null)) this.flush(); }   // (sin anfitrión, se guardan hasta que haya)
+    // The world's changes and what is everyone's
+    if (T.sync >= SYNC_EVERY) { T.sync = 0; if (this.pending.size && (!this.guest || this.hostConn !== null)) this.flush(); }   // (with no host, they are kept until there is one)
     if (T.blob >= BLOB_EVERY) {
       T.blob = 0;
       const mode = this.syncMode();
       if (mode !== this.lastMode) this.switchMode(mode);
       for (const [name, b] of Object.entries(BLOBS)) {
-        if (COLLECTIONS[name] && mode !== 'whole') continue;   // (por elementos, abajo; sin nadie que lo lleve, esperan)
+        if (COLLECTIONS[name] && mode !== 'whole') continue;   // (by items, below; with nobody running it, they wait)
         const s = JSON.stringify(b.get(g));
         if (s === this.blobs[name]) continue;
         this.blobs[name] = s;
         if (!this.guest || this.hostConn !== null) this.net.send({ t: 's', name, v: JSON.parse(s) }, this.guest ? this.hostConn : null);
-        if (this.items[name]) this.items[name].reset(g, JSON.parse(s));   // (lo repartido por elementos, desde lo mandado entero)
+        if (this.items[name]) this.items[name].reset(g, JSON.parse(s));   // (what is shared out by items, from what was sent whole)
       }
       if (mode === 'items') {
         if (this.role === 'host' && T.full >= FULL_EVERY) { T.full = 0; this.fullDue = true; }
@@ -1302,14 +1313,14 @@ export class Live {
       if (T.time >= TIME_EVERY) { T.time = 0; this.net.send({ t: 'time', c: r2(g.world.clock), run: g.mode === 'play', sh: g.days.shift, db: g.days.dayBase }); }
       if (T.herd >= HERD_EVERY && this.others.some(o => o.playing)) { T.herd = 0; this.sendHerd(); }
     }
-    if (Profile.server) return;   // (el mundo del servidor no tiene personaje que los demás vean)
-    // (/setidletimeout: si llevas los minutos que diga sin moverte, se lo dices al servidor, que te echa)
+    if (Profile.server) return;   // (the server's world has no character the others see)
+    // (/setidletimeout: if you have been the given minutes without moving, you tell the server, which kicks you)
     if (this.idleMinutes > 0 && g.time - (g.lastInput ?? g.time) > this.idleMinutes * 60) { if (!this.idleSent) { this.idleSent = true; this.net.sendServer({ t: 'idle' }); } }
     else this.idleSent = false;
-    // Cómo va uno. Cada golpe nuevo con la herramienta (el temporizador sube), para que los demás vean el gesto.
+    // How one is doing. Each new blow with the tool (the timer goes up), so the others see the gesture.
     if (g.gather.swing > this.lastSwing + 1e-4) this.swings++;
     this.lastSwing = g.gather.swing;
-    // (el aspecto se rehace con cada cambio del inventario: solo se manda si de verdad ha cambiado la ropa)
+    // (the look is rebuilt with each change of the inventory: it is only sent if the clothes really changed)
     const look = g.appearance();
     if (look !== this.lastLook) {
       this.lastLook = look;
@@ -1346,10 +1357,10 @@ export class Live {
     this.herdKids = kk;
     if (p.length || kNew) this.net.send({ t: 'herd', p, ...(kNew && { k }) });
   }
-  // Los demás jugadores que están en esta escena (para dibujarlos)
+  // The other players in this scene (to draw them)
   entities(scene) {
     if (!this.joined || scene !== this.game.world) return null;
-    const ghosts = this.game.gamemode === 'spectator';   // (los espectadores solo los ven los otros espectadores)
+    const ghosts = this.game.gamemode === 'spectator';   // (spectators are only seen by other spectators)
     return this.others.filter(p => p.sc === 'world' && p.entity && (p.entity.gm !== 3 || ghosts)).map(p => p.entity);
   }
 }
