@@ -1,9 +1,9 @@
-// Todo lo que se mueve: el jugador, Nilo, los vecinos y los mercaderes (personas con su "look"), los
-// animales del rancho (gallinas, vacas y ovejas), los monstruos de las cuevas (limos, murciélagos y
-// esqueletos), el caballo y la barca. Cada entidad del juego tiene su modelo, que se crea al verla por
-// primera vez y se quita cuando deja de estar. Miran hacia donde van, andan y respiran; el jugador lleva en
-// la mano la herramienta elegida y la balancea al golpear. Los demás jugadores (en directo) son como él,
-// con su nombre encima.
+// Everything that moves: the player, Nilo, the neighbours and the merchants (people with their "look"), the
+// ranch animals (hens, cows and sheep), the cave monsters (slimes, bats and
+// skeletons), the horse and the boat. Each game entity has its model, which is made when it is first
+// seen and removed when it is gone. They face where they go, walk and breathe; the player holds
+// the chosen tool in the hand and swings it when hitting. The other players (live) are like them,
+// with their name above.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { reflective } from './reflect3d.js';
@@ -59,13 +59,14 @@ const HAND_AT = new THREE.Vector3();   // (where the hand's light is: handLight)
 let fillOfKg = null;
 import('../saddlebags.js').then(m => { fillOfKg = m.fillOf || null; }, () => {});
 
-// Agachado: cuánto se adelantan los muslos y se doblan las rodillas (rad), cuánto baja el cuerpo (m: lo que suben
-// los pies al doblar las piernas, para que sigan en el suelo) y se echa hacia delante (rad; la cabeza lo compensa
-// para seguir mirando al frente)
+// Crouched: how far the thighs come forward and the knees bend (rad), how much the body drops (m: how much the
+// feet rise when the legs bend, so they stay on the ground) and leans forward (rad; the head makes up for it
+// to keep looking ahead)
 const HERD_SHADOW = 26;   // m: a wild animal of a herd further than this casts only its trunk's shadow
 const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
-// (asientos, camas y barca se calibraron con los muñecos de antes: la persona realista se ajusta a esas medidas. La
-// cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
+// (seats, beds and the boat were calibrated with the old figures: the realistic person is fitted to those measurements.
+// The hip of that seated figure, its length lying down and the scale of its children; do not change them without moving
+// furniture)
 const VAULT_WRIST = 0.07;   // (m: the wrist over the top rail, the palm on it: a vault's hand, vaultPose)
 const CROUP_UP = 0.085;   // (how much fuller the croup of the horse of one skin is, under what it carries: horse3d.js)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
@@ -112,13 +113,13 @@ export const SHIVER = { in: 3, out: 2, hz: 8, ax: -0.3, az: 0.5, ay: 0, fx: -1.9
 // Hands tied behind the back (bounty.js, e.tied: the outlaw on your rope): the upper arms back and in, the forearms near straight,
 // the wrists together behind the hips; eased in and out at 4/s (tiedArms)
 const TIED = { ax: 0.5, az: 0.24, fx: -0.15, k: 4 };
-const LOOK_R = 2.6;      // a qué distancia se mira a quien se tiene al lado
-// Nadar a braza: claves de una brazada (momento de 0 a 1, valor; ver keys). Tira con los brazos abiertos y la cabeza
-// arriba para respirar (0-0,44; los codos bajan y las manos barren por debajo, sin pasar nunca de la horizontal, o salen
-// del agua y parece que saluda), las manos se juntan bajo la barbilla y salen hacia delante mientras se recogen las piernas
-// (0,44-0,56), patada de rana, abriendo y cerrando (0,52-0,74), y se desliza estirado. pitch: lo que se tumba el cuerpo
-// hacia delante desde la cadera (π/2, del todo); rise: lo que sube la cadera al respirar (m); arm y fore, el hombro y
-// el codo (x: hacia delante, negativo; z: hacia fuera); leg, shin y foot, la cadera, la rodilla y el tobillo (z: abrir)
+const LOOK_R = 2.6;      // how close someone beside you must be to be looked at
+// Breaststroke: keys of a stroke (moment from 0 to 1, value; see keys). It pulls with the arms spread and the head
+// up to breathe (0-0.44; the elbows drop and the hands sweep underneath, never past the horizontal, or they come out
+// of the water and it looks like waving), the hands meet under the chin and go forward while the legs draw up
+// (0.44-0.56), a frog kick, opening and closing (0.52-0.74), and it glides stretched out. pitch: how far the body lies
+// forward from the hip (π/2, fully); rise: how much the hip rises to breathe (m); arm and fore, the shoulder and
+// the elbow (x: forward, negative; z: outward); leg, shin and foot, the hip, the knee and the ankle (z: open)
 const BRAZA = {
   pitch: [[0, 1.42], [0.25, 1.3], [0.4, 1.17], [0.55, 1.3], [0.72, 1.46], [1, 1.42]],
   rise: [[0, 0], [0.3, 0.03], [0.42, 0.06], [0.6, -0.01], [0.8, 0], [1, 0]],
@@ -133,8 +134,8 @@ const BRAZA = {
   shinX: [[0, 0.05], [0.38, 0.1], [0.52, 2.0], [0.6, 1.1], [0.72, 0.04], [1, 0.05]],
   footX: [[0, 0.9], [0.4, 0.6], [0.52, -0.25], [0.62, -0.2], [0.74, 0.9], [1, 0.9]],
 };
-// Nadando, la cadera bajo el agua (m): deslizándose, casi en la superficie; quieto, flotando de pie (con los hombros
-// dentro y la cabeza fuera); y lo que queda, como poco, sobre el fondo (tumbado o de pie)
+// Swimming, the hip under water (m): gliding, nearly at the surface; still, floating upright (with the shoulders
+// in and the head out); and what is left, at least, above the bottom (lying or standing)
 const SWIM_HIP = { stroke: 0.14, tread: 0.46 }, SWIM_BED = { stroke: 0.38, tread: 0.75 };
 // Diving (entities.js dive, st.dv for the others): from DIVE_POSE[0] m of dive the body goes horizontal (all of it at
 // DIVE_POSE[1]), arms stretched forward and the legs kicking; stroking forwards it is the breaststroke, under water too.
@@ -142,13 +143,13 @@ const SWIM_HIP = { stroke: 0.14, tread: 0.46 }, SWIM_BED = { stroke: 0.38, tread
 // rings on the water and no stroke sound
 const DIVE_POSE = [0.3, 1.2], QUIET = 0.35;
 const DIVE = { pitch: 1.35, down: 0.3, up: 0.6, head: 0.44, neck: -0.55, headX: -0.3, armX: -2.9, armZ: 0.25, foreX: -0.15, legX: -0.1, kick: 0.35, shinX: 0.35, footX: 0.9 };
-const BUILD_MS = 6;      // lo que se puede ir en hacer modelos nuevos en un fotograma
-const WAIT_NEAR = 30;    // m: las personas por hacer más cerca que esto se esperan a oscuras al entrar o en un salto
-// Las personas, según lo que miden en pantalla (px de alto, en píxeles CSS: no le afecta la resolución automática). Con la
-// cámara de siempre (fov 30, 22 m) una persona mide unos 2 260/d px: a todo hasta unos 25 m, a 30 Hz hasta unos 56 m y a
-// 15 Hz más allá; de lejos (LOD1, sin dedos ni ojos) desde unos 38 m, y vuelve a cerca por debajo de unos 31 m. Las
-// cifras de subir son un 10 % más que las de bajar, para que no cambie a cada momento en el borde
-const TIER_PX = [[90, 81], [40, 36]];      // [para subir, para seguir]: a todo; a 30 Hz; si no, a 15 Hz
+const BUILD_MS = 6;      // how long may go into making new models in one frame
+const WAIT_NEAR = 30;    // m: people still to be made closer than this are waited for in the dark on entering or in a jump
+// People, by how big they are on screen (px tall, in CSS pixels: the automatic resolution does not affect it). With the
+// usual camera (fov 30, 22 m) a person is about 2,260/d px: full up to about 25 m, at 30 Hz up to about 56 m and at
+// 15 Hz beyond; far (LOD1, no fingers or eyes) from about 38 m, and back to near below about 31 m. The
+// figures for going up are 10 % more than those for going down, so it does not switch all the time at the edge
+const TIER_PX = [[90, 81], [40, 36]];      // [to go up, to stay]: full; at 30 Hz; otherwise, at 15 Hz
 // The rider (Plan F §5.3). At the gallop: the trunk forward (rad; the head up by most of it, to look ahead) and a small
 // rise out of the saddle (m) with the stride, late on the horse's own bob (bouncePh, rad). While the horse rears: the
 // rider turns back with it, but only rearTilt of its pitch, and leans in at the waist (rearLean), both hands on its neck
@@ -197,10 +198,10 @@ const PAPER_MAP = 'paper_map', PAPER_OPEN = '\u0001paper_open';
 const PHONE = 'phone', PHONE_OPEN = '\u0001phone_open', PHONE_ON = !apagada('telefono');
 // (the pocket compass, gather.js bearing: held level before the body, its needle to the north; ?mapapapel=0: nothing, as before)
 const COMPASS = 'compass_north', COMPASS_ON = !apagada('mapapapel');
-const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // cada cuánto se posan los huesos en cada nivel (3: fuera de la vista)
-const LOD_PX = [60, 72];                   // de lejos por debajo de 60 px; de cerca otra vez por encima de 72
-const LOD_GAP = 0.6;                       // segundos, como poco, entre dos cambios de detalle de la misma persona
-// ?personas=0 (o =todas): todas a todo (sin dormidas, sin LOD1 y animadas en cada fotograma), para comparar (opciones.js)
+const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // how often the bones are posed at each level (3: out of view)
+const LOD_PX = [60, 72];                   // far below 60 px; near again above 72
+const LOD_GAP = 0.6;                       // seconds, at least, between two changes of detail of the same person
+// ?personas=0 (or =todas): all at full (no sleeping ones, no LOD1, animated every frame), to compare (opciones.js)
 const ALL = apagada('personas');
 // A material's copy, with its shader patch (clone() does not copy it: the realistic people carry one for the skin and hair)
 // and its defines (three leaves a standard material's copy with none of its own: the player's clothes, hair and eyes were
@@ -213,9 +214,9 @@ function cloneMat(base) {
 }
 const FR = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere(), V3 = new THREE.Vector3(), V2 = new THREE.Vector2(), CAMDIR = new THREE.Vector3(), Q4 = new THREE.Quaternion();
 
-// Una malla del jugador: con su propio material (para dibujar su silueta) y en la capa 2. En la primera pasada del
-// dibujo no escribe ni color ni fondo (solo deja su sombra): esa vez se salta, sin dejar de dar sombra (el mapa de
-// sombras se pinta aparte), y se ahorra una llamada por pieza en cada fotograma
+// A mesh of the player: with its own material (to draw their silhouette) and on layer 2. In the drawing's first
+// pass it writes neither colour nor depth (it only leaves its shadow): that time it is skipped, still casting shadow
+// (the shadow map is painted apart), and one call per piece is saved every frame
 function ownMesh(o, m, body = false) {
   if (o.userData.standIn) return;   // (a near body's stand-in for the shadow pass, never drawn: mh/tiers.js)
   // (a MakeHuman garment has two materials, upper and lower part: each its copy)
@@ -299,22 +300,22 @@ export class Actors {
     this.view = view;
     this.group = new THREE.Group();
     view.scene.add(this.group);
-    this.models = new Map();      // entidad → { obj, kind, prev, … }
+    this.models = new Map();      // entity → { obj, kind, prev, … }
     this.lights = [];
     this.player = null;
     this.time = 0; this.stats = null;
     this.mhAway = []; this.mhBack = new Set();   // (those out of view, and who of them would be near: mhGrade)
     this.mhSeen = []; this.mhNear = new Set(); this.mhWait = [];   // (the MakeHuman bodies seen last frame, the nearest, and those to make: mhRank)
-    this.warm = []; this.warmKey = null;   // las personas por hacer de antemano (ver prewarm)
+    this.warm = []; this.warmKey = null;   // the people to make ahead of time (see prewarm)
     this.built = new WeakSet();   // (the looks made that way: later)
     this.rushing = 0;
   }
-  // Los materiales del jugador (para su silueta); body: solo los de su cuerpo y lo que lleva en la mano
-  // Un jugador espectador se ve como un fantasma (solo lo ven los otros espectadores, y él mismo)
+  // The player's materials (for their silhouette); body: only those of their body and what they hold
+  // A spectator player is seen as a ghost (only the other spectators see them, and they themselves)
   ghost(m, on) {
     if (!!m.ghosted === on) return;
     m.ghosted = on;
-    if (m.mats) { for (const mat of m.mats) Object.assign(mat, { transparent: on, opacity: on ? 0.35 : 1, needsUpdate: true }); return; }   // (los del tuyo ya son solo suyos)
+    if (m.mats) { for (const mat of m.mats) Object.assign(mat, { transparent: on, opacity: on ? 0.35 : 1, needsUpdate: true }); return; }   // (yours are already only yours)
     m.root.traverse(o => {
       if (!o.isMesh) return;
       if (on && !o.userData.solid) {
@@ -352,34 +353,34 @@ export class Actors {
     HORSE_Q.rich = GFX.mirror ? 1 : 0; HORSE_Q.near = GFX.mirror ? 22 : GFX.shadowK < 1 ? 9 : 15;   // (how fine a horse is drawn, and how far: horse3d.js)
     if (!this.horseWarm && this.view.drawn) { this.horseWarm = true; prewarmHorse(this.view.renderer, this.view.camera, this.view.scene); }   // (the horse's mud program: animals.js)
     const list = [...(scene.entities || [])];
-    if (game.player && game.scene === scene) for (const s of game.systems) { let more; try { more = s.entities?.(scene); } catch (e) { reportFault(e, `${s.constructor.name}.entities`); } if (more) list.push(...more); }   // (aislado: ver game.js, hook)
+    if (game.player && game.scene === scene) for (const s of game.systems) { let more; try { more = s.entities?.(scene); } catch (e) { reportFault(e, `${s.constructor.name}.entities`); } if (more) list.push(...more); }   // (isolated: see game.js, hook)
     if (p) list.unshift(p);
-    this.around = list; this.me = p; this.game = game;   // (para mirar a quien se tiene al lado)
-    const wait = [];   // personas y bebés por hacer, si no caben en este fotograma (ver BUILD_MS)
+    this.around = list; this.me = p; this.game = game;   // (to look at whoever is beside you)
+    const wait = [];   // people and babies still to make, if they do not fit in this frame (see BUILD_MS)
     for (const e of list) {
       if (!e || seen.has(e)) continue;
       seen.add(e);
       let m = this.models.get(e);
-      // (el jugador y los demás jugadores, con la ropa que llevan: si se ponen o se quitan algo, se rehace su persona; si solo
-      // cambia la mochila, no: se pone o se quita en la que hay, ver pose)
+      // (the player and the other players, with the clothes they wear: if they put something on or take it off, their person
+      // is rebuilt; if only the backpack changes, no: it is put on or taken off the one there is, see pose)
       // (and a neighbour or a child dressed up for a feast: e.feast, costumes.js)
       const look = e === p ? game.appearance() : e.look;
       if (m && (e === p || e.remote || e.feast !== undefined) && m.look !== look) { if (m.kind === 'person' && look && m.look && bodyKey(m.look) === bodyKey(look)) { m.look = look; m.nextLook = null; } else if (this.mhKeep(m, e, look, e === p)) { /* (its new MakeHuman shape is being made: the one there is stays) */ } else if (this.later(m, e, look)) { /* (the one there is stays meanwhile) */ } else { this.drop(e, m); m = null; } }
       else if (m?.nextLook) m.nextLook = null;
       if (m?.kind === 'animal' && !this.sameAnimal(m, e)) { this.drop(e, m); m = null; }
       if (!m) {
-        // (hacer una persona cuesta mucho, 100-250 ms: los vecinos van después, por cercanía. El jugador y los demás
-        // jugadores, al momento, para que no desaparezcan al cambiarse de ropa; animales y monstruos son baratos)
+        // (making a person costs a lot, 100-250 ms: the neighbours go later, by nearness. The player and the other
+        // players, at once, so they do not vanish on changing clothes; animals and monsters are cheap)
         if ((e.baby || look) && e !== p && !e.remote) { wait.push(e); continue; }
         m = this.add(e, e === p, look);
         if (!m) continue;
       }
       this.place(m, e, scene, dt, t, p, game);
     }
-    // Las personas que faltan: de cerca a lejos, sin pasar de BUILD_MS por fotograma (al menos una cada vez). Así, al
-    // llegar a un sitio con mucha gente, no se para todo de golpe y la de al lado sale la primera
-    // (waitNear: las que quedan por hacer cerca del jugador; al entrar o en un salto, whenReady espera a que estén, para no
-    // destapar con un tirón por persona justo después: ver engine.js)
+    // The people still missing: from near to far, without going over BUILD_MS per frame (at least one each time). So, on
+    // reaching a place with many people, everything does not stop at once and the one next to you comes out first
+    // (waitNear: those still to make near the player; on entering or in a jump, whenReady waits until they are made, so as
+    // not to uncover with a stutter per person right after: see engine.js)
     this.waitNear = 0;
     if (wait.length) {
       const d = p ? e => Math.hypot((scene.kind === 'world' ? nearX(e.x, p.x) : e.x) - p.x, e.y - p.y) : () => 0;
@@ -396,7 +397,7 @@ export class Actors {
     buildNext(this.mhWait, covered()); this.mhWait = [];   // (also the shapes asked for beforehand or for a new look: ingame.js runJobs)
     if (this.rushing > 0) this.rushing--;
     this.count();
-    // En cuevas y mazmorras el jugador lleva un farol
+    // In caves and dungeons the player carries a lantern
     this.lights.length = 0;
     if (p && scene.kind === 'grid') this.lights.push({ x: p.x, y: 1.8, z: p.y, intensity: 8, range: 14, color: '#ffc880', always: true, flicker: true });
     // (elsewhere, a torch or a lit lamp in the hand at night: one source, reused, at the hand; handlamp.js burns its oil)
@@ -435,9 +436,9 @@ export class Actors {
     this.lights.push(H);
   }
 
-  // Quitar un modelo: fuera de la escena y suelta lo que es suyo. La malla y el lienzo de una persona son de todas las
-  // de su look (release, en persona.js); los materiales propios (los del jugador, los del espectador, el nombre) y la
-  // barca, sí se liberan. Las herramientas no: sus geometrías se comparten (SHAPES)
+  // Removing a model: out of the scene, and it lets go of what is its own. A person's mesh and canvas belong to all
+  // of its look (release, in persona.js); its own materials (the player's, the spectator's, the name) and the
+  // boat are freed. Tools are not: their geometries are shared (SHAPES)
   drop(e, m) {
     this.group.remove(m.root); this.models.delete(e);
     if (m === this.player) this.player = null;
@@ -450,25 +451,25 @@ export class Actors {
         if (o.userData.solid) for (const x of [].concat(o.material)) x.dispose();
         if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
       });
-      // (de espectador, la barca lleva clones, ya soltados arriba: los suyos de verdad están en userData.solid)
+      // (as a spectator the boat carries clones, already let go above: its real ones are in userData.solid)
       m.boat?.traverse(o => { if (o.isMesh && !o.userData.shared) { o.geometry.dispose(); if (o.userData.solid) o.userData.solid.dispose(); else if (!m.mats) o.material.dispose(); } });   // (a big thing in its bow: shared, carry3d.js)
     } catch (err) { console.warn('Miniverse: no se pudo soltar un modelo', err); }
   }
 
-  // Lo que hace falta para saber cómo se ve cada persona en este fotograma: el cono de la cámara, cuántos px mide en
-  // pantalla un metro a un metro de ella, hacia dónde y cuánto se alarga una sombra por metro de alto (con el sol bajo,
-  // alguien fuera de la vista puede dar sombra dentro), hasta dónde llega la niebla y en qué casa está el jugador
+  // What is needed to know how each person looks in this frame: the camera's cone, how many px a metre measures on
+  // screen a metre away from it, which way and how far a shadow stretches per metre of height (with the sun low,
+  // someone out of view can cast a shadow into it), how far the fog reaches, and which house the player is in
   prepView(scene) {
     const v = this.view, cam = v.camera;
     cam.updateMatrixWorld();
     FR.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     cam.getWorldDirection(CAMDIR);
-    // (el alto en px CSS que guarda Three al cambiar de tamaño: leer el del lienzo podría obligar a rehacer la maquetación)
+    // (the CSS px height Three keeps on resizing: reading the canvas's could force a layout)
     const tall = v.renderer.getSize(V2).y || innerHeight;
     this.pxK = tall / (2 * Math.tan(cam.fov * Math.PI / 360));
     this.mhK = levelScale(this.pxK, tall) * (v.first ? FIRST_K : 1);   // (the MakeHuman bodies' levels: mh/tiers.js)
-    // (la dirección del sol con la que se pinta el mapa de sombras: si las sombras la guardan, esa. El sol más bajo tiene
-    // y = 0,12: una persona da entonces unos 14 m de sombra)
+    // (the sun's direction the shadow map is painted with: if the shadows keep it, that one. The lowest sun has
+    // y = 0.12: a person then casts about 14 m of shadow)
     const s = v.shadows?.dir || v.sunDir, up = scene.kind !== 'grid' && s && s.y > 0.05;
     this.shK = up ? Math.hypot(s.x, s.z) / Math.max(0.1, s.y) : 0;
     const h = up ? Math.hypot(s.x, s.z) || 1 : 1;
@@ -477,10 +478,11 @@ export class Actors {
     this.regionOf = scene.kind === 'world' ? v.world?.regionOf : null;
     this.inRegion = v.world?.insideRegion ?? null;
   }
-  // Cómo se ve esta persona (que no es el jugador): 3 fuera de la vista (ni se dibuja, ni da sombra, ni se anima), 0 a
-  // todo, 1 a 30 Hz y 2 a 15 Hz; y su detalle (P.lod). y: la altura de sus pies, con lo que ha subido (saltando, en una
-  // torre, a caballo o en barca). La esfera crece hacia donde cae su sombra, para que una sombra larga al atardecer no
-  // aparezca de golpe en el borde de la pantalla; tumbada, cubre el cuerpo a lo largo; a caballo o en barca, también eso
+  // How this person (who is not the player) is seen: 3 out of view (not drawn, no shadow, not animated), 0 at
+  // full, 1 at 30 Hz and 2 at 15 Hz; and their detail (P.lod). y: the height of their feet, with how much they rose
+  // (jumping, on a tower, on horseback or in a boat). The sphere grows toward where their shadow falls, so a long shadow
+  // at sunset does not appear suddenly at the screen's edge; lying down, it covers the body lengthwise; on horseback or
+  // in a boat, that too
   grade(m, e, x, y, z, lying) {
     if (m.person?.mhWant && (ALL || m === this.player)) {   // (the player's MakeHuman body, by its distance to the camera too)
       const d = this.view.camera.position.distanceTo(V3.set(x, y + 0.9, z));
@@ -490,12 +492,12 @@ export class Actors {
     const P = m.person, h = P.height, cy = lying ? y + 0.3 : y + h * 0.5, cam = this.view.camera, me = this.me;
     const shLen = Math.min(16, h * this.shK);
     SPH.center.set(x + this.shDir[0] * shLen * 0.5, cy, z + this.shDir[1] * shLen * 0.5);
-    // (tumbada, de la raíz a la cabeza y a los pies hay menos de lo que mide: ver LIE_LEN)
+    // (lying down, from the root to the head and to the feet there is less than their length: see LIE_LEN)
     SPH.radius = (lying ? h : h * 0.75) + shLen * 0.5 + (m.horse?.visible || m.boat?.visible ? 1.3 : 0) + (m.carriedWhere === 'push' ? 1.2 : 0) + (m.cart?.visible ? 2.6 : 0);   // (a cart behind its horse: 3 m more)   // (pushing a wheelbarrow, it reaches 1.7 m ahead)
     const d = cam.position.distanceTo(V3.set(x, cy, z));
     const near = me ? Math.hypot(x - me.x, z - me.y) : Infinity, cerca = near < 4 || (e.remote && near < 12);
-    // (más allá de la niebla ya es de su color; los demás jugadores no, que llevan su nombre encima. La niebla de Three va
-    // por la profundidad en la vista, no por la distancia: en los lados de la pantalla, alguien más lejos aún se ve)
+    // (beyond the fog they are already its colour; the other players no, as they carry their name above. Three's fog goes
+    // by depth in the view, not by distance: at the sides of the screen, someone further is still seen)
     const fogged = !e.remote && V3.sub(cam.position).dot(CAMDIR) > this.fogFar + 4;
     const out = fogged || !FR.intersectsSphere(SPH);
     if (!cerca && out) {
@@ -504,12 +506,12 @@ export class Actors {
     }
     const px = h * this.pxK / Math.max(0.1, d);
     const reg = this.regionOf?.get(`${Math.floor(e.x)},${Math.floor(e.y)}`);
-    const tapada = !!reg && reg !== this.inRegion && !this.view.world?.regions.get(reg)?.glass;   // bajo un tejado que no es el tuyo: se ve por ventanas y puertas
+    const tapada = !!reg && reg !== this.inRegion && !this.view.world?.regions.get(reg)?.glass;   // under a roof that is not yours: seen through windows and doors
     const was = m.tier ?? 0, up = (i, k) => px >= TIER_PX[i][was <= k ? 1 : 0];
     let t = up(0, 0) ? 0 : up(1, 1) ? 1 : 2;
-    // (tapada, a 15 Hz; si se ve grande, desde la puerta o una ventana, a 30: a 15 se notarían los saltos de la cabeza)
+    // (covered, at 15 Hz; if seen big, from the door or a window, at 30: at 15 the head's jumps would show)
     if (tapada) t = t === 0 ? 1 : 2;
-    // (andando, los pies apoyados se moverían con el cuerpo entre pose y pose: a 30 Hz como mucho, y solo ya pequeña)
+    // (walking, the planted feet would move with the body between poses: at 30 Hz at most, and only when already small)
     if (m.speed > 0.3) t = up(1, 1) ? 0 : 1;
     if (cerca) t = 0;
     m.tier = t;
@@ -570,7 +572,7 @@ export class Actors {
     const c = this.view.camera.position, x = c.x - m.root.position.x, z = c.z - m.root.position.z, a = P.root.rotation.y + m.root.rotation.y;
     return (this.facing = faces((Math.sin(a) * x + Math.cos(a) * z) / (Math.hypot(x, z) || 1), this.facing));
   }
-  // Las cifras para F3 y el banco
+  // The figures for F3 and the bench
   count() {
     const s = { modelos: 0, vistas: 0, dormidas: 0, t0: 0, t1: 0, t2: 0, lod1: 0, tris: 0 };
     for (const m of this.models.values()) {
@@ -585,11 +587,12 @@ export class Actors {
     if (r) { s.protos = r.protos; s.protosLibres = r.libres; s.lienzos = r.lienzos; }
     this.stats = s;
   }
-  // Hacer de antemano las personas que van a salir (los vecinos, también los que están en casa, Nilo y los niños): un
-  // vecino que sale por su puerta aparece sin el tirón de hacerlo entero (100-250 ms, solo el procesador). Se hacen
-  // mientras la pantalla está a oscuras (al entrar en la partida o al cambiar de escena), una por fotograma, y si no, solo
-  // en un rato libre de verdad (más de 40 ms sin nada que hacer: en pausa, en un menú). Nunca a la fuerza en plena partida,
-  // que sería el mismo tirón. La lista se rehace si cambia el mundo o cuántos vecinos o niños hay (los niños llegan poco a poco)
+  // Making ahead of time the people who are going to show up (the neighbours, also those at home, Nilo and the children): a
+  // neighbour who comes out of their door appears without the stutter of making them whole (100-250 ms, CPU only). They are made
+  // while the screen is dark (on entering the game or changing scene), one per frame, and otherwise only
+  // in truly free time (over 40 ms with nothing to do: in the pause, in a menu). Never forced in the middle of play,
+  // which would be the same stutter. The list is rebuilt if the world changes or how many neighbours or children there are
+  // (children arrive little by little)
   prewarm(game) {
     const world = game.world, people = game.neighbors?.people;
     if (!world || !people) return;
@@ -603,18 +606,18 @@ export class Actors {
       this.warm = list;
     }
     if (!this.warm.length) return;
-    // (una que haya que hacer de verdad: las que ya están hechas no cuestan nada)
+    // (one that really needs making: those already made cost nothing)
     // (a MakeHuman body, ?creador=nuevo: the stand-ins first; its shape is queued and made a few ms a frame, never its ring person.
     // it[2]: a player's look)
     const one = () => {
       try { if (prebuildStandIn()) return; } catch (err) { /* (made when needed) */ }
       for (let it; (it = this.warm.shift());) {
         this.built.add(it[0]);
-        try { if (wearsMh(it[0], it[1], !it[2])) { prebuildBody(it[0], it[1], !it[2]); continue; } if (prebuildReal(it[0], it[1])) return; } catch (err) { /* (la hará al verla) */ }
+        try { if (wearsMh(it[0], it[1], !it[2])) { prebuildBody(it[0], it[1], !it[2]); continue; } if (prebuildReal(it[0], it[1])) return; } catch (err) { /* (it will make it on seeing it) */ }
       }
     };   // (a neighbour's MakeHuman body after its ring one, the next time: one each time)
-    // (a oscuras, solo en un rato libre: mientras se espera a algo que no es este hilo; ver engine.js, coverSpare. Si no, cada
-    // persona alargaba lo que se está a oscuras al entrar 0,3-0,4 s)
+    // (in the dark, only in free time: while waiting for something that is not this thread; see engine.js, coverSpare.
+    // Otherwise each person stretched the time in the dark on entering by 0.3-0.4 s)
     if (covered()) { if (this.view.coverSpare?.() ?? true) one(); return; }
     if (this.warmIdle || typeof requestIdleCallback !== 'function') return;
     this.warmIdle = true;
@@ -661,10 +664,11 @@ export class Actors {
 
   add(e, isPlayer, look) {
     const m = this.make(e, isPlayer, look);
-    // (a la escena cuando sus programas de sombreado están: un animal o un monstruo que no se había visto aún no para el
-    // juego al aparecer; ver engine.js, gate. Mientras, se mueve igual, sin pintarse. El jugador y los demás jugadores, no:
-    // al cambiarse de ropa desaparecerían, y lo que se lee de sus huesos, la mano o la herramienta, se quedaría atrás.
-    // Lo que aparece cerca, tampoco: ver gateNear)
+    // (to the scene when its shader programs are ready: an animal or a monster not seen before does not stop the
+    // game when it appears; see engine.js, gate. Meanwhile it moves all the same, unpainted. The player and the other
+    // players do not: they would vanish on changing clothes, and what is read from their bones, the hand or the tool, would
+    // be left behind.
+    // Nor what appears near: see gateNear)
     if (m) {
       m.look = look; this.models.set(e, m);
       const v = this.view, x = this.me ? nearX(e.x, this.me.x) : e.x;
@@ -674,15 +678,15 @@ export class Actors {
     return m;
   }
   place(m, e, scene, dt, t, p, game) {
-    if (m.kind === 'none') return;   // (sin modelo: ver make)
+    if (m.kind === 'none') return;   // (no model: see make)
     this.pose(m, e, scene, dt, t, e === p ? game : null);
-    if (m === this.player || e.remote) this.ghost(m, e === p ? game.gamemode === 'spectator' : e.gm === 3);   // (de espectador, medio transparente)
+    if (m === this.player || e.remote) this.ghost(m, e === p ? game.gamemode === 'spectator' : e.gm === 3);   // (as a spectator, half transparent)
     if (m.tag) tagOverHead(m);
     if (e.fightHp !== undefined || m.fbar) fightBar(m, e);
   }
 
-  // Mirar a quien se tiene al lado: quieto, sentado o tumbado, la cabeza (y un poco los hombros) se gira hacia la
-  // persona más cercana, hasta unos 66° a cada lado; tumbado, hacia el lado donde está. Andando, al frente
+  // Looking at whoever is beside you: still, seated or lying, the head (and the shoulders a little) turns toward the
+  // nearest person, up to about 66° to each side; lying down, toward the side where they are. Walking, ahead
   lookAt(m, e, dt, lying) {
     const P = m.person;
     let want = 0;
@@ -732,7 +736,7 @@ export class Actors {
 
   make(e, isPlayer, look = e.look) {
     if (!e.baby && !look) return this.makeThing(e);
-    // (si la persona no se puede hacer, la entidad se queda sin modelo y el juego sigue: se avisa una vez)
+    // (if the person cannot be made, the entity is left without a model and the game goes on: it is reported once)
     try { return this.makePerson(e, isPlayer, look); }
     catch (err) {
       if (!this.warned) { this.warned = true; console.warn('Miniverse: no se pudo hacer una persona', err); }
@@ -748,13 +752,13 @@ export class Actors {
       const m = { kind: 'person', root, person, prev: null, speed: 0 };
       if (look?.armband) armband(person);   // (the constable's: law3d.js)
       if (typeof e.gear === 'function') e.gear(person, m);   // (what a traveller of the roads carries: three/travellers3d.js)
-      if (e.kid) root.rotation.order = 'YXZ';   // (la persona ya es de niño: ver realperson.js)
+      if (e.kid) root.rotation.order = 'YXZ';   // (the person is already a child's: see realperson.js)
       if (isPlayer || e.remote) {
-        // Con algo en la mano, caballo y barca (el jugador, además, con sus propios materiales para dibujar
-        // su silueta, y en la capa 2; los demás jugadores, con su nombre encima)
+        // With something in the hand, the horse and the boat (the player, besides, with their own materials to draw
+        // their silhouette, and on layer 2; the other players, with their name above)
         m.hand = new THREE.Group();
-        m.hand.position.set(0, -0.07, 0.03); person.hand.add(m.hand);   // (en el hueso de la mano derecha)
-        // (las herramientas se hicieron para la mano izquierda: en la derecha, reflejadas, para que apunten hacia fuera)
+        m.hand.position.set(0, -0.07, 0.03); person.hand.add(m.hand);   // (on the right hand's bone)
+        // (the tools were made for the left hand: in the right, mirrored, so they point outward)
         m.hand.scale.x = -1;
         // (the left hand: what is eaten with a tool in the right one, plan U3; the tools' own side, not mirrored)
         if (person.r.bones.handL) { m.hand2 = new THREE.Group(); m.hand2.position.set(0, -0.07, 0.03); person.r.bones.handL.add(m.hand2); }
@@ -784,8 +788,8 @@ export class Actors {
   }
 
   pose(m, e, scene, dt, t, game) {
-    const view = this.view, x = (this.me && scene.kind === 'world' ? nearX(e.x, this.me.x) : e.x) + (e.vox || 0), z = e.y + (e.voy || 0);   // (lo del otro lado de la costura del planeta, a este lado; vox, voy: a step aside from a vehicle, drawn only: carreact.js)
-    // Velocidad (para animar) a partir de lo que se ha movido
+    const view = this.view, x = (this.me && scene.kind === 'world' ? nearX(e.x, this.me.x) : e.x) + (e.vox || 0), z = e.y + (e.voy || 0);   // (what is on the other side of the planet's seam, to this side; vox, voy: a step aside from a vehicle, drawn only: carreact.js)
+    // Speed (to animate) from how far it moved
     const d = m.prev ? Math.hypot(x - m.prev[0], z - m.prev[1]) : 0;
     m.prev = [x, z];
     // (shoved back by a blow, brawl.js kb: no walk, the guard's planted feet draw the step back, plan B12)
@@ -812,24 +816,24 @@ export class Actors {
     // (another player in a tub: their state says 'sit' with ba, so an older game sees them sitting; here, the bath pose.
     // The pose object is new with each message: the bath one is made again only then)
     if (pz?.kind === 'sit' && e.remote && e.bathing) pz = m.bathPz?.src === pz ? m.bathPz : (m.bathPz = { kind: 'bath', yaw: pz.yaw, h: pz.h, src: pz });
-    // (sentado en una silla que aquí no está: otro jugador que la ve donde aquí no hay ninguna; mejor en el suelo que en el
-    // aire. El asiento se busca por lo que ocupa, no por su casilla: en el sofá, la otra plaza está a una casilla de la suya,
-    // y con la distancia al centro el otro jugador salía sentado en el suelo, hundido en el sofá. Se mira donde dicen sus
-    // mensajes que está, no por donde va llegando, y cada medio segundo por si quitan el asiento)
+    // (seated on a chair that is not here: another player who sees it where there is none here; better on the floor than in
+    // the air. The seat is looked up by what it covers, not by its tile: on the sofa the other place is a tile from its own,
+    // and with the distance to the centre the other player came out seated on the floor, sunk into the sofa. It looks where
+    // their messages say they are, not where they are arriving, and every half second in case the seat is removed)
     if (pz?.kind === 'sit' && e.remote && !e.vseat && scene.placedNear) {   // (not in a motor vehicle's seat: vehicles.js)
       const sx = e.to ? (this.me && scene.kind === 'world' ? nearX(e.to[0], this.me.x) : e.to[0]) : x, sz = e.to ? e.to[1] : z;
       if (!m.seatAt || m.seatAt.t < t - 0.5 || m.seatAt.x !== sx || m.seatAt.z !== sz) m.seatAt = { t, x: sx, z: sz, ok: scene.placedNear(sx, sz, 1.5).some(o => SEATS.has(o.placed) && (scene.placedDist ? scene.placedDist(o, sx, sz) : Math.hypot(o.x - sx, o.y - sz)) < 0.7) || (scene.deckAt?.(sx, sz) ?? null) !== null || !!this.game?.places?.seatAt?.(sx, sz) };   // (on a jetty's edge, or on a place's bench or log: rest.js edge, explore.js)
       if (!m.seatAt.ok) { pz = { kind: 'floorSit', yaw: pz.yaw, h: -0.28 }; m.seatSwap = true; }
     }
     const lying = pz ? pz.kind === 'lie' || pz.kind === 'floorLie' : e.lying;
-    if (pz) m.speed = 0;   // (sentado o tumbado, quieto)
-    if (e.kid || m.kind === 'person') {   // (tumbados, boca arriba, con la cabeza hacia la almohada; sentados, más abajo)
+    if (pz) m.speed = 0;   // (seated or lying, still)
+    if (e.kid || m.kind === 'person') {   // (lying, face up, with the head toward the pillow; seated, lower)
       m.root.rotation.order = 'YXZ';
       m.root.rotation.x = lying ? -Math.PI / 2 : 0;
       m.root.rotation.z = 0;   // (a way in or out of a pose leaves its own turn: trFrame)
       m.root.rotation.y = m.lieYaw = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;   // (kept apart: a roll across a slope rewrites the euler, y + PI, lookAt)
       y += pz ? pz.h : lying ? e.h || 0 : 0;
-      if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP + (pz.kind === 'floorSit' ? FLOOR_SIT_UP : 0)) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
+      if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP + (pz.kind === 'floorSit' ? FLOOR_SIT_UP : 0)) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (with the hip on the seat; in the tub, on its floor)
       // (on the floor on a slope: along the ground under the body, not level at one point's height: sitting, the heels went
       // 11 cm into a slope; lying, the body floated 7 cm over it. Sitting, turned about the hip, not about the feet's origin)
       m.slopeOff = null;
@@ -865,30 +869,31 @@ export class Actors {
         }
       }
       if ((e.kid && e.lying) || (pz && lying)) { P.facing = 0; P.root.rotation.y = 0; }
-      // (tumbada, se corre hacia los pies lo que mide de más que la cama pensada: la cabeza, en la almohada)
+      // (lying, it moves toward the feet by how much longer they are than the bed was meant for: the head, on the
+      // pillow)
       P.r.root.position.y = lying ? -(P.height - LIE_LEN * (P.kid ? KID_REF : 1)) : 0;
       if ((e.kid && e.lying) || (pz && lying)) {}
       else if (pz) { P.facing = pz.yaw; P.root.rotation.y = pz.yaw; }
       // (just up from lying: the heading at once, not swept round from 0 while the way runs; m.poseKind is still last frame's)
       else if (yaw !== null) { P.facing = yaw; if (LYING.has(m.poseKind) && !lying) P.root.rotation.y = yaw; }
       if (e.mount && e.driving && e.cartPose) P.facing = e.cartPose.yaw;   // (on a cart's bench: facing as the cart; the horse turns apart, driveHorse)
-      if (m.horse) {   // (el caballo del jinete, con el pelaje del suyo; and its saddlebags, as full as they look: horseFill 0..2)
+      if (m.horse) {   // (the rider's horse, with the coat of theirs; and its saddlebags, as full as they look: horseFill 0..2)
         const coat = e.horseCoat || 'castano', f = e.horseFill, bagK = e.horseBags ? 1 + (f === 0 || f === 1 || f === 2 ? f : 1) : 0;
         // (its shoes and its breed travel with the Animal; not found, as it was)
         const under = e.mount ? this.riddenBy(m, e) : null, shod = e.mount ? !!under?.shod : m.horseShod, race = under ? raceKey(under) : m.horseRace || '';
         if (m.horseCoat !== coat || m.horseBagK !== bagK || !!m.horseShod !== !!shod || (m.horseRace || '') !== race) this.newHorse(m, coat, bagK, shod, race);
       }
       if (m.boat) {
-        // Barca y caballo
+        // Boat and horse
         m.boat.visible = !!e.boat; m.horse.visible = !!e.mount;
         if (e.boat || m.boat.userData.rigKind) boatRig(m.boat, e.boat ? e.boatKind : undefined);   // (a sailing dinghy or a motorboat: boats3d.js)
-        const seat = SEAT_HIP * (P.kid ? KID_REF : 1) - P.hipY;   // (con la cadera en el asiento)
+        const seat = SEAT_HIP * (P.kid ? KID_REF : 1) - P.hipY;   // (with the hip on the seat)
         if (e.aboard && e.cartSeat) P.root.position.y = cartSize().SEAT_Y + 0.02 - SEAT_HIP * (P.kid ? KID_REF : 1) + seat;   // (beside a cart's driver: on its bench, cart.js)
-        else if (e.aboard) { y = (scene?.boatLv?.(e.x, e.y) ?? waterY(e.x, e.y)) - 0.12 + Math.sin(t * 2.5) * 0.04; P.root.position.y = 0.3 + seat; }   // (de pasajero: la barca es la del que rema)
+        else if (e.aboard) { y = (scene?.boatLv?.(e.x, e.y) ?? waterY(e.x, e.y)) - 0.12 + Math.sin(t * 2.5) * 0.04; P.root.position.y = 0.3 + seat; }   // (as a passenger: the boat is the rower's)
         else if (e.boat) {
           y = (scene?.boatLv?.(e.x, e.y) ?? waterY(e.x, e.y)) - 0.12 + Math.sin(t * 2.5) * 0.04; m.boat.rotation.y = P.root.rotation.y; m.boat.rotation.z = Math.sin(t * 1.7) * 0.03; P.root.position.y = 0.3 + seat;
           const row = Math.min(1, m.speed / 1.5);
-          for (const o of m.boat.userData.oars) { const a = t * 5, sd = o.userData.side; o.rotation.y = sd * Math.sin(a) * 0.5 * row; o.rotation.z = sd * (Math.PI / 2 - OAR_DIP + Math.cos(a) * 0.15 * row); }   // (los dos a la vez; al volver, la pala sale del agua)
+          for (const o of m.boat.userData.oars) { const a = t * 5, sd = o.userData.side; o.rotation.y = sd * Math.sin(a) * 0.5 * row; o.rotation.z = sd * (Math.PI / 2 - OAR_DIP + Math.cos(a) * 0.15 * row); }   // (both at once; coming back, the blade leaves the water)
           // (a dinghy or a motorboat, boats3d.js: steered from the stern, so the hull goes forward and the helm sits aft by the
           // tiller; the dinghy's sail trimmed to the wind, the same for everybody)
           const aft = m.boat.userData.rigKind ? HELM_AFT : 0, by = m.boat.rotation.y;
@@ -901,11 +906,11 @@ export class Actors {
         else P.root.position.y = 0;
         if (!e.mount && (m.reared || m.bankYaw !== undefined)) { this.unrear(m, P); P.root.rotation.z = 0; m.bankYaw = undefined; m.bankK = 0; m.banked = false; }
       }
-      // Los huesos se posan en cada fotograma de cerca, y de lejos cada 1/30 o 1/15 s con el tiempo que haya pasado (ver
-      // grade; desfasadas, para que no les toque a todas en el mismo fotograma). Girar, siempre: crew.js lee hacia dónde
-      // mira. Todo lo que escribe en los huesos va dentro de este bloque: lo que suma (+= y -=) parte de la pose de
-      // animate(), y fuera se acumularía en los fotogramas sin pose (el tronco giraría sin parar o el cuerpo se hundiría)
-      // (into a pose, out of it or from one to another: the way between, drawn over a moment; trFrame, trBones)
+      // The bones are posed every frame when near, and far every 1/30 or 1/15 s with the time that has passed (see
+      // grade; out of phase, so they do not all get it in the same frame). Turning, always: crew.js reads which way it
+      // faces. Everything that writes to the bones goes inside this block: what adds (+= and -=) starts from the pose of
+      // animate(), and outside it would pile up in the frames with no pose (the trunk would spin without end or the body
+      // would sink) (into a pose, out of it or from one to another: the way between, drawn over a moment; trFrame, trBones)
       // (a remote sitter put on the floor for want of the seat here is no new way: signed by what their messages say; a child
       // lying with no pose object, family.js, is lying all the same)
       const sp = m.seatSwap ? e.pose : pz, kind = pz?.kind || (lying ? 'lie' : '');
@@ -940,9 +945,10 @@ export class Actors {
       // (over a fence, the body is drawn as the vault goes, not as high as the jump: speedvault.js vaultZ)
       const V = e.vault && !e.mount && !e.swim && !pz ? e.vault : null;
       const zDraw = V ? vaultZ(V, e.z || 0, e.floor || 0, this.vaultPeak(m, V, P)) : e.z || 0;
-      if (zDraw) y += zDraw;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
-      // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
-      // es lo que vale para lo demás); nadando, flota (swimY). De andar a nadar y al revés se pasa poco a poco (swimK)
+      if (zDraw) y += zDraw;   // (jumping or on a rock; below 0, climbing a step of dug ground: see entities.js)
+      // In the water, on foot (see entities.js): wading, with the feet on the bottom (groundY does not go lower than 30 cm
+      // under the water, which is what holds for the rest); swimming, it floats (swimY). From walking to swimming and back
+      // it changes little by little (swimK)
       if (!pz && !e.mount && !e.boat && !e.aboard) {
         // (swimming in a dell's pond, dells.js: its own level and bed, m.wl; just out of its oval, another player's, the last one)
         const pl = e.swim && !(e.depth > 0) ? pondLevel(this.game?.dells, e.x, e.y) : NaN;
@@ -951,15 +957,16 @@ export class Actors {
         if (bed !== null) y = bed + zDraw;
         m.swimK = (m.swimK || 0) + ((e.swim ? 1 : 0) - (m.swimK || 0)) * Math.min(1, dt * 5);
         if (m.swimK < 0.003 && !e.swim) m.swimK = 0;
-        // (saliendo, no se tira hacia abajo: andando o saltando a la orilla, la altura de verdad manda si es más alta)
+        // (coming out, it is not pulled down: walking or jumping onto the shore, the real height rules if it is higher)
         if (m.swimK) { const sy = this.swimY(m, e, P, dt, bed); y += ((e.swim ? sy : Math.max(sy, y)) - y) * m.swimK; }
-        // (vadeando, las piernas abren ondas al andar)
+        // (wading, the legs make ripples when walking)
         else if (e.depth > 0.08 && m.speed > 0.4 && !(e.z > 0.05) && (m.wadeT = (m.wadeT || 0) + dt) > 0.42) { m.wadeT = 0; view.fx.rippleAt(x, z, 0.75, 0.32); }
         // (in a dell's pond, the feet on its bed: the rings on its own water, e.pond over them; entities.js inWater)
         else if (e.pond > 0.08 && m.speed > 0.4 && !(e.z > 0.05) && (m.wadeT = (m.wadeT || 0) + dt) > 0.42) { m.wadeT = 0; view.fx.rippleAt(x, z, 0.75, 0.32, y + e.pond + 0.012); }
       } else {
         m.swimK = 0;
-        // (a caballo, en el agua: el caballo pisa el fondo; en lo más hondo de un río, con el agua al cuello)
+        // (on horseback, in the water: the horse treads the bottom; in the deepest part of a river, with the water up
+        // to its neck)
         if (e.mount && !pz && e.depth > 0) y = waterY(e.x, e.y) - e.depth + (e.z || 0);
       }
       const bath = pz?.kind === 'bath';
@@ -969,7 +976,8 @@ export class Actors {
       if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !LYING.has(showK) && (showK !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && showK !== 'bath' && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
       if (m.hand2) m.hand2.visible = !!m.hand?.visible;   // (the left hand's food, the same)
       if (bath || m.foam) this.foam(m, P, bath ? pz : null);
-      // (cómo se ve, con la altura ya puesta: alguien en lo alto de una torre, mirado allí arriba, tiene los pies a 12 m del suelo)
+      // (how they are seen, with the height already set: someone at the top of a tower, looked at up there, has their feet 12 m
+      // above the ground)
       const tier = this.grade(m, e, x, y + P.root.position.y, z, lying);
       m.root.visible = tier !== 3;
       m.acc = (m.acc ?? Math.random() / 15) + dt;
@@ -992,18 +1000,18 @@ export class Actors {
         if (m.ik) m.ik.due = tier === 0 && !m.rag && !e.down;   // (the arms' requests: resolved below, with the root placed)
       }
       if (P.mhFresh) this.mhFresh(m, P);
-      if (m.hand) {   // (los jugadores: la barriga, si espera un bebé, y la mochila, si la lleva; no son huesos)
+      if (m.hand) {   // (the players: the belly, if expecting a baby, and the backpack, if they carry it; they are not bones)
         const made = P.setBelly(this.game.family.bellyOf(e));
         if (made && m === this.player) ownMesh(made, m, true);
         const old = P.bag, bag = P.setBag((m.nextLook || m.look)?.wear?.espalda || null);
-        // (la que se quita se lleva sus materiales propios: los del jugador, para su silueta, y los de un espectador)
+        // (the one removed takes its own materials with it: the player's, for their silhouette, and a spectator's)
         if (old && old !== P.bag) old.traverse(o => {
           if (!o.isMesh) return;
           if (o.userData.solid) o.material.dispose();
           else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
         });
         if (bag && m === this.player) bag.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
-        if (bag && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
+        if (bag && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, half transparent too)
         // (in the tub, the backpack and the tools on the body are left aside: hidden while the bath lasts)
         if (P.bag) P.bag.visible = !bath;
         if (bath !== !!m.kitBath) { m.kitBath = bath; m.kitNear = undefined; }
@@ -1020,7 +1028,7 @@ export class Actors {
         if (far !== !!m.farShade) { m.farShade = far; const u = m.root.userData; m.root.traverse(o => { if (o.isMesh) o.castShadow = !far || o.parent === u.body; }); }
       }
       if (ANIMALS[e.type].swims) y = waterY(e.x, e.y) - 0.06 + Math.sin(t * 1.5 + x) * 0.015;
-      // (el caballo vadea más hondo que lo que da groundY: pisa el fondo, como montado)
+      // (the horse wades deeper than groundY gives: it treads the bottom, as when ridden)
       else if (e.drove && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.2) y = waterY(e.x, e.y) - Math.min(dd, COW_SWIM); }   // (a job's cow crossing a river: its back out of the water)
       else if (e.type === 'caballo' && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.3) y = waterY(e.x, e.y) - dd; }
       if (m.root.userData.horse) {
@@ -1037,12 +1045,12 @@ export class Actors {
         if (m.root.userData.hits && m.speed > 1.5 && this.game?.horse?.ours?.(e)) this.hooves(m, e, m.speed > 4.5 ? 2 : 1, scene, vol);
         if (m.root.userData.hits && m.speed > DUST_SPEED) this.dust(m, m.root, e, scene, x, z);
       } else animateAnimal(m, dt, t, e);
-      m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);   // (herido: parpadea)
+      m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);   // (hurt: it blinks)
     } else if (m.kind === 'monster') {
       if (yaw !== null && (e.dir?.[0] || e.dir?.[1])) turnTo(m.root, yaw, dt);
       animateMonster(m, e, dt, t);
       if (MONSTERS[e.type].fly) y += 1.1 + Math.sin(t * 6 + x) * 0.15;
-      // Herido: parpadea
+      // Hurt: it blinks
       m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);
     }
     if (m.kind === 'person' && m.ikDrop) y += m.ikDrop;   // (the hips down to the lower foot: footIK)
@@ -1506,7 +1514,7 @@ export class Actors {
         m.kitShown = key;
         const made = P.setKit(shown.length ? buildKit(shown, P.bagFit(), P.beltFit(), stowedGeo, { bag, pose: pc }) : {});
         for (const o of made) if (m === this.player) ownMesh(o, m, true);
-        if (made.length && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
+        if (made.length && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, half transparent too)
         m.kitNear = undefined;
       }
     }
@@ -1552,7 +1560,7 @@ export class Actors {
     if (m === this.player) o.traverse(q => { if (q.isMesh) ownMesh(q, m, where === 'arms' || where === 'push'); });
     m.carriedObj = o;
     if (where === 'push') this.pushTilt(m, e, scene);
-    if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
+    if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, half transparent too)
   }
   // The pushed wheelbarrow follows the ground: its wheel as high as the ground under it (from where the feet are). Again
   // only when it has moved 10 cm or turned, or after a quarter of a second
@@ -1612,7 +1620,7 @@ export class Actors {
       else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
     });
     disposeAnimal(old);
-    if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
+    if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, half transparent too)
   }
   // How wet a horse's mud looks (mud.js): its own (w: an unridden one's from its mudAt, the rider's p.horseMudWet), but all
   // wet out in the rain; another player's from their st.mw (live.js), half dry from a game from before that sends none
@@ -1913,17 +1921,17 @@ export class Actors {
     const busy = e.pushing ? 'push' : e.mount || e.boat || e.aboard ? null : e.armsBusy || (e.carrying ? holdOf(e.carrying) : null);
     if (busy === 'push') pushPose(P); else if (busy) holdPose(P, busy);
     // 3: in the air, the legs drawn up; crouched
-    if (e.z - (e.floor || 0) > 0.03 && !e.vault) {   // en el aire: con las piernas recogidas (vaulting, the vault's own: vaultPose)
+    if (e.z - (e.floor || 0) > 0.03 && !e.vault) {   // in the air: with the legs drawn up (vaulting, the vault's own: vaultPose)
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
     }
-    // Agachado (Shift): las rodillas dobladas, el cuerpo más bajo y un poco echado hacia delante; andando, a pasitos
+    // Crouched (Shift): the knees bent, the body lower and leaning a little forward; walking, in small steps
     const C = CROUCH;
     P.crouch = (P.crouch || 0) + ((e.crouch && !pz && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) ? 1 : 0) - (P.crouch || 0)) * Math.min(1, dt * 12);
     if (P.crouch > 0.01) {
       const c = P.crouch;
       for (const l of P.legs) l.rotation.x = l.rotation.x * (1 - c * 0.5) - C.hip * c;
       for (const k of P.shins || []) k.rotation.x = k.rotation.x * (1 - c) + C.knee * c;
-      // (lo que de verdad se acortan las piernas dobladas, con sus medidas; el pie que queda más abajo es el que apoya)
+      // (how much the bent legs really shorten, with their measurements; the foot left lowest is the planted one)
       const k = P.kid ? KID_REF : 1, Lt = P.shins[0].position.length(), Ls = P.hipY / k - Lt;
       let reach = 0;
       for (let i = 0; i < 2; i++) { const a = P.legs[i].rotation.x, b = a + P.shins[i].rotation.x; reach = Math.max(reach, Lt * Math.cos(a) + Ls * Math.cos(b)); }
@@ -1936,7 +1944,7 @@ export class Actors {
     this.lean(m, e, P, afoot, dt);
     // 5: seated, lying, in the tub, on a vehicle
     if (pz?.kind === 'bath') bathBones(P);
-    else if (pz && !lying) {   // sentado: los muslos hacia delante; en la silla, las piernas colgando; en el suelo, estiradas
+    else if (pz && !lying) {   // seated: the thighs forward; on a chair, the legs hanging; on the floor, stretched out
       for (const l of P.legs) l.rotation.x = -Math.PI / 2;
       for (const k of P.shins || []) k.rotation.x = pz.kind === 'sit' ? Math.PI / 2 : 0.1;
       if (pz.kind === 'floorSit') { for (const a of P.arms) a.rotation.x = 0.45; P.torso.rotation.x = -0.12; }
@@ -2351,9 +2359,10 @@ export class Actors {
       if (wl < 1) { Lg.rotation.set(lx + (Lg.rotation.x - lx) * wl, ly + (Lg.rotation.y - ly) * wl, lz + (Lg.rotation.z - lz) * wl); Sh.rotation.x = kx + (Sh.rotation.x - kx) * wl; Ft.rotation.x = fx + (Ft.rotation.x - fx) * wl; }
     }
   }
-  // Nadando: dónde va la raíz de la persona (la altura de sus pies de pie), con la brazada que lleva (m.swimS: su momento
-  // p, de 0 a 1, y s, lo que nada de 0, quieto, a 1). La brazada sigue a lo que avanza (una cada 1,6 m) y, quieto, va
-  // despacio. bed: el fondo, del que no baja. De paso, las gotas y el sonido de cada brazada
+  // Swimming: where the person's root goes (the height of their feet when standing), with the stroke they are in
+  // (m.swimS: its moment p, from 0 to 1, and s, how much they swim from 0, still, to 1). The stroke follows how far they
+  // advance (one every 1.6 m) and, still, goes slowly. bed: the bottom, which it does not go below. On the way, the drops
+  // and the sound of each stroke
   swimY(m, e, P, dt, bed) {
     const S = (m.swimS ||= { p: Math.random(), s: 0 }), was = S.p, wl = m.wl ?? waterY(e.x, e.y), up = wl + 0.012;   // (wl: the level of the water it is in)
     S.s += (Math.min(1, m.speed / 1.0) - S.s) * Math.min(1, dt * 3);
@@ -2367,10 +2376,10 @@ export class Actors {
     const loud = under <= QUIET;   // (under water: no drops, no rings and no sound of strokes)
     if (loud && m.swimK > 0.9 && S.s > 0.3 && this.game?.gather) {
       const yaw = P.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
-      // (al sacar las manos por delante y al cerrar las piernas, por detrás; el jugador, además, lo oye)
+      // (on bringing the hands out in front and on closing the legs, behind; the player, besides, hears it)
       if (passed(was, S.p, 0.5)) { this.game.gather.splash(e.x + fx * 0.75, e.y + fz * 0.75, 3, 0.6, wl); this.view.fx.rippleAt(m.root.position.x + fx * 0.55, m.root.position.z + fz * 0.55, 1.3, 0.5, up); }
       if (passed(was, S.p, 0.66)) { this.game.gather.splash(e.x - fx * 0.95, e.y - fz * 0.95, 4, 0.7, wl); if (m === this.player) Audio.swim(); }
-    } else if (loud && m.swimK > 0.9 && passed(was, S.p, 0.25)) this.view.fx.rippleAt(m.root.position.x, m.root.position.z, 1.0, 0.35, up);   // (flotando: una onda suave a cada vaivén)
+    } else if (loud && m.swimK > 0.9 && passed(was, S.p, 0.25)) this.view.fx.rippleAt(m.root.position.x, m.root.position.z, 1.0, 0.35, up);   // (floating: a soft ripple at each sway)
     // (diving, the hip goes from where it floats to where it strokes, so stopping or stroking does not lift it or drop it)
     const s = S.s, float = SWIM_HIP.tread + 0.025 * Math.sin(S.p * Math.PI * 2) + (SWIM_HIP.stroke - keys(BRAZA.rise, S.p) - SWIM_HIP.tread) * s;
     const hip = float + (SWIM_HIP.stroke - float) * D.k + under, flat = Math.max(s, D.k);
@@ -2378,9 +2387,9 @@ export class Actors {
     if (bed !== null) y = Math.max(y, bed + SWIM_BED.tread + (SWIM_BED.stroke - SWIM_BED.tread) * flat - P.hipY);
     return y;
   }
-  // La pose de nadar, sobre la de ahora con lo que se nade (m.swimK): quieto, flotando de pie (las piernas a destiempo,
-  // como un batidor, y las manos abiertas, remando); nadando, a braza (BRAZA). Lo que se escribe es el valor entero, no se
-  // suma: animate() lo vuelve a poner todo en cada pose
+  // The swimming pose, over the current one by how much they swim (m.swimK): still, floating upright (the legs out of
+  // step, like an eggbeater, and the hands open, sculling); swimming, breaststroke (BRAZA). What is written is the whole
+  // value, it is not added: animate() sets it all again at each pose
   swimBones(m, P) {
     const b = P.r.bones, S = m.swimS || { p: 0, s: 0 }, K = m.swimK, s = S.s, p = S.p, TAU = Math.PI * 2, w = Math.sin(p * TAU);
     const L = (v0, tread, stroke) => v0 + (tread + (stroke - tread) * s - v0) * K;
@@ -2449,13 +2458,13 @@ export class Actors {
     m.flame = light ? tool.userData.flame : null; m.lightHeld = !!light;
     if (tool && m.mats) tool.traverse(o => { if (o.isMesh && !o.userData.glow) ownMesh(o, m, true); });   // (the flame, its own glowing material: no outline)
     if (tool) grp.add(tool);
-    if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
+    if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, what is in the hand too)
     return site ? !!tool : !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
   }
-  // La herramienta (o el arma) en la mano, y el gesto al usarla. Cada golpe nuevo (el temporizador swing de
-  // la recolección vuelve a subir; en los demás jugadores, su cuenta de golpes) empieza una animación de su
-  // herramienta, que dura como mucho lo que tarda en poder volver a golpear (así, con el clic pulsado, los
-  // golpes se encadenan). g: { held, swing, swingItem, swingDur, cooldown }
+  // The tool (or the weapon) in the hand, and the gesture when using it. Each new blow (the gathering's swing timer
+  // goes up again; in the other players, their count of blows) starts an animation of its
+  // tool, which lasts at most as long as it takes before it can hit again (so, with the click held, the
+  // blows chain). g: { held, swing, swingItem, swingDur, cooldown }
   hold(m, g, dt, empty = false) {
     const id = empty ? null : g.held, P = m.person;
     if (g.swing > (m.lastSwing || 0) + 1e-4) {
@@ -2485,8 +2494,8 @@ export class Actors {
     const wt = m.holdTool && show === g.wearId && g.wear > 0 ? g.wear : 0;
     if (wt !== (m.wornAs || 0)) { m.wornAs = wt; wearLook(m.hand.children[0], wt, m.mats ? o => ownMesh(o, m, true) : null); }
     if (m.hand2 && m.holding2 !== (left ? bite : null)) { this.inHand(m, m.hand2, left ? bite : null); m.holding2 = left ? bite : null; }
-    // (el brazo de la mano que lleva la herramienta, la derecha; los gestos se pensaron para la izquierda: de lado y
-    // el giro del tronco, al revés)
+    // (the arm of the hand holding the tool, the right one; the gestures were designed for the left: sideways and
+    // the trunk's twist, reversed)
     const T = P.toolArm, arm = P.arms[T], mir = T === 0 ? -1 : 1;
     // (the trunk is not zeroed: the walk's and the weight's lean stay; the tool's arm keeps the walk's opening unless a gesture commands it)
     m.hand.rotation.x = 0; if (a || g.fishPose || g.bowPull > 0) arm.rotation.z = 0;
@@ -2498,7 +2507,7 @@ export class Actors {
     // player's, held low)
     m.gunQ = !a && !g.fishPose && ITEMS[id]?.gun && P.r?.bones?.handL ? g.gun || LOW_GUN : null;
     if (m.gunQ) m.ik ||= { arm: [null, null] };
-    // (tensando el arco: el brazo estirado y el arco de pie)
+    // (drawing the bow: the arm stretched and the bow upright)
     if (g.bowPull > 0 && !a) { arm.rotation.x = -1.5; m.hand.rotation.x = 1.5; if (P.fore) P.fore[T].rotation.x = -0.1; return; }
     // (a gun raised to the shoulder, aiming or just fired: firearms.js aimK. The arm forward, the elbow bent, the barrel level
     // ahead and the butt back against the shoulder; eased from the arm's own swing)
@@ -2531,8 +2540,8 @@ export class Actors {
       m.toolIdle = false;
       return;
     }
-    if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (usando algo, el brazo casi estirado)
-    // (una postura fija: pescando. fishPose, no pose: pose es sentarse o tumbarse, y los demás jugadores la traen)
+    if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (using something, the arm nearly straight)
+    // (a fixed posture: fishing. fishPose, not pose: pose is sitting or lying, and the other players bring it)
     if (!a) {
       if (g.fishPose) fishArms(P, g.fishPose);
       else if (m.holdTool && m.runArm > 0.01) {   // (jogging or sprinting with a tool: its arm swings less forward, a little lower, the elbow straighter)
@@ -2562,9 +2571,9 @@ function fishArms(P, fp, lean = true) {
   for (let i = 0; i < 2; i++) { const A = P.arms[i]; A.rotation.x = -0.62; A.rotation.z = (i ? 1 : -1) * 0.12; if (P.fore) P.fore[i].rotation.x = -0.75; }
 }
 
-// Gestos al usar lo que se lleva en la mano: claves [momento (0 a 1), valor] del giro del brazo hacia delante
-// (arm, negativo = levantarlo), hacia el lado (side), del tronco (twist, lean) y de la mano (tilt), y lo que
-// dura en segundos (gestures.js: also when each lands). Los golpes cogen impulso por encima de la cabeza y bajan deprisa.
+// Gestures when using what is held: keys [moment (0 to 1), value] of the arm's turn forward
+// (arm, negative = raising it), to the side (side), of the trunk (twist, lean) and of the hand (tilt), and how long it
+// lasts in seconds (gestures.js: also when each lands). Blows take momentum over the head and come down fast.
 // A row may be a function of how far ahead what it hits is (m, the player's own; null: anyone else's, CHOP_S), and may say
 // fore: the elbow (negative bends it), as the arm's keys
 const GESTURES = {
@@ -2859,11 +2868,11 @@ const DRINK = {
   hx: [[0, 0.2], [0.25, 0.32], [0.5, -0.12], [0.7, -0.2], [1, 0.2]],
   tx: [[0, 0.2], [0.25, 0.38], [0.5, 0.06], [0.7, 0.04], [1, 0.2]],
 };
-// Cuánto levanta el brazo ahora el gesto del jugador (0 si no está usando nada)
+// How far the player's gesture raises the arm now (0 if they are not using anything)
 export function swingArm(m) { const a = m?.anim; return a ? keys(a.ge.arm, Math.min(1, a.t / a.dur)) : 0; }
-// ¿Ha pasado un ciclo (de 0 a 1, que vuelve a empezar) por at, de a a b?
+// Has a cycle (from 0 to 1, starting over) passed at, going from a to b?
 const passed = (a, b, at) => (a <= b ? a < at && b >= at : a < at || b >= at);
-// El valor en el momento k, suavizado entre clave y clave
+// The value at moment k, smoothed between keys
 function keys(list, k) {
   for (let i = 1; i < list.length; i++) {
     const [k1, v1] = list[i];
@@ -2938,7 +2947,7 @@ function fightBar(m, e) {
   m.fbar.position.y = TAG_V.y + (m.tag ? 0.15 : 0.3);
 }
 
-// Hacia dónde mira una entidad (ángulo en el plano), o null si no se sabe
+// Which way an entity faces (angle in the plane), or null if unknown
 function facing(e) {
   if (e.dir && (e.dir[0] || e.dir[1])) return Math.atan2(e.dir[0], e.dir[1]);
   if (e.view) { const [sx, sy] = screenDirOf(e.view, e.flip); const [wx, wy] = screenToWorld(sx, sy); return Math.atan2(wx, wy); }
@@ -2971,7 +2980,7 @@ function monsterModel(type) {
       return g;
     });
     root.userData.wings = wings;
-  } else {   // esqueleto
+  } else {   // skeleton
     const bone = M('#e8e2d0'), dark = M('#2a2420');
     mesh(G.ball, bone, { p: [0, 1.0, 0], s: [0.2, 0.22, 0.2] }, body);
     for (const s of [-1, 1]) mesh(G.ball, dark, { p: [s * 0.07, 1.02, 0.16], s: 0.045 }, body);
@@ -3007,8 +3016,8 @@ function animateMonster(m, e, dt, t) {
   else { const k = Math.min(1, m.speed), s = Math.sin(m.phase) * 0.7 * k; u.limbs.legs[0].rotation.x = s; u.limbs.legs[1].rotation.x = -s; u.limbs.arms[0].rotation.x = -s - 0.3; u.limbs.arms[1].rotation.x = s - 0.3; }
 }
 
-// ---------- caballo y barca ----------
-const OAR_DIP = 0.4;   // lo que bajan los remos hacia el agua desde el horizontal (rad): la pala queda dentro
+// ---------- horse and boat ----------
+const OAR_DIP = 0.4;   // how far the oars dip toward the water from the horizontal (rad): the blade stays in
 export function boatModel() {
   // The rowing boat: the clinker hull of places3d.js (rowBoatGeo), its bow to +z, and its two oars, that the rower moves. Its
   // geometry and material are its own (they go with it)
@@ -3024,12 +3033,12 @@ export function boatModel() {
   return root;
 }
 
-// ---------- herramientas ----------
-// Las herramientas en la mano: el mango va a lo largo de +y desde el puño y las cabezas son perfiles
-// extruidos (hoja del hacha, media luna del pico, hoja de la guadaña, pala de la azada, hoja de la espada),
-// con el filo de un tono más claro (un poco más grueso que la cabeza, para que asome por las dos caras). Las de metal brillan.
+// ---------- tools ----------
+// The tools in the hand: the handle runs along +y from the fist and the heads are extruded
+// profiles (the axe's blade, the pick's crescent, the scythe's blade, the hoe's blade, the sword's blade),
+// with the edge a lighter shade (a little thicker than the head, so it shows on both faces). The metal ones shine.
 const SHAPES = new Map();
-// Un perfil (lista de órdenes de THREE.Shape) extruido con su grosor, centrado en z
+// A profile (list of THREE.Shape orders) extruded with its thickness, centred in z
 function profile(key, draw, depth, bevel = 0.004) {
   if (!SHAPES.has(key)) {
     const sh = new THREE.Shape();
@@ -3057,10 +3066,10 @@ const BLADE = sh => { sh.moveTo(-0.028, 0); sh.lineTo(0.028, 0); sh.lineTo(0.028
 const HUNT_BLADE = sh => { sh.moveTo(-0.011, 0); sh.lineTo(0.015, 0); sh.lineTo(0.016, 0.075); sh.quadraticCurveTo(0.017, 0.125, -0.004, 0.145); sh.lineTo(-0.009, 0.118); sh.lineTo(-0.011, 0.1); sh.lineTo(-0.011, 0); };
 const CHEF_BLADE = sh => { sh.moveTo(-0.008, 0); sh.lineTo(0.03, 0); sh.lineTo(0.03, 0.095); sh.quadraticCurveTo(0.029, 0.165, -0.006, 0.19); sh.lineTo(-0.008, 0.18); sh.lineTo(-0.008, 0); };
 const KNIFE_BLADE = { hunting_knife: [-0.011, 0.016, 0.145], kitchen_knife: [-0.008, 0.03, 0.19] };
-// La pala: la hoja con los hombros rectos (donde se pisa) y la punta redondeada, y su filo, una franja a lo largo de la punta
+// The shovel: the blade with square shoulders (where one treads) and a rounded tip, and its edge, a strip along the tip
 const SPADE = sh => { sh.moveTo(-0.03, -0.035); sh.lineTo(0.03, -0.035); sh.lineTo(0.105, 0.012); sh.lineTo(0.115, 0.19); sh.quadraticCurveTo(0.105, 0.285, 0, 0.31); sh.quadraticCurveTo(-0.105, 0.285, -0.115, 0.19); sh.lineTo(-0.105, 0.012); sh.lineTo(-0.03, -0.035); };
 const SPADE_EDGE = sh => { sh.moveTo(0.115, 0.19); sh.quadraticCurveTo(0.105, 0.285, 0, 0.31); sh.quadraticCurveTo(-0.105, 0.285, -0.115, 0.19); sh.lineTo(-0.1, 0.19); sh.quadraticCurveTo(-0.09, 0.27, 0, 0.292); sh.quadraticCurveTo(0.09, 0.27, 0.1, 0.19); sh.lineTo(0.115, 0.19); };
-// El montón de tierra de la pala llena: una bola de caras deformada (terrones), aplastada sobre la hoja. Una vez
+// The heap of earth on the full shovel: a deformed faceted ball (clods), squashed on the blade. Once
 let DIRT_GEO = null;
 function dirtGeo() {
   if (DIRT_GEO) return DIRT_GEO;
@@ -3074,9 +3083,9 @@ function dirtGeo() {
   return (DIRT_GEO = g);
 }
 
-// El arco: dos palas curvas, con la empuñadura en la mano, y la cuerda en dos tramos, que se tiran hacia atrás al tensar
-// (pullBow). La flecha, solo tensándolo. Mira hacia z+
-const BOW_END = [0.46, -0.13];   // (la punta de arriba: y, z)
+// The bow: two curved limbs, with the grip in the hand, and the string in two stretches, which pull back when drawn
+// (pullBow). The arrow, only when drawing it. It faces z+
+const BOW_END = [0.46, -0.13];   // (the top tip: y, z)
 function bowModel() {
   const g = new THREE.Group(), wood = M('#7a4e2c'), grip = M('#3a2416'), line = M('#efe6d4');
   const curve = new THREE.CatmullRomCurve3([[0, -0.46, -0.13], [0, -0.3, 0.02], [0, 0, 0.08], [0, 0.3, 0.02], [0, 0.46, -0.13]].map(v => new THREE.Vector3(...v)));
@@ -3150,20 +3159,20 @@ function gunPoint(gun, p, open, out) {
   return out;
 }
 const X_AXIS = new THREE.Vector3(1, 0, 0);
-// Tensar el arco que haya en este grupo: k de 0 (suelto) a 1
+// Drawing whatever bow is in this group: k from 0 (slack) to 1
 export function pullBow(root, k) {
   let bow = null;
   root.traverse(o => { if (o.userData.bow) bow = o.userData.bow; });
   if (!bow || bow.k === k) return;
   bow.k = k;
   const [y, z] = BOW_END, back = z - 0.3 * k, len = Math.hypot(y, back - z), ang = Math.atan2(back - z, y);
-  // (cada tramo, del extremo al punto del que se tira)
+  // (each stretch, from the end to the point it is pulled from)
   bow.up.position.set(0, y / 2, (z + back) / 2); bow.up.rotation.x = ang; bow.up.scale.y = len;
   bow.down.position.set(0, -y / 2, (z + back) / 2); bow.down.rotation.x = -ang; bow.down.scale.y = len;
   bow.arrow.visible = k > 0.01; bow.arrow.position.set(0, 0, back);
 }
 
-// La comida o la bebida que se lleva en la mano: el modelo de food3d.js, en la palma y algo más grande que de verdad
+// The food or drink held in the hand: food3d.js's model, in the palm and a little bigger than in reality
 const BALL = 'pelota';
 function ballInHand() { const g = roundDrop(BALL); g.position.set(0, -0.02, 0.09); return g; }   // (in the palm, as the food)
 function foodInHand(id) {
@@ -3189,7 +3198,7 @@ function calmKey(look) {
   }
   return k;
 }
-// El aspecto sin la mochila (para no rehacer la persona si solo cambia eso), una vez por look
+// The look without the backpack (so as not to rebuild the person if only that changes), once per look
 const BODY_KEYS = new WeakMap();
 function bodyKey(look) {
   let k = BODY_KEYS.get(look);
@@ -3258,12 +3267,12 @@ export function toolModel(id) {
   if (metal) { reflective(head, 0.5); reflective(edge, 0.6); }   // (what is near, shining in the iron: reflect3d.js)
   const wood = M('#7a4e2c', { surf: 'plain' }), grip = M('#4a2e1c', { surf: 'plain' }), g = new THREE.Group();
   const at = (geo, m, p, r = [0, 0, 0], s = [1, 1, 1]) => mesh(geo, m, { p, r, s }, g);
-  // Mango: algo más grueso abajo, con la empuñadura forrada y un remate
+  // Handle: a little thicker at the bottom, with a wrapped grip and an end cap
   const haft = (len, r = 0.022) => {
     at(new THREE.CylinderGeometry(r * 0.9, r * 1.1, len, 8), wood, [0, len / 2 - 0.1, 0]);
     at(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.13, 8), grip, [0, -0.03, 0]);
     at(G.ball, grip, [0, -0.1, 0], [0, 0, 0], [r * 1.4, r * 1.1, r * 1.4]);
-    return len - 0.1;   // dónde acaba
+    return len - 0.1;   // where it ends
   };
   const kind = def.knife ? 'knife' : def.weapon ? 'espada' : def.tool;
   if (kind === 'hacha') {
@@ -3292,7 +3301,7 @@ export function toolModel(id) {
     at(new THREE.BoxGeometry(0.03, 0.012, 0.03), wood, [0, y + 0.048, 0]);   // (the end of the handle, through the eye)
   } else if (kind === 'guadana') {
     const top = haft(0.9, 0.02);
-    at(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6), wood, [0, 0.32, 0.06], [Math.PI / 2, 0, 0]);   // asidero
+    at(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6), wood, [0, 0.32, 0.06], [Math.PI / 2, 0, 0]);   // handgrip
     at(G.ball, grip, [0, 0.32, 0.125], [0, 0, 0], 0.022);
     at(profile('scythe', SCYTHE, 0.012, 0.003), head, [0, top - 0.02, 0]);
     at(profile('scytheEdge', SCYTHE_EDGE, 0.016, 0.002), edge, [0, top - 0.02, 0]);
@@ -3305,10 +3314,10 @@ export function toolModel(id) {
     const plate = at(profile('hoe', HOE, 0.016), head, [0, top - 0.02, 0.09], [Math.PI - 0.35, 0, 0]);
     at(profile('hoeEdge', sh => { sh.moveTo(-0.075, 0); sh.lineTo(0.075, 0); sh.lineTo(0.073, 0.018); sh.lineTo(-0.073, 0.018); sh.lineTo(-0.075, 0); }, 0.022, 0.002), edge, plate.position.toArray(), [Math.PI - 0.35, 0, 0]);
   } else if (kind === 'pala') {
-    // Mango largo con el puño en T, el cuello de hierro y la hoja, algo cóncava; llena, con su montón de tierra encima (en la
-    // cara +z, la que queda arriba en la mano: ver el giro de abajo)
+    // A long handle with a T grip, the iron neck and the blade, slightly concave; full, with its heap of earth on it (on the
+    // +z face, the one that stays up in the hand: see the turn below)
     const top = haft(0.8, 0.02);
-    at(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 8), grip, [0, -0.1, 0], [0, 0, Math.PI / 2]);   // (el travesaño del puño)
+    at(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 8), grip, [0, -0.1, 0], [0, 0, Math.PI / 2]);   // (the grip's crossbar)
     at(new THREE.CylinderGeometry(0.024, 0.03, 0.12, 8), head, [0, top - 0.02, 0]);
     at(profile('spade', SPADE, 0.01, 0.003), head, [0, top + 0.07, 0], [0.12, 0, 0]);
     at(profile('spadeEdge', SPADE_EDGE, 0.014, 0.002), edge, [0, top + 0.07, 0], [0.12, 0, 0]);
@@ -3345,7 +3354,7 @@ export function toolModel(id) {
     }
     g.userData.blade = [x0 - 0.006, x1 + 0.006, y0 - 0.004, y0 + len + 0.01];
   } else if (kind === 'regadera') {
-    // Se lleva colgando del asa: el cuerpo, el caño con su alcachofa y el asa
+    // Carried hanging from the handle: the body, the spout with its rose, and the handle
     const tin = M('#7a9ab0', { metalness: 0.55, roughness: 0.35 }), dark = M('#5a7a8e', { metalness: 0.5, roughness: 0.4 });
     at(new THREE.CylinderGeometry(0.085, 0.095, 0.17, 14), tin, [0, -0.17, 0.02]);
     at(new THREE.TorusGeometry(0.085, 0.008, 4, 16), dark, [0, -0.085, 0.02], [Math.PI / 2, 0, 0]);
@@ -3356,10 +3365,10 @@ export function toolModel(id) {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   } else if (kind === 'cana') {
-    // Caña: empuñadura de corcho, carrete y una vara que se afina hasta la punta (de ahí sale el sedal)
+    // Rod: a cork grip, a reel and a rod that tapers to the tip (the line comes out of there)
     at(new THREE.CylinderGeometry(0.02, 0.022, 0.16, 8), M('#c8a070'), [0, 0, 0]);
     at(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12), M('#3a3a40', { metalness: 0.5, roughness: 0.4 }), [0.035, 0.1, 0], [0, 0, Math.PI / 2]);
-    const fiber = (def.tier || 1) > 1;   // la de fibra: vara azul oscura con anillas doradas
+    const fiber = (def.tier || 1) > 1;   // the fibre one: a dark blue rod with golden rings
     // (the shaft in ten rings of its own, so that it bends: fishing3d.js moves them, the guides and the tip)
     const shaft = at(new THREE.CylinderGeometry(0.004, 0.014, 1.3, 6, 10), M(fiber ? '#22344e' : '#5a3a24', fiber ? { roughness: 0.35 } : undefined), [0, 0.73, 0]), tip = new THREE.Object3D();
     const guides = [0.4, 0.75, 1.1].map(y => at(new THREE.TorusGeometry(0.012, 0.003, 4, 8), M(fiber ? '#e8c050' : '#d8d8d8', { metalness: 0.6 }), [0, y, 0.012], [0, Math.PI / 2, 0]));
@@ -3377,8 +3386,8 @@ export function toolModel(id) {
   // (what wears, for wearLook: the iron and its edge, and where a chip would come out of the edge, if it has one)
   g.traverse(o => { if (o.isMesh && (o.material === head || o.material === edge)) o.userData.wearPart = o.material === edge ? 'edge' : 'head'; });
   if (NOTCH[kind]) g.userData.notch = NOTCH[kind](kind === 'hacha' ? 0.45 : kind === 'pico' ? 0.48 : kind === 'pala' ? 0.7 : 0.8);
-  g.rotation.x = Math.PI / 2 - 0.3;   // en la mano, hacia delante
-  if (kind === 'pala') g.rotation.y = Math.PI;   // (la pala, con la cara de la tierra hacia arriba)
+  g.rotation.x = Math.PI / 2 - 0.3;   // in the hand, forward
+  if (kind === 'pala') g.rotation.y = Math.PI;   // (the shovel, with the earth face up)
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
