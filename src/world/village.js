@@ -224,7 +224,7 @@ const BASE_EDGES = [['plaza', 'board'], ['plaza', 'stall'], ['stall', 'pond_w'],
   ['p55', 'p57'], ['p57', 'road_s'], ['pond_w', 'shop_front']];
 export const WALK_NODES = { ...BASE_NODES };
 export const WALK_EDGES = [];
-// Lo que hay del pueblo ahora: the chosen sites' rectangles (LOTS: the chapel's, the law office's and the clinic's), the market stalls
+// What there is of the village now: the chosen sites' rectangles (LOTS: the chapel's, the law office's and the clinic's), the market stalls
 export const LOTS = {};
 const MARKET = [];
 const rectOf = r => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 });
