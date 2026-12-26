@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.7">
+<meta name="miniverse-version" content="2026-12-26.8">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -22,7 +22,9 @@
     document.documentElement.lang = l;
   })();
 </script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+<!-- (a first logo, preliminary: a house and its tree on a small planet at dusk; the iPhone's bookmark and home screen) -->
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
 <!-- The game's fonts come with it (assets/fonts/, SIL OFL 1.1: see assets/LICENCIAS.md): Oswald for titles and big
      figures, Barlow for the rest. The three most used are asked for at once, before the CSS needs them -->
 <link rel="preload" href="assets/fonts/barlow-500-latin.80e7dc56.woff2" as="font" type="font/woff2" crossorigin>

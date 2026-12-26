@@ -314,8 +314,18 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
       box(m, h0 - 0.14, h1 + 0.14, h.y1 + 0.07, h.y1 + 0.21, k, k + outSign * 0.04);
       box(id === 'muro_madera' ? 'timber' : 'stone', h0 - 0.12, h1 + 0.12, h.y0 - 0.12, h.y0 - 0.05, k, k + outSign * 0.09);
     }
-    // Cerrada: los postigos por dentro y, si tiene contraventanas, también juntas por fuera delante del cristal
-    if (h.closed) for (const o of outSign ? [-outSign] : [1, -1]) {
+    // Los postigos por dentro y, si tiene contraventanas, también por fuera: cerrada, juntos delante del cristal; abierta, cada
+    // hoja girada sobre su bisagra contra la pared (the user, 2026-12-26: «the shutters open and close as the door does»).
+    // A window that was opened or closed in this session (extras.liveWin) has them apart, to swing: extras.swings, shutterLeaves
+    if (outSign) {
+      const leaves = windowLeaves(h, outSign, h0, h1, extras.paint || 'paint0');
+      if (extras.liveWin && extras.swings && tile) extras.swings.push({ X, c, lift: extras.lift || 0, tile, side, leaves, up: !!extras.upper });
+      else for (const L of leaves) {
+        const A = h.closed ? L.dir : -L.dir, F = h.closed ? L.o : -L.o, U = x => L.hu + A * x, K = z => L.kh + F * z;
+        leafParts(L, (key, x0, x1, y0, y1, z0, z1) => box(key, U(x0), U(x1), y0, y1, K(z0), K(z1)),
+          (key, a, b) => beamGeo(emit(key, side), P(U(a[0]), a[1], K(0)), P(U(b[0]), b[1], K(0)), [0, 1, 0], X ? [0, 0, F] : [F, 0, 0], 0.07, 0.02));
+      }
+    } else if (h.closed) for (const o of [1, -1]) {   // (a wall with no side to the house: the inner ones on both, as they were)
       const k = o * T;
       for (const [a0, a1] of [[h0, h.u - 0.004], [h.u + 0.004, h1]]) {
         box('door', a0, a1, h.y0, h.y1, k + o * 0.005, k + o * 0.04);
@@ -324,15 +334,6 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     }
     if (h.shutters && outSign) {
       const k = outSign * T;
-      for (const [a0, a1] of h.closed ? [[h0 - 0.02, h.u - 0.003], [h.u + 0.003, h1 + 0.02]] : [[h0 - 0.38, h0 - 0.08], [h1 + 0.08, h1 + 0.38]]) {
-        {
-          // Tres tablas con su junta, dos travesaños y la riostra en Z, del color de la casa
-          const paint = extras.paint || 'paint0', w = (a1 - a0) / 3, z0 = k + outSign * 0.05, z1 = k + outSign * 0.08;
-          for (let i = 0; i < 3; i++) box(paint, a0 + i * w + 0.004, a0 + (i + 1) * w - 0.004, h.y0 - 0.02, h.y1 + 0.04, z0, z1);
-          for (const y of [h.y0 + 0.08, h.y1 - 0.08]) box(paint, a0 + 0.03, a1 - 0.03, y, y + 0.08, z1, z1 + outSign * 0.02);
-          beamGeo(emit(paint, side), P(a0 + 0.06, h.y0 + 0.16, z1), P(a1 - 0.06, h.y1 - 0.08, z1), [0, 1, 0], X ? [0, 0, outSign] : [outSign, 0, 0], 0.07, 0.02);
-        }
-      }
       box('box', h0 - 0.12, h1 + 0.12, h.y0 - 0.3, h.y0 - 0.08, k + outSign * 0.1, k + outSign * 0.3);
       box('soil', h0 - 0.09, h1 + 0.09, h.y0 - 0.1, h.y0 - 0.075, k + outSign * 0.125, k + outSign * 0.275);
       const seed = Math.abs(Math.sin(h.u * 12.9898 + c * 78.233) * 43758.5453);
@@ -423,6 +424,51 @@ export function doorTile(scene, tx, ty, emit, extras) {
   return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03 };
 }
 // La hoja de una puerta: tablas con sus refuerzos y el tirador. Gira sobre la bisagra: a = 0 cerrada, 1 abierta
+// A window's leaves (run, above): its two inner ones and, with shutters, its two outer ones. Each turns on its hinge (hu along
+// the wall, kh out of it, as run's u and k), dir the way across the window from the hinge, o the way its face looks, closed
+const WIN_OUT = 0.06;   // (the outer ones hang just outside the frame, and cover it closed)
+function windowLeaves(h, outSign, h0, h1, paint) {
+  const L = [], oi = -outSign, ki = oi * T, k = outSign * T;
+  for (const [hu, dir] of [[h0, 1], [h1, -1]]) L.push({ kind: 'in', hu, dir, o: oi, kh: ki + oi * 0.065, w: h.half - 0.004, y0: h.y0, y1: h.y1 });
+  if (h.shutters) for (const [hu, dir] of [[h0 - WIN_OUT, 1], [h1 + WIN_OUT, -1]]) L.push({ kind: 'out', hu, dir, o: outSign, kh: k + outSign * 0.08, w: h.half + WIN_OUT - 0.003, y0: h.y0, y1: h.y1, paint });
+  return L;
+}
+// One leaf in its own frame: x from the hinge across it (0..w), y up, z out of its face (its back at -0.03, its face at 0).
+// box(key, x0, x1, y0, y1, z0, z1); brace(key, [x, y], [x, y]) at z 0
+function leafParts(L, box, brace) {
+  const { w, y0, y1 } = L;
+  if (L.kind === 'in') {   // (planks of the door's wood with two ledges on the room's side)
+    box('door', 0, w, y0, y1, -0.035, 0);
+    for (const y of [y0 + 0.08, y1 - 0.11]) box('frame', 0.02, w - 0.02, y, y + 0.03, 0, 0.015);
+    return;
+  }
+  // Tres tablas con su junta, dos travesaños y la riostra en Z, del color de la casa
+  const b = w / 3;
+  for (let i = 0; i < 3; i++) box(L.paint, i * b + 0.004, (i + 1) * b - 0.004, y0 - 0.02, y1 + 0.04, -0.03, 0);
+  for (const y of [y0 + 0.08, y1 - 0.08]) box(L.paint, 0.03, w - 0.03, y, y + 0.08, 0, 0.02);
+  brace(L.paint, [0.06, y0 + 0.16], [w - 0.06, y1 - 0.08]);
+}
+// The leaves of a window that swings (world3d.js): a group with setAngle(a), a 0 closed to 1 open, each leaf half a turn
+// round its hinge, out from the wall, to lie flat against it. M(key) its materials
+export function shutterLeaves(s, M) {
+  const g = new THREE.Group(), pivots = [], P = (u, y, k) => (s.X ? [u, y, s.c + k] : [s.c + k, y, u]);
+  for (const L of s.leaves) {
+    const A = s.X ? [L.dir, 0] : [0, L.dir], O = s.X ? [0, L.o] : [L.o, 0];
+    const f0 = Math.atan2(-A[1], A[0]), zs = Math.sign(Math.sin(f0) * O[0] + Math.cos(f0) * O[1]) || 1;   // (local +z out of its face)
+    const bs = new Map(), B = key => { let b = bs.get(key); if (!b) bs.set(key, (b = new Builder())); return b; };
+    leafParts(L, (key, x0, x1, y0, y1, z0, z1) => B(key).box(x0, y0, Math.min(z0 * zs, z1 * zs), x1, y1, Math.max(z0 * zs, z1 * zs)),
+      (key, a, b) => beamGeo(B(key), [a[0], a[1], 0], [b[0], b[1], 0], [0, 1, 0], [0, 0, zs], 0.07, 0.02));
+    const pv = new THREE.Group();
+    pv.position.set(...P(L.hu, s.lift, L.kh));
+    for (const [key, b] of bs) { const m = b.mesh(M(key)); m.receiveShadow = true; pv.add(m); }
+    g.add(pv); pivots.push({ pv, A, O });
+  }
+  g.userData.setAngle = a => {
+    const t = Math.PI * Math.min(1, Math.max(0, a));
+    for (const { pv, A, O } of pivots) pv.rotation.y = Math.atan2(-(A[1] * Math.cos(t) + O[1] * Math.sin(t)), A[0] * Math.cos(t) + O[0] * Math.sin(t));
+  };
+  return g;
+}
 export function doorLeaf(d, mats) {
   if (d.bars) return cellDoorLeaf(d, mats);
   const lw = d.width, leaf = new Builder().wear(d.wear || 0), bars = new Builder().wear(d.wear || 0);

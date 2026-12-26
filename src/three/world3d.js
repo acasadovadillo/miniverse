@@ -24,7 +24,7 @@ import { buildNatureChunk, buildNatureSteps, buildGround, buildFarNature, shake,
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
-import { baseMaterials, wallTile, doorTile, doorLeaf, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile, pipeTile } from './build3d.js';
+import { baseMaterials, wallTile, doorTile, doorLeaf, shutterLeaves, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile, pipeTile } from './build3d.js';
 import { UPPER, UP_H, RAIL_H } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
 import { poolGround } from './glow.js';
@@ -99,6 +99,8 @@ export class World3D {
     this.regionOf = new Map();     // "tx,ty" → clave de su región
     this.regionsV = 0;             // (one more each time the regions change: the people's roof mask, peoplelight.js)
     this.doors = new Map();        // "tx,ty" → { leaf, amount }
+    // (windows opened or closed in this session: their leaves apart, to swing, build3d.js shutterLeaves; "tx,ty" or "utx,ty")
+    this.liveWin = new Set(); this.wins = new Map(); this.winStart = new Map();
     this.fadeMats = new Map();     // "región|lado" → Map(clave de material → material propio)
     this.fade = new Map();         // "región|lado" o "región|roof" → opacidad actual
     this.villageGroup = null; this.villageRef = null;
@@ -280,7 +282,7 @@ export class World3D {
   // ---------- un trozo ----------
   buildChunk(scene, cx, cy, data, ring) {
     const group = new THREE.Group(), view = this.view, gy = (x, y) => view.groundY(scene, x, y);
-    const c = { group, data, ring, sig: this.signature(scene, cx, cy, data), lights: [], flames: [], smoke: [], doors: [], wearRoof: scene.wear?.sig(cx, cy).roof || '', regions: new Set(), windows: [], cx, cy };
+    const c = { group, data, ring, sig: this.signature(scene, cx, cy, data), lights: [], flames: [], smoke: [], doors: [], wearRoof: scene.wear?.sig(cx, cy).roof || '', regions: new Set(), windows: [], swings: [], cx, cy };
     // Lo construido y lo colocado, juntado por material (y lo de cada pared de cada casa, aparte)
     const sinks = new Map(), extras = { blooms: [], leaves: [] };
     // La altura de cada casilla (lo construido va a la suya: ver scenes.js, levelAt): lo que se pinta mientras LIFT vale
@@ -319,7 +321,7 @@ export class World3D {
         if (region) c.regions.add(region);
         WEAR = piece ? worn('placed', tx, ty) : 0;
         if (piece && piece.kind !== 'pipe') { const tk = `${tx},${ty}`; if (struct.get(tk) !== 'full') struct.set(tk, piece.kind === 'fence' || piece.kind === 'gate' || piece.kind === 'post' ? 'post' : 'full'); }
-        if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(scene, tx, ty, region), wall: wallPaint(scene, tx, ty), lift: LIFT, windows: c.windows }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); }
+        if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(scene, tx, ty, region), wall: wallPaint(scene, tx, ty), lift: LIFT, windows: c.windows, liveWin: this.liveWin.has(`${tx},${ty}`), swings: [] }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); for (const w of ex.swings) { w.region = region; c.swings.push(w); } }
         else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [], paintOf: paintOf(scene) }; const d = doorTile(scene, tx, ty, emitFor(region), ex); d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
         else if (piece?.kind === 'gate') { const d = gateTile(scene, tx, ty, plain); d.lift = LIFT; d.wear = WEAR; c.doors.push(d); }
         else if (piece?.kind === 'post') postTile(scene, tx, ty, o.placed, plain, region ? Math.max(-1.6, this.regionLift(scene, region) - LIFT) : 0);
@@ -388,6 +390,16 @@ export class World3D {
       group.add(leaf);
       this.doors.set(k, { leaf, amount, tile: d.tile, group, swing: d.swing || 1, up: !!d.up });
     }
+    // Ventanas que giran: sus hojas aparte, desde donde estaban (winStart: just before the click that toggled it)
+    for (const w of c.swings) {
+      const k = (w.up ? 'u' : '') + `${w.tile[0]},${w.tile[1]}`, fk = w.region && w.side !== 'free' ? `${w.region}|${w.up && !w.region.startsWith('u') ? 'up' : w.side}` : '';
+      const g = shutterLeaves(w, key => (fk ? this.fadeMat(fk, key) : this.mat(key)));
+      const amount = this.wins.get(k)?.amount ?? this.winStart.get(k) ?? ((w.up ? scene.upper : scene).doorClosed(...w.tile) ? 0 : 1);
+      this.winStart.delete(k);
+      g.userData.setAngle(amount);
+      group.add(g);
+      this.wins.set(k, { g, amount, tile: w.tile, up: w.up });
+    }
     group.matrixAutoUpdate = true;
     this.group.add(group);
     this.stale(false, chunkBox(cx, cy));
@@ -403,6 +415,7 @@ export class World3D {
       if (e?.leaf.parent === this.spin) this.spin.remove(e.leaf);   // (a medio abrirse: estaba aparte, ver updateDoors)
       if (!rebuilding) this.doors.delete(dk);
     }
+    if (!rebuilding) for (const w of c.swings) { const wk = (w.up ? 'u' : '') + `${w.tile[0]},${w.tile[1]}`; this.wins.delete(wk); this.liveWin.delete(wk); }
     if (!rebuilding) this.chunks.delete(k);
   }
   setRing(scene, c, ring) { c.ring = ring; }
@@ -942,7 +955,7 @@ export class World3D {
     if (o.layer === 'roof') return;   // (its roof: the region's, upperRoof)
     const W = piece && S.wearAt ? LOOK[S.wearAt('placed', tx, ty)] || 0 : 0;
     setWear(W);
-    if (piece?.kind === 'wall') wallTile(S, tx, ty, o.placed, E, { blooms: [], leaves: [], paint: trimKey(S, tx, ty, region), wall: wallPaint(S, tx, ty), lift: L, windows: c.windows, upper: true });
+    if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(S, tx, ty, region), wall: wallPaint(S, tx, ty), lift: L, windows: c.windows, upper: true, liveWin: this.liveWin.has(`u${tx},${ty}`), swings: [] }; wallTile(S, tx, ty, o.placed, E, ex); for (const w of ex.swings) { w.region = region; c.swings.push(w); } }
     else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: true, wear: W }); c.doors.push(d); }
     else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
     else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
@@ -1096,7 +1109,19 @@ export class World3D {
     for (const b of this.nature.values()) { const l = b.nat?.owners.get(key); if (l) return l; }
     return this.villageNat?.owners.get(key) || null;
   }
+  // (a window about to be opened or closed, game.js windowAction: from now on its leaves are apart and swing, from how it is)
+  windowSwing(tile, up, closed) {
+    const k = (up ? 'u' : '') + `${tile[0]},${tile[1]}`;
+    if (!this.liveWin.has(k)) { this.liveWin.add(k); this.winStart.set(k, closed ? 0 : 1); }
+  }
   updateDoors(scene, dt) {
+    for (const w of this.wins.values()) {
+      const want = (w.up ? scene.upper : scene).doorClosed(...w.tile) ? 0 : 1;
+      if (Math.abs(want - w.amount) < 1e-3) continue;
+      w.amount += (want - w.amount) * Math.min(1, dt * 5);
+      if (Math.abs(want - w.amount) < 2e-3) w.amount = want;
+      w.g.userData.setAngle(w.amount);
+    }
     for (const d of this.doors.values()) {
       const want = (d.up ? scene.upper : scene).doorClosed(...d.tile) && !(!d.up && this.passing?.has(`${d.tile[0]},${d.tile[1]}`)) ? 0 : 1;   // (passing: a neighbour goes through it, routine3d.js)
       // (la hoja da sombra: mientras gira, va con lo que se mueve (world.spin) y su sombra se pinta en cada fotograma sin

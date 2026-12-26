@@ -262,6 +262,7 @@ const BLUR_MS = 50;      // sin el foco, un dibujo cada tanto (unos 20 fps; ver 
 const NO_VIEW = { world: null, actors: { player: null }, snap() {}, resize() {}, render() {}, tileAt: () => null, pointAt: () => null, rayAt: () => null, groundY: () => 0 };
 
 const THROW_WAIT = 0.22, THROW_FULL = 0.9;   // s (tossPress)
+const AHEAD = Math.cos(50 * Math.PI / 180);   // (a phone: how far off the camera's line a thing can be and still be offered)
 export class Game {
   constructor(canvas, { headless = false } = {}) {
     this.canvas = canvas;
@@ -829,6 +830,14 @@ export class Game {
   // Lo que se puede hacer con E aquí (text, run) y, a veces, algo más con X (alt: recoger un mueble)
   // (a phone has no cursor: what E is about, found by nearness, says where it is, so its rows go over it, ui/prompts.js;
   // { x, y, h, on }, on false when it is not known)
+  // (is x, y in front of the camera, within AHEAD of where it looks? Close by, within 0.45 m, always: one stands in it)
+  ahead(x, y) {
+    const p = this.player, c = this.view3d?.camera, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+    if (d < 0.45 || !c) return true;
+    const v = (this._fw ||= c.position.clone()); c.getWorldDirection(v);
+    const L = Math.hypot(v.x, v.z);
+    return L < 1e-3 || (v.x * dx + v.z * dy) / (L * d) > AHEAD;
+  }
   pinNear(r, x, y, h = 1.6) {
     if (r) { const a = this.nearAt ||= { x: 0, y: 0, h: 0, on: false }; a.x = x; a.y = y; a.h = h; a.on = true; }
     return r;
@@ -865,21 +874,24 @@ export class Game {
       return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
     }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
-    for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) { const n = this.npcOf(r); return n ? this.pinNear(r, n.x, n.y, 1.9) : r; } }
+    for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) { const n = this.npcOf(r); if (n && this.touchCtx && !this.ahead(n.x, n.y)) continue; return n ? this.pinNear(r, n.x, n.y, 1.9) : r; } }   // (a phone: a neighbour behind one is not offered, ahead)
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
-    const door = upHere ? sc.upper.doorNear(p.x, p.y) : sc.doorNear?.(p.x, p.y), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
+    // (a phone: only what is in front of the camera, as GTA VI does, the user, 2026-12-26: «I look at the gate and it offers
+    // my house's door, right behind me»; the tile one stands in counts)
+    const ok = this.touchCtx ? (tx, ty) => this.ahead(tx + 0.5, ty + 0.5) : null;
+    const door = upHere ? sc.upper.doorNear(p.x, p.y, 1.5, ok) : sc.doorNear?.(p.x, p.y, 1.5, ok), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
     if (da) return this.pinNear(da, door[0] + 0.5, door[1] + 0.5, (upHere ? sc.upper : sc).pieceAt?.(door[0], door[1])?.kind === 'gate' ? 1.15 : 2);   // (a field gate is as high as the fence)
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
     const S = upHere ? sc.upper : sc;   // (up there: what is up there, through its storey)
-    const near = (S.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!S.reaches || S.reaches(p.x, p.y, o.x, o.y)) && !o.upper).sort((a, b) => dist(a) - dist(b));
+    const near = (S.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!ok || this.ahead(o.x, o.y)) && (!o.fixed || this.fixedUsable(o, sc)) && (!S.reaches || S.reaches(p.x, p.y, o.x, o.y)) && !o.upper).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
     if (o) return this.pinNear(this.inB(this.placedAction(o, true, S), o), o.x, o.y, 1.1);
     if (upHere) return null;
-    const hearth = sc.hearthNear?.(p.x, p.y);
+    const hearth = sc.hearthNear?.(p.x, p.y, 1.5, ok);
     if (hearth) return this.pinNear(this.inB(this.hearthAction(hearth), { tile: hearth, placed: 'chimenea' }), hearth[0] + 0.5, hearth[1] + 0.5, 1.2);
-    const win = sc.windowNear?.(p.x, p.y);
+    const win = sc.windowNear?.(p.x, p.y, 1.3, ok);
     if (win) return this.pinNear(this.windowAction(win), win[0] + 0.5, win[1] + 0.5, 1.6);
     const rug = near.find(o => o.layer === 'rug');
     return rug ? this.placedAction(rug) : p.mount ? this.horse.action() : this.horselead.action();   // (placedAction: la alfombra, o lo de una versión más nueva)
@@ -1159,7 +1171,7 @@ export class Game {
     return { text: t(off ? 'act.fire.light' : 'act.fire.out'), run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: t('act.fire.take'), run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
   }
   // Una ventana: se abre o se cierra (con contraventanas, por fuera; sin ellas, con postigos por dentro)
-  windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: t(closed ? 'act.window.open' : 'act.window.close'), run: () => { sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }
+  windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: t(closed ? 'act.window.open' : 'act.window.close'), run: () => { this.view3d.world?.windowSwing?.(win, sc !== this.scene && sc !== this.world, sc.doorClosed(...win)); sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }   // (its leaves swing: world3d.js windowSwing)
   // La alfombra: con X se recoge (con E no, para no llevársela sin querer)
   rugAction(rug) { return { text: t('act.rug', { item: ITEMS[rug.placed].plain || ITEMS[rug.placed].name, w: rug.rug.w, h: rug.rug.h }), run: () => Audio.blip(), alt: { text: t('act.take'), run: () => { if (this.pickUp(rug)) this.onSave?.(); } } }; }
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia

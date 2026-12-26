@@ -1641,25 +1641,26 @@ export class Overworld {
     return !d.off[k];
   }
   // El hogar más cercano (pieza de construcción), o null
-  hearthNear(x, y, r = 1.5) {
-    for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) < r && this.pieceAt(tx, ty)?.kind === 'hearth') return [tx, ty];
+  // (ok: a test of a tile, a phone's «only what is in front», game.js ahead)
+  hearthNear(x, y, r = 1.5, ok = null) {
+    for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) < r && this.pieceAt(tx, ty)?.kind === 'hearth' && (!ok || ok(tx, ty))) return [tx, ty];
     return null;
   }
   // La ventana más cercana a un punto (se abre y se cierra como una puerta: se guarda igual), o null
-  windowNear(x, y, r = 1.3) {
+  windowNear(x, y, r = 1.3, ok = null) {
     let best = null, bd = r;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
       const dist = Math.hypot(tx + 0.5 - x, ty + 0.5 - y), v = this.at('placed', tx, ty);
-      if (dist < bd && v && parsePlaced(v)[0].startsWith('ventana')) { best = [tx, ty]; bd = dist; }
+      if (dist < bd && v && parsePlaced(v)[0].startsWith('ventana') && (!ok || ok(tx, ty))) { best = [tx, ty]; bd = dist; }
     }
     return best;
   }
   // La puerta más cercana a un punto (a menos de r de su centro), o null
-  doorNear(x, y, r = 1.5) {
+  doorNear(x, y, r = 1.5, ok = null) {
     let best = null, bd = r;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
       const dist = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
-      if (dist < bd && ['door', 'gate'].includes(this.pieceAt(tx, ty)?.kind)) { best = [tx, ty]; bd = dist; }
+      if (dist < bd && ['door', 'gate'].includes(this.pieceAt(tx, ty)?.kind) && (!ok || ok(tx, ty))) { best = [tx, ty]; bd = dist; }
     }
     return best;
   }
