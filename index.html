@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
+<!-- The published version: it changes on every publish (so the game knows it has to ask for the new code) -->
 <meta name="miniverse-version" content="2026-12-26.12">
 <title>Miniverse</title>
 <script>
@@ -61,7 +61,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2a1a; font-family: var(--font-ui); font-weight: 500; color: var(--cream); touch-action: none; -webkit-user-select: none; user-select: none; }
   #c { position: fixed; left: 0; top: 0; display: block; }
-  /* Sin partida (al entrar y en el menú), una foto fija del pueblo en vez del mundo dibujándose: no gasta nada. It drifts slowly
+  /* With no game (on entering and in the menu), a still photo of the village instead of the world being drawn: it costs nothing. It drifts slowly
      (one composited transform), by the season and the hour: src/ui/keyart.js */
   body.still { background: #14161a; }
   #fe-art { position: fixed; inset: 0; overflow: hidden; display: none; }
@@ -74,7 +74,7 @@
   body.still-menus #fe-art i { animation: none; transition: none; }
   @media (prefers-reduced-motion: reduce) { #fe-art i { animation: none !important; } }
   body.still #c { visibility: hidden; }
-  /* Textos que suben sobre el jugador (los coloca el dibujo 3D) y el destello rojo al recibir un golpe */
+  /* Texts that rise over the player (the 3D drawing places them) and the red flash on taking a hit */
   #floaters { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
   .floater { position: absolute; left: 0; top: 0; font-size: 17px; font-weight: 600; white-space: nowrap; text-shadow: 1px 0 #2a1c22, -1px 0 #2a1c22, 0 1px #2a1c22, 0 -1px #2a1c22, 0 2px 3px rgba(0,0,0,.4); will-change: transform; }
   #love-glow { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .9s; background: radial-gradient(ellipse at center, rgba(255, 150, 180, 0) 45%, rgba(255, 110, 150, .38) 100%); }
@@ -90,7 +90,7 @@
   #debug { position: fixed; left: 16px; top: calc(var(--hud-top) + 53px); z-index: 7; max-width: min(640px, calc(100vw - 24px)); padding: 6px 10px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #e8dcc0; background: rgba(0,0,0,.55); border-radius: 6px; pointer-events: none; white-space: pre-wrap; }
   #debug b { color: #ffd77a; font-weight: normal; }
   #debug .bad { color: #ff8a80; }
-  /* El punto de los errores (ver src/faults.js): discreto, abajo a la derecha; al pasar el ratón, el último; clic, copiar */
+  /* The errors dot (see src/faults.js): discreet, bottom right; hovering, the last one; click, copy */
   #fault { position: fixed; right: 8px; bottom: 8px; z-index: 40; width: 20px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
   #fault[hidden] { display: none; }
   #fault::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #e0393e; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45), 0 0 6px rgba(224, 57, 62, .7); }
@@ -154,7 +154,7 @@
   #chat-send:active { filter: brightness(1.2); }
   #admin-tag { display: none; position: fixed; left: 16px; top: calc(var(--hud-top) + 53px); padding: 3px 10px; font-size: 15px; color: #ff9a5a; letter-spacing: 1px; }
   body.admin.playing #admin-tag, body.spectator.playing #admin-tag { display: block; }
-  /* La lista de jugadores (mientras se mantiene Tab) */
+  /* The list of players (while Tab is held) */
   #players { display: none; position: fixed; left: 50%; top: 70px; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 32px); padding: 10px 14px; z-index: 30; }
   #players.show { display: block; }
   #players h3 { margin: 0 0 6px; font-size: 17px; color: var(--gold); text-align: center; }
@@ -192,7 +192,7 @@
 
   #place { position: fixed; right: 16px; top: 16px; z-index: 4; padding: 6px 12px; font-size: 17px; }
   #clockp { position: fixed; left: 16px; top: var(--hud-top); z-index: 4; padding: 6px 12px; font-size: 17px; white-space: nowrap; transition: top .2s ease; }
-  /* Primeros pasos: lo que toca hacer, debajo del reloj (con el panel F3 abierto, no) */
+  /* First steps: what comes next, under the clock (with the F3 panel open, no) */
   #quest { position: fixed; left: 16px; top: calc(var(--hud-top) + 53px); z-index: 6; transition: top .2s ease; width: min(300px, calc(100vw - 24px)); padding: 7px 26px 8px 12px; display: flex; flex-direction: column; gap: 2px; pointer-events: auto; }
   #quest[hidden], body:not(.playing) #quest, #debug:not([hidden]) ~ #quest { display: none; }
   #clockp.under-win, #quest.under-win, #hud-right.under-win, #minimap.under-win { opacity: 0 !important; visibility: hidden !important; transition: top .2s ease !important; }   /* (an open window over them: src/ui/windows.js) */
@@ -251,7 +251,7 @@
   @media (min-height: 1000px) and (min-width: 1500px) { #s-load { font-size: 21px; } .ld-wait { font-size: 23px; } .ld-tip b { font-size: 17px; } }
   body:not(.playing) #clockp, body:not(.playing) #place, body:not(.playing) #touch, body:not(.playing) #prompt, body:not(.playing) #minimap, body:not(.playing) #hotbar, body:not(.playing) #hint { display: none !important; }
 
-  /* ---------- Barra rápida, vida, hambre y mochila ---------- */
+  /* ---------- Hotbar, health, hunger and backpack ---------- */
   #hotbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 8px 8px; }
   #hotbar-slots { display: none !important; }   /* (no bar of slots at the bottom: the tool wheel, F held, and the inventory, I; the user, 2026-11-30) */
   .slots { display: flex; gap: 4px; }
@@ -273,7 +273,7 @@
   body.underground #hint, body.survival #hint { bottom: 120px; }
   #hint kbd { font-size: 14px; }
   #hint-more, #hint-more3 { margin-left: 14px; }
-  /* Pesca: la barra de fuerza al lanzar y, en la pelea, la columna de agua con la red, el pez, el tesoro y la barra de captura */
+  /* Fishing: the power bar on casting and, in the fight, the water column with the net, the fish, the treasure and the catch bar */
   /* ---------- The inventory window (ui/inventory.js, ui/itemfacts.js): what you wear round your figure, what you carry by
      where it is (hands, hung on the body, pockets, backpack) and the card of what is chosen. Nearly the whole screen, fixed in
      place; on a phone, the whole screen with the touch controls hidden. Plain alpha, no blur, no shadows that move */
@@ -592,7 +592,7 @@
   body.mobile.playing.inv-open #toasts > .toast:not(:last-child) { display: none; }
   @media (max-width: 720px) { body.mobile .iv-dests .iv-b { padding: 0 4px; font-size: 13px; } }
   .cf-panel h2 span { display: flex; gap: 6px; }
-  /* Fabricar */
+  /* Crafting */
   .cf-panel { padding: 14px 16px 16px; width: min(640px, calc(100vw - 24px)); }
   .cf-panel h2 { margin: 0 0 10px; font-size: 22px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
   .cf-panel h2 .sq { width: 34px; height: 30px; font-size: 17px; }
@@ -621,7 +621,7 @@
   #cf-repair[hidden] { display: none; }
   #cf-repair h3 { margin: 0 0 2px; font-size: 16px; color: var(--gold); }
   .cf-hint { margin: 2px 0; font-size: 14px; color: var(--dim); }
-  /* El horno y el alambique: sus casillas, el fuego y la flecha de lo que lleva hecho, y lo hecho */
+  /* The furnace and the still: their slots, the fire and the arrow of how far along it is, and what is done */
   .mc { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
   .mc-ins { display: flex; gap: 6px; }
   .mc-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -660,7 +660,7 @@
   .cf-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 2px solid #5a3a20; font-size: 15px; color: var(--dim); }
   #cf-pick { width: auto; margin: 0 0 0 auto; padding: 5px 12px; font-size: 15px; }
   @media (max-width: 560px) { .cf-body { flex-direction: column; } #cf-list { grid-template-columns: repeat(7, 38px); } .cf-r { width: 38px; height: 38px; } .cf-tab span:last-child { display: none; } }
-  /* Construcción */
+  /* Building */
   #buildbar { display: none; position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 10px; width: min(760px, calc(100vw - 20px)); }
   body.building #buildbar { display: block; }
   body.building #hotbar { display: none; }
@@ -684,11 +684,11 @@
   .bb-note { font-size: 15px; color: var(--dim); padding: 6px 2px; }
   body.building #hint { bottom: 156px; }   /* (above the build bar, which is taller than the hotbar: both HUDs) */
   body:not(.playing) #buildbar { display: none !important; }
-  /* Ajustes */
+  /* Settings */
   .st-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin: 8px 0; font-size: 17px; color: var(--dim); }
   .st-row input { min-width: 0; padding: 6px 8px; font-size: 15px; color: var(--cream); background: rgba(0, 0, 0, .35); border: 2px solid #8a6034; border-radius: 4px; user-select: text; -webkit-user-select: text; }
   .st-row .btn { width: auto; margin: 0; padding: 5px 12px; font-size: 15px; }
-  /* Controles (en Ajustes) */
+  /* Controls (in Settings) */
   .ct-panel h3 { margin: 14px 0 6px; font-size: 17px; color: var(--gold); font-weight: 600; }
   .ct-list { display: grid; grid-template-columns: 190px 1fr; gap: 5px 14px; margin: 0; font-size: 16px; align-items: baseline; }
   @media (max-width: 520px) { .ct-list { grid-template-columns: 1fr; gap: 2px; } .ct-list dd { margin-bottom: 6px; } }
@@ -699,7 +699,7 @@
   body.big-text #prompt .chip { min-width: 26px; height: 26px; line-height: 26px; font-size: 16px; }
   body.big-text .toast { font-size: calc(19 * var(--ui-s)); max-width: calc(460 * var(--ui-s)); }
   body.big-text .panel { font-size: 1.12em; }
-  /* Diario */
+  /* Journal */
   #j-body h3 { margin: 10px 0 6px; font-size: 17px; color: var(--gold); }
   #j-body h3 small { color: var(--dim); font-weight: 400; }
   .j-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; padding: 5px 6px; border-bottom: 1px solid #4a3220; }
@@ -732,7 +732,7 @@
   #j-body .j-bodybox h3 { flex-basis: 100%; margin: 2px 0 0; }
   .j-bodybox span { color: var(--cream); font-size: 15px; }
   .j-bodybox span.cold { color: #9ccaf0; } .j-bodybox span.hot { color: #f0b070; } .j-bodybox span.dirty { color: #c8a478; }
-  /* Tienda */
+  /* Shop */
   #s-shop { background: rgba(10, 16, 8, .55); }
   .sh-panel { padding: 14px 16px 16px; width: min(620px, calc(100vw - 24px)); }
   .sh-panel h2 { margin: 0 0 8px; font-size: 22px; color: var(--gold); display: flex; align-items: center; gap: 12px; }
@@ -888,10 +888,10 @@
   @keyframes big-line { from { transform: scaleX(0); } }
   #title-msg[hidden] { display: none; }
   #title-msg.out { opacity: 0; }
-  /* El mapa en la mano (con el norte arriba) y la aguja de la brújula */
+  /* The map in the hand (with north up) and the compass needle */
   #held-map { position: fixed; right: 16px; bottom: 96px; width: 216px; height: 216px; image-rendering: pixelated; border: 6px solid #8a5a34; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); background: #e8d8b0; z-index: 9; pointer-events: none; }
   #held-map[hidden], body:not(.playing) #held-map { display: none; }
-  /* Cofre */
+  /* Chest */
   #ch-hint.no { color: #ff9a7a; }
   .ch-panel { padding: 14px 16px 16px; }
   .ch-panel h2 { margin: 0 0 8px; font-size: 22px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
@@ -957,8 +957,8 @@
     #clockp { top: auto; bottom: 256px; right: 12px; left: auto; font-size: 14px; }
   }
 
-  /* ---------- Pantallas (inicio de sesión, menú, creador, pausa) ---------- */
-  /* Ventanas de la partida (ui/windows.js) y la columna de iconos */
+  /* ---------- Screens (login, menu, creator, pause) ---------- */
+  /* The game windows (ui/windows.js) and the column of icons */
   .win { position: fixed; display: none; width: max-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; touch-action: auto; }
   .win.show { display: block; }
   body:not(.playing) .win { display: none; }
@@ -977,7 +977,7 @@
     .win h2 { cursor: default; }
     .win .win-pin { display: none; }
   }
-  /* En pantalla táctil van entre los controles, que siguen a mano: arriba en vertical, en medio en apaisado */
+  /* On a touch screen they go between the controls, which stay at hand: at the top in portrait, in the middle in landscape */
   @media (pointer: coarse) and (orientation: portrait) { .win { top: 8px; bottom: 284px; max-height: none; } }
   @media (pointer: coarse) and (orientation: landscape) { .win { top: 0; left: 204px; right: 172px; max-height: none; } }
   @media (pointer: coarse) {
@@ -1772,7 +1772,7 @@
   <div id="chat"><div id="chat-log"></div><div id="chat-row"><input id="chat-input" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="send" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"><button id="chat-send" type="button" aria-label="Send" data-i18n-attr="aria-label:gui.chat.send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v7a3 3 0 0 1-3 3H5M10 10l-5 5 5 5"/></svg></button></div></div>
   <div id="toasts"></div>
 
-  <!-- Inicio de sesión -->
+  <!-- Login -->
   <section id="s-login" class="screen front">
     <div class="fe-mark"><svg class="emblem" aria-hidden="true"><use href="#emblem"/></svg><span>Miniverse</span></div>
     <form id="login-form" class="fe-card">
@@ -1788,7 +1788,7 @@
     <footer class="fe-foot"><span></span><div class="fe-foot-r"><small class="fe-ver"></small></div></footer>
   </section>
 
-  <!-- Cuenta nueva (admin): el token de guardado y el código de invitación -->
+  <!-- New account (admin): the saving token and the invitation code -->
   <section id="s-account" class="screen">
     <div class="box panel">
       <h2 id="ac-title">New account</h2>
@@ -1808,7 +1808,7 @@
     </div>
   </section>
 
-  <!-- Menú principal -->
+  <!-- Main menu -->
   <section id="s-menu" class="screen front">
     <div class="fe-mark"><svg class="emblem" aria-hidden="true"><use href="#emblem"/></svg><span>Miniverse</span></div>
     <div class="mm-left">
@@ -2076,7 +2076,7 @@
     <footer class="ps-foot"><span id="ps-note"></span><div id="ps-legend"></div></footer>
   </section>
 
-  <!-- Inventario -->
+  <!-- Inventory -->
   <section id="s-inv" class="win">
     <div class="inv-panel panel">
       <h2><span data-i18n="gui.inventory.title">Inventory</span><div class="iv-load"><div class="pk-load" id="inv-load"></div><em id="inv-loadword"></em></div><span><button class="sq" id="inv-alltoggle" aria-label="All items" title="All items (admin)" data-i18n-attr="aria-label:inv.all_items;title:inv.all_items">＋</button><button class="sq" id="inv-craft" aria-label="Crafting" title="Crafting (C)" data-i18n-attr="aria-label:gui.rail.craft;title:gui.rail.craft_key">⚒</button><button class="sq" id="inv-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></span></h2>
@@ -2123,12 +2123,12 @@
     </div>
     <img id="inv-ghost" alt="" hidden>
   </section>
-  <!-- Construcción -->
+  <!-- Building -->
   <div id="buildbar" class="panel">
     <div class="bb-top"><b data-i18n="gui.build.title">Build</b><div id="bb-cats"></div><button class="sq" id="bb-close" aria-label="Leave build mode" title="Exit (B)" data-i18n-attr="aria-label:gui.build.exit;title:gui.build.exit_key">✕</button></div>
     <div id="bb-pieces"></div>
   </div>
-  <!-- Cofre -->
+  <!-- Chest -->
   <section id="s-chest" class="win">
     <div class="ch-panel panel">
       <h2><span id="ch-title">Chest</span> <button class="sq" id="ch-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></h2>
@@ -2147,7 +2147,7 @@
     <div class="ps-pane" id="st-pane"><div id="st-host" class="st-host"></div></div>
     <footer class="ps-foot"><span></span><div id="st-legend"></div></footer>
   </section>
-  <!-- Tienda -->
+  <!-- Shop -->
   <section id="s-shop" class="screen">
     <div class="sh-panel panel">
       <h2><span id="sh-title">Shop</span><span id="sh-money"></span><button class="sq" id="sh-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></h2>
@@ -2155,7 +2155,7 @@
       <div id="sh-list"></div>
     </div>
   </section>
-  <!-- Fabricar -->
+  <!-- Crafting -->
   <section id="s-craft" class="win">
     <div class="cf-panel panel">
       <h2><span data-i18n="gui.craft.title">Crafting</span> <span id="cf-note"></span><span><button class="sq" id="cf-bag" aria-label="Inventory" title="Inventory (I)" data-i18n-attr="aria-label:gui.inventory.open;title:gui.inventory.open_key">🎒</button><button class="sq" id="cf-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></span></h2>
@@ -2207,13 +2207,13 @@
   </script>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
   <script>
-    // Al publicar una versión, el navegador puede tener aún en caché (GitHub Pages lo deja 10 minutos) el código de
-    // la anterior, y mezclado con esta página el juego no arranca. Si esta página es de otra versión que la última
-    // que se abrió aquí, antes de arrancar se vuelve a pedir sin caché el código que se cargó aquella vez.
-    // Y si el código no llega (GitHub Pages da algún error suelto, sobre todo justo al publicar), la pantalla de entrar
-    // se vería bien pero no haría nada: se tapa con un aviso y se recarga la página unas veces, cada vez más despacio
-    // (recargar y no pedir otra vez el módulo: lo que no se pudo cargar, el navegador no lo vuelve a pedir en esta
-    // página). Si sigue sin llegar, se dice y se deja un botón.
+    // On publishing a version, the browser may still have in its cache (GitHub Pages keeps it 10 minutes) the code of
+    // the previous one, and mixed with this page the game does not start. If this page is of another version than the
+    // last one opened here, before starting the code that was loaded that time is asked for again without cache.
+    // And if the code does not arrive (GitHub Pages gives an odd error, above all right when publishing), the login
+    // screen would look fine but do nothing: it is covered with a notice and the page is reloaded a few times, more
+    // slowly each time (reloading, not asking for the module again: what could not be loaded, the browser does not ask
+    // for again in this page). If it still does not arrive, it says so and leaves a button.
     (() => {
       const V = document.querySelector('meta[name="miniverse-version"]').content, K = 'pueblo-brotes:version', base = new URL('.', location.href).href, RETRY = 'pueblo-brotes:arranque', WAITS = [1000, 2000, 4000];
       let last = null, files = [];
