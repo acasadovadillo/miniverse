@@ -93,12 +93,10 @@ const wellModel = (lvl, dig, id = 'pozo') => (typeof lvl === 'number' && typeof 
 // (how much the tile rises from one corner to another: the ground paints rock from a slope of 0.62)
 const DIG_BIOMES = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), DIG_STEEP = 0.6;
 // The animal houses with a door, and from their centre to where one goes in (as FRONT and DOORS in ranch.js): in front, in
-// the village,
-// nobody digs (see animalDoorOn)
+// the village, nobody digs (see animalDoorOn)
 const ANIMAL_DOOR = { gallinero: 2.15, establo: 2.25, conejera: 1 };
 // The signature of a chunk's digging (to know whether it changed, here or from the network). With the wells (a p): the
-// water
-// of what is dug does not go into them (see reflood) and, when one is put or removed, it is looked at again
+// water of what is dug does not go into them (see reflood) and, when one is put or removed, it is looked at again
 const wellIn = (d, k) => { const v = d.placed?.[k]; return !!v && !!wellSpec(v.split('@')[0]); };   // (a big well, in its anchor tile: the other three, see reflood)
 // The fires of a chunk (d.fire, d.up_fire; a cave's state.fire) burnt out more than a day ago: forgotten, so the saves do not
 // keep every one ever lit. Whether anything went (to be saved so), when a chunk is loaded or saved: game.js flush
@@ -128,8 +126,7 @@ export function liftFires(d, now = Date.now()) {
 const digSigOf = d => (d?.dig ? Object.entries(d.dig).map(([k, h]) => k + ':' + h + (wellIn(d, k) ? 'p' : '')).join(';') : '');
 // Water in what is dug (see reflood): a hole fills if its bottom is more than FLOOD_MIN under the water (WATER_Y) and
 // it touches real water, or dug ground that already has water; at most FLOOD_REACH tiles from it following the digging,
-// and
-// at most FLOOD_MAX tiles with water in the whole world (a huge pond
+// and at most FLOOD_MAX tiles with water in the whole world (a huge pond
 // stays half full, the same in every game: see reflood)
 const FLOOD_MIN = 0.01, FLOOD_REACH = 256, FLOOD_MAX = 4096;
 // How far the boat's hull reaches from its centre (actors.js, boatModel: 1.15 at the bow; see boatFits)
@@ -261,8 +258,7 @@ const BACK = {
 
 // Counters join whatever is next to them (another counter, the cupboard, the sink or the stove): they stretch
 // until they touch it (between two counters in a row, each takes half the gap). What is placed crouched does not join. In an L corner with the
-// nook empty,
-// one runs through it to the back of the other (it becomes a corner piece) and the other reaches its front.
+// nook empty, one runs through it to the back of the other (it becomes a corner piece) and the other reaches its front.
 // list: [{ key, id, x, y, a }]; returns, for each counter, how much it stretches on the left and on the right
 const COUNTER = [-0.48, -0.28, 0.48, 0.22];   // the counter's top, in plan: x0, z0, x1, z1 (side to side; back to front)
 const JOINS = new Set(['encimera', 'alacena', 'fregadero', 'cocina']);
@@ -415,9 +411,8 @@ function heightOf(name) {
   return h > 0 ? h : undefined;
 }
 // Something from a newer version of the game (an id this one does not know): a box with «?» where it was put, which
-// collides and lets
-// nothing be put on it, but cannot be used or picked up (in the chunk's data it stays as it is: see knownItem in
-// items.js)
+// collides and lets nothing be put on it, but cannot be used or picked up (in the chunk's data it stays as it is: see
+// knownItem in items.js)
 function unknownObject(o, id, pos, { colliders, solids }) {
   const [x, y, a] = pos || [o.x, o.y, ((parsePlaced(o.raw)[1] || 0) % 4) * Math.PI / 2];
   Object.assign(o, { x, y, yaw: a, placed: undefined, unknown: id, model: 'unknown' });
@@ -486,15 +481,13 @@ export class Overworld {
     this.wear = null;             // how what is built has worn (wear.js), in the world being played
     this.onPlanTaken = null;      // told of a plan (its key) whose tile and layer something real takes
     // (houses had a candelabrum of their own, which was put out separately: "c:x,y" in d.off. It is gone now; whatever
-    // is left
-    // from then is forgotten and saved that way)
+    // is left from then is forgotten and saved that way)
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
     // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
     for (const [k, d] of deltas) if (d?.tilled && !k.startsWith('u:') && this.healBeds(d)) this.dirty.add(k);
     { const now = Date.now(); for (const [k, d] of deltas) { const up = liftFires(d, now); if (pruneFires(d, now) || up) this.dirty.add(k); } }   // (fires long out: pruneFires)
     // Digging: the chunks that have some (key → its signature; see digNote) and a count that goes up with each change (the
-    // view
-    // rebuilds the holes in the ground with it). The corner heights, kept while nothing changes (see cornerH)
+    // view rebuilds the holes in the ground with it). The corner heights, kept while nothing changes (see cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;
     for (const [k, d] of deltas) { const sg = !k.startsWith('u:') && digSigOf(d); if (sg) this.digChunks.set(k, sg); }
     // (the water of what is dug: tile → the real-water tile it comes from, and what has already been checked per chunk; see
@@ -504,15 +497,12 @@ export class Overworld {
 
   // ---------- digging with the shovel ----------
   // As in Minecraft: the shovel takes a block of earth out of one tile (the ground goes down DIG_H) and drops it on another
-  // (it goes up). It
-  // goes in the chunk (d.dig: tile → the height of its ground, in metres and in steps of what is built), so everyone sees
-  // it and it is
-  // saved, and it does not move even if the levelling around it changes. A touched tile is flat, with earth walls down to
-  // its neighbours: the view draws them (three/dig3d.js). The natural height (digBase) is the start the first time it is
-  // touched; blocks are counted from it (digDepth)
+  // (it goes up). It goes in the chunk (d.dig: tile → the height of its ground, in metres and in steps of what is built),
+  // so everyone sees it and it is saved, and it does not move even if the levelling around it changes. A touched tile is
+  // flat, with earth walls down to its neighbours: the view draws them (three/dig3d.js). The natural height (digBase) is
+  // the start the first time it is touched; blocks are counted from it (digDepth)
   // The height of a touched tile, or null if it is as it was. Fast: with nothing touched in the world it does not even
-  // look; otherwise only the
-  // chunks that have something (also the ones beyond the seam, shifted by one turn)
+  // look; otherwise only the chunks that have something (also the ones beyond the seam, shifted by one turn)
   digH(tx, ty) {
     if (!this.digChunks.size) return null;
     const cx = Math.floor(tx / CHUNK), own = wrapIndex(cx, CHUNK), k = `${own},${Math.floor(ty / CHUNK)}`;
@@ -556,9 +546,8 @@ export class Overworld {
     return false;
   }
   // The height of the natural ground at a point, without the digging: the mesh's (each tile, two triangles between its
-  // corners),
-  // and under water, its bottom (meshH). So feet next to dug ground are at the same height as in the water (see entities.js:
-  // one walks from a river into a dug canal and back)
+  // corners), and under water, its bottom (meshH). So feet next to dug ground are at the same height as in the water (see
+  // entities.js: one walks from a river into a dug canal and back)
   naturalAt(x, y) {
     const x0 = Math.floor(x), y0 = Math.floor(y), fu = x - x0, fv = y - y0, b = this.meshH(x0 + 1, y0), c = this.meshH(x0, y0 + 1);
     if (fu + fv <= 1) { const a = this.meshH(x0, y0); return a + (b - a) * fu + (c - a) * fv; }
@@ -649,13 +638,11 @@ export class Overworld {
     const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js. Somebody else's, never; yours, as your garden)
     if (lot === 'no') return tr('build.why.lot_owned');
     // In the village: in your garden and on free grass yes; not on the neighbours' land, the road or the square
-    // (townDigWhy), nor
-    // in houses (yours, floor to roof) nor in front of a door, which would block the way in. Its ground is flat, at 0
-    // (without the outside relief or water: townDigWhy checks the pond); flat: the whole tile inside, with its four
-    // corners (those on the edge use the outside relief: cornerH), and the outside rules follow.
+    // (townDigWhy), nor in houses (yours, floor to roof) nor in front of a door, which would block the way in. Its ground
+    // is flat, at 0 (without the outside relief or water: townDigWhy checks the pond); flat: the whole tile inside, with
+    // its four corners (those on the edge use the outside relief: cornerH), and the outside rules follow.
     // Whatever leaves the tile closer to how it was (filling a hole, lowering a mound) is always allowed: if a door was
-    // later put
-    // next to it or the spot became someone else's (a new path), the hole does not stay there forever
+    // later put next to it or the spot became someone else's (a new path), the hole does not stay there forever
     const town = inBounds(x, y), flat = town && inBounds(tx, ty) && inBounds(tx + 1, ty) && inBounds(tx, ty + 1) && inBounds(tx + 1, ty + 1);
     const cur = this.digH(tx, ty), undo = cur !== null && (up ? cur < this.digBase(tx, ty) : cur > this.digBase(tx, ty));
     if (town && !undo) {
@@ -667,8 +654,7 @@ export class Overworld {
     }
     // (the shore: an undug tile almost all under water, 3 or 4 corners, already looks like water; and on one with any
     // corner under water nothing is piled: the mound would go into the river, and dams would be built in rivers and
-    // lakes. The
-    // canals are closed by dropping earth into the dug ground, which is allowed)
+    // lakes. The canals are closed by dropping earth into the dug ground, which is allowed)
     const wet = cur === null ? [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]].filter(([i, j]) => this.bedH(i, j) < waterY(i, j)).length : 0;
     // (water with 2 corners or fewer under it, next to earth or grass: half an earth bank, it looks dry where
     // the earth touches. There one can dig: often the earth tile next to it shares no corner with the water, and
@@ -696,8 +682,8 @@ export class Overworld {
     const h = this.digNext(tx, ty, up ? 1 : -1), base = this.digBase(tx, ty);
     if (h !== null && (up ? h > base + DIG_UP * DIG_H + 1e-6 : h < base - DIG_DOWN * DIG_H - 1e-6)) return up ? tr('why.place.no_higher') : tr('why.place.no_deeper');
     // Right next to the well: dug ground is filled to come down to build it (and climb out), but not above its slab, which
-    // would bury the
-    // rim; and one digs, but not below its bottom, as far as its stone lining goes (it shows from the hole next to it)
+    // would bury the rim; and one digs, but not below its bottom, as far as its stone lining goes (it shows from the hole
+    // next to it)
     if (h !== null) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!(i || j) || !this.wellAt(x + i, y + j)) continue;
       const wk = `${tx + i},${ty + j}`, wd = this.deltas.get(`${wrapIndex(Math.floor((tx + i) / CHUNK), CHUNK)},${Math.floor((ty + j) / CHUNK)}`);
@@ -723,8 +709,7 @@ export class Overworld {
   }
   // Is this the way into an animal house (hen house, stable, rabbit hutch)? Its entrance is in front of the door, at
   // ANIMAL_DOOR from its centre and facing where it faces (as Animal.spot in ranch.js); the big ones are placed freely,
-  // so
-  // those around are checked
+  // so those around are checked
   animalDoorOn(tx, ty) {
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
       const hx = tx + i, hy = ty + j, d = this.deltas.get(`${wrapIndex(Math.floor(hx / CHUNK), CHUNK)},${Math.floor(hy / CHUNK)}`), v = d?.placed?.[`${hx},${hy}`];
@@ -751,9 +736,8 @@ export class Overworld {
   // ---------- moored boats ----------
   // The boat is built (B) in the water, next to the shore, and stays moored wherever it is left on going ashore: boats go
   // in the chunk (d.boats: id → [x, y, turn, mark, owner]), so everybody sees them. Boarding, it is taken from here and goes with
-  // whoever rows
-  // n: the mark of a big thing left in it (d.boatLoad, barrow.js and carry.js): only that one is this boat's. Its id, back
-  // owner: whose it is (who moored it last; none in old saves): the maps show a boat to them and their partner (ui/blips.js).
+  // whoever rows n: the mark of a big thing left in it (d.boatLoad, barrow.js and carry.js): only that one is this boat's. Its id,
+  // back owner: whose it is (who moored it last; none in old saves): the maps show a boat to them and their partner (ui/blips.js).
   // It goes fifth, after the mark (0: no mark), so a game from before reads the rest as always
   // kind (boats.js: 'sail', 'motor'; none, the rowing boat) goes sixth and, a motorboat's, its fuel (litres) seventh
   moorBoat(x, y, yaw = 0, n, owner = Profile.id, kind, fuel) {
@@ -781,10 +765,9 @@ export class Overworld {
   // first thing was put, and everything on that tile is drawn there. Building pieces (floors, walls, doors, fences,
   // roofs) go at the highest of the tile's corners, in steps, with a stone foundation under them down to
   // the ground; the rest (furniture with no floor, tilled ground), at the ground's height in the centre. What was built
-  // before this has no
-  // height: it goes at 0, and the ground is levelled around it (padK). In the village everything is flat: no height,
-  // except in dug ground
-  // (what is put in a hole in your garden goes to its bottom, and the well notes its slab to go down to it).
+  // before this has no height: it goes at 0, and the ground is levelled around it (padK). In the village everything is
+  // flat: no height, except in dug ground (what is put in a hole in your garden goes to its bottom, and the well notes its
+  // slab to go down to it).
   structAt(d, k) { const v = d?.placed?.[k]; return !!(d && (d.floor?.[k] || d.roof?.[k] || (v && PIECES[parsePlaced(v)[0]]))); }
   builtAt(d, k) { return !!(d && (d.floor?.[k] || d.placed?.[k] || d.roof?.[k] || d.hang?.[k] || d.rug?.[k] || d.tilled?.[k] !== undefined)); }
   // The height of what is built at (x, y), or null if nothing is built there
@@ -891,8 +874,7 @@ export class Overworld {
   // ---------- the ground, flat next to old buildings ----------
   // The relief (biomes.js: reliefOf) is levelled where something was made: what is placed, the floors and what the
   // players tilled, the places and the hamlets (the layers with pad). What is built is drawn flush at 0, so the ground
-  // comes down to
-  // 0 around it and goes back to its height in PAD_R tiles. padK: from 0 (flat) to 1 (the whole relief)
+  // comes down to 0 around it and goes back to its height in PAD_R tiles. padK: from 0 (flat) to 1 (the whole relief)
   builtTiles(cx, cy) {
     const d = this.deltas.get(`${wrapIndex(cx, CHUNK)},${cy}`);
     if (!d) return NO_TILES;
@@ -990,8 +972,8 @@ export class Overworld {
   }
   // What a chunk has for the contact shadow (three/contact3d.js): the same as contentFor, without the flowers and without
   // putting it in any cache. It asks for the 400 chunks around: in contentFor's they would push out the near ones (and
-  // world3d
-  // rebuilds a chunk's signatures when its object changes), and in the generator's, those the rest of the game uses.
+  // world3d rebuilds a chunk's signatures when its object changes), and in the generator's, those the rest of the game
+  // uses.
   // Nor does it use delta(), which adds empty fields to the chunks of old games and bloats the save
   colliderShapes(cx, cy) {
     const own = wrapIndex(cx, CHUNK);
@@ -1158,8 +1140,7 @@ export class Overworld {
         else colliders.push({ x0: tx + 0.38, y0: ty, x1: tx + 0.62, y1: ty + 0.14, wall: true }, { x0: tx + 0.38, y0: ty + 0.86, x1: tx + 0.62, y1: ty + 1, wall: true });
       } else if (piece?.kind === 'gate') {
         // Gate: it goes in line with the fences at its sides. Shut, it collides like a fence (on horseback it is
-        // jumped);
-        // open, only its posts collide
+        // jumped); open, only its posts collide
         const f = (x, y) => fenceJoins(this, x, y);
         const alongX = f(tx - 1, ty) || f(tx + 1, ty) || !(f(tx, ty - 1) || f(tx, ty + 1));
         o.door = alongX ? 'x' : 'y'; o.gate = true;
@@ -1196,8 +1177,7 @@ export class Overworld {
         o.pipe = true; o.mask = pipeMask(pipeSides(this, tx, ty));
       } else if (piece?.kind === 'hearth') {
         // A hearth with a chimney, its back to the wall behind it: it gives light and heat; the game draws the fire in
-        // the
-        // hearth's mouth
+        // the hearth's mouth
         const [sx, sy] = this.wallShift(id, tx, ty, rot), [fx, fy] = front(rot), [ux, uy] = SIDE[(rot || 0) % 4];
         o.x += sx; o.y += sy; o.rot = rot;
         const at = (a, b) => [o.x + ux * a + fx * b, o.y + uy * a + fy * b];   // (a: across; b: forward)
@@ -1360,8 +1340,7 @@ export class Overworld {
   // eat is left as mown (mow), for everyone
   pasture(tx, ty, today, yard = false) { return (yard || !inYard(tx + 0.5, ty + 0.5, 0.5)) && this.grassAt(tx, ty, today); }
   // Mowing it (with the scythe: see gather.js) or an animal eating it: it stays mown until it grows back (and what was
-  // mown long
-  // ago is forgotten)
+  // mown long ago is forgotten)
   mow(tx, ty, today) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), m = (this.delta(cx, cy, true).mown ||= {});
     for (const [k, v] of Object.entries(m)) if (today - v >= GRASS_REGROW) delete m[k];
@@ -1764,8 +1743,7 @@ export class Overworld {
     return out.sort((a, b) => dist(a) - dist(b));
   }
   // Distance to what is placed; to multi-tile things (the bed), to the nearest tile; to free things, to their edge
-  // (plus what
-  // there is from the edge to the centre of something small)
+  // (plus what there is from the edge to the centre of something small)
   placedDist(o, x, y) {
     if (o.obb) return distTo(o.obb, x, y) + 0.4;
     if (o.fx) return Math.hypot(x - clamp(x, o.fx[0] + 0.5, o.fx[1] - 0.5), y - clamp(y, o.fy[0] + 0.5, o.fy[1] - 0.5));
@@ -1794,8 +1772,7 @@ export class Overworld {
   // How a freely placed thing would sit with the centre of what it covers at (px, py) and turned to (k: its size, the
   // rug and the big table): if it grazes a wall (or nearly, being straight) it moves against it; if it barely grazes furniture,
   // it moves away; if it cuts into it, it does not fit (a chair does go under a table, as long as its back does not touch the top).
-  // Returns where (ox, oy:
-  // the model's origin), whether it fits (ok) and, if not, why (why); anchor: the tile where it is noted
+  // Returns where (ox, oy: the model's origin), whether it fits (ok) and, if not, why (why); anchor: the tile where it is noted
   fitFree(id, px, py, a, k = 0, player = null) {
     if (wellSpec(id)) return this.fitWell(px, py, a, player, id);
     if (watchtower(id)) return this.fitTower(px, py, a, player, id);
@@ -2287,8 +2264,8 @@ export class Overworld {
     this._upper?.merged.clear();
   }
   // Water: 'deep' (the sea and lakes) or 'shallow' (rivers, ponds and the coast, and dug ground that has filled: see
-  // reflood); how
-  // deep it really is, in waterDepth. In dug ground the digging rules: wet or dry, even if the tile touches real water
+  // reflood); how deep it really is, in waterDepth. In dug ground the digging rules: wet or dry, even if the tile touches
+  // real water
   water(x, y) {
     if (this.digChunks.size) { const f = this.digWater(Math.floor(x), Math.floor(y)); if (f !== null) return f ? 'shallow' : null; }
     return this.natWater(x, y);
@@ -2302,12 +2279,10 @@ export class Overworld {
   // real water (an undug tile next to it with its mesh's water on the edge they share) or dug ground that
   // already has water. So a canal of several tiles fills whole, a pond dug next to a lake too, and dropping
   // earth on a tile (its bottom comes out of the water, or it is back as it was) closes it. Dug ground that does not reach
-  // the water stays
-  // dry, and the well has its own (water does not go into it). It is not saved: it comes from the chunks' digging (d.dig,
-  // which goes over the network),
-  // the same in every game and on the server, and is looked at again when it changes (digV). Only dug ground that is
-  // below the water counts (per chunk, kept while it does not change: floodCand), and the water reaches at most FLOOD_REACH
-  // tiles through dug ground
+  // the water stays dry, and the well has its own (water does not go into it). It is not saved: it comes from the chunks'
+  // digging (d.dig, which goes over the network), the same in every game and on the server, and is looked at again when it
+  // changes (digV). Only dug ground that is below the water counts (per chunk, kept while it does not change: floodCand), and
+  // the water reaches at most FLOOD_REACH tiles through dug ground
   // Does this dug tile have water? null if it is not dug; otherwise true or false
   digWater(tx, ty) {
     if (this.digH(tx, ty) === null) return null;
@@ -2374,8 +2349,7 @@ export class Overworld {
     if (!cand.size) return;
     // Those that touch real water and, from them, through dug ground, tile by tile (nearest first: each one knows which
     // water it comes from): what is FLOOD_REACH steps away or less, and up to FLOOD_MAX tiles. The starting ones in the order
-    // of their
-    // key (not the order the chunks came in): so, with the cap, the same ones fill in every game
+    // of their key (not the order the chunks came in): so, with the cap, the same ones fill in every game
     const seeds = [];
     for (const c of cache.values()) for (let i = 0; i < c.list.length; i += 2) {
       const tx = c.list[i], ty = c.list[i + 1];
@@ -2426,8 +2400,7 @@ export class Overworld {
     return true;
   }
   // How deep the water is at (x, y), in metres: from the water (WATER_Y) to the bottom, the ground mesh's (0 on land
-  // and
-  // on what is built). By how much it covers, one walks, swims (see entities.js) or cannot pass
+  // and on what is built). By how much it covers, one walks, swims (see entities.js) or cannot pass
   // In dug ground with water, from the water to its (flat) bottom
   waterDepth(x, y) {
     if (this.digChunks.size) {

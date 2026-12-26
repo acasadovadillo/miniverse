@@ -1,9 +1,9 @@
-// Dibujo del juego en 3D. Cada fotograma copia el estado del juego (el mundo por trozos, lo construido, las
-// personas, los animales, los efectos) a una escena de Three.js y la pinta desde una cámara que orbita
-// alrededor del jugador: gira (← →), se inclina de ras de suelo a casi cenital (↑ ↓) y se acerca o aleja
-// (+ −), siempre con aceleración y frenado suaves. No atraviesa el suelo y, si una casa se pone entre ella y
-// el jugador, sube lo justo para verlo por encima del tejado. El sol sigue la hora del juego (y la luna de
-// noche), el cielo tiene nubes, y hay lluvia, nieve, tormentas y niebla según el tiempo.
+// The game drawn in 3D. Each frame copies the game's state (the world by chunks, what is built, the
+// people, the animals, the effects) into a Three.js scene and paints it from a camera that orbits
+// round the player: it turns (← →), tilts from ground level to nearly overhead (↑ ↓) and zooms in or out
+// (+ −), always with smooth acceleration and braking. It does not go through the ground and, if a house comes between
+// it and the player, it rises just enough to see them over the roof. The sun follows the game's hour (and the moon at
+// night), the sky has clouds, and there is rain, snow, storms and fog as the weather says.
 import { TOWER_CUT, modelMats } from './models.js';
 import { baseMaterials } from './build3d.js';
 import { tintMats } from './tints.js';
@@ -93,12 +93,12 @@ const FIXED_SUN = { rise: 6, set: 20, len: 14, noon: 13, peak: 50 };   // (no ga
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
-const SKY_LAST = 1e6;   // orden de dibujo del cielo (ver makeSky)
+const SKY_LAST = 1e6;   // the sky's draw order (see makeSky)
 
-// Las luces de cerca (hogares, antorchas…) son siempre las mismas seis (ver makeLights), y Three las calcula en cada
-// píxel aunque estén apagadas (de día) o el píxel quede fuera de su alcance: buena parte del trabajo de la
-// gráfica. Aquí, cada una se salta donde no da luz (su color, ya con la distancia, es cero): sale lo mismo, porque
-// lo que se saltaba sumaba cero. (Antes de que se compile ningún material: el trozo es común a todos.)
+// The near lights (hearths, torches…) are always the same six (see makeLights), and Three works them out in every
+// pixel even when they are off (by day) or the pixel is out of their reach: a good part of the graphics card's
+// work. Here each one is skipped where it gives no light (its colour, distance included, is zero): the result is the same,
+// because what was skipped added zero. (Before any material is compiled: the chunk is shared by all.)
 // And each one only where it really reaches (structure.js lightRoom): a light inside a closed room does not go through its
 // walls, its roof or its floor, only out of its open doors and windows. POINT_ROOMS: per light, LIGHT_BOXES boxes of the world
 // (two vec4 each: x0 h0 y0 on, x1 h1 y1 soft), shared by every material (the same Vector4s in all their uniforms: ShaderLib's
@@ -173,7 +173,7 @@ function keepLast(u) {
     if (!same) send.call(this, gl, v, tex);
   };
 }
-const SWIM_EYE = 0.7;   // (ver feetY)
+const SWIM_EYE = 0.7;   // (see feetY)
 const NECK_BEND = { fwd: 0.08, down: 0.04 };   // m the eyes go forward and down looking straight down, from your own eyes (firstPerson)
 // How upright the trunk must be (the neck over the chest: 1 straight up, 0 flat) for the eyes to go forward along the view;
 // lying, that "forward" is over your own chest and shoulders, so the eyes stay at the head (firstPerson)
@@ -267,14 +267,14 @@ export class View3D {
     this.pixelRatio = Math.min(devicePixelRatio, LOW_Q ? 1 : 2);
     r.setPixelRatio(this.pixelRatio);
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = TONE_MAPPING;   // (la curva y la exposición de look.js)
+    r.toneMapping = TONE_MAPPING;   // (look.js's curve and exposure)
     r.toneMappingExposure = CURVA.exp;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.shadowMap.autoUpdate = false;   // lo fijo, solo cuando hace falta; lo que se mueve, en cada fotograma (ver sunshadow.js)
+    r.shadowMap.autoUpdate = false;   // what is fixed, only when needed; what moves, every frame (see sunshadow.js)
     r.info.autoReset = false;
-    trackVram(r.getContext());   // (lo que ocupa en la gráfica, para F3 y el banco: ver vram.js)
-    // (las fotos de las texturas, desde ya: llegan mientras se entra con la cuenta, antes de hacer ningún material)
+    trackVram(r.getContext());   // (what it takes up on the graphics card, for F3 and the bench: see vram.js)
+    // (the textures' photos, from now: they arrive while one signs in, before any material is made)
     preloadPhotos();
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.3, 420);
@@ -283,12 +283,12 @@ export class View3D {
     this.makeSky();
     this.makeLights();
     this.terrain = new Terrain(this.scene);
-    contactRenderer(r);   // (la sombra de contacto, solo en este renderer: ver contact3d.js)
+    contactRenderer(r);   // (the contact shadow, only in this renderer: see contact3d.js)
     peopleRenderer(r);    // (the people's sky and place, only in this renderer: peoplelight.js)
     this.world = new World3D(this);
     this.actors = new Actors(this);
     this.feet = new FeetShadow(this);   // (the soft dark under the people's and the horses' feet: feetshadow.js)
-    // En primera persona, lo que se lleva en la mano se ve abajo a la derecha
+    // In first person, what is held in the hand shows at the bottom right
     this.viewmodel = new THREE.Group(); this.viewmodel.visible = false; this.scene.add(this.viewmodel);
     this.fx = new Fx(this);
     this.arrows = new ArrowsView(this);
@@ -315,34 +315,35 @@ export class View3D {
     this.fauna3d = new Fauna3D(this);   // (the wild rabbits and the gulls: src/fauna2.js; nothing while ?fauna2=0, as game.fauna2 is null)
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
     this.tracks3d = new Tracks3D(this);   // (prints, blood and bent grass on the ground: src/tracks.js, Plan G)
-    this.glow = new Glow(this);   // (los halos, las ventanas y los charcos de luz de noche)
+    this.glow = new Glow(this);   // (the halos, the windows and the pools of light at night)
     this.vehicles3d = new VehiclesView(this);   // (the motor vehicles near, and the camera of whoever sits in one: vehicles3d.js)
-    this.shadows = new SunShadow(this);   // (después de todo lo que se mueve: son sus grupos)
-    this.terrain.onReshape = box => this.shadows.stale(false, box);   // (un hoyo nuevo: sus paredes dan sombra)
-    this.caves = new Map();       // escena de cueva → su vista
+    this.shadows = new SunShadow(this);   // (after everything that moves: they are its groups)
+    this.terrain.onReshape = box => this.shadows.stale(false, box);   // (a new hole: its walls cast shadow)
+    this.caves = new Map();       // cave scene → its view
     this.cave = null;
     this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
     this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.camT = { s: 1, scene: null, digV: undefined, terrain: null, looks: 0, at: new Int32Array(CAM_TILES), x: new Int32Array(CAM_TILES), z: new Int32Array(CAM_TILES), kind: new Uint8Array(CAM_TILES), v: new Float64Array(CAM_TILES * 6) }; this.armA = { x: NaN, z: NaN, yaw: 0, vx: 0, vz: 0, w: 0, c: 0, r: Infinity, t: 0, skip: false }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
-    this.drawn = 0;   // fotogramas del mundo pintados (antes del primero, nada espera a sus programas: ver gate)
-    // (para F3: lo que ha esperado a sus programas y cuánto, lo que se pintó en el acto por estar cerca, lo que cuesta
-    // pedirlos después de entrar y el último programa que llegó al tope sin estar)
+    this.drawn = 0;   // world frames painted (before the first, nothing waits for its programs: see gate)
+    // (for F3: what waited for its programs and how long, what was painted at once for being near, what it costs
+    // to ask for them after entering, and the last program that hit the cap without being ready)
     this.gateStats = { held: 0, ms: 0, prep: 0, prepMs: 0, near: 0, askMs: 0, asked: 0, known: 0, top: '' };
-    // (si la gráfica pierde el contexto: ver restored)
+    // (if the graphics card loses the context: see restored)
     canvas.addEventListener('webglcontextrestored', () => this.restored());
     this.resize();
     addEventListener('resize', () => this.resize());
   }
-  // Resolución: en Auto empieza al máximo y baja sola si va lento; si no, la que se elija en los ajustes
+  // Resolution: in Auto it starts at the highest and comes down by itself if it runs slow; otherwise the one chosen in
+  // the settings
   resize() {
     const q = Settings.v.scale, fixed = { 1: Math.min(devicePixelRatio, 2), 2: 1, 3: 0.75, 4: 0.5 }[q];
     const auto = !fixed && !LOW_Q;
-    if (auto && this.auto === false) { this.scaling = null; this.pixelRatio = Math.min(devicePixelRatio, 2); this.renderer.setPixelRatio(this.pixelRatio); }   // (vuelta a Auto: desde el máximo)
+    if (auto && this.auto === false) { this.scaling = null; this.pixelRatio = Math.min(devicePixelRatio, 2); this.renderer.setPixelRatio(this.pixelRatio); }   // (back to Auto: from the highest)
     this.auto = auto;
     if (fixed && fixed !== this.pixelRatio) { this.pixelRatio = fixed; this.renderer.setPixelRatio(fixed); }
     this.renderer.setSize(innerWidth, innerHeight, false);
-    this.redraw = true;   // (el lienzo se ha borrado: en la pausa, que se repinte la imagen de detrás; ver Game.render)
+    this.redraw = true;   // (the canvas was cleared: in the pause, the picture behind is repainted; see Game.render)
     this.renderer.domElement.style.width = innerWidth + 'px';
     this.renderer.domElement.style.height = innerHeight + 'px';
     this.camera.aspect = innerWidth / innerHeight;
@@ -361,7 +362,7 @@ export class View3D {
     this.shadows?.resized();
   }
 
-  // ---------- cielo y luz ----------
+  // ---------- sky and light ----------
   makeSky() {
     this.skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: 1 }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, moonPhase: { value: 0.5 }, moonLit: { value: 1 }, moonFlip: { value: 0 }, cloudy: { value: 0.3 }, cloudK: { value: 1 } };
     if (GRADING) Object.assign(this.skyU, GRADE);   // (the sky is graded with the rest: look.js gradeAt)
@@ -403,8 +404,8 @@ export class View3D {
           #include <colorspace_fragment>
         }`,
     }));
-    // (después de todo lo opaco y en el fondo de verdad: así la gráfica solo pinta las nubes donde se ve cielo, en vez
-    // de en toda la pantalla para que luego lo tape el suelo; antes de lo transparente, que se mezcla con él)
+    // (after everything opaque and truly at the back: so the card only paints the clouds where sky shows, instead
+    // of on the whole screen for the ground to cover later; before the transparent things, which blend with it)
     this.sky.renderOrder = SKY_LAST;
     this.sky.frustumCulled = false;
     this.scene.add(this.sky);
@@ -415,21 +416,21 @@ export class View3D {
     sun.castShadow = true;
     const n = this.shadowMapPx();
     sun.shadow.mapSize.set(n, n);
-    // (de profundidad, lo justo alrededor de lo que se ve: lo que está más lejos hacia el sol no da sombra aquí)
+    // (depth just around what is seen: what is further toward the sun casts no shadow here)
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 18, far: 84 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
     this.hemi = new THREE.HemisphereLight('#dcebff', '#6a7f48', 0.9);
     this.scene.add(this.hemi);
-    // Luces de cerca (hogares, antorchas, lámparas, candelabros, cristales): siempre las mismas, que se
-    // reparten cada fotograma entre las fuentes más cercanas (así el número de luces no cambia nunca)
+    // Near lights (hearths, torches, lamps, candelabra, glass): always the same ones, shared out
+    // each frame among the nearest sources (so the number of lights never changes)
     this.pool = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ffb870', 0, 9, 1.4); this.scene.add(l); return l; });
     this.makeEnv();
     this.envNow = -1;
     this.scene.traverse(o => { if (o.isLight) o.layers.enable(2); });
   }
-  // Reflejo del cielo (se pinta en la gráfica: si se pierde el contexto, se vuelve a hacer)
+  // The sky's reflection (painted on the graphics card: if the context is lost, it is made again)
   makeEnv() {
     const pm = new THREE.PMREMGenerator(this.renderer), env = new THREE.Scene();
     env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#b9c6cf' })));
@@ -438,40 +439,41 @@ export class View3D {
     const old = this.scene.environment;
     this.scene.environment = pm.fromScene(env, 0.04).texture;
     old?.dispose();
-    // (el reflejo se queda; lo de hacerlo, no: el generador guarda un lienzo de trabajo de 768×1024 en coma flotante, 6 MB
-    // de la gráfica que no vuelven a servir)
+    // (the reflection stays; what made it does not: the generator keeps a 768×1024 floating-point work canvas, 6 MB
+    // of the card that are of no further use)
     pm.dispose();
     env.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   }
-  // La gráfica ha perdido el contexto (el controlador se ha reiniciado, falta memoria…) y ha vuelto. Three vuelve a subir
-  // solo lo que tiene en memoria (geometrías, texturas con su imagen, programas al pintar); lo que se pintó en la gráfica
-  // se ha perdido y se rehace aquí: el reflejo del cielo, la caché de las sombras de lo fijo, el atlas de los impostores
-  // (se hornea otra vez) y el de la sombra de contacto (de su copia en memoria). Lo que esperaba a sus programas se
-  // enseña ya (esos programas ya no existen) y los que se compilaban antes de tiempo se vuelven a pedir
+  // The graphics card lost the context (the driver restarted, memory ran out…) and came back. Three uploads again
+  // by itself only what it has in memory (geometries, textures with their image, programs on painting); what was painted
+  // on the card is lost and is redone here: the sky's reflection, the cache of the fixed shadows, the impostors' atlas
+  // (baked again) and the contact shadow's (from its copy in memory). What was waiting for its programs is
+  // shown at once (those programs no longer exist) and those being compiled ahead of time are asked for again
   restored() {
     console.warn('Gráfica: contexto recuperado; se rehace lo pintado en ella');
     vramLost(this.renderer.getContext());
     try { this.makeEnv(); } catch (e) { console.warn(e); }
     this.envNow = -1;
     this.shadows.restored();
-    // (lo que se estaba compilando antes de tiempo para los impostores no acabará: esos programas ya no existen. Se vuelve
-    // a pedir cuando el atlas esté horneado otra vez)
+    // (what was being compiled ahead of time for the impostors will not finish: those programs no longer exist. It is
+    // asked for again when the atlas is baked again)
     this.world.stopWarm();
     this.world.impostorsLost();
     contactRestored();
     peopleRestored();
     this.refl?.restored();
     for (const g of this.gated?.splice(0) || []) { try { g.show(); } catch (e) { console.warn(e); } }
-    this.known = null;   // (lo que se había visto listo ya no lo está)
+    this.known = null;   // (what had been seen ready no longer is)
     if (this.prep) { this.prep.busy = null; this.prep.seen = null; this.prep.warm = false; this.prep.warmed = null; }
     if (this.glow) this.glow.warm = false;
     if (this.outline) this.outline.warm = false;
     this.kitWarm = false;
   }
-  // Cuánto alumbra el reflejo del cielo (en esta versión de Three va en cada material: se recorre cuando cambia mucho, y
-  // cada 120 fotogramas por lo que haya llegado después, que Three crea con 1). A material with its own value
-  // (userData.env: the hair 0.05, the teeth 0.15, the lashes 0; as the creator's preview.js) keeps it by full day, and
-  // dims with the sky as the world's does (night, indoors): the sky reflected is a fixed grey ball, at night it would glow
+  // How much the sky's reflection lights (in this version of Three it goes in each material: they are walked when it
+  // changes a lot, and every 120 frames for whatever came later, which Three creates with 1). A material with its own
+  // value (userData.env: the hair 0.05, the teeth 0.15, the lashes 0; as the creator's preview.js) keeps it by full day,
+  // and dims with the sky as the world's does (night, indoors): the sky reflected is a fixed grey ball, at night it would
+  // glow
   setEnv(v) {
     if (Math.abs(v - this.envNow) < 0.02 && this.frames % 120) return;
     const k = Math.min(1, v / ENV_DAY);
@@ -479,14 +481,15 @@ export class View3D {
     this.envNow = v;
   }
 
-  // Sol, luna, cielo, niebla y tiempo según la hora. hour: 0–24; dark: oscuridad del juego (0–0.85)
+  // Sun, moon, sky, fog and weather by the hour. hour: 0–24; dark: the game's darkness (0–0.85)
   updateSky(game, dt) {
-    const days = game.player ? game.days : null, hour = days ? days.localHour : 16.5, info = days?.info || {};   // (la hora de donde estás en el planeta)
+    const days = game.player ? game.days : null, hour = days ? days.localHour : 16.5, info = days?.info || {};   // (the hour where you are on the planet)
     const dark = days ? days.darkness() : 0, rain = info.rain || 0, snow = !!info.snow, fog = !!info.fog || game.days?.weatherHere === 'niebla';
     const glass = !!game.underGlass, indoors = !!game.indoors && !glass;   // (in a greenhouse one sees the sky, the weather and, outside, the rain: fx.js keeps it out)
-    // El sol sale por el este (+x) y se pone por el oeste, pasando por el sur (por el norte, al sur del trópico: side)
-    // (today's sunrise and sunset where you are, time.js sunTimes: the old 6:00 and 20:00 with ?duraciondia=0. The sun is
-    // higher at noon in summer and lower in winter and towards the poles: peak, its height at noon)
+    // The sun rises in the east (+x) and sets in the west, passing through the south (through the north, south of the
+    // tropic: side) (today's sunrise and sunset where you are, time.js sunTimes: the old 6:00 and 20:00 with
+    // ?duraciondia=0. The sun is higher at noon in summer and lower in winter and towards the poles: peak, its height at
+    // noon)
     const S = days ? days.sunTimes() : FIXED_SUN, rise = S.rise, set = S.set;
     const a = ((hour - rise) / S.len) * Math.PI, day = (hour > rise - 0.5 && hour < set + 0.5) || hour < set - 23.5;
     const up = S.peak === 50 ? 1 : Math.max(0.5, Math.min(1.25, Math.sin(Math.max(1, S.peak) * DEG) / SIN50));
@@ -502,8 +505,8 @@ export class View3D {
     this.skyU.night.value = night;
     this.skyU.cloudy.value = rain ? 1 : info.name === 'Nubes' || (game.days?.more ? game.days.weatherHere : game.days?.weather) === 'nubes' ? 0.75 : 0.3;   // (more weather: the clouds where one is)
     this.skyU.sunDir.value.copy(day ? sunDir : moonDir);
-    // (la luna sale poco a poco al cambiar de dirección: a las 20:30 ya es casi de noche y su disco no salta de golpe, ni en el
-    // cielo ni en el agua; al amanecer se va igual)
+    // (the moon comes out little by little as the direction changes: at 20:30 it is nearly night and its disc does not jump,
+    // neither in the sky nor in the water; at dawn it goes the same way)
     const ssH = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     this.skyU.moon.value = day ? 0 : hour >= 12 ? ssH(set + 0.5, set + 1.3, hour) : Math.min(ssH(set + 0.5, set + 1.3, hour + 24), 1 - ssH(rise - 1.3, rise - 0.5, hour));
     // The moon's phase (the same for every player: time.js moonPhase, from the game's clock). The moonlight is a little
@@ -516,8 +519,8 @@ export class View3D {
     this.night = night; this.dusk = dusk;
     this.weather = { rain: indoors ? 0 : rain, snow: !indoors && snow, hail: !indoors && !!info.hail, sleet: !indoors && !!info.sleet, in: indoors };   // (hail, sleet: time.js more weather)
     this.fogNow = fog && !indoors;
-    // La luz de la tabla de look.js, mezclada según la hora y el tiempo. Dentro de casa, la luz del cielo
-    // y su reflejo a la mitad: mandan las luces cálidas
+    // The light of look.js's table, mixed by the hour and the weather. Indoors, the sky's light
+    // and its reflection at half: the warm lights rule
     const L = lightAt(night, dusk, rain || fog ? 1 : 0);
     // (the colour grade by hour and weather, eased: look.js; before the fog's colour, which goes through it)
     if (GRADING) gradeAt(night, dusk, Math.max(0, 1 - Math.abs(hour - S.noon) / 3), indoors ? 0 : rain, fog && !indoors ? 1 : 0, snow && !indoors ? 1 : 0, Math.max(0, (this.skyU.cloudy.value - 0.3) / 0.7), indoors || !!this.cave, dt || 0, GFX.grade);
@@ -526,9 +529,9 @@ export class View3D {
     toneOut(L.horizon, CURVA.exp, this.scene.fog.color);
     // (the clear haze, by Ajustes' view distance: GFX.viewK, 1 as made; the weather's fog stays as thick)
     this.scene.fog.near = fog ? 12 : L.near * GFX.viewK; this.scene.fog.far = fog ? 70 : L.far * GFX.viewK;
-    this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night * this.moonK) + flash * 3;   // (entre la puesta y la noche cerrada, el sol ya no está)
+    this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night * this.moonK) + flash * 3;   // (between sunset and full night the sun is no longer there)
     this.hemi.color.copy(L.hemiC); this.hemi.groundColor.copy(L.hemiS); this.hemi.intensity = (indoors ? 0.5 : 1) + flash;
-    this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (poco: aclaraba y apagaba el contraste)
+    this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (little: it lightened and flattened the contrast)
   }
 
   // ---------- cámara ----------
@@ -573,7 +576,7 @@ export class View3D {
   updateCamera(game, scene, dt, ease) {
     const c = this.cam;
     this.armGm.s++; this.camT.s++;   // (the arm's ground samples and the tiles under them: looked up again each frame)
-    // Giro, inclinación y zoom: aceleran y frenan suave
+    // Turn, tilt and zoom: they speed up and brake smoothly
     c.vel += (CAM.turn * 2.1 - c.vel) * Math.min(1, dt * (CAM.turn ? 5 : 7));
     c.pvel += (CAM.tilt * 0.75 - c.pvel) * Math.min(1, dt * (CAM.tilt ? 5 : 7));
     c.zvel += (CAM.zoom * 0.85 - c.zvel) * Math.min(1, dt * (CAM.zoom ? 6 : 8));
@@ -599,15 +602,15 @@ export class View3D {
     CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + c.pvel * dt));
     if (CAM.pitch === PITCH.min || CAM.pitch === PITCH.max) c.pvel = 0;
     CAM.dist = Math.max(DIST.min, Math.min(DIST.max, CAM.dist * Math.exp(c.zvel * dt)));
-    // A quién sigue: al jugador, o (en el menú) una vuelta lenta por el pueblo
+    // Whom it follows: the player, or (in the menu) a slow tour of the village
     let tx, ty, tz;
     if (menu) { const t = game.time; tx = CENTER.x + Math.sin(t * 0.07) * 6; tz = CENTER.y + Math.cos(t * 0.05) * 5; ty = 0; CAM.yaw += dt * 0.05; }
     else { tx = p.x; tz = p.y; ty = this.feetY(scene, p); }
-    // Dentro de una torre (y no en primera persona): lo que tape se recorta (ver models.js, TOWER_CUT)
+    // Inside a tower (and not in first person): what would cover the view is cut away (see models.js, TOWER_CUT)
     { const inT = !menu && !cave && !!p.tower?.spiral && p.floor < p.tower.h - 0.3 && !closeView();   // (whichever tower: entities.js; up on the terrace nothing is in the way)
       TOWER_CUT.inside.value = inT ? 1 : 0;
       if (inT) { TOWER_CUT.player.value.set(p.x, ty + (p.z || 0) - (p.floor || 0), p.y); TOWER_CUT.toCam.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw)); } }
-    this.camScene = cave ? null : scene;   // (para camGround: lo cavado de ahí)
+    this.camScene = cave ? null : scene;   // (for camGround: the digging there)
     const inside = !menu && !cave && this.world.insideHouse;
     // En cuevas, la cámara va más alta y cerca; dentro de casa, algo más alta
     // Diving, at most 6 m away and nearly level, just low enough for the whole camera to stay under the water (room: what
@@ -616,9 +619,9 @@ export class View3D {
     const wantDist = dive ? Math.min(CAM.dist, 6) : cave ? Math.min(CAM.dist, 18) : inside ? Math.min(CAM.dist, 19) : CAM.dist;
     const wantPitch = dive ? Math.max(-0.25, Math.min(0.3, Math.asin(Math.max(-1, Math.min(1, (lv - 0.25 - (ty + 0.9)) / wantDist))))) : cave ? Math.max(0.95, CAM.pitch) : inside ? Math.min(PITCH.max, CAM.pitch + 0.14) : CAM.pitch;
     c.target.lerp(this.from.set(tx, ty + 0.9 + (dive ? 0 : c.low * 0.5), tz), ease(8));
-    // Si una casa tapa al jugador, se sube lo justo para verlo por encima del tejado (comprobado desde la cintura). Dentro de
-    // un hoyo, igual con sus paredes: la cámara se levanta hasta verlo desde arriba (si no, se pegaba a él a ras del borde y
-    // el suelo de alrededor lo tapaba). En lo cavado que tiene agua, no: se está a ras del agua, como en un río
+    // If a house covers the player, it rises just enough to see them over the roof (checked from the waist). Inside
+    // a hole, the same with its walls: the camera lifts until it sees them from above (otherwise it stuck to them level with
+    // the edge and the ground around covered them). In dug ground with water, no: one is level with the water, as in a river
     const pit = !menu && !cave && scene.digH?.(Math.floor(p.x), Math.floor(p.y)) != null && scene.floodAt?.(Math.floor(p.x), Math.floor(p.y)) === undefined;
     const goal = menu || cave || dive ? wantPitch : this.pitchOver(this.probe2.set(tx, ty + 0.5, tz), wantPitch, wantDist, inside, pit);
     c.pitchNow ??= goal;
@@ -642,7 +645,7 @@ export class View3D {
       if (dive) cp.y = Math.min(cp.y, lv - 0.25);
     }
     this.camera.lookAt(c.target);
-    setViewAngle(CAM.yaw - Math.PI / 4);   // el mapa gira con la cámara
+    setViewAngle(CAM.yaw - Math.PI / 4);   // the map turns with the camera
   }
   // Steering, as in GTA (the user, 2026-12-03: «debe seguir un poco al personaje si este gira levemente»): going forward-ish
   // (W, alone or with A or D, and the way gone within STEER.cone of the camera's forward), its yaw eases towards that way,
@@ -819,17 +822,17 @@ export class View3D {
     }
     return max;
   }
-  // Primera persona: la cámara en los ojos del jugador (sube y baja un poco al andar, con su cabeza);
-  // ← → giran la mirada, ↑ ↓ miran arriba y abajo. El resto (mundo, luces, sombras) sigue al jugador.
+  // First person: the camera at the player's eyes (it bobs a little when walking, with their head);
+  // ← → turn the gaze, ↑ ↓ look up and down. The rest (world, lights, shadows) follows the player.
   firstPerson(game, scene, c, dt) {
     CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
     if (CAM.look === LOOK.min || CAM.look === LOOK.max) c.pvel = 0;
     const p = game.player, ground = this.feetY(scene, p), head = this.actors.player?.person.head;
-    const eye = head ? head.getWorldPosition(this.probe) : this.probe.set(p.x, ground + 1.55, p.y);   // (sin cabeza aún: los ojos de una persona de pie)
-    // (en el agua, los ojos nunca por debajo de ella, salvo buceando: con la cabeza bajo el agua, siempre bajo ella y nunca en
-    // la franja de la superficie, para que el plano cercano no la corte; ?buceo=0, asomada como antes)
+    const eye = head ? head.getWorldPosition(this.probe) : this.probe.set(p.x, ground + 1.55, p.y);   // (no head yet: the eyes of a standing person)
+    // (in the water, the eyes never below it, except diving: with the head under water, always under it and never in
+    // the surface's strip, so the near plane does not cut it; ?buceo=0, peeking out as before)
     if (p.swim || p.depth > 0) eye.y = this.diveCam ? Math.min(eye.y, this.camLv - 0.15) : Math.max(eye.y, (p.wl ?? waterY(p.x, p.y)) + 0.1);
-    dirOf(CAM.yaw, 0, this.ray).negate();   // hacia delante, en horizontal
+    dirOf(CAM.yaw, 0, this.ray).negate();   // forward, level
     c.target.set(p.x, ground + 0.9, p.y);
     c.low = 1;
     // (looking down, the head bends forward on the neck: the eyes go forward and a little down, over the chest to the feet.
@@ -846,7 +849,7 @@ export class View3D {
     look.y = Math.sin(CAM.look);
     this.camera.lookAt(look.add(this.camera.position));
     if (p.vault) this.camera.rotateZ(vaultTilt(p.vault));   // (over a fence: the view rolls a little to the hand's side, speedvault.js)
-    const fov = 70 - 12 * (game.archery?.k || 0) - 18 * (game.firearms?.zoomK || 0) + (game.places?.look?.breath || 0);   // (al tensar el arco, se acerca un poco; aiming a gun, more: firearms.js zoomK)
+    const fov = 70 - 12 * (game.archery?.k || 0) - 18 * (game.firearms?.zoomK || 0) + (game.places?.look?.breath || 0);   // (drawing the bow, it zooms in a little; aiming a gun, more: firearms.js zoomK)
     if (this.camera.fov !== fov || this.camera.near !== 0.05) { this.camera.fov = fov; this.camera.near = 0.05; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
   }
@@ -859,7 +862,7 @@ export class View3D {
     const d = UP_N.distanceTo(UP_T);
     return d > 1e-4 ? (UP_N.y - UP_T.y) / d : 1;
   }
-  // Lo que se lleva en la mano, en primera persona: abajo a la derecha, con el vaivén de andar y el gesto al usarlo
+  // What is held in the hand, in first person: at the bottom right, with the walking sway and the gesture when used
   updateViewmodel(game, first) {
     const vm = this.viewmodel, m = this.actors.player;
     // (something big in the arms, with the weight inventory: it shows at the bottom of the screen; the wheelbarrow being
@@ -868,7 +871,7 @@ export class View3D {
     const away = game.player?.swim || game.player?.pose?.kind === 'bath';   // (swimming or in the tub, the hands are free: nothing shows)
     const vk = first && !away ? (game.carry?.viewKey ? game.carry.viewKey() : game.carry?.held ? 'carry:' + game.carry.held : null) : null;
     const big = vk?.startsWith('carry:') ? vk.slice(6) : null, push = vk?.startsWith('push:') ? vk.slice(5) : null;
-    const id = big || push ? vk : first && !away ? (m?.anim ? m.anim.item : game.plans?.handId() ?? game.inv?.held?.id) || null : null;   // (nadando, se guarda)
+    const id = big || push ? vk : first && !away ? (m?.anim ? m.anim.item : game.plans?.handId() ?? game.inv?.held?.id) || null : null;   // (swimming, it is put away)
     if (this.vmItem !== id) {
       this.vmItem = id;
       this.vmTool = null; this.vmWear = 0;
@@ -886,11 +889,11 @@ export class View3D {
         tool.traverse(o => { if (o.isMesh) o.castShadow = false; });
         turn.add(tool); hold.add(turn); vm.add(hold);
       } else if (tool) {
-        // (la herramienta, girada sobre su mango para que el filo del hacha o de la guadaña mire al centro de
-        // la pantalla; inclinada hacia delante y hacia dentro)
+        // (the tool, turned on its handle so the edge of the axe or the scythe faces the centre of
+        // the screen; tilted forward and inward)
         const kind = ITEMS[id]?.tool;
         tool.rotation.set(0, ITEMS[id]?.bow ? Math.PI + 0.42 : kind === 'hacha' || kind === 'guadana' || kind === 'hammer' ? Math.PI + 0.35 : 0.25, 0);
-        if (kind === 'pala') tool.rotation.set(-1.05, 0.15, 0);   // (la pala, tumbada hacia delante con la hoja arriba: se ve si lleva tierra)
+        if (kind === 'pala') tool.rotation.set(-1.05, 0.15, 0);   // (the shovel, lying forward with the blade up: one sees whether it carries earth)
         tool.traverse(o => { if (o.isMesh) o.castShadow = false; });
         const tilt = new THREE.Group(), hold = new THREE.Group();
         tilt.rotation.set(ITEMS[id]?.bow ? 0 : -0.35, 0, ITEMS[id]?.bow ? 0.3 : 0.32);
@@ -922,7 +925,7 @@ export class View3D {
     if (big) { const walk = Math.min(1, (m?.speed || 0) / 3); vm.children[0].position.set(0, Math.abs(Math.sin(game.time * 3.6)) * 0.02 * walk, 0); return; }   // (it sways a little walking)
     const hold = vm.children[0], arm = swingArm(m), walk = Math.min(1, (m?.speed || 0) / 3);
     if (ITEMS[this.vmItem]?.gun && game.firearms) { this.gunView(game, hold, walk); return; }
-    // (el arco: al tensarlo, al centro y con la cuerda hacia atrás)
+    // (the bow: when drawn, to the centre and with the string back)
     const pull = game.archery?.k || 0;
     pullBow(vm, pull);
     if (ITEMS[this.vmItem]?.bow) { const k = Math.min(1, pull * 3); hold.position.set(0.42 - 0.12 * k, -0.2 + 0.03 * k, -0.86); hold.rotation.set(0, 0, 0); return; }
@@ -1119,8 +1122,8 @@ export class View3D {
     }
     return max;
   }
-  // El suelo para la cámara: el natural (el de la malla) o, en lo cavado y en la tierra apilada, el de esa casilla (llano). Con
-  // el natural, en un hoyo el aire de encima contaba como tierra: la cámara se pegaba al jugador o se subía al borde
+  // The ground for the camera: the natural one (the mesh's) or, in dug ground and piled earth, that tile's (flat). With
+  // the natural one, in a hole the air above counted as earth: the camera stuck to the player or climbed onto the edge
   // (asked by tile, not by point: the arm's samples and the four probes round each fall on a few tiles, and each tile is looked
   // up once a frame, camT; the height at the point is then heightAt's own sum, so the same to the last bit)
   camGround(x, z) {
@@ -1130,7 +1133,7 @@ export class View3D {
     if (T.at[i] !== T.s || T.x[i] !== tx || T.z[i] !== tz) {
       T.at[i] = T.s; T.x[i] = tx; T.z[i] = tz; T.looks++;
       const D = S?.digH?.(tx, tz);
-      // (en lo cavado con agua, el agua: la cámara no se mete bajo ella, como en el agua de verdad)
+      // (in dug ground with water, the water: the camera does not go under it, as in real water)
       if (D !== null && D !== undefined) { T.kind[i] = 1; const wy = waterY(tx + 0.5, tz + 0.5); V[o] = D < wy && S.floodAt?.(tx, tz) !== undefined ? wy : D; }
       else T.kind[i] = this.terrain.tileAt?.(tx, tz, V, o) ? 2 : 0;
     }
@@ -1141,13 +1144,13 @@ export class View3D {
       const fu = x - V[o] - (tx - V[o]), fv = z - V[o + 1] - (tz - V[o + 1]), a = V[o + 2], b = V[o + 3], c = V[o + 4], d = V[o + 5];
       h = fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
     } else h = this.terrain.heightAt(x, z);
-    // (el agua, como el suelo: la cámara no se mete bajo ella; buceando, sí: el suelo es el fondo)
+    // (the water, like the ground: the camera does not go under it; diving, it does: the ground is the bottom)
     return this.diveCam ? h : Math.max(h, waterY(x, z), lv);
   }
   // The bed under (x, y) as drawn (the mesh), for what goes on it: dive.js reach, seabed3d.js
   bedY(x, y) { return this.terrain.heightAt(x, y); }
-  // (pit: el jugador está en un hoyo, y el suelo también tapa; ahí se sube hasta 1,45 aunque sea más de 0,8: un hoyo hondo y
-  // estrecho solo se ve desde muy arriba)
+  // (pit: the player is in a hole, and the ground covers too; there it rises up to 1.45 even if that is more than 0.8: a
+  // deep narrow hole can only be seen from high above)
   pitchOver(from, pitch, dist, inside, pit = false) {
     const dir = this.pdir, shut = (q, keep) => { const r = this.clearance(from, dirOf(CAM.yaw, q, dir), dist, inside, true, keep, !pit); return r.blocked || (pit && r.ground); };
     if (!shut(pitch, 1)) return pitch;
@@ -1155,29 +1158,32 @@ export class View3D {
     for (let q = pitch + 0.05; q <= top; q += 0.05) if (!shut(q)) return q;
     return pit ? top : pitch;
   }
-  // Dónde tiene los pies el jugador (para la cámara): en el agua, en el fondo (como lo dibuja actors.js) o, nadando, donde
-  // la cámara mira a su cabeza, a ras del agua (con los pies de verdad, a un metro largo, miraba bajo el agua y se pegaba a
-  // él). Andando por lo hondo o saltando de ahí a la orilla, no más abajo que nadando: la cámara no se hunde de golpe
+  // Where the player's feet are (for the camera): in the water, on the bottom (as actors.js draws them) or, swimming, where
+  // the camera looks at their head, level with the water (with the real feet, a good metre down, it looked under the water
+  // and stuck to them). Walking through deep water or jumping from there to the shore, no lower than swimming: the camera
+  // does not sink at once
   feetY(scene, p) {
     if (p.swim) return (p.wl ?? waterY(p.x, p.y)) - SWIM_EYE - (DIVING ? (p.dive || 0) + (this.diveCam ? Math.max(0, p.sink || 0) : 0) : 0);   // (diving, that much deeper)
     if (p.depth > 0 && !p.boat && !p.aboard) return waterY(p.x, p.y) - Math.min(p.depth, SWIM_EYE);
-    // (en barca por un canal cavado, a ras del agua como en un río: ahí groundY da su fondo, y la cámara se metía en la barca)
+    // (by boat along a dug canal, level with the water as in a river: there groundY gives its bottom, and the camera went into
+    // the boat)
     if (p.boat || p.aboard) return Math.max(this.groundY(scene, p.x, p.y), (scene?.boatLv?.(p.x, p.y) ?? waterY(p.x, p.y)) - 0.3);
-    return this.groundY(scene, p.x, p.y) + (p.floor || 0);   // (subido a algo: a una roca, a la torre)
+    return this.groundY(scene, p.x, p.y) + (p.floor || 0);   // (standing on something: a rock, the tower)
   }
-  // Altura del suelo donde pisa algo (en cuevas, el suelo es plano; but for the steep slopes of a natural cave, cavegen.js floorY)
+  // The height of the ground where something steps (in caves the floor is flat; but for the steep slopes of a natural cave,
+  // cavegen.js floorY)
   groundY(scene, x, y) {
     if (scene?.kind === 'grid') return scene.floorY ? scene.floorY(x, y) : 0;
-    const L = scene?.levelAt?.(x, y);   // (sobre lo construido: a su altura; ver scenes.js)
+    const L = scene?.levelAt?.(x, y);   // (on what is built: at its height; see scenes.js)
     if (L !== null && L !== undefined) return L + (this.world.floorAt(x, y) ? 0.03 : 0);
     if (this.world.floorAt(x, y)) return 0.03;
-    const D = scene?.digH?.(Math.floor(x), Math.floor(y));   // (lo cavado con la pala, llano a su altura: ver scenes.js)
+    const D = scene?.digH?.(Math.floor(x), Math.floor(y));   // (what is dug with the shovel, flat at its height: see scenes.js)
     if (D !== null && D !== undefined) return D;
     return Math.max(this.terrain.heightAt(x, y), waterY(x, y) - 0.3);
   }
-  // Lo que se apunta con el ratón (y donde va el marco de la casilla): el suelo de groundY, y en lo cavado que tiene agua, su
-  // superficie. Con el fondo, el rayo cruzaba el agua y caía en la pared o en la orilla de enfrente, y el marco quedaba bajo
-  // el agua, sin verse: no se sabía qué casilla del canal se iba a cavar o a rellenar
+  // What the mouse points at (and where the tile's frame goes): groundY's ground, and in dug ground with water, its
+  // surface. With the bottom, the ray crossed the water and landed on the wall or the opposite bank, and the frame was under
+  // the water, unseen: one could not tell which tile of the canal would be dug or filled
   aimY(scene, x, y) {
     // (up on an upper floor one built: one aims at it, world/storey.js)
     if (this.aimUp && scene?.upperAt?.(Math.floor(x), Math.floor(y))) return this.groundY(scene, x, y) + UP_H;
@@ -1186,43 +1192,45 @@ export class View3D {
     return h < lv && scene?.floodAt?.(Math.floor(x), Math.floor(y)) !== undefined ? lv : h;
   }
 
-  // ---------- fotograma ----------
+  // ---------- frame ----------
   render(game) {
-    // (un salto a punto de taparse: la última imagen se queda mientras se funde a negro; ver Game.coverJump)
+    // (a jump about to be covered: the last picture stays while it fades to black; see Game.coverJump)
     if (this.hold) return;
     const dt = Math.min(0.05, this.clock.getDelta()), t = game.time;
     // (in the tool wheel's slow motion the bodies and the particles go slower too; the camera and the sky, at real pace)
     const sdt = dt * (game.simScale ?? 1);
-    // Las fotos de las texturas, antes del primer fotograma del mundo (como mucho 2,5 s; casi siempre ya han llegado en
-    // la pantalla de entrada): así los materiales se hacen ya con la foto compartida (ver textures.js, photoTex). Si no
-    // llegan a tiempo, se sigue con los lienzos pintados y la foto encima cuando llegue: igual de bien, con más memoria.
-    // Una sola espera: si el menú ya ha esperado y adelantado los materiales (idle), no se vuelve a esperar; si empezó a
-    // esperar, el plazo cuenta desde entonces. (antes de leer snapNext: el salto de cámara al empezar no se pierde)
+    // The textures' photos, before the world's first frame (2.5 s at most; nearly always they have already arrived on
+    // the sign-in screen): so the materials are made with the shared photo from the start (see textures.js, photoTex).
+    // If they do not arrive in time, it goes on with the painted canvases and the photo on top when it comes: just as
+    // good, with more memory.
+    // A single wait: if the menu already waited and got the materials ahead (idle), it does not wait again; if it began
+    // to wait, the time limit counts from then. (before reading snapNext: the camera's jump at the start is not lost)
     if (!this.photosOk) {
       this.photoT0 ||= this.idleT0 || performance.now();
       if (!this.warm && !photosSettled() && performance.now() - this.photoT0 < 2500) { this.renderer.setClearColor('#000000'); this.renderer.clear(); return; }
       this.photosOk = true;
     }
     const snap = this.snapNext; this.snapNext = false;
-    // A oscuras (al entrar, en un salto: whenReady), lo de alrededor se hace por tandas de FILL_MS, sin pintar, en vez de
-    // todo en el primer fotograma: en el Air eran 1,4-2,1 s de un tirón (los trozos, la naturaleza, lo lejano), con el juego
-    // y la red parados. Así el juego sigue respondiendo y whenReady destapa cuando ya está todo (ver World3D.behind)
+    // In the dark (on entering, in a jump: whenReady), what is around is made in batches of FILL_MS, without painting,
+    // instead of all in the first frame: on the Air it was 1.4-2.1 s in one go (the chunks, nature, the far land), with the
+    // game and the network stopped. So the game keeps responding and whenReady uncovers when everything is ready (see
+    // World3D.behind)
     const fill = this.prep && !this.prep.end ? FILL_MS : 0;
     const ease = rate => (snap ? 1 : Math.min(1, dt * rate));
     const scene = game.scene || game.menuWorld, cave = scene.kind === 'grid';
     this.shown = scene;
-    // La vista de la cueva en la que se está (o ninguna). Las de las que ya no se pisan se sueltan al final del fotograma
-    // (después de dibujar la nueva, que así hereda sus programas sin compilarlos otra vez): cada vez que se entra o se
-    // cambia de nivel la escena es otra, y nunca se vuelve a la misma. La última se guarda, escondida, al salir al mundo
-    // (unos 3 MB): si no, sus programas (el recorte, el techo, el hielo…) se soltarían con ella y entrar en la próxima
-    // cueva sería compilarlos otra vez, con un tirón
+    // The view of the cave one is in (or none). Those of caves no longer stepped in are let go at the end of the frame
+    // (after drawing the new one, which so inherits their programs without compiling them again): each time one enters or
+    // changes level the scene is another one, and one never goes back to the same. The last one is kept, hidden, on going
+    // out to the world (about 3 MB): otherwise its programs (the clipping, the ceiling, the ice…) would be let go with it
+    // and entering the next cave would mean compiling them again, with a stutter
     if (cave && !this.caves.has(scene)) this.caves.set(scene, new Cave3D(this, scene));
     if (cave) this.lastCave = scene;
     for (const [s, v] of this.caves) v.group.visible = s === scene;
     this.cave = cave ? this.caves.get(scene) : null;
     this.terrain.group.visible = this.terrain.water.group.visible = this.world.group.visible = this.world.spin.visible = this.sky.visible = !cave;
     this.updateSky(game, dt);
-    // (el fondo, con el color de borrar: un fondo de escena borraría la imagen en cada una de las tres pasadas)
+    // (the background, with the clear colour: a scene background would clear the picture in each of the three passes)
     if (cave) { this.scene.fog.color.set('#05050a'); this.scene.fog.near = 14; this.scene.fog.far = 40; this.renderer.setClearColor('#05050a'); }
     else this.renderer.setClearColor('#000000');
     try { this.vehicles3d.update(game, scene, sdt); } catch (e) { reportFault(e, 'VehiclesView.update'); }   // (before the camera: a seated one's goes with the vehicle)
@@ -1233,14 +1241,14 @@ export class View3D {
     this.updateUnder(game, scene, cave, dt);   // (with this frame's camera; after updateSky and the cave's fog, which it overrides)
     const target = this.cam.target;
     if (!cave) {
-      this.terrain.world = scene.padK ? scene : null;   // (el suelo, llano junto a lo construido)
+      this.terrain.world = scene.padK ? scene : null;   // (the ground, flat next to what is built)
       this.terrain.update(scene.gen, target.x, target.z, snap && !fill ? 1e9 : 8, fill);
       this.world.update(game, scene, target, dt, snap, fill);
     } else this.cave.update(game, dt);
-    // (lo que tardan los actores, de media cada medio segundo: para F3 y el banco)
+    // (how long the actors take, averaged every half second: for F3 and the bench)
     { const t0 = performance.now(); this.actors.update(game, scene, sdt, t); const ms = performance.now() - t0; this.actorsAcc = (this.actorsAcc || 0) + ms; this.actorsN = (this.actorsN || 0) + 1; this.actorsT = (this.actorsT || 0) + dt; if (this.actorsT >= 0.5) { this.actorsMs = this.actorsAcc / this.actorsN; this.actorsAcc = this.actorsN = this.actorsT = 0; } }
     this.first = CAM.first && !!game.player && !!game.scene && !game.player.down;
-    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat); }   // (seated in a vehicle too: no silhouette through its body)   // (ver draw; vadeando con el agua por debajo de la rodilla, casi todo el cuerpo queda fuera y vale la silueta de siempre, que lo deja ver tras los árboles)
+    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat); }   // (seated in a vehicle too: no silhouette through its body)   // (see draw; wading with the water below the knee, nearly the whole body is out and the usual silhouette, which shows them behind the trees, will do)
     this.updateViewmodel(game, this.first && !game.vehicles?.seat);   // (in a vehicle, nothing in the hand shows)
     this.routine3d.update(game, scene, sdt);
     this.trades3d.update(game, scene, sdt);
@@ -1271,7 +1279,7 @@ export class View3D {
     this.tracks3d.update(game, scene);
     this.updateWater(t);
     paneFrame(this, game, dt, t);   // (the glass: glass3d.js)
-    // El suelo se moja con la lluvia (en un minuto) y se seca despacio (unos cinco); el agua, con sus gotas
+    // The ground gets wet with the rain (in a minute) and dries slowly (about five); the water, with its drops
     { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; SURF.wet.value = cave ? 0 : this.wetNow; SURF.q.value = LOW_Q || GFX.surf < 0 ? -1 : GFX.surf; }   // (the surface of what is built: surface3d.js)
     try { (this.ponds ||= new PondFx(this)).update(game, scene, dt); } catch (e) { reportFault(e, 'PondFx.update'); }   // (the ponds in the deepest dells: ponds3d.js, dells.js)
     if (PUDDLES_ON) try { (this.puddleFx ||= new PuddleFx(this)).update(game, scene, cave, dt, WET, PUDDLE); } catch (e) { reportFault(e, 'PuddleFx.update'); }   // (the soil's wetness and the puddles: puddles3d.js)
@@ -1279,10 +1287,10 @@ export class View3D {
     this.sky.position.copy(this.camera.position);
     if (RAINBOW) try { (this.rainbow ||= new Rainbow(this)).update(game, cave, dt); } catch (e) { reportFault(e, 'Rainbow.update'); }   // (after the rain, low sun: rainbow3d.js)
     { const L = this.updateLights(game, scene, target); this.glow.update(game, scene, L.src, L.lit, this.cave ? this.cave.flames() : this.world.flames(), t, this.vehicles3d.lamps.glows); }
-    // Sombras alrededor de lo que se ve (con la cámara baja se ve más lejos: la zona crece y se adelanta), alineadas a los
-    // texels del mapa para que no tiemblen; el sol, quieto entre repintado y repintado de lo fijo (ver sunshadow.js)
+    // Shadows around what is seen (with the camera low one sees further: the area grows and moves ahead), aligned to the
+    // map's texels so they do not shimmer; the sun, still between repaints of what is fixed (see sunshadow.js)
     this.shadows.place(target, CAM.yaw, this.cam.low, cave, this.sunDir, (24 + 6 * this.cam.low) * GFX.shadowK);   // (GFX.shadowK: the preset's shadow reach, settings.js; 1 as made)
-    contactSun(this.shadows.dir);   // (la sombra lejana de las copas cae hacia donde está pintado el sol de las sombras)
+    contactSun(this.shadows.dir);   // (the far shadow of the treetops falls toward where the shadows' sun is painted)
     if (cave) { this.sun.intensity = 0; this.hemi.intensity = 0.4; this.hemi.color.set('#8a9ac0'); this.hemi.groundColor.set('#2a2018'); this.setEnv(0.1); }
     // (under the water: less sun the deeper, the sky light tinted by the water, and the caustics on the bed by day; and the
     // sun's shadow map left as it is, neither what is fixed nor what moves: down there shadows are faint)
@@ -1297,8 +1305,8 @@ export class View3D {
     if (this.under) this.shadows.hold = true;
     peopleFrame(this, cave, !!game.indoors && !game.underGlass);   // (the people's sky, after the light of the hour, the cave's and the water's)
     try { this.feet.update(game, scene, cave); } catch (e) { reportFault(e, 'FeetShadow.update'); }
-    // (lo que esperaba a sus programas y ya los tiene, a la vista; y al entrar, a oscuras hasta que lo de alrededor está
-    // compilado: ver prepare)
+    // (what was waiting for its programs and now has them, in view; and on entering, dark until what is around is
+    // compiled: see prepare)
     this.openGates();
     if (this.prepare()) { this.renderer.setClearColor('#000000'); this.renderer.clear(); return; }
     // (what is near, in a small cube for the water, glass and metal: three/reflect3d.js; nothing at all with ?reflejos=0)
@@ -1311,20 +1319,20 @@ export class View3D {
     for (const [s, v] of this.caves) if (s !== scene && s !== this.lastCave) { v.dispose(); this.caves.delete(s); }
     this.stats(dt);
   }
-  // En el menú y al entrar (el mundo no se dibuja: ver Game.render), se hornean los árboles lejanos de la estación de
-  // donde se va a jugar, para que al empezar ya estén
+  // In the menu and on entering (the world is not drawn: see Game.render), the far trees of the season of the place
+  // one will play in are baked, so they are ready at the start
   idle(game) {
-    // (con las fotos ya aquí: la corteza de los árboles va en el horneado; como mucho 2,5 s, como el primer fotograma)
+    // (with the photos already here: the trees' bark goes into the bake; 2.5 s at most, like the first frame)
     if (!photosSettled() && performance.now() - (this.idleT0 ||= performance.now()) < 2500) return;
-    // Los materiales de lo construido, de los modelos y de los tintes, el detalle del suelo y las fotos subidas a la gráfica,
-    // uno por fotograma: así no se hacen todos de golpe en el primer fotograma del mundo (pintar la media de cada variante
-    // y subir cada foto es casi un segundo en un portátil)
+    // The materials of what is built, of the models and of the dyes, the ground's detail and the photos uploaded to the card,
+    // one per frame: so they are not all made at once in the world's first frame (painting the mean of each variant
+    // and uploading each photo is nearly a second on a laptop)
     if (!this.warm) this.warm = (function* (r) { baseMaterials(); yield; modelMats(); yield; tintMats(); yield; groundDetail(); yield; for (const t of photoBases()) { r.initTexture(t); yield; } })(this.renderer);
     if (!this.warm.done && !this.warm.next().done) return;
     this.warm.done = true;
     let season = 0;
     try {
-      // (la del sitio: con jugador, la de donde está; en el menú, la de donde está la partida guardada; si no, la del pueblo)
+      // (the place's: with a player, where they are; in the menu, where the saved game is; otherwise, the village's)
       const d = game.days, at = game.player ? null : game.savedAt?.();
       season = d.season;
       season = d.lookAt(...(at || [d.here.x, d.here.y]));
@@ -1395,9 +1403,9 @@ export class View3D {
     const want = under ? Math.ceil(fog.far + 4) : farPlane();
     if (this.camera.far !== want) { this.camera.far = want; this.camera.updateProjectionMatrix(); }
   }
-  // El cielo que refleja el agua (el mismo que se ve: horizonte y cenit, el sol o la luna, su halo, la noche y las nubes) y
-  // la ribera que se refleja junto a la orilla: el color de la hierba (o de la nieve) de la estación con la luz de ahora,
-  // algo más oscuro (lo que sube en la orilla, hierba alta y árboles, se ve más en sombra que el suelo)
+  // The sky the water reflects (the same one that is seen: horizon and zenith, the sun or the moon, its halo, the night and
+  // the clouds) and the bank reflected next to the shore: the colour of the season's grass (or snow) in the light of now,
+  // a little darker (what rises on the shore, tall grass and trees, is seen more in shade than the ground)
   updateWater(t) {
     const U = this.terrain.water.uniforms, S = this.skyU;
     U.time.value = t;
@@ -1406,9 +1414,9 @@ export class View3D {
     const a = BANK[this.terrain.season] || BANK[0], k = Math.max(0.15, this.sunDir?.y || 0) * this.sun.intensity;
     U.bank.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity).add(TMP_C.copy(this.sun.color).multiplyScalar(k)).multiply(a).multiplyScalar(0.6 / Math.PI);
   }
-  // Reparte las luces de cerca entre las fuentes más próximas al jugador (o a lo que mira la cámara). Devuelve las fuentes
-  // del mundo o de la cueva (src, sin el farol del jugador) y las que tienen ahora luz de verdad (lit), para los halos y los
-  // charcos de luz (glow.js)
+  // Shares the near lights out among the sources closest to the player (or to what the camera looks at). Returns the sources
+  // of the world or the cave (src, without the player's lantern) and those that really have light now (lit), for the halos
+  // and the pools of light (glow.js)
   updateLights(game, scene, target) {
     const src = this.cave ? this.cave.lights() : this.world.lights(), lit = this.litNow ||= new Set();
     const near = src.concat(this.actors.lights, this.inn3d?.lights || []).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
@@ -1451,20 +1459,21 @@ export class View3D {
       lo.set(q[0], q[4], q[1], 1); hi.set(q[2], q[5], q[3], q[6]);
     }
   }
-  // Tres pasadas: el mundo (el jugador solo deja su sombra), su silueta donde algo lo tapa y el jugador.
-  // En primera persona, solo la primera y con el cuerpo dentro, del cuello abajo (actors.js fpBody: la cabeza no corta la
-  // vista; la sombra y el espejo del agua lo ven entero). En el agua (wet), solo la primera y con el jugador dentro: lo que
-  // queda bajo el agua se ve a través de ella, como los demás (con la silueta, el agua lo tapaba y salía blanco, como un fantasma)
+  // Three passes: the world (the player only leaves their shadow), their silhouette where something covers them, and the player.
+  // In first person, only the first, with the body in it from the neck down (actors.js fpBody: the head does not cut the
+  // view; the shadow and the water's mirror see it whole). In the water (wet), only the first, with the player in it: what
+  // is under the water is seen through it, like the others (with the silhouette, the water covered them and they came out white,
+  // like a ghost)
   draw() {
     const r = this.renderer, first = this.first, mats = this.actors.playerMaterials(first), wet = this.wet && !first;
     r.autoClear = true;
     if (!wet && !first) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
     this.actors.fpBody(first ? this.camera : null, first && this.viewmodel.visible);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
-    r.shadowMap.needsUpdate = true;   // (en cada fotograma: sunshadow.js decide qué se rehace)
+    r.shadowMap.needsUpdate = true;   // (every frame: sunshadow.js decides what is redone)
     keepArrays(r);   // (the programs made since the last frame: their uniform arrays, sent only when they change)
-    // (la sombra de contacto, solo en la pasada del mundo y fuera de las cuevas: fuera de draw, quien dibuje con los mismos
-    // materiales no la lee)
+    // (the contact shadow, only in the world pass and outside caves: outside draw, whoever draws with the same
+    // materials does not read it)
     contactOn(!this.cave);
     peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
     this.refl?.beforeWorld();   // (the water's mirror, read only in this pass: mirror3d.js)
@@ -1533,12 +1542,13 @@ export class View3D {
   personHeight(e, def) { const P = this.actors?.models.get(e)?.person; return P?.height ? P.height + 0.05 : def; }
   // (also what the cursor aims at against the real shapes: game.js aimed)
   get outliner() { return (this.outline ||= new Outline(this)); }
-  // Fotogramas por segundo, con el tiempo de verdad (dt viene recortado: con él nunca bajaría de 20). En Auto, si va
-  // lento un rato, se prueba un escalón de resolución menos (ver autoScale)
+  // Frames per second, with real time (dt comes clipped: with it it would never go under 20). In Auto, if it runs
+  // slow for a while, one step less of resolution is tried (see autoScale)
   stats(dt) {
     const now = performance.now(), real = (now - (this.lastFrame ?? now)) / 1000;
     this.lastFrame = now;
-    // (un parón o la pestaña oculta no cuentan; sin el foco, a 20 fps a propósito, tampoco: la resolución automática bajaría)
+    // (a stall or the tab hidden do not count; without focus, at 20 fps on purpose, neither: the automatic resolution would
+    // come down)
     if (real > 0 && real < 0.25 && !this.capped) { this.frames++; this.acc += real; }
     if (this.acc > 0.5) {
       this.fps = this.frames / this.acc;
@@ -1546,18 +1556,19 @@ export class View3D {
       this.frames = 0; this.acc = 0;
     }
     const info = this.renderer.info.render;
-    this.lastInfo = { calls: info.calls, triangles: info.triangles };   // (lo del último fotograma, para el panel de F3)
+    this.lastInfo = { calls: info.calls, triangles: info.triangles };   // (the last frame's, for the F3 panel)
     this.renderer.info.reset();
   }
 
-  // Resolución automática: empieza al máximo (×2 en una pantalla Retina) y, si va lento unos segundos, baja un
-  // escalón. Luego mira si ha servido: si no va al menos un 10 % mejor, vuelve al de antes y ya no baja más. Por
-  // debajo de cierto punto lo que frena no es la gráfica (en un MacBook Air, de ×1 a ×0,75 se ganan 1-3 ms y la
-  // imagen se emborrona), y perder nitidez sin ganar fotogramas no compensa.
+  // Automatic resolution: it starts at the highest (×2 on a Retina screen) and, if it runs slow for a few seconds,
+  // comes down a step. Then it checks whether that helped: if it is not at least 10 % better, it goes back to the one
+  // before and comes down no further. Below a certain point what slows it is not the graphics card (on a MacBook Air,
+  // from ×1 to ×0.75 one gains 1-3 ms and the picture blurs), and losing sharpness without gaining frames is not worth
+  // it.
   autoScale(fps, span) {
     const a = (this.scaling ||= { slow: 0, sum: 0, floor: 0.75, trial: null });
     if (a.trial) {
-      if ((a.trial.wait -= span) > 0) return;   // (un momento para que se asiente el cambio)
+      if ((a.trial.wait -= span) > 0) return;   // (a moment for the change to settle)
       a.trial.t += span; a.trial.sum += fps * span;
       if (a.trial.t < 2) return;
       if (a.trial.sum / a.trial.t < a.trial.before * 1.1) { a.floor = a.trial.from; this.setScale(a.trial.from); }
@@ -1570,12 +1581,12 @@ export class View3D {
   }
   setScale(x) { this.pixelRatio = x; this.renderer.setPixelRatio(x); this.resize(); }
 
-  // Casilla bajo un punto de la pantalla: el rayo desde la cámara hasta el suelo
-  // (se avanza por el rayo, a pasos que crecen con la distancia, hasta que baja del suelo: así acierta
-  // también con el terreno en cuesta y con la cámara en primera persona)
+  // The tile under a point of the screen: the ray from the camera to the ground
+  // (it moves along the ray, in steps that grow with the distance, until it goes below the ground: so it also hits
+  // right on sloping terrain and with the camera in first person)
   tileAt(clientX, clientY) { const p = this.pointAt(clientX, clientY); return p && [Math.floor(p[0]), Math.floor(p[1])]; }
-  // El punto del suelo bajo el ratón (x, y de la rejilla, con decimales)
-  // El rayo que sale de la cámara por un punto de la pantalla: origen y dirección, [x, altura, y] del mundo
+  // The point of the ground under the mouse (x, y of the grid, with decimals)
+  // The ray from the camera through a point of the screen: origin and direction, [x, height, y] of the world
   rayAt(clientX, clientY) {
     if (!this.shown) return null;
     this.raycaster.setFromCamera(new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), this.camera);
@@ -1593,7 +1604,7 @@ export class View3D {
     for (let t = 0.05; t < 160; t += 0.08 + t * 0.015) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
       if (y <= this.aimY(scene, x, z)) {
-        // Afinar entre el paso anterior y este
+        // Refining between the previous step and this one
         let a = prev, b = t;
         for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (o.y + d.y * m <= this.aimY(scene, o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
         return [o.x + d.x * b, o.z + d.z * b];
@@ -1602,26 +1613,28 @@ export class View3D {
     }
     return null;
   }
-  // Sin transiciones en el próximo fotograma (al empezar, al cambiar de escena)
+  // No transitions in the next frame (at the start, on changing scene)
   snap() { this.snapNext = true; this.snapT = performance.now(); this.cam.pitchNow = this.cam.distNow = null; if (this.world) this.world.behind = true; }
-  // Espera (como mucho ms) a que el suelo de alrededor de la cámara esté hecho y sus programas de sombreado compilados:
-  // para no destapar la vista sobre el vacío ni con el juego parado compilando (ver prepare). Siempre acaba: si la vista
-  // no llega a pintar (un error en cada fotograma) o otra espera ocupa su sitio, por tiempo (WAIT_MAX de más)
+  // Waits (ms at most) until the ground around the camera is made and its shader programs compiled:
+  // so as not to uncover the view over the void nor with the game stopped compiling (see prepare). It always ends: if
+  // the view never paints (an error every frame) or another wait takes its place, by time (WAIT_MAX more)
   whenReady(ms = 1500) {
     const T0 = performance.now(), target = this.cam.target, P = { t0: T0, ms, busy: null };
-    let frames = 0, t0 = T0;   // (dos fotogramas de margen: que la vista haya pasado ya al mundo nuevo)
+    let frames = 0, t0 = T0;   // (two frames of margin: that the view has already moved to the new world)
     this.prep = P;
-    // (mientras render espera a las fotos, no se pide suelo: el plazo empieza al acabar esa espera, que dura 2,5 s como mucho)
+    // (while render waits for the photos, no ground is asked for: the time limit starts when that wait ends, which lasts 2.5 s
+    // at most)
     return new Promise(res => {
       const look = () => {
         const now = performance.now();
         if (!this.photosOk && now - T0 < ms + 2600) { frames = 0; t0 = now; }
-        // (y lo de alrededor, hecho: con fill va por tandas, y las personas de cerca; como mucho hasta PREP_MAX de más, como
-        // compilar)
+        // (and what is around, done: with fill it goes in batches, and the people nearby; at most PREP_MAX more, like
+        // compiling)
         const built = ((this.cave || !this.world.behind) && !this.actors.waitNear) || now - t0 > ms + PREP_MAX;
         const mine = this.prep === P, ground = (this.cave || this.terrain.ready(target.x, target.z) || now - t0 > ms) && built;
-        // (con el suelo listo y lo de alrededor compilado, aún dos fotogramas pintados a oscuras: los programas de la pasada
-        // de sombras que no se pueden prever salen ahí, y no al destapar. Compilar puede alargar la espera hasta PREP_MAX)
+        // (with the ground ready and what is around compiled, still two frames painted in the dark: the programs of the
+        // shadow pass that cannot be foreseen come out there, and not on uncovering. Compiling may stretch the wait up to
+        // PREP_MAX)
         if (ground && (P.done || !mine || now - T0 > ms + PREP_MAX)) { P.end = true; P.d0 ??= this.drawn; }
         const done = ++frames > 2 && P.end && this.drawn - P.d0 >= 2;
         if (done || now - T0 > ms + 2600 + PREP_MAX + WAIT_MAX) {
@@ -1634,47 +1647,47 @@ export class View3D {
     });
   }
 
-  // ---------- programas de sombreado ----------
-  // Compilar un programa (en una Iris Plus, de decenas a cientos de ms cada uno) al pintar para el juego entero: la gráfica
-  // lo necesita ya. Con KHR_parallel_shader_compile se puede pedir antes y seguir a lo nuestro mientras la gráfica lo hace
-  // aparte. Así:
-  // - al entrar a jugar o en una cueva (whenReady), a oscuras, se compila todo lo de alrededor antes de pintar nada
-  //   (prepare), y el fundido no se queda parado;
-  // - después, lo nuevo que montan world3d.js y actors.js pasa por gate: si trae un programa que la gráfica no tiene, se
-  //   esconde hasta que está (unos cientos de ms, en el borde de lo que se ve) en vez de parar todo al pintarlo. Lo de
-  //   cerca no: mejor un parón que un hueco junto al jugador (ver gateNear).
-  // Cada vez, también los programas de la pasada de sombras que se pueden prever (depthProxies).
-  // Lo que ya está compilado se reconoce en el acto (la caché de programas de Three): no cuesta más que preguntar.
-  // Devuelve los programas que aún no están: los nuevos y los que ya pidió otro y se están compilando
+  // ---------- shader programs ----------
+  // Compiling a program (on an Iris Plus, tens to hundreds of ms each) while painting stops the whole game: the graphics
+  // card needs it right away. With KHR_parallel_shader_compile it can be asked for earlier and we go on with our work while
+  // the card does it on the side. So:
+  // - on entering play or a cave (whenReady), in the dark, everything around is compiled before painting anything
+  //   (prepare), and the fade does not freeze;
+  // - afterwards, what world3d.js and actors.js put together goes through gate: if it brings a program the card does not
+  //   have, it hides until it is ready (a few hundred ms, at the edge of what is seen) instead of stopping everything to
+  //   paint it. What is near does not: better a stall than a hole next to the player (see gateNear).
+  // Each time, also the programs of the shadow pass that can be foreseen (depthProxies).
+  // What is already compiled is recognised at once (Three's program cache): it costs no more than asking.
+  // Returns the programs that are not ready yet: the new ones and those someone else asked for that are being compiled
   compileFor(root) {
     const r = this.renderer, P = r.info.programs, n0 = P ? P.length : 0, wait = new Set();
     const rt = r.getRenderTarget(), face = r.getActiveCubeFace(), mip = r.getActiveMipmapLevel();
     try {
-      // (sin destino: con la curva de tono y el sRGB de la pantalla, como al pintar el mundo)
+      // (no target: with the tone curve and the screen's sRGB, as when painting the world)
       r.setRenderTarget(null);
-      // (en las dos pasadas, también los que ya había pedido otro y aún no están: Three reutiliza el pendiente)
+      // (in both passes, also those someone else asked for and are not ready: Three reuses the pending one)
       const add = mats => { for (const m of mats) { const p = r.properties.get(m).currentProgram; if (p && !ready(p)) wait.add(p); } };
       add(r.compile(root, this.camera, this.scene));
-      // (la sombra se pinta en su mapa: sin curva y en lineal, y sin escena, así que sin niebla, con las mismas luces. El
-      // destino da igual mientras sea uno: el mapa aún no existe antes del primer fotograma)
+      // (the shadow is painted on its map: no curve and linear, and no scene, so no fog, with the same lights. The
+      // target does not matter as long as there is one: the map does not exist yet before the first frame)
       const D = this.depthProxies(root), fog = this.scene.fog;
       if (D.children.length) { r.setRenderTarget(this.depthRT ||= new THREE.WebGLRenderTarget(1, 1)); this.scene.fog = null; try { add(r.compile(D, this.camera, this.scene)); } finally { this.scene.fog = fog; } }
     } catch (e) { console.warn('Programas: no se han podido pedir antes', e); }
     finally {
       r.setRenderTarget(rt, face, mip);
-      // (las copias, fuera aunque algo falle: retienen los objetos de verdad; y las de profundidad no se quedan con las
-      // texturas: las de una persona que ya no está no se soltarían)
+      // (the copies, gone even if something fails: they hold on to the real objects; and the depth ones do not keep the
+      // textures: those of a person who is no longer there would never be let go)
       if (this.depthRoot) this.depthRoot.children.length = 0;
       for (const d of this.depthMats?.values() || []) d.map = d.alphaMap = d.displacementMap = null;
     }
     if (P) for (let i = n0; i < P.length; i++) if (P[i] && !ready(P[i])) wait.add(P[i]);   // (the list can shrink meanwhile: a season change rebuilds the ground)
     return [...wait];
   }
-  // Lo que da sombra, con el material con el que lo pinta en el mapa la pasada de sombras de Three (getDepthMaterial):
-  // el suyo propio (customDepthMaterial) o uno de profundidad con lo que Three le copia del material (la cara, la textura,
-  // el recorte). El común lo comparten todos y su programa depende del orden en que se pintan: así salen todas las
-  // variantes que pueden tocar (alguna de más, en paralelo; mejor que una de menos al pintar). Son copias vacías del objeto
-  // (Object.create), solo para compilar
+  // What casts shadow, with the material Three's shadow pass paints it with on the map (getDepthMaterial):
+  // its own (customDepthMaterial) or a depth one with what Three copies from its material (the side, the texture,
+  // the clipping). The shared one is shared by all and its program depends on the order they are painted in: so all the
+  // variants that may come up are made (one too many, in parallel; better than one too few while painting). They are empty
+  // copies of the object (Object.create), only for compiling
   depthProxies(root) {
     const D = (this.depthRoot ||= new THREE.Group()), C = (this.depthMats ||= new Map());
     root.traverse(o => {
@@ -1686,7 +1699,7 @@ export class View3D {
           const k = `${m.side}|${m.shadowSide}|${!!m.map}|${!!m.alphaMap}|${m.alphaTest > 0}|${!!m.displacementMap}`;
           if (!(d = C.get(k))) C.set(k, (d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })));
         }
-        // (con lo que le pone Three a ese material justo antes de pintar)
+        // (with what Three puts on that material just before painting)
         d.side = m.shadowSide !== null ? m.shadowSide : SHADOW_SIDE[m.side];
         d.map = m.map; d.alphaMap = m.alphaMap; d.alphaTest = m.alphaTest; d.displacementMap = m.displacementMap; d.displacementScale = m.displacementScale;
         const p = Object.create(o);
@@ -1696,28 +1709,28 @@ export class View3D {
     });
     return D;
   }
-  // Lo nuevo que entra en la escena (un trozo, un bloque lejano, un tejado, una persona o un animal): si sus programas ya
-  // están, show() en el acto; si no, se piden y show() cuando estén. Sin show, se esconde (visible) y se enseña luego: solo
-  // para grupos cuya visibilidad no toca nadie más. box ([x0, z0, x1, z1] del mundo, lo que ocupa): si queda cerca, en el
-  // acto (ver gateNear); al enseñarlo, solo se repintan las sombras de lo fijo si cae en su zona. Antes del primer
-  // fotograma, y mientras prepare, todo pasa sin esperar
+  // What newly enters the scene (a chunk, a far block, a roof, a person or an animal): if its programs are already
+  // ready, show() at once; if not, they are asked for and show() when they are. Without show, it is hidden (visible) and
+  // shown later: only for groups whose visibility nobody else touches. box ([x0, z0, x1, z1] of the world, what it covers):
+  // if it is near, at once (see gateNear); on showing it, the fixed shadows are only repainted if it falls in their area.
+  // Before the first frame, and during prepare, everything goes through without waiting
   gate(obj, show = null, box = null) {
     if (!this.drawn || this.prep || !this.renderer.extensions.has('KHR_parallel_shader_compile')) { show?.(); return; }
     if (this.gateNear(box)) { this.gateStats.near++; show?.(); return; }
-    // (preguntar a Three cuesta: recorre la escena entera para las luces y calcula la clave de cada malla, unos 0,4 ms
-    // por malla en una Iris Plus. Lo que ya se ha visto listo, sin preguntar: ver unknown)
+    // (asking Three costs: it walks the whole scene for the lights and works out each mesh's key, about 0.4 ms
+    // per mesh on an Iris Plus. What has already been seen ready, without asking: see unknown)
     const t = performance.now(), fresh = this.unknown(obj), progs = fresh.length ? this.compileFor(obj) : [];
     this.gateStats.askMs += performance.now() - t; this.gateStats[fresh.length ? 'asked' : 'known']++;
     if (!progs.length) { this.remember(fresh); show?.(); return; }
-    // (al enseñarlo, lo fijo del mapa de sombras se repinta: mientras estaba escondido no daba sombra)
+    // (on showing it, the fixed part of the shadow map is repainted: while it was hidden it cast no shadow)
     if (!show) { obj.visible = false; show = () => { obj.visible = true; this.shadows?.stale(false, box); }; }
     (this.gated ||= []).push({ progs, show, fresh, t0: performance.now() });
     this.gateStats.held++;
   }
-  // Las mallas de obj cuyo programa no se ha visto aún listo: material (y su versión), clase de malla (instanciada, con
-  // color por pieza, con esqueleto…), si recibe y da sombra y qué datos trae la geometría; con lo que de la escena cambia
-  // el programa (las luces son siempre las mismas: el sol, el cielo y PointLights fijas). Si algo se escapa, se compila
-  // al pintar, como antes de gate
+  // The meshes of obj whose program has not been seen ready yet: material (and its version), kind of mesh (instanced,
+  // with a colour per piece, with a skeleton…), whether it receives and casts shadow, and what data the geometry brings;
+  // with what of the scene changes the program (the lights are always the same: the sun, the sky and fixed PointLights).
+  // If something slips through, it is compiled while painting, as before gate
   unknown(obj) {
     const r = this.renderer, fog = this.scene.fog, ctx = `${r.shadowMap.enabled}|${r.toneMapping}|${r.outputColorSpace}|${fog ? fog.isFogExp2 ? 2 : 1 : 0}`;
     if (this.known?.ctx !== ctx) this.known = { ctx, m: new WeakMap() };
@@ -1734,17 +1747,17 @@ export class View3D {
     const K = this.known?.m;
     if (K) for (const [m, k] of list) { let s = K.get(m); if (!s) K.set(m, (s = new Set())); s.add(k); }
   }
-  // ¿Cerca de la cámara? Lo que queda a menos de GATE_NEAR no espera escondido a sus programas: un hueco junto al jugador
-  // (el trozo que pisa, la casa que edita, un monstruo que se le acerca) se ve mucho más que un parón. Tras un salto
-  // (snap: /tp, cruzar el polo, volver a casa al morir) lo de alrededor llega en varios fotogramas, todo nuevo: durante
-  // un par de segundos, también lo de un poco más lejos. Lo del borde de lo que se ve sí espera
+  // Near the camera? What is closer than GATE_NEAR does not wait hidden for its programs: a hole next to the player
+  // (the chunk they stand on, the house they edit, a monster coming at them) is far more visible than a stall. After a
+  // jump (snap: /tp, crossing the pole, going home on dying) what is around arrives over several frames, all new: for
+  // a couple of seconds, also what is a little further. What is at the edge of what is seen does wait
   gateNear(box) {
     if (!box) return false;
     const t = this.cam.target, dx = Math.max(box[0] - t.x, 0, t.x - box[2]), dz = Math.max(box[1] - t.z, 0, t.z - box[3]);
     const R = performance.now() - (this.snapT ?? -1e9) < 2000 ? GATE_NEAR_SNAP : GATE_NEAR;
     return dx * dx + dz * dz < R * R;
   }
-  // Cada fotograma, antes de pintar: lo que ya tiene sus programas (o lleva demasiado esperando) se enseña
+  // Each frame, before painting: what already has its programs (or has waited too long) is shown
   openGates() {
     const G = this.gated;
     if (!G?.length) return;
@@ -1755,20 +1768,21 @@ export class View3D {
       if (now - g.t0 < GATE_MAX && !ok) continue;
       G.splice(i, 1);
       this.gateStats.ms = Math.max(this.gateStats.ms, now - g.t0);
-      // (para F3: qué programa no ha llegado a tiempo, para saber por qué)
+      // (for F3: which program did not arrive in time, to know why)
       if (ok) this.remember(g.fresh); else this.gateStats.top = g.progs.filter(p => !ready(p)).map(p => p.name).join(', ');
       try { g.show(); } catch (e) { console.warn(e); }
     }
   }
-  // Al entrar (whenReady), hasta destapar: cada vez que hay algo nuevo en la escena se compila todo lo que falte, en
-  // paralelo, y no se pinta hasta que está. Devuelve true si este fotograma no se pinta
+  // On entering (whenReady), until uncovering: each time there is something new in the scene, everything missing is
+  // compiled in parallel, and nothing is painted until it is ready. Returns true if this frame is not painted
   prepare() {
     const P = this.prep;
     if (!P || P.end) return false;
     const now = performance.now();
     if (P.busy) { const ok = P.busy.every(ready); if (now - P.busyT < PREP_MAX && !ok) return true; if (!ok) P.late = true; P.busy = null; }
-    // (lo de alrededor llega en varios fotogramas, del otro hilo y por tandas: cada vez, solo lo que no se ha mirado aún,
-    // con copias vacías de cada objeto; la primera, también el suelo y el agua, que llegan los últimos)
+    // (what is around arrives over several frames, from the other thread and in batches: each time, only what has not
+    // been looked at yet, with empty copies of each object; the first time, also the ground and the water, which come
+    // last)
     const seen = (P.seen ||= new WeakSet()), N = (this.prepRoot ||= new THREE.Group());
     if (!P.warm) { P.warm = true; N.children.push(...this.terrain.proxies().children, ...this.world.seabed.proxies().children, ...this.world.traps.proxies().children, ...this.fx.underProxies().children, ...this.tracks3d.proxies().children); }
     // (and the variants on the list, warmup.js: those that can be made already; the rest on a later frame of this entry)
@@ -1783,17 +1797,19 @@ export class View3D {
       this.gateStats.prepMs += performance.now() - t; this.gateStats.prep += progs.length;
     }
     P.done = !progs.length || !this.renderer.extensions.has('KHR_parallel_shader_compile');
-    // (todo lo de la entrada, listo: gate no lo vuelve a preguntar. Si algo llegó al tope sin estar, no se apunta nada)
+    // (everything of the entrance, ready: gate does not ask about it again. If something hit the cap without being
+    // ready, nothing is noted)
     if (P.done && !progs.length && !P.late) this.remember(P.fresh || []);
     if (P.done) P.fresh = null;
     if (!P.done) { P.busy = progs; P.busyT = now; return true; }
-    // (y, hasta que whenReady dice que está todo, tampoco se pinta: está tapado, y lo que va llegando por tandas no se ve;
-    // así la gráfica queda libre para compilar. Los dos fotogramas de después de P.end sí se pintan, aún tapados)
+    // (and, until whenReady says everything is there, nothing is painted either: it is covered, and what arrives in
+    // batches is not seen; so the card is free to compile. The two frames after P.end are painted, still covered)
     return true;
   }
-  // ¿Hay rato libre a oscuras? Tapado (whenReady), con lo de alrededor ya hecho y esperando a algo que no es este hilo (los
-  // programas que compila la gráfica aparte, el suelo que calcula el otro hilo): ahí se pueden adelantar las personas
-  // (Actors.prewarm) sin alargar lo que se está a oscuras. Sin whenReady, tapado por otra cosa: sí (como antes)
+  // Is there free time in the dark? Covered (whenReady), with what is around already made and waiting for something that is
+  // not this thread (the programs the card compiles on the side, the ground the other thread works out): there the people
+  // can be got ahead (Actors.prewarm) without stretching the time in the dark. Without whenReady, covered by something
+  // else: yes (as before)
   coverSpare() {
     const P = this.prep;
     if (!P || P.end) return !P;
@@ -1801,19 +1817,19 @@ export class View3D {
     return !!P.busy || (!this.cave && !this.terrain.ready(this.cam.target.x, this.cam.target.z));
   }
 }
-// (el color de la ribera reflejada en el agua, por estación: hierba de primavera, de verano, parda de otoño y nieve)
+// (the colour of the bank reflected in the water, by season: spring grass, summer grass, brown in autumn, and snow)
 const BANK = ['#4f6a3a', '#5c6a38', '#6e5a36', '#c9ced2'].map(c => new THREE.Color(c)), TMP_C = new THREE.Color();
-const ENV_DAY = 0.08;   // el reflejo del cielo a pleno día (setEnv: poco, aclaraba y apagaba el contraste)
-const FILL_MS = 40;      // ms por fotograma para hacer lo de alrededor mientras está tapado (ver render; el doble para lo nuevo)
-const PREP_MAX = 6000;   // ms que compilar puede alargar la espera al entrar (a oscuras, pero sin parar el juego)
-const GATE_MAX = 4000;   // ms que algo nuevo puede quedar escondido esperando a sus programas (luego se pinta igual)
-const WAIT_MAX = 3000;   // ms de más que whenReady espera, como mucho, a que la vista pinte a oscuras (luego se destapa igual)
-const GATE_NEAR = 28;        // m alrededor de la cámara en los que lo nuevo se pinta en el acto (ver gateNear)
-const GATE_NEAR_SNAP = 56;   // y justo después de un salto (lo de alrededor que se hace con todo, NEAR trozos)
-// Un programa listo, o soltado mientras se esperaba (WebGLProgram.destroy deja program sin nada: no estará nunca, y
-// preguntarle da error en cada fotograma)
+const ENV_DAY = 0.08;   // the sky's reflection in full daylight (setEnv: little, it lightened and flattened the contrast)
+const FILL_MS = 40;      // ms per frame to make what is around while it is covered (see render; twice as much for what is new)
+const PREP_MAX = 6000;   // ms compiling may stretch the wait on entering (in the dark, but without stopping the game)
+const GATE_MAX = 4000;   // ms something new may stay hidden waiting for its programs (then it is painted anyway)
+const WAIT_MAX = 3000;   // ms more that whenReady waits, at most, for the view to paint in the dark (then it uncovers anyway)
+const GATE_NEAR = 28;        // m around the camera within which what is new is painted at once (see gateNear)
+const GATE_NEAR_SNAP = 56;   // and right after a jump (what is around is made all at once, NEAR chunks)
+// A program ready, or let go while it was waited for (WebGLProgram.destroy leaves program empty: it will never be
+// ready, and asking it gives an error every frame)
 const ready = p => p.program === undefined || p.isReady();
-// (la cara que pinta la pasada de sombras de Three según la del material: ver depthProxies)
+// (the side Three's shadow pass paints, by the material's: see depthProxies)
 const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 const SILHOUETTE = new THREE.MeshBasicMaterial({ color: '#ffe8b0', transparent: true, opacity: 0.45, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
 const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
