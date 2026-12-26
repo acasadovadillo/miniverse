@@ -1,9 +1,9 @@
-// Naturaleza en 3D: los árboles, arbustos, rocas, cactus, palmeras y matojos que el generador pone en cada
-// trozo (y los árboles y arbolitos que planta el jugador), con los colores de la estación (flores en los
-// frutales en primavera, hojas naranjas en otoño, nieve en invierno). Cada pieza (troncos, copas, conos…)
-// es una malla instanciada por trozo; de cada objeto se recuerda qué instancias son suyas para hacerlo
-// temblar cuando se golpea. También las matas de hierba, flores, setas, juncos y piedrecitas del suelo, y
-// los árboles lejanos (más sencillos y sin sombra) para el horizonte.
+// Nature in 3D: the trees, bushes, rocks, cacti, palms and tufts the generator puts in each
+// chunk (and the trees and saplings the player plants), with the season's colours (blossom on the
+// fruit trees in spring, orange leaves in autumn, snow in winter). Each piece (trunks, crowns, cones…)
+// is an instanced mesh per chunk; for each object we remember which instances are its own so as to make it
+// shake when it is hit. Also the tufts of grass, flowers, mushrooms, reeds and pebbles on the ground, and
+// the far trees (simpler and without shadow) for the horizon.
 import * as THREE from 'three';
 import { matBare as mat, mat as matSurf, rockGeo, snowCap } from './geo.js';   // (what grows carries no surface code, surface3d.js; the big rocks do)
 import { bark, rockFace } from './textures.js';
@@ -24,7 +24,7 @@ const tmp = new THREE.Object3D(), col = new THREE.Color();
 // undergrowth (ferns, brambles, saplings, herbs, reeds, dead branches, fallen leaves). ?vegetation=0: as before, all of it
 const VEG = UNDER;
 const REFL = !apagada('reflejos') && opcion('q') !== 'low';   // (reflections: three/reflect3d.js)
-// Viento: el tiempo que mueve la hierba y las copas (lo avanza el dibujo)
+// Wind: the time that moves the grass and the crowns (the drawing advances it)
 export const WIND = { value: 0 };
 // And the way it blows (Plan R3-4: x, z where it blows to, y its strength; the grass and the leaves lean that way): world3d.js
 // sets it every frame (setLean, from game.wind). ?viento3d=0: the programs of before, without it
@@ -33,7 +33,7 @@ const LEAN = !apagada('viento3d');
 export const setLean = game => { if (LEAN) { const V = game.wind; WIND_LEAN.value.set(V?.x ?? 1, (V?.s ?? 0.4) * 0.8, V?.y ?? 0); } };
 // (the lean in an instance's own frame: the world's direction turned back by its rotation, and its scale taken out)
 const LEAN_INST = `vec3 wl3 = transpose(mat3(instanceMatrix)) * vec3(windLean.x, 0.0, windLean.z); vec2 wl = wl3.xz / max(dot(wl3, wl3), 1e-4) * windLean.y;`;
-// hang: lo que cuelga (las ramillas del sauce): se mece más cuanto más abajo, en vez de cuanto más arriba
+// hang: what hangs (the willow's twigs): it sways more the lower it is, instead of the higher
 function sway(material, amount, speed = 1, hang = false) {
   const move = sh => {
     sh.uniforms.windTime = WIND;
@@ -57,12 +57,12 @@ function sway(material, amount, speed = 1, hang = false) {
   return material;
 }
 
-// Geometrías y materiales compartidos
+// Shared geometries and materials
 const GEO = {
   trunk: trunkGeo(), lump: new THREE.IcosahedronGeometry(1, 1), cone: new THREE.ConeGeometry(1, 1.4, 8),
   ball: new THREE.SphereGeometry(1, 8, 6), gem: new THREE.IcosahedronGeometry(1, 0), rock: new THREE.DodecahedronGeometry(1, 0),
   twig: new THREE.CylinderGeometry(0.02, 0.03, 1, 4),
-  // Un piso de pino: un cono abierto con el borde en estrella y caído en las puntas
+  // A tier of a pine: an open cone with a star-shaped rim that droops at the tips
   tier: (() => {
     const g = new THREE.ConeGeometry(1, 1, 14, 3, true), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -71,9 +71,9 @@ const GEO = {
     }
     g.computeVertexNormals(); return g;
   })(),
-  // Una tarjeta de hojas (de cara a +z)
+  // A card of leaves (facing +z)
   card: VEG ? domeCard() : new THREE.PlaneGeometry(1, 1), bough: boughGeo(),
-  palmSeg: new THREE.CylinderGeometry(0.94, 1.04, 1, 9),   // un tramo de palmera, más ancho abajo (los anillos)
+  palmSeg: new THREE.CylinderGeometry(0.94, 1.04, 1, 9),   // a stretch of palm trunk, wider at the bottom (the rings)
   frond2: frondGeo(),
   rib: (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 24, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + 0.1 * Math.cos(a * 10); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } g.computeVertexNormals(); return g; })(),
   ribTop: (() => { const g = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + 0.1 * Math.cos(a * 10); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } g.computeVertexNormals(); return g; })(),
@@ -112,7 +112,7 @@ function boughGeo() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx);
   return g;
 }
-// Una hoja de palmera: el nervio, que se arquea hacia abajo, con sus foliolos largos a los dos lados (a lo largo de +z)
+// A palm frond: the midrib, which arches downward, with its long leaflets on both sides (along +z)
 function frondGeo() {
   const pos = [], N = 14, rib = z => [0, 0.32 * z - 0.62 * z * z, z];
   for (let i = 0; i < N; i++) {
@@ -122,28 +122,29 @@ function frondGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
   return g;
 }
-// Una ramilla colgante del sauce: una tira que sale de lo alto de la copa (el origen) hacia fuera (+z), se arquea sobre la
-// cúpula (hasta z = 1, bajando ARCH) y cae a plomo hasta y = -1, algo abierta al final. Por instancia se escala con su
-// ancho (x), lo que cae (y) y lo que se aparta (z). Así, desde la cámara alta se ve la parte de arriba, tumbada sobre la
-// copa como las ramillas de un sauce de verdad, y de lado, lo que cuelga: nunca una tarjeta de canto. Más estrecha en el
-// arranque (ahí se juntan todas) y algo doblada a lo largo; v: 1 arriba. Las normales, hacia fuera (arriba en lo alto, de
-// lado en lo que cuelga) y apenas abiertas hacia los bordes (más, y cada tira parecía la hoja de una palmera); y el color
-// de cada vértice, la luz del cielo que le llega: entera en lo alto y menos hacia abajo, donde la tapan las de encima (lo
-// mismo de cerca que en el impostor: va en el color). Cuatro filas (tres en el arco y la del final de la caída, que es
-// casi recta): 12 vértices y 12 triángulos, que un pantano lleva cientos de sauces de unas 40 ramillas
+// A hanging willow twig: a strip that leaves the top of the crown (the origin) outward (+z), arches over the
+// dome (to z = 1, coming down ARCH) and falls plumb to y = -1, a little open at the end. Per instance it is scaled by its
+// width (x), how far it falls (y) and how far it reaches out (z). So, from the high camera one sees the top part, lying on
+// the crown like the twigs of a real willow, and from the side, what hangs: never a card seen edge on. Narrower at the
+// start (all of them meet there) and slightly folded lengthwise; v: 1 at the top. The normals, outward (up at the top,
+// sideways on what hangs) and barely opened toward the edges (with more, each strip looked like a palm frond); and the
+// colour of each vertex, the sky light that reaches it: full at the top and less further down, where those above cover it
+// (the same up close as in the impostor: it goes in the colour). Four rows (three in the arch and the one at the end of
+// the fall, which is nearly straight): 12 vertices and 12 triangles, since a swamp has hundreds of willows of about 40
+// twigs
 function strandGeo() {
   const ARCH = 0.24, rows = [];
   for (let k = 0; k <= 2; k++) { const f = (k / 2) * Math.PI / 2; rows.push([Math.sin(f), -(1 - Math.cos(f)) * ARCH]); }
   rows.push([1.08, -1]);
-  // (lo largo de la tira con unas medidas de sauce, 1,5 m hacia fuera y 3,5 m de caída: para que la textura no se estire)
+  // (the length of the strip with willow measurements, 1.5 m outward and 3.5 m of fall: so the texture does not stretch)
   const len = [0];
   for (let i = 1; i < rows.length; i++) len.push(len[i - 1] + Math.hypot((rows[i][0] - rows[i - 1][0]) * 1.5, (rows[i][1] - rows[i - 1][1]) * 3.5));
   const L = len[len.length - 1], pos = [], nor = [], uv = [], cl = [], idx = [], FOLD = 0.16;
   rows.forEach(([zz, yy], i) => {
     const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], tz = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tz, ty);
     const ny = tz / tl, nz = -ty / tl, half = 0.5 * (0.5 + 0.5 * Math.min(1, len[i] / len[2])), q = len[i] / L, sky = 1 - 0.4 * q ** 1.3;
-    // (tres vértices por fila: la tira va doblada a lo largo, con el lomo hacia fuera, como un tejado; así, vista de canto,
-    // cada mitad se sigue viendo algo y no es una raya)
+    // (three vertices per row: the strip is folded lengthwise, ridge outward, like a roof; so, seen edge on,
+    // each half can still be seen a little and it is not a line)
     for (const sd of [-1, 0, 1]) {
       const lift = sd ? -FOLD * half : 0, n = new THREE.Vector3(sd * 0.22, ny, nz).normalize();
       pos.push(sd * half, yy + ny * lift, zz + nz * lift); nor.push(n.x, n.y, n.z); uv.push((sd + 1) / 2, 1 - q); cl.push(sky, sky, sky);
@@ -181,7 +182,7 @@ function camFade(m) {
   const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + ':cf';
   return m;
 }
-// Las tarjetas de hojas se ven por las dos caras con la luz de la de fuera (si no, las de espaldas salen negras)
+// Leaf cards show both faces with the outer face's light (otherwise those turned away come out black)
 function oneSided(m) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -192,12 +193,12 @@ function oneSided(m) {
   const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + ':una';
   return m;
 }
-// Los atlas de hojas, en gris sobre transparente (el color va por tarjeta): 'roble', un manojo de hojas anchas con sus
-// ramitas; 'fina', muchas hojas menudas y apretadas (los arbustos); 'sauce', ramillas que cuelgan con hojas largas y
-// estrechas a los dos lados (el sauce llorón); 'ramillas', las del sauce en invierno, peladas. Cada hoja tiene forma de
-// hoja (ovalada, con la base más ancha y la punta más fina), con su nervio, la mitad que da a la luz más clara que la otra y la base en
-// sombra; en el manojo, las de dentro más oscuras y las del borde, encima y claras: así la copa tiene hondura, con el
-// borde iluminado, y no un gris parejo (que, teñido de ocre, parecía paja)
+// The leaf atlases, in grey on transparent (the colour goes per card): 'roble', a bunch of broad leaves with their
+// twigs; 'fina', many small packed leaves (the bushes); 'sauce', hanging twigs with long narrow leaves
+// on both sides (the weeping willow); 'ramillas', the willow's in winter, bare. Each leaf has the shape of a
+// leaf (oval, with the base wider and the tip thinner), with its vein, the half facing the light lighter than the other and the base in
+// shade; in the bunch, the inner ones darker and the ones on the rim on top and light: so the crown has depth, with the
+// rim lit, and not an even grey (which, tinted ochre, looked like straw)
 function leafAtlas(kind = 'roble') {
   const W = 256, tall = kind === 'sauce' || kind === 'ramillas', H = tall ? 512 : 256, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); let seed = kind === 'fina' ? 11 : tall ? 23 : 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -214,9 +215,9 @@ function leafAtlas(kind = 'roble') {
   };
   if (tall) {
     const bare = kind === 'ramillas';
-    // (las peladas, más y más gruesas: si no, de lejos los mips las borran y el sauce de invierno se queda en una neblina)
+    // (the bare ones, more and thicker: otherwise from afar the mips erase them and the winter willow is left as a haze)
     for (let i = 0; i < (bare ? 38 : 22); i++) {
-      // (las de los lados, más cortas: la tira acaba en punta deshilachada, no en un borde recto)
+      // (those at the sides, shorter: the strip ends in a frayed point, not a straight edge)
       const u = rnd(), px = 12 + u * (W - 24), len = H * (0.5 + rnd() * 0.5) * (0.55 + 0.45 * (1 - Math.abs(2 * u - 1))), bend = (rnd() - 0.5) * 0.6, sv = (bare ? 175 : 150) + rnd() * 70;
       x.strokeStyle = bare ? g(sv) : 'rgb(120,110,90)'; x.lineWidth = bare ? 2.8 : 1.2; x.beginPath(); x.moveTo(px, 0);
       const pts = [];
@@ -231,8 +232,8 @@ function leafAtlas(kind = 'roble') {
     x.strokeStyle = 'rgb(70,62,54)'; x.lineWidth = fina ? 1.2 : 2;
     for (let i = 0; i < (fina ? 9 : 5); i++) { x.beginPath(); x.moveTo(W / 2, H / 2); x.lineTo(W / 2 + (rnd() - 0.5) * W * 0.8, H / 2 + (rnd() - 0.5) * H * 0.8); x.stroke(); }
     for (let i = 0; i < n; i++) {
-      const a = rnd() * Math.PI * 2, L = fina ? 6 + rnd() * 5 : 16 + rnd() * 14, d = Math.min(W / 2 - L - 2, Math.sqrt(rnd()) * Rm * (fina ? 1 + 0.13 * Math.sin(a * 5) : 1)), f = Math.min(1, d / Rm);   // (las del borde, dentro del lienzo: si no, se cortaban en recto)
-      // (giradas de cualquier manera, que si miran todas hacia fuera el manojo parece una estrella; de dentro, más oscuras)
+      const a = rnd() * Math.PI * 2, L = fina ? 6 + rnd() * 5 : 16 + rnd() * 14, d = Math.min(W / 2 - L - 2, Math.sqrt(rnd()) * Rm * (fina ? 1 + 0.13 * Math.sin(a * 5) : 1)), f = Math.min(1, d / Rm);   // (those on the rim, inside the canvas: otherwise they were cut straight)
+      // (turned any which way, since if they all face outward the bunch looks like a star; the inner ones, darker)
       list.push([d, W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d, rnd() * Math.PI * 2, L, L * (fina ? 0.5 : 0.42), 100 + 135 * f ** 0.8 + (rnd() - 0.5) * 44]);
     }
     list.sort((p, q) => p[0] - q[0]);
@@ -336,8 +337,8 @@ const mats = () => (MATS ||= {
   cactus2: mat({ color: '#ffffff', roughness: 0.75 }), snowRock: snowCap({ flatShading: true }),
   petal: mat({ roughness: 0.8, side: THREE.DoubleSide }), puff: mat({ roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),
 });
-// Colores de las hojas según la estación (0 primavera … 3 invierno): los de la paleta (arte.js: HOJAS y SAUCE), por matas.
-// pickW: uno de ellos, según lo que se da cada uno (u, de 0 a 1)
+// Leaf colours by season (0 spring … 3 winter): the palette's (arte.js: HOJAS and SAUCE), by clumps.
+// pickW: one of them, by how common each one is (u, from 0 to 1)
 function pickW(P, u, w = P.w) {
   let sum = 0;
   for (const v of w) sum += v;
@@ -345,11 +346,11 @@ function pickW(P, u, w = P.w) {
   for (let i = 0; i < w.length; i++) if ((t -= w[i]) < 0) return P.c[i];
   return P.c[P.c.length - 1];
 }
-// El tinte de cada árbol de hoja, por su sitio: lo que se aparta su copa del color de la estación, para que no salgan todos
-// iguales. En primavera, algo más claro u oscuro y más o menos amarillo; en verano, de verde azulado a amarillento; en
-// otoño, de los que aún verdean a los que ya están rojizos, y algunos pardos, apagados. Lo usan el árbol de cerca (en el
-// color de todas sus hojas, sobre el de cada mata) y el lejano (impostor.js: el color de su tarjeta), así que casan; los de
-// muestra del atlas van sin él (o.neutral). Es un factor por canal, en el espacio lineal, como el color de las instancias
+// The tint of each broadleaf tree, by its spot: how far its crown strays from the season's colour, so they do not all come
+// out the same. In spring, a little lighter or darker and more or less yellow; in summer, from bluish green to yellowish;
+// in autumn, from those still green to those already reddish, and some brown, dull. The near tree uses it (in the
+// colour of all its leaves, over each clump's) and the far one (impostor.js: the colour of its card), so they match; the
+// atlas's samples go without it (o.neutral). It is a factor per channel, in linear space, like the instances' colour
 const TINT = new THREE.Color();
 export function leafTint(o, season, out = TINT) {
   if (o.neutral || season === 3) return out.setRGB(1, 1, 1);
@@ -360,21 +361,21 @@ export function leafTint(o, season, out = TINT) {
   else {
     v = 0.9 + 0.16 * b;
     if (b < 0.16) { R = 0.9; G = 0.8; B = 0.78; }                                                  // pardo
-    else if (a < 0.35) { const t = a / 0.35; R = 0.78 + 0.22 * t; G = 1.03 - 0.03 * t; B = 0.72 + 0.28 * t; }   // aún verdea
-    else if (a > 0.68) { const t = (a - 0.68) / 0.32; R = 1 + 0.08 * t; G = 1 - 0.26 * t; B = 1 - 0.22 * t; }   // rojizo
+    else if (a < 0.35) { const t = a / 0.35; R = 0.78 + 0.22 * t; G = 1.03 - 0.03 * t; B = 0.72 + 0.28 * t; }   // still green
+    else if (a > 0.68) { const t = (a - 0.68) / 0.32; R = 1 + 0.08 * t; G = 1 - 0.26 * t; B = 1 - 0.22 * t; }   // reddish
   }
   // (the pear's leaves, a deeper green; in autumn it goes wine red and the cherry, orange)
   if (o.kind === 'pear') { if (season < 2) { R *= 0.9; B *= 0.92; } else { R *= 0.96; G *= 0.72; B *= 0.92; } }
   else if (o.kind === 'cherry') { if (season < 2) { R *= 1.03; G *= 1.02; B *= 0.86; } else { R *= 1.1; G *= 0.82; B *= 0.6; } }
   return out.setRGB(R * v, G * v, B * v);
 }
-// Cuál de los dos robles adultos del atlas de lejos es (impostor.js, pick: la misma cuenta): en otoño, cada uno con su mezcla
+// Which of the far atlas's two grown oaks it is (impostor.js, pick: the same sum): in autumn, each with its own mix
 const variantOf = o => o.variant ?? (ihash(Math.floor(o.x * 3), Math.floor(o.y * 3), 91) < 0.5 ? 0 : 1);
-// Un color de hoja (hex) por f, teñido
+// A leaf colour (hex) by f, tinted
 const leafC = (c, f, tint) => col.set(c).multiplyScalar(f).multiply(tint).getHex();
-// El de un núcleo de copa: oscuro y algo apagado, que lo que asoma entre las hojas se lea como la sombra de dentro de la
-// copa (le da el sol de lleno, y las hojas, con el atlas, salen a poco más de la mitad de su color: con 0,42 asomaban bolas
-// naranjas o rojizas, y más apagado, grises, como piedras)
+// That of a crown's core: dark and a little dull, so what shows between the leaves reads as the shade inside the
+// crown (the sun hits it full, and the leaves, with the atlas, come out at little more than half their colour: at 0.42
+// orange or reddish balls showed through, and duller, grey ones, like stones)
 const coreC = (c, f, tint) => { col.set(c).multiplyScalar(f).multiply(tint); const l = (col.r + col.g + col.b) / 3; return col.lerp(TINT2.setRGB(l, l, l), 0.25).getHex(); };
 const TINT2 = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
 const PINE = tonos('#3f5240'), ALEPPO = ['#75834d', '#6a7a48', '#808c56', '#62734a'], STONE_PINE = ['#566b40', '#4c6039', '#607546', '#475a3a'];
@@ -390,7 +391,7 @@ const FRUIT_LOOK = {
 };
 const isFruit = kind => kind === 'fruit' || kind === 'pear' || kind === 'cherry';
 
-// Instancias de una pieza: list = [{ p, s, r, c }]
+// Instances of a piece: list = [{ p, s, r, c }]
 function instanced(geo, material, list, { cast = true, receive = true } = {}) {
   const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
   m.count = list.length;
@@ -409,9 +410,9 @@ function instanced(geo, material, list, { cast = true, receive = true } = {}) {
   return m;
 }
 
-// Piezas de un objeto de la naturaleza, en el sitio (x, z) con el suelo a altura y. Devuelve las piezas por
-// tipo en `out` ({ trunk: [], lump: [], … }), apuntando de quién es cada una (owner) para poder sacudirlo.
-// Una rama: un tronco fino que va del punto a al b
+// The pieces of a nature object, at (x, z) with the ground at height y. Returns the pieces by
+// type in `out` ({ trunk: [], lump: [], … }), noting whose each one is (owner) so it can be shaken.
+// A branch: a thin trunk from point a to point b
 const XV = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler();
 function branch(push, a, b, w, type = 'trunk') {
   dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -454,28 +455,28 @@ function pieces(o, season, out, owner, y = 0) {
   }
 }
 
-// (la edad y las medidas de cada árbol: world/treedims.js, las mismas para el de cerca y el lejano)
+// (each tree's age and measurements: world/treedims.js, the same for the near one and the far one)
 const darker = (c, f) => col.set(c).multiplyScalar(f).getHex();
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ZV = new THREE.Vector3(0, 0, 1), dv = new THREE.Vector3(), out3 = new THREE.Vector3();
-// Roble y frutal: tronco con su pie, ramas que se abren y una copa de varias matas, con un núcleo oscuro y tarjetas de hojas
-// por fuera (en invierno se quedan en ramas). (El sauce del pantano va aparte: willow2)
+// Oak and fruit tree: a trunk with its foot, branches that spread and a crown of several clumps, with a dark core and leaf
+// cards outside (in winter they are left as branches). (The swamp willow goes apart: willow2)
 function broadleaf2(o, season, push, x, z, y, r, rot) {
   const kind = o.kind, fruit = isFruit(kind), trunk = kind === 'cherry' ? 'trunkC' : 'trunk', { k, R, Ry, cy, th } = broadDims(o, y);
   // (how a fruit tree stands: farm.js, dress. Without one, as in its season, with no fruit: the far atlas's sample)
   const look = !fruit || season === 3 ? '' : o.look ?? (season === 0 ? 'b' : ''), bloom = look === 'b' || look === 'f' ? BLOSSOM[kind] : null;
   const pear = kind === 'pear', wk = pear ? 0.82 : 1, bare = season === 3, P = HOJAS[season], tint = leafTint(o, season).clone();
-  // (en otoño, los robles adultos con la mezcla de su roble del atlas de lejos; los jóvenes y los demás, con la de siempre)
+  // (in autumn, the grown oaks with the mix of their oak in the far atlas; the young ones and the rest, with the usual one)
   const wts = season === 2 && kind === 'oak' && ageOf(o) > 0.75 ? P.otono[variantOf(o)] : P.w;
   // (a slimmer trunk than before, that flares at its foot into roots going down into the ground, and leans a little)
   const wt = VEG ? 1.2 : 1.55, lx = VEG ? Math.cos(r(191) * 6.28) * R * 0.09 : 0, lz = VEG ? Math.sin(r(191) * 6.28) * R * 0.09 : 0;
   if (VEG) roots(push, trunk, x, z, y, r, rot, wt * k * wk, fruit ? 3 : 5);
-  else push(trunk, { p: [x, y + 0.15, z], s: [2.3 * k * wk, 0.3, 2.3 * k * wk], r: [0, rot, 0] });   // el pie, más ancho
-  // El tronco hasta donde se abren las ramas y, de ahí, la guía, más fina, hasta lo alto de la copa
+  else push(trunk, { p: [x, y + 0.15, z], s: [2.3 * k * wk, 0.3, 2.3 * k * wk], r: [0, rot, 0] });   // the foot, wider
+  // The trunk up to where the branches spread and, from there, the leader, thinner, up to the top of the crown
   const fork = y + th + (cy - y - th) * 0.5;
   if (VEG) branch(push, [x, y - 0.06, z], [x + lx, fork, z + lz], wt * k * wk, trunk);
   else push(trunk, { p: [x, (y + fork) / 2, z], s: [1.55 * k * wk, fork - y, 1.55 * k * wk], r: [0, rot, 0] });
   branch(push, [x + lx, fork - 0.05, z + lz], [x + Math.cos(rot) * R * 0.1, cy + Ry * 0.55, z + Math.sin(rot) * R * 0.1], (VEG ? 0.8 : 1.05) * k * wk, trunk);
-  // Las ramas: 4 o 5 que salen del tronco y suben hacia la copa, con sus ramitas (más, sin hojas)
+  // The branches: 4 or 5 that leave the trunk and rise toward the crown, with their twigs (more, without leaves)
   const n = pear ? 5 : 4 + Math.floor(r(2) * 2), clumps = [[x, cy + Ry * (pear ? 0.62 : 0.25), z, R * 0.62]];
   for (let i = 0; i < n; i++) {
     const a = rot + (pear ? i * 2.4 : (i / n) * Math.PI * 2) + r(110 + i) * 0.5, d = R * (pear ? 0.42 - 0.06 * i / n : 0.5 + r(120 + i) * 0.15), by = th + (cy - y - th) * r(130 + i) * 0.6;
@@ -492,18 +493,18 @@ function broadleaf2(o, season, push, x, z, y, r, rot) {
   if (bare) return;
   // (two or three clumps more, high up and to the sides, of different sizes: a crown with lobes and hollows, not a flat mushroom)
   if (VEG && !fruit) for (let i = 0, m = 2 + Math.floor(r(181) * 2); i < m; i++) { const a = rot + 0.7 + i * 2.2 + r(182 + i), d = R * (0.3 + r(185 + i) * 0.3); clumps.push([x + Math.cos(a) * d, cy + Ry * (0.3 + r(188 + i) * 0.35), z + Math.sin(a) * d, R * (0.36 + r(194 + i) * 0.16)]); }
-  // La copa: cada mata con su color (casi todas sus hojas de él y alguna de otro: manchas, como en un árbol de verdad), con
-  // su núcleo oscuro (el que da sombra) y las tarjetas de hojas alrededor. Cada tarjeta, más oscura cuanto más dentro de su
-  // mata, más mirando abajo y más baja en la copa (la luz del cielo que le llega), y algo distinta de la de al lado: la copa
-  // tiene hondura, con el borde y lo alto iluminados. Los colores de las matas de un árbol son los de la paleta repartidos
-  // por lo que se da cada uno (por cuantiles: con cinco o seis matas, a suertes salía la mezcla que fuera, y la de un árbol
-  // lejano, del atlas, no casaba con la del de cerca, que al acercarse cambiaba de color), y cada árbol los gira: a cuál
-  // mata le toca cada uno. Así la mezcla es la misma de cerca y de lejos y de un árbol a otro, y lo que cambia es dónde
-  // cae cada color, y el tinte (leafTint), que el lejano también lleva
+  // The crown: each clump with its colour (nearly all its leaves of it and some of another: patches, as on a real tree),
+  // with its dark core (the one that casts shadow) and the leaf cards around. Each card darker the deeper it is in its
+  // clump, the more it faces down and the lower in the crown (the sky light that reaches it), and a little different from
+  // the next one: the crown has depth, with the rim and the top lit. The colours of a tree's clumps are the palette's shared
+  // out by how common each one is (by quantiles: with five or six clumps, at random whatever mix came out, and a far
+  // tree's, from the atlas, did not match the near one's, which changed colour as one came closer), and each tree rotates
+  // them: which clump gets each one. So the mix is the same near and far and from one tree to another, and what changes is
+  // where each colour falls, and the tint (leafTint), which the far one carries too
   const nc = clumps.length, turnC = Math.floor(r(990) * nc), cc = clumps.map((_, i) => pickW(P, (((i + turnC) % nc) + 0.5) / nc, wts));
-  // (el núcleo, algo subido y aplastado: por debajo de la mata casi no hay hojas, y de cerca, mirando hacia arriba, asomaba
-  // como una bola oscura; por arriba no pasa de donde llegaba. Y pequeño, bien dentro de las hojas; el de los frutales, más,
-  // que tienen menos)
+  // (the core, a little raised and squashed: under the clump there are hardly any leaves, and up close, looking up, it
+  // showed as a dark ball; on top it goes no further than it used to. And small, well inside the leaves; the fruit trees',
+  // more so, since they have fewer)
   const kl = fruit ? 0.75 : VEG ? 0.82 : 0.88;
   clumps.forEach(([cx, cY, cz, cr], i) => (!VEG || i <= n) && push('lump', { p: [cx, cY + cr * 0.06, cz], s: [cr * 0.48 * kl, cr * 0.36 * kl, cr * 0.48 * kl], r: [r(3) * 0.4, r(4), r(5) * 0.4], c: bloom ? coreC(look === 'f' ? '#6a5844' : '#b0a29c', 0.5, WHITE) : coreC(cc[i], VEG ? 0.62 : 0.28, tint) }));
   const cards = Math.round((fruit ? (VEG ? 50 : 70) : VEG ? 31 : 50) * ageOf(o) + (fruit ? 10 : 8));
@@ -515,7 +516,7 @@ function broadleaf2(o, season, push, x, z, y, r, rot) {
     if (VEG) out3.set((cx + dv.x * dist - x) / R, (cY + dv.y * dist - cy) / Ry + 0.25, (cz + dv.z * dist - z) / R).normalize().lerp(dv, 0.5).normalize();
     qa.setFromUnitVectors(ZV, VEG ? out3 : dv); qb.setFromAxisAngle(ZV, r(500 + i) * 6.28); qa.multiply(qb); euler.setFromQuaternion(qa);
     const sz = cr * (VEG ? 1.14 + r(600 + i) * 0.72 : 1.1 + r(600 + i) * 0.6), hi = Math.max(0, Math.min(1, (cY - cy) / Ry + 0.5));
-    // (la hondura, de 0,82 a 1,08: con más, las tarjetas vistas de canto salían como tajos casi negros; el resto lo da el atlas)
+    // (the depth, from 0.82 to 1.08: with more, cards seen edge on came out as nearly black gashes; the atlas gives the rest)
     const light = (VEG ? 0.7 + 0.46 * depth : 0.82 + 0.26 * depth) * (0.86 + 0.18 * (u + 0.5) / 1.5) * (0.9 + 0.14 * hi) * (0.93 + 0.14 * r(800 + i));
     const at = { p: [cx + dv.x * dist, cY + dv.y * dist * 0.85, cz + dv.z * dist], s: [sz, sz, sz], r: [euler.x, euler.y, euler.z] };
     // (in blossom, most of the leaves are flowers: the same cards, of the small-leaved atlas, so it costs the same)
@@ -567,7 +568,7 @@ function whip(tree, season, push, x, z, y, r, rot) {
     push('cardS', { p: [t[0] + dv.x * 0.06, t[1] - 0.02 + dv.y * 0.06, t[2] + dv.z * 0.06], s: [w, w, w], r: [euler.x, euler.y, euler.z], c: leafC(pickW(P, r(50 + i)), 1.15 + 0.3 * r(80 + i), tint) });
   }
 }
-// Pino: tronco recto hasta arriba y siete pisos de ramas que se estrechan, con las puntas caídas (y nieve encima)
+// Pine: a trunk straight to the top and seven tiers of branches that narrow, with drooping tips (and snow on top)
 function pine2(o, season, push, x, z, y, r, rot) {
   const { k, H, th } = pineDims(o, y), snowy = o.kind === 'snowPine' || season === 3, n = 11;
   push('trunk', { p: [x, y + H * 0.37, z], s: [1.15 * k, H * 0.74, 1.15 * k], r: [0, rot, 0] });
@@ -696,8 +697,8 @@ function tor(o, season, push, x, z, y, r) {
   }
 }
 
-// Palmera: el tronco curvo de ocho tramos anillados y, arriba, doce hojas largas arqueadas (las de dentro, más derechas),
-// con cocos debajo (si no se acaban de coger)
+// Palm: the curved trunk of eight ringed stretches and, at the top, twelve long arching fronds (the inner ones
+// straighter), with coconuts underneath (unless they have just been picked)
 function palm2(o, season, push, x, z, y, r, rot) {
   const { k, H } = palmDims(o, y), segs = 8, len = H / segs;
   let px = x, py = y, pz = z;
@@ -706,7 +707,7 @@ function palm2(o, season, push, x, z, y, r, rot) {
     push('palmSeg', { p: [(px + nx) / 2, (py + ny) / 2, (pz + nz) / 2], s: [w, len + 0.03, w], r: [Math.sin(rot) * tilt, 0, -Math.cos(rot) * tilt] });
     px = nx; py = ny; pz = nz;
   }
-  push('palmSeg', { p: [px, py + 0.05, pz], s: [0.2 * Math.sqrt(k), 0.25, 0.2 * Math.sqrt(k)] });   // la cabeza, de donde salen las hojas
+  push('palmSeg', { p: [px, py + 0.05, pz], s: [0.2 * Math.sqrt(k), 0.25, 0.2 * Math.sqrt(k)] });   // the head, where the fronds come from
   const green = tonos('#5d7044');
   for (let i = 0; i < 12; i++) {
     const inner = i < 4, a = rot + (i / (inner ? 4 : 8)) * Math.PI * 2 + (inner ? 0.4 : 0) + r(210 + i) * 0.3, pitch = inner ? -0.55 + r(220 + i) * 0.2 : -0.15 + r(230 + i) * 0.35, L = (inner ? 1.6 : 2.3) * k * (0.9 + r(240 + i) * 0.2);
@@ -715,7 +716,7 @@ function palm2(o, season, push, x, z, y, r, rot) {
   }
   if (!o.bare) for (let i = 0; i < 4; i++) { const a = rot + i * 1.6; push('coconut', { p: [px + Math.cos(a) * 0.16, py - 0.12 - (i % 2) * 0.06, pz + Math.sin(a) * 0.16], s: 0.1, c: '#5a4228' }); }
 }
-// Cactus: un tronco acanalado con la punta redonda y uno o dos brazos que salen de lado y suben, del mismo grosor
+// Cactus: a ribbed trunk with a round tip and one or two arms that leave sideways and rise, of the same thickness
 function cactus2(o, season, push, x, z, y, r, rot) {
   const k = cactusK(o), th = 2.2 * k, w = 0.2 * Math.sqrt(k), c = tonos('#6a8058')[0];
   push('rib', { p: [x, y + th / 2, z], s: [w, th, w], r: [0, rot, 0], c });
@@ -724,19 +725,19 @@ function cactus2(o, season, push, x, z, y, r, rot) {
     if (r(90 + sd) < 0.25) continue;
     const hy = y + th * (sd > 0 ? 0.38 : 0.5), out = 0.32 * k, up = th * (0.25 + r(95 + sd) * 0.15), aw = w * 0.75, cx = Math.cos(rot) * sd, cz = Math.sin(rot) * sd;
     push('rib', { p: [x + cx * out / 2, hy, z + cz * out / 2], s: [aw, out, aw], r: [Math.sin(rot) * 1.57 * sd, 0, -Math.cos(rot) * 1.57 * sd], c });
-    push('cactusTop', { p: [x + cx * out, hy, z + cz * out], s: aw, c });   // el codo
+    push('cactusTop', { p: [x + cx * out, hy, z + cz * out], s: aw, c });   // the elbow
     push('rib', { p: [x + cx * out, hy + up / 2, z + cz * out], s: [aw, up, aw], c });
     push('ribTop', { p: [x + cx * out, hy + up, z + cz * out], s: [aw, aw * 0.8, aw], c });
   }
   if (season === 0) for (let i = 0; i < 3; i++) push('bloom', { p: [x + (i - 1) * w * 0.5, y + th + w * 0.7, z], s: 0.07, c: ['#e8607a', '#f0d040', '#e8607a'][i] });
 }
-// Sauce llorón: tronco corto y grueso que se abre pronto en tres o cuatro brazos que suben y se arquean hacia fuera, con un
-// núcleo oscuro (la sombra de dentro) y, encima, la copa hecha de ramillas colgantes (GEO.strand): salen de lo alto, se
-// tumban sobre la cúpula y caen, en tres capas: las de la coronilla, cortas, que la cubren desde arriba; las de en medio, y
-// las de fuera, la cortina, que caen casi hasta el suelo (unas más que otras), con unas matas de hojas menudas tapando la
-// coronilla. Vista desde arriba es una cúpula de lóbulos, de ramillas que se abren hacia fuera; de lado, una cortina. Cada
-// ramilla, de uno de los colores de SAUCE, con el tinte del árbol; en invierno, peladas: solo las ramillas doradas, sin
-// núcleo ni matas
+// Weeping willow: a short thick trunk that soon opens into three or four arms that rise and arch outward, with a
+// dark core (the shade inside) and, on top, the crown made of hanging twigs (GEO.strand): they leave the top, lie
+// over the dome and fall, in three layers: those of the crown's top, short, which cover it from above; the middle ones, and
+// the outer ones, the curtain, which fall nearly to the ground (some more than others), with a few clumps of small leaves
+// covering the top. Seen from above it is a lobed dome of twigs spreading outward; from the side, a curtain. Each
+// twig, in one of SAUCE's colours, with the tree's tint; in winter, bare: only the golden twigs, with no
+// core or clumps
 function willow2(o, season, push, x, z, y, r, rot) {
   const { k, H, Ry, cy } = broadDims(o, y), R = 2.1 * k, fork = y + 1.25 * k, bare = season === 3, P = SAUCE[season], tint = leafTint(o, season).clone();
   push('trunk', { p: [x, y + 0.15, z], s: [2.7 * k, 0.3, 2.7 * k], r: [0, rot, 0] });
@@ -747,22 +748,22 @@ function willow2(o, season, push, x, z, y, r, rot) {
     branch(push, [x, fork - 0.1, z], mid, 1.2 * k); branch(push, mid, end, 0.65 * k);
     arms.push(a);
   }
-  if (!bare) push('lump', { p: [x, cy + Ry * 0.02, z], s: [R * 0.58, Ry * 0.46, R * 0.58], r: [0, rot, 0], c: leafC(P.c[0], 0.5, tint) });   // (del color de las ramillas, algo oscuro: lo que asoma entre ellas, desde arriba, no hace rayas oscuras, como en una palmera)
-  // Encima de cada brazo, la copa se abomba (más alta y más ancha): vista desde arriba no es un círculo liso sino de
-  // lóbulos, uno por brazo, como los de un sauce de verdad. lobe(f): de 0 (entre dos brazos) a 1 (encima de uno)
+  if (!bare) push('lump', { p: [x, cy + Ry * 0.02, z], s: [R * 0.58, Ry * 0.46, R * 0.58], r: [0, rot, 0], c: leafC(P.c[0], 0.5, tint) });   // (the colour of the twigs, a little dark: what shows between them, from above, makes no dark stripes, as in a palm)
+  // Over each arm the crown bulges (higher and wider): seen from above it is not a smooth circle but lobed,
+  // one lobe per arm, like a real willow's. lobe(f): from 0 (between two arms) to 1 (over one)
   const lobe = f => { let m = 0; for (const a of arms) m = Math.max(m, Math.cos(Math.atan2(Math.sin(f - a), Math.cos(f - a)) * n / 2)); return m * m; };
-  // El color, por lóbulos: cada brazo con uno de la paleta (repartidos por lo que se da cada uno, en el orden que le toca a
-  // este sauce, como las matas de los robles) y sus ramillas casi todas de él. Ramilla a ramilla, salían rayas de colores
-  // desde el centro y, desde arriba, el sauce parecía una palmera
+  // The colour, by lobes: each arm with one from the palette (shared out by how common each one is, in the order that falls
+  // to this willow, like the oaks' clumps) and nearly all its twigs of it. Twig by twig, coloured stripes came out
+  // from the centre and, from above, the willow looked like a palm
   const turnC = Math.floor(r(990) * n), armC = arms.map((_, j) => pickW(P, (((j + turnC) % n) + 0.5) / n));
   const colorAt = (f, u, u2) => { let best = 0, bd = 9; arms.forEach((a, j) => { const dd = Math.abs(Math.atan2(Math.sin(f - a), Math.cos(f - a))); if (dd < bd) { bd = dd; best = j; } }); return u < 0.72 ? armC[best] : pickW(P, u2); };
-  // Las ramillas. Cada capa: cuántas, a qué distancia del centro y a qué altura (de H) salen, cuánto se apartan (de R),
-  // hasta qué altura sobre el suelo caen (de H; la de fuera, ver abajo), su ancho (de R) y cuánta luz les llega. Las de la
-  // coronilla salen de cualquier sitio de lo alto (no todas del centro: desde arriba, eso parecía una palmera) y hacia
-  // fuera más o menos; las de las otras dos capas, en corro, hacia fuera
+  // The twigs. Each layer: how many, how far from the centre and at what height (of H) they start, how far they reach out
+  // (of R), down to what height above the ground they fall (of H; the outer one, see below), their width (of R) and how
+  // much light reaches them. Those of the top start anywhere up high (not all from the centre: from above, that looked
+  // like a palm) and outward more or less; those of the other two layers, in a ring, outward
   const age = ageOf(o), top = y + H, type = bare ? 'cardStrandB' : 'cardStrand', yaw = (dx, dz) => Math.atan2(dx, dz);
-  // (las alturas de las capas se solapan: escalonadas, el codo de la cortina caía por debajo de la cúpula y algunos sauces,
-  // desde arriba, parecían una pagoda de dos tejados)
+  // (the layers' heights overlap: staggered, the curtain's elbow fell below the dome and some willows,
+  // from above, looked like a two-roofed pagoda)
   const layers = [
     { n: Math.round(11 + 5 * age), d: [0, 0.34], h: [0.95, 1.01], reach: [0.32, 0.48], low: [0.5, 0.66], w: [0.4, 0.54], light: 1.08, crown: true },
     { n: bare ? 0 : Math.round(9 + 4 * age), d: [0.2, 0.3], h: [0.86, 0.97], reach: [0.44, 0.58], low: [0.3, 0.48], w: [0.42, 0.54], light: 0.97 },
@@ -771,24 +772,25 @@ function willow2(o, season, push, x, z, y, r, rot) {
   let s = 0;
   layers.forEach((L, li) => {
     for (let i = 0; i < L.n; i++, s++) {
-      // (cada ramilla con sus propios números: b, de 16 en 16; seguidos, la de al lado reusaba los de esta para otra cosa)
+      // (each twig with its own numbers: b, in steps of 16; consecutive, the next one reused this one's for something
+      // else)
       const b = 2000 + s * 16, q = (u, [a, c]) => a + (c - a) * u, ring = rot + ((i + (li % 2) * 0.5) / L.n) * Math.PI * 2 + (r(b) - 0.5) * (5 / L.n);
-      // (la de la coronilla: un sitio cualquiera de lo alto, por área, y hacia fuera de él con hasta ±40°)
+      // (the top's: any spot up high, by area, and outward from it by up to ±40°)
       const at = L.crown ? r(b + 1) * Math.PI * 2 : ring, rd = L.crown ? Math.sqrt(r(b + 2)) : r(b + 2), f = L.crown ? at + (r(b + 3) - 0.5) * 1.4 : ring, lb = lobe(at);
       const d = R * q(rd, L.d) * (0.85 + 0.25 * lb), dh = L.crown ? 0.1 * rd * rd : 0, ay = Math.min(top, y + H * (q(r(b + 4), L.h) - dh - 0.06 * (1 - lb))), reach = R * q(r(b + 5), L.reach) * (0.88 + 0.2 * lb);
-      // (la cortina: unas casi hasta el suelo y otras a media altura, para que su borde no sea una falda pareja)
+      // (the curtain: some nearly to the ground and others to half height, so its edge is not an even skirt)
       const bottom = L.low ? y + H * q(r(b + 6), L.low) : y + 0.3 + (r(b + 7) < 0.45 ? r(b + 6) * 0.5 : 0.5 + r(b + 6) * 1.5);
-      // (la luz, de 0,9 a 1,1 entre una y otra: pareja, la copa parecía un tejado de paja, y con más, desde arriba, salían
-      // rayos, como en una palmera; y más clara encima de los lóbulos)
+      // (the light, from 0.9 to 1.1 from one to another: even, the crown looked like a thatched roof, and with more, from
+      // above, rays came out, as in a palm; and lighter over the lobes)
       const light = L.light * (0.9 + 0.2 * r(b + 8)) * (0.93 + 0.12 * lb);
-      // (vuelta hacia fuera, algo cabeceada arriba o abajo, que así el codo de cada una cae a otra altura y el borde de la
-      // cúpula no es una arista, y algo ladeada)
+      // (turned outward, nodding a little up or down, so each one's elbow falls at another height and the dome's rim
+      // is not a hard edge, and a little tilted)
       qa.setFromAxisAngle(UP, yaw(Math.cos(f), Math.sin(f))); qb.setFromAxisAngle(XV, (r(b + 10) - 0.5) * 0.16); qa.multiply(qb); qb.setFromAxisAngle(ZV, (r(b + 11) - 0.5) * 0.35); qa.multiply(qb); euler.setFromQuaternion(qa);
       push(type, { p: [x + Math.cos(at) * d, ay, z + Math.sin(at) * d], s: [R * q(r(b + 9), L.w), Math.max(0.6, ay - bottom), reach], r: [euler.x, euler.y, euler.z], c: leafC(colorAt(at, r(b + 12), r(b + 13)), light, tint) });
     }
   });
-  // La coronilla, tapada: unas matas de hojas menudas tumbadas en lo alto, donde arrancan las ramillas (si no, desde arriba
-  // se veía el núcleo por el centro, como un agujero, y todas las tiras saliendo de él)
+  // The top, covered: a few clumps of small leaves lying up high, where the twigs start (otherwise, from above,
+  // the core showed through the centre, like a hole, with all the strips coming out of it)
   if (!bare) for (let i = 0, n = Math.round(6 + 5 * age); i < n; i++) {
     const b = 3000 + i * 10, a = r(b) * Math.PI * 2, d = R * 0.34 * Math.sqrt(r(b + 1)), u = 0.55 + r(b + 2) * 0.45, f = r(b + 3) * Math.PI * 2, sq = Math.sqrt(1 - u * u);
     dv.set(sq * Math.cos(f), u, sq * Math.sin(f)); qa.setFromUnitVectors(ZV, dv); qb.setFromAxisAngle(ZV, r(b + 4) * 6.28); qa.multiply(qb); euler.setFromQuaternion(qa);
@@ -796,16 +798,16 @@ function willow2(o, season, push, x, z, y, r, rot) {
     push('cardS', { p: [x + Math.cos(a) * d, top - 0.3 - 0.3 * (d / R) - r(b + 6) * 0.15, z + Math.sin(a) * d], s: [sz, sz, sz], r: [euler.x, euler.y, euler.z], c: leafC(colorAt(a, r(b + 7), r(b + 9)), 1.05 + 0.1 * r(b + 8), tint) });
   }
 }
-// Arbusto: unas matas pequeñas con su núcleo y tarjetas de hojas, de algo más de un metro (con bayas en verano o flores en
-// primavera, y nieve en invierno)
+// Bush: a few small clumps with their core and leaf cards, a little over a metre tall (with berries in summer or flowers
+// in spring, and snow in winter)
 function bush2(o, season, push, x, z, y, r, rot, h) {
-  // Un monte bajo de cinco matas (una en medio, más alta, y cuatro alrededor), con el núcleo oscuro, muchas hojas menudas
-  // y unas ramitas al pie; con bayas en verano o flores en primavera, y nieve en invierno
+  // Scrub of five clumps (one in the middle, taller, and four around), with the dark core, many small leaves
+  // and a few twigs at the foot; with berries in summer or flowers in spring, and snow in winter
   const k = 1.1 + h * 0.35, P = HOJAS[season], tint = leafTint(o, season).clone(), clumps = [[x, y + 0.5 * k, z, 0.4 * k]];
   for (let i = 0; i < 4; i++) { const a = rot + i * 1.57 + r(10 + i) * 0.5, d = (0.3 + r(15 + i) * 0.1) * k; clumps.push([x + Math.cos(a) * d, y + (0.28 + r(20 + i) * 0.14) * k, z + Math.sin(a) * d, (0.28 + r(25 + i) * 0.08) * k]); }
-  // (cada mata, de un color, como en los árboles)
+  // (each clump of one colour, as in the trees)
   const cc = clumps.map((_, i) => pickW(P, r(1000 + i)));
-  clumps.forEach(([cx, cY, cz, cr], i) => push('lump', { p: [cx, cY + cr * 0.06, cz], s: [cr * 0.36, cr * 0.28, cr * 0.36], r: [r(3) * 0.4, r(4), 0], c: leafC(cc[i], 0.6, tint) }));   // (pequeño: asomaba como una bola lisa)
+  clumps.forEach(([cx, cY, cz, cr], i) => push('lump', { p: [cx, cY + cr * 0.06, cz], s: [cr * 0.36, cr * 0.28, cr * 0.36], r: [r(3) * 0.4, r(4), 0], c: leafC(cc[i], 0.6, tint) }));   // (small: it showed as a smooth ball)
   for (let i = 0; i < 4; i++) { const a = rot + i * 1.6 + 0.4; push('twig', { p: [x + Math.cos(a) * 0.12 * k, y + 0.12, z + Math.sin(a) * 0.12 * k], s: [1.4, 0.3, 1.4], r: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] }); }
   for (let i = 0; i < 36; i++) {
     const ci = i % clumps.length, [cx, cY, cz, cr] = clumps[ci], u = r(200 + i) * 1.5 - 0.5, f = r(300 + i) * Math.PI * 2, sq = Math.sqrt(1 - u * u);
@@ -821,8 +823,8 @@ function bush2(o, season, push, x, z, y, r, rot, h) {
   // arbustos, separados del arbusto»: there was one flat disc over the whole bush, above its leaves)
   if (season === 3) clumps.forEach(([cx, cY, cz, cr], i) => push('snow', { p: [cx, cY + cr * 0.48, cz], s: [cr * 0.6, cr * 0.24, cr * 0.6], r: [0, rot + i, 0] }));
 }
-// Roca y peñasco: rocas de caras irregulares, medio enterradas, con la textura de la piedra; los peñascos, con otra al lado
-// y las vetas de mineral asomando
+// Rock and boulder: rocks with irregular faces, half buried, with the stone's texture; the boulders with another beside
+// them and veins of ore showing
 const ROCK_C = ['#aca69c', '#a09a90', '#b4aea4'];
 function rock2(o, season, push, x, z, y, r, rot, h) {
   const big = o.kind !== 'rock', s = big ? 0.8 + h * 0.2 : 0.3 + h * 0.14, v = 'rock' + Math.floor(r(7) * 3);
@@ -831,15 +833,15 @@ function rock2(o, season, push, x, z, y, r, rot, h) {
     push('rock' + ((Math.floor(r(7) * 3) + 1) % 3), { p: [x + Math.cos(rot) * s * 0.75, y + s * 0.05, z + Math.sin(rot) * s * 0.75], s: [s * 0.55, s * 0.5, s * 0.5], r: [0, rot * 2, 0], c: ROCK_C[(Math.floor(r(2) * 3) + 1) % 3] });
     for (let i = 0; i < 4; i++) { const a = rot + 0.8 + i * 1.6, e = r(5 + i) * 0.4; push('gem', { p: [x + Math.cos(a) * s * 0.95, y + s * (0.25 + e * 0.3), z + Math.sin(a) * s * 0.92], s: 0.085, r: [r(i), r(i + 1), 0], c: ['#d8844a', '#b8c2ce', '#f0c840', '#d8844a'][i] }); }
   }
-  // (la nieve, pegada a la roca: la misma forma algo mayor, solo lo de arriba)
+  // (the snow, stuck to the rock: the same shape a little bigger, only the top part)
   if (o.kind === 'snowBoulder' || season === 3) push('snow' + v, { p: [x, y + s * 0.12 + 0.015, z], s: [s * (1.05 + r(1) * 0.35) * 1.04, s * (big ? 0.95 : 0.8) * 1.04, s * (0.95 + r(8) * 0.2) * 1.04], r: [(r(9) - 0.5) * 0.2, rot, (r(10) - 0.5) * 0.2] });
 }
 
-// Margarita y diente de león (flowers3d.js): una roseta de hojas tumbadas y de tres a cinco flores, cada una en su tallo
-// algo inclinado, con la cabeza mirando hacia donde se inclina. En verano y otoño, parte de los dientes de león son ya
-// vilanos (la bola blanca), y en otoño quedan menos flores. (En invierno no salen: gen.js, flowerShows)
+// Daisy and dandelion (flowers3d.js): a rosette of lying leaves and three to five flowers, each on its stem
+// slightly tilted, with the head facing the way it leans. In summer and autumn some of the dandelions are already
+// clocks (the white ball), and in autumn fewer flowers are left. (In winter none come out: gen.js, flowerShows)
 const FLOWER_PART = new Set(['petals', 'disc', 'dandelion', 'dome', 'cup', 'puff', 'leafD', 'leafT', 'stem']);
-const qf = new THREE.Quaternion(), ef = new THREE.Euler(), vf = new THREE.Vector3(), FLOWER_K = 1.7;   // (las cabezas, algo más grandes, para que se vean)
+const qf = new THREE.Quaternion(), ef = new THREE.Euler(), vf = new THREE.Vector3(), FLOWER_K = 1.7;   // (the heads, a little bigger, so they can be seen)
 function flower2(o, season, push, x, z, y, r) {
   const daisy = o.kind === 'margarita', C = FLOWER_COLORS, n = (season === 2 ? 2 : 3) + Math.floor(r(1) * 3);
   for (let i = 0, nl = daisy ? 8 : 6; i < nl; i++) push(daisy ? 'leafD' : 'leafT', { p: [x, y + 0.003, z], s: (0.85 + r(20 + i) * 0.45) * 1.4, r: [0, r(2) * 6.28 + i * 2.4, 0.1 + r(30 + i) * 0.3], c: C[daisy ? 'leafD' : 'leafT'] });
@@ -859,7 +861,7 @@ function flower2(o, season, push, x, z, y, r) {
 }
 
 const CARD_DEPTH = {};
-// Mallas de un trozo a partir de sus objetos de la naturaleza. shadows: si dan sombra (lo cercano)
+// A chunk's meshes from its nature objects. shadows: whether they cast shadow (what is near)
 export function buildNatureChunk(objs, season, groundY, shadows = true) {
   const steps = buildNatureSteps(objs, season, groundY, shadows);
   let r = steps.next();
@@ -884,12 +886,12 @@ export function* buildNatureSteps(objs, season, groundY, shadows = true) {
   };
   for (const [type, list] of Object.entries(out)) {
     const [geo, m] = spec[type];
-    const small = type === 'bloom' || type === 'apple' || type === 'pear' || type === 'cherry' || type === 'gem' || type === 'coconut' || type.startsWith('card') || FLOWER_PART.has(type);   // (las tarjetas de hojas, sin sombra: la da el núcleo)
-    const card = type.startsWith('card'), im = instanced(geo, m, list, { cast: shadows && (!small || card), receive: !card });   // (sin recibir: si no, la copa se oscurece entera con su propia sombra)
-    // (las tarjetas de hojas dan sombra moteada: su silueta, con el corte de la textura)
+    const small = type === 'bloom' || type === 'apple' || type === 'pear' || type === 'cherry' || type === 'gem' || type === 'coconut' || type.startsWith('card') || FLOWER_PART.has(type);   // (the leaf cards, without shadow: the core casts it)
+    const card = type.startsWith('card'), im = instanced(geo, m, list, { cast: shadows && (!small || card), receive: !card });   // (not receiving: otherwise the whole crown darkens with its own shadow)
+    // (the leaf cards cast a dappled shadow: their silhouette, with the texture's cut-out)
     if (card) im.customDepthMaterial = (CARD_DEPTH[type] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: 0.5 }));
     im.userData.cast = !small || card;
-    im.userData.mat = m;   // (su material de siempre: el fundido lo cambia un momento por una copia, ver nearFadeSet)
+    im.userData.mat = m;   // (its usual material: the fade swaps it for a copy for a moment, see nearFadeSet)
     im.userData.base = im.instanceMatrix.array.slice(0, list.length * 16);   // (where each piece stands, for shake: one array, not a Matrix4 a piece; fewer objects for the collector)
     list.forEach((it, i) => { if (!owners.has(it.owner)) owners.set(it.owner, []); owners.get(it.owner).push([im, i, type]); });   // (the type: the outline skips the flat leaf cards)
     if (FLOWER_PART.has(type)) flowers.push([im, geo, FLOWER_FAR()[type]]);
@@ -898,21 +900,21 @@ export function* buildNatureSteps(objs, season, groundY, shadows = true) {
   }
   return { group, owners, flowers };
 }
-// El fundido entre el árbol de cerca y el lejano (World3D): mientras un bloque de naturaleza aparece o se va, sus mallas
-// usan copias de los materiales que dejan sin pintar parte de los píxeles, con un tramado fijo en la pantalla (DITHER,
-// ruido de gradiente entrelazado): se ve el de cerca donde DITHER < fundido. El lejano (impostor.js) se salta justo los
-// otros, así que entre los dos cubren cada píxel una sola vez: ni doble ni hueco. Las copias van aparte porque un
-// discard en el material de siempre le quitaría a la gráfica el descarte temprano de lo tapado en todos los árboles; así
-// solo lo pagan los bloques que se están fundiendo, durante FADE_MS. Los juegos de copias no se tiran: vuelven a una
-// reserva, con sus programas ya compilados (las copias con la misma clave comparten programa; cada una, su uniforme)
+// The fade between the near tree and the far one (World3D): while a nature block appears or goes, its meshes
+// use copies of the materials that leave part of the pixels unpainted, with a dither fixed on the screen (DITHER,
+// interleaved gradient noise): the near one shows where DITHER < fade. The far one (impostor.js) skips exactly the
+// others, so between the two they cover each pixel once: neither twice nor a hole. The copies are kept apart because a
+// discard in the usual material would take away the card's early rejection of what is covered in every tree; so
+// only the blocks that are fading pay for it, during FADE_MS. The sets of copies are not thrown away: they go back to a
+// pool, with their programs already compiled (copies with the same key share a program; each one, its uniform)
 export const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 const FADE_POOL = [];
 function makeFadeSet() {
   const u = { value: 1 }, map = new Map();
   for (const m of Object.values(mats())) {
     if (!m) continue;
-    // (clone() no copia onBeforeCompile ni la clave: van a mano; la clave, antes de envolver, porque la de por defecto es
-    // el texto de onBeforeCompile y todas las copias acabarían compartiendo un programa)
+    // (clone() copies neither onBeforeCompile nor the key: they go by hand; the key before wrapping, because the default
+    // one is the text of onBeforeCompile and all the copies would end up sharing one program)
     const c = m.clone(), prevKey = m.customProgramCacheKey(), prev = m.onBeforeCompile;
     c.onBeforeCompile = (sh, r) => {
       prev.call(m, sh, r);
@@ -928,7 +930,7 @@ function makeFadeSet() {
 }
 export const nearFadeSet = () => FADE_POOL.pop() || makeFadeSet();
 export const releaseFadeSet = s => { FADE_POOL.push(s); };
-// Pone (on) o quita el juego de fundido en las mallas de un bloque de naturaleza
+// Puts (on) or removes the fade set on a nature block's meshes
 export function fadeMeshes(group, set, on) {
   for (const im of group.children) {
     const base = im.userData.mat;
@@ -938,7 +940,7 @@ export function fadeMeshes(group, set, on) {
   }
 }
 
-// Sacude lo que se está golpeando (un poco de lado a lado) y deja quieto lo demás
+// Shakes what is being hit (a little from side to side) and leaves the rest still
 const shakeM = new THREE.Matrix4(), baseM = new THREE.Matrix4();
 export function shake(chunk, key, amount) {
   for (const [im, i] of chunk.owners.get(key) || []) {
@@ -949,22 +951,22 @@ export function shake(chunk, key, amount) {
   }
 }
 
-// La hierba, las setas, los juncos, las conchas y las piedrecitas del suelo de unos trozos, según el bioma de cada
-// casilla. La hierba va por casillas, como en Minecraft (gen.grassAt): cada casilla con hierba lleva una mata que la llena
-// entera, de muchas hojas finas (TUFT), en instancias inclinadas como la cuesta; las matas de cada trozo van en su propia
-// malla de instancias (se recorta mejor, lleva su nivel de detalle y, al segar, solo se rehace la de ese trozo). Lo
-// demás (la cubierta) va en una sola malla para todos los trozos, con colores por vértice (y cuánto se mece cada vértice).
-// free(x, y): si ahí puede haber algo (sin construir, labrar, sembrar ni segar)
+// The grass, mushrooms, reeds, shells and pebbles on the ground of some chunks, by each tile's
+// biome. Grass goes by tiles, as in Minecraft (gen.grassAt): each tile with grass carries a tuft that fills it
+// whole, of many thin blades (TUFT), in instances tilted with the slope; each chunk's tufts go in their own
+// instanced mesh (it culls better, carries its level of detail and, on mowing, only that chunk's is redone). The
+// rest (the cover) goes in a single mesh for all the chunks, with colours per vertex (and how much each vertex sways).
+// free(x, y): whether there can be something there (not built, tilled, sown or mown)
 const B_ = { BEACH: 2, MEADOW: 3, FOREST: 4, PINES: 5, SWAMP: 6, DESERT: 7, SNOW: 8, ROCKY: 9 };
 let GROUND;
-// Las matas siguen las manchas grandes del suelo (ground.js, macroOf): hacia qué color van en lo seco y en lo jugoso, por
-// estación (en invierno, nada: solo el valor)
+// The tufts follow the ground's big patches (ground.js, macroOf): which colour they lean to where dry and where lush, by
+// season (in winter, nothing: only the value)
 const TUFT_DRY = ['#7d7a3e', '#9a8a44', '#9c7a3a'].map(c => new THREE.Color(c)), TUFT_LUSH = ['#4f7034', '#4a6630', '#6a6c34'].map(c => new THREE.Color(c)), TM = {};
-// El rastrojo de lo segado o comido: lo alta que queda la mata y hacia qué color va
+// The stubble of what was mown or eaten: how tall the tuft stays and which colour it leans to
 const STUB_H = 0.3, STUB_C = new THREE.Color('#a39a5c');
-// Lo mojado (wetness) para la franja jugosa de las orillas, como la pinta el suelo: el clima de cada trozo en una rejilla de
-// 5 × 5 (cada 4 m) y, entre medias, interpolado, como hace gen.js (computeField) por casilla. Por casilla costaría 1-2 ms
-// por trozo; así, 25 cuentas de clima, y solo en los trozos que tienen hierba
+// Wetness (wetness) for the lush strip along the shores, as the ground paints it: each chunk's climate on a grid of
+// 5 × 5 (every 4 m) and, in between, interpolated, as gen.js does (computeField) per tile. Per tile it would cost 1-2 ms
+// per chunk; this way, 25 climate sums, and only in the chunks that have grass
 const WK = ['T', 'C', 'R', 'f', 'L', 'M', 'P', 'Q'], WG = WK.map(() => new Float32Array(25)), WC = {}, WV = {};
 function wetGrid(X0, Y0, seed) {
   for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { climate(X0 + i * 4, Y0 + j * 4, seed, WC); for (let q = 0; q < WK.length; q++) WG[q][j * 5 + i] = WC[WK[q]]; }
@@ -979,11 +981,12 @@ function wetAt(x, y, X0, Y0) {
 const EXTRA_MAX = 0.25, EXTRA_OFF = 0.3;
 // The share of the undergrowth's plants that stand with the normal grass
 const UNDER_K = 0.76;
-// chunks: [[cx, cy, i, matas]], los trozos que se recorren y si se hacen sus matas; cover: si se hace la cubierta (al
-// segar no hace falta: una casilla con hierba solo lleva su mata, así que lo segado no cambia la cubierta). Se hace por
-// pasos: un yield por trozo, con { i, parts: [{ im (the mesh of the tufts of a quarter of it), box and bounds (its boxes, for
-// the detail and for culling) }] }; al acabar devuelve la cubierta (o null). stub(x, y): si la casilla está segada o comida:
-// lleva rastrojo, la misma mata muy corta y más pajiza (así se ve lo segado y lo que han pastado los animales)
+// chunks: [[cx, cy, i, tufts]], the chunks walked and whether their tufts are made; cover: whether the cover is made (on
+// mowing it is not needed: a tile with grass only carries its tuft, so mowing does not change the cover). It is done in
+// steps: one yield per chunk, with { i, parts: [{ im (the mesh of the tufts of a quarter of it), box and bounds (its boxes,
+// for the detail and for culling) }] }; at the end it returns the cover (or null). stub(x, y): whether the tile is mown or
+// grazed: it carries stubble, the same tuft very short and more straw-coloured (so what was mown and what the animals grazed
+// shows)
 export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = true, stub = null) {
   const s = gen.seed, out = VEG ? { pos: [], col: [], nor: [], uv: [], root: [], idx: [] } : { pos: [], col: [], sway: [] };
   if (VEG) LITTER.value.set(LITTER_C[season]);
@@ -1001,18 +1004,19 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
       if (tx === X0 && ty > Y0 && !((ty - Y0) & 3)) yield null;
       const cx = tx + 0.5, cy = ty + 0.5, tall = gen.grassAt(tx, ty);
       if (tall) {
-        // (una casilla con hierba solo lleva su mata: nada de la cubierta)
+        // (a tile with grass only carries its tuft: nothing of the cover)
         if (!want) continue;
         const cut = !free(cx, cy);
         if (cut && !stub?.(cx, cy)) continue;
         const gy = groundY(cx, cy);
         if (gy <= -0.05) continue;
-        // (la mata, a la altura del centro y con la cuesta de la casilla: las hojas siguen de pie)
+        // (the tuft, at the height of the centre and with the tile's slope: the blades stay upright)
         const sx = (groundY(cx + 0.5, cy) - groundY(cx - 0.5, cy)), sz = (groundY(cx, cy + 0.5) - groundY(cx, cy - 0.5));
-        // (en las cuestas fuertes, donde el suelo es roca, no hay; en las medias, menos: grassKeep, como el sombreador)
+        // (on steep slopes, where the ground is rock, there are none; on medium ones, fewer: grassKeep, like the
+        // shader)
         if (ihash(tx, ty, s + 24) > grassKeep(Math.hypot(sx, sz))) continue;
         if (dens < 1 && ihash(tx, ty, s + 25) > dens) continue;   // (less grass: the same tiles go bare each time)
-        // (las manchas, con la franja de la orilla)
+        // (the patches, with the shore's strip)
         if (!SUELO_V2 && !wet) { wet = true; wetGrid(X0, Y0, s); }
         const mac = SUELO_V2 ? null : macroOf(cx, cy, s, wetAt(cx, cy, X0, Y0), TM);
         // (in the shade of the trees, shorter and paler: it gives way to the leaves and the earth there, terrain.js LITTER_GLSL)
@@ -1060,16 +1064,18 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
       const im = new THREE.InstancedMesh(A.tuft[0], A.tuftMat, list.length), box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity };
       let lo = Infinity, hi = -Infinity;
       list.forEach(([x, y, z, rot, h, sx, sz, color, light, dry, lush, v, cut], i) => {
-        // girada, con su altura y su anchura, y con la cuesta: cada punto sube lo que sube el suelo bajo él (las hojas, de pie)
+        // turned, with its height and width, and with the slope: each point rises as much as the ground under it (the blades,
+        // upright)
         const co = Math.cos(rot), sn = Math.sin(rot), w = 1;
         M.set(co * w, 0, sn * w, x, sx * co * w - sz * sn * w, h, sx * sn * w + sz * co * w, y, -sn * w, 0, co * w, z, 0, 0, 0, 1);
         im.setMatrixAt(i, M);
         c.set(color);
         if (season < 3) c.lerp(TUFT_DRY[season], dry * K[0] * 0.7).lerp(TUFT_LUSH[season], lush * K[1] * 0.6);
-        if (cut) c.lerp(STUB_C, 0.55).multiplyScalar(0.92);   // (el rastrojo, pajizo: lo cortado se seca)
+        if (cut) c.lerp(STUB_C, 0.55).multiplyScalar(0.92);   // (the stubble, straw-coloured: what is cut dries)
         im.setColorAt(i, c.multiplyScalar(light * (1 + (v - 1) * K[2])));
-        // (lo que ocupa: las hojas salen hasta REACH del centro, con lo que se doblan, el viento y lo que se ensanchan de lejos, y con la
-        // cuesta suben o bajan hasta su pendiente por REACH: la fila Y de la matriz es la cuesta girada, que mide lo mismo)
+        // (what it covers: the blades reach up to REACH from the centre, with their bending, the wind and how much they widen from afar,
+        // and with the slope they rise or fall up to its gradient by REACH: the matrix's Y row is the turned slope, which measures the
+        // same)
         const S = Math.hypot(sx, sz) * REACH;
         box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.z0 = Math.min(box.z0, z); box.z1 = Math.max(box.z1, z); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
         lo = Math.min(lo, y - S); hi = Math.max(hi, y + S + h * TOP);
@@ -1077,7 +1083,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
       im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
       im.receiveShadow = true;
       im.computeBoundingSphere();
-      im.frustumCulled = false;   // (lo recorta World3D.updateGrass con su caja, más ajustada que la esfera)
+      im.frustumCulled = false;   // (World3D.updateGrass culls it with its box, tighter than the sphere)
       if (REFL) im.layers.set(3);   // (seen by the main camera, which sees every layer, but not by the reflections' cube: reflect3d.js)
       parts.push({ im, box, bounds: new THREE.Box3(new THREE.Vector3(box.x0 - REACH, lo - 0.05, box.z0 - REACH), new THREE.Vector3(box.x1 + REACH, hi + 0.05, box.z1 + REACH)) });
     }
@@ -1100,7 +1106,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
   geo.setAttribute('sway', new THREE.Float32BufferAttribute(out.sway, 1));
-  // (todas hacia arriba: la cubierta se ilumina como el suelo, sin brillos raros en las hojas finas)
+  // (all facing up: the cover is lit like the ground, without odd glints on the thin blades)
   const nor = new Float32Array(out.pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.computeBoundingSphere();
@@ -1109,8 +1115,8 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   mesh.userData.own = true;
   return mesh;
 }
-// Copia una forma (posiciones sin índices) girada, escalada y movida, con su color; bends: si se mece con el
-// viento (más cuanto más alta); lift: altura que ya tiene al ponerla (para la cabeza de las flores)
+// Copies a shape (positions without indices) turned, scaled and moved, with its colour; bends: whether it sways in the
+// wind (more the higher it is); lift: the height it already has when put (for the flowers' heads)
 const _c = new THREE.Color();
 function put(out, shape, x, y, z, rot, s, color, bends = false, lift = 0) {
   const c = Math.cos(rot), sn = Math.sin(rot), p = shape.pos, sh = shape.shade;
@@ -1289,29 +1295,31 @@ function underMat() {
   m.customProgramCacheKey = () => contactKey('undergrowth');
   return m;
 }
-// La mata de hierba de una casilla: TUFT_N hojas finas y largas repartidas por toda la casilla (algo más, para que las
-// de al lado se junten), cada una de tres tramos que se estrechan hasta la punta y se doblan hacia fuera; oscuras
-// abajo, claras arriba y cada una de un tono algo distinto. Con la normal hacia arriba, como el suelo
+// A tile's tuft of grass: TUFT_N thin long blades spread over the whole tile (a little beyond, so those
+// next to it join), each of three stretches that narrow to the tip and bend outward; dark
+// at the bottom, light at the top and each of a slightly different shade. With the normal facing up, like the ground
 const TUFT_N = 72, TUFT_STEP = 4;   // (TUFT_STEP: what a chunk draws goes up and down by so many blades: World3D.updateGrass)
 export { TUFT_STEP };
-// Niveles de detalle de las matas. De lejos, una hoja mide menos de un píxel de ancho: parpadea y cuesta sin que se vea.
-// Por eso las hojas van ordenadas por importancia (las primeras, bien repartidas por la casilla y las más altas) y, con
-// la distancia, el sombreador hunde las últimas en su raíz y ensancha las que quedan (la misma cobertura con menos
-// hojas): N, cuántas quedan en cada nivel; G0, G1 y G2, a qué distancia (la de una cámara de FOV 30: con más FOV se ve
-// más pequeño y cuenta como más lejos) empieza a aclarar, quedan N[1] y quedan N[2]. Cuando el sombreador ya ha hundido
-// las hojas que sobran, la malla del trozo pasa a dibujar solo las primeras (drawRange): la imagen es la misma, así que
-// el cambio no se ve. JMIN: el ruido por mata (para que no se vea un anillo), que solo acerca: de JMIN a 1. SW: desde
-// qué distancia (en JS, con la caja del trozo) se cambia de malla; sale de lo mismo para que no haya saltos.
-// ?q=low aclara antes; ?hierba=0 (o =sinlod) las deja todas siempre (para comparar en el mismo código; el final suave
-// sigue. Ver opciones.js)
+// The tufts' levels of detail. From afar a blade is less than a pixel wide: it flickers and costs without being seen.
+// So the blades are sorted by importance (the first ones well spread over the tile and the tallest) and, with
+// distance, the shader sinks the last ones into their root and widens those left (the same coverage with fewer
+// blades): N, how many are left at each level; G0, G1 and G2, at what distance (that of a camera with FOV 30: with more
+// FOV things look smaller and count as further) it starts to thin, N[1] are left and N[2] are left. When the shader has
+// already sunk the spare blades, the chunk's mesh switches to drawing only the first ones (drawRange): the picture is
+// the same, so the change is not seen. JMIN: the noise per tuft (so no ring shows), which only brings closer: from JMIN
+// to 1. SW: from what distance (in JS, with the chunk's box) the mesh is switched; it comes from the same numbers so
+// there are no jumps.
+// ?q=low thins earlier; ?hierba=0 (or =sinlod) always keeps them all (to compare in the same code; the soft end
+// remains. See opciones.js)
 export const TUFT_LOD = (() => {
   const k = opcion('q') === 'low' ? 0.75 : 1, G = apagada('hierba') ? [1e9, 1e9, 1e9] : [30 * k, 44 * k, 60 * k], JMIN = 0.92;
   return { N: [TUFT_N, 28, 10], G0: G[0], G1: G[1], G2: G[2], JMIN, WMAX: 3.2, SW: [G[1] / JMIN + 0.5, G[2] / JMIN + 0.5] };
 })();
-// Lo que mueve el sombreador de las matas desde fuera (World3D.updateGrass, cada fotograma): lodK, cuánto más pequeño se ve
-// todo que con FOV 30; center y fade, el círculo (centro y de dónde a dónde) en el que la hierba se acaba poco a poco
+// What moves the tufts' shader from outside (World3D.updateGrass, every frame): lodK, how much smaller everything
+// looks than with FOV 30; center and fade, the circle (centre, and from where to where) in which the grass ends little by
+// little
 export const GRASS = { lodK: { value: 1 }, center: { value: new THREE.Vector2() }, fade: { value: new THREE.Vector2(38, 47) }, under: { value: new THREE.Vector2(19, 31) } };   // (under: the same for the undergrowth, round the same centre)
-// Las mallas de la mata por nivel de detalle (las tres comparten los mismos búferes)
+// The tuft's meshes per level of detail (the three share the same buffers)
 export const tuftLods = () => (GROUND ||= groundShapes()).tuft;
 const BLADE_V = 5, BLADE_I = [0, 1, 3, 0, 3, 2, 2, 3, 4];   // (a blade of grass: its corners, two at the foot, two in the bend and its tip, and its three triangles)
 function tuftGeometry() {
@@ -1322,8 +1330,8 @@ function tuftGeometry() {
     const bx = (rnd() - 0.5) * 1.12, bz = (rnd() - 0.5) * 1.12;
     const h = 0.08 + rnd() * 0.08 + rnd() * rnd() * 0.14, w = 0.01 + rnd() * 0.008, yaw = rnd() * Math.PI, lean = 0.25 + rnd() * 0.45, ld = rnd() * Math.PI * 2;
     const tone = 0.82 + rnd() * 0.3, ux = Math.cos(yaw), uz = Math.sin(yaw), dx = Math.cos(ld), dz = Math.sin(ld);
-    // los puntos de la hoja a lo alto (t de 0 a 1): la anchura baja y se dobla cada vez más; aparte, lo que se aparta
-    // de lado (side, lo que se ensancha de lejos)
+    // the blade's points along its height (t from 0 to 1): the width shrinks and it bends more and more; apart, how far
+    // it moves sideways (side, how much it widens from afar)
     const at = (t, side) => { const bend = lean * h * t * t, ww = w * (1 - t) * side; return [bx + dx * bend + ux * ww, h * t, bz + dz * bend + uz * ww, ux * ww, uz * ww]; };
     const shade = t => (0.38 + 0.72 * t) * tone;
     const T = [0, 0.55, 1], B = { pos: [], col: [], sway: [], side: [], bx, bz, h };
@@ -1334,8 +1342,8 @@ function tuftGeometry() {
     }
     blades.push(B);
   }
-  // El orden: cada vez, la hoja más lejos de las ya puestas (las de dentro de la casilla y las altas valen más), así que
-  // cualquier principio de la lista queda bien repartido por la casilla
+  // The order: each time, the blade furthest from those already placed (those inside the tile and the tall ones count
+  // more), so any start of the list is well spread over the tile
   const order = [], used = new Array(TUFT_N).fill(false), dmin = new Array(TUFT_N).fill(Infinity);
   for (let r = 0; r < TUFT_N; r++) {
     let best = -1, bs = -1;
@@ -1359,20 +1367,20 @@ function tuftGeometry() {
   g.setIndex(index);
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));
-  g.setAttribute('blade', new THREE.Float32BufferAttribute(blade, 4));   // (su puesto en la lista y su raíz: x, z y alto)
-  g.setAttribute('bside', new THREE.Float32BufferAttribute(side, 2));    // (lo que se aparta de lado cada punto)
+  g.setAttribute('blade', new THREE.Float32BufferAttribute(blade, 4));   // (its place in the list and its root: x, z and height)
+  g.setAttribute('bside', new THREE.Float32BufferAttribute(side, 2));    // (how far each point moves sideways)
   const nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.computeBoundingSphere(); g.computeBoundingBox();
-  // (hasta dónde llega la mata, para la caja de cada trozo: lo más apartado de su centro, con lo que se ensancha de lejos
-  // y lo que la mueve el viento, como en el sombreador; y lo más alto, antes de su altura)
+  // (how far the tuft reaches, for each chunk's box: the furthest from its centre, with what it widens from afar
+  // and what the wind moves it, as in the shader; and the highest, before its height)
   let far = 0, sd = 0, top = 0, sw = 0;
   for (let i = 0; i < pos.length; i += 3) { far = Math.max(far, Math.hypot(pos[i], pos[i + 2])); top = Math.max(top, pos[i + 1]); }
   for (let i = 0; i < side.length; i += 2) sd = Math.max(sd, Math.hypot(side[i], side[i + 1]));
   for (const v of sway) sw = Math.max(sw, v);
   g.userData.reach = far + sd * (TUFT_LOD.WMAX - 1) + 0.9 * 0.35 * Math.hypot(1, 0.5) * sw;
   g.userData.top = top;
-  // (los otros niveles, con los mismos atributos: no se copia nada ni se sube otra vez a la gráfica; solo dibujan menos)
+  // (the other levels, with the same attributes: nothing is copied or uploaded to the card again; they only draw less)
   const first = n => {
     if (n >= TUFT_N) return g;
     const l = new THREE.BufferGeometry();
@@ -1396,8 +1404,8 @@ export function tuftBlades(de, fo) {
 }
 function groundShapes() {
   const flat = g => { const n = g.index ? g.toNonIndexed() : g; return Array.from(n.attributes.position.array); };
-  // Una matita seca (la del desierto): tres hojas finas cruzadas, más oscuras abajo (cada hoja, con sus dos caras: así
-  // las dos se iluminan como el suelo, con la normal hacia arriba)
+  // A small dry tuft (the desert's): three thin crossed blades, darker at the bottom (each blade with its two faces: so
+  // both are lit like the ground, with the normal facing up)
   const blade = [], shade = [];
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI, w = 0.045, h = 0.17 + (i % 2) * 0.06, dx = Math.cos(a) * w, dz = Math.sin(a) * w, lean = 0.04 * (i - 1);
@@ -1409,12 +1417,13 @@ function groundShapes() {
   const shroomStem = flat(new THREE.CylinderGeometry(0.025, 0.03, 0.1, 5).translate(0, 0.05, 0));
   const shroomCap = flat(new THREE.SphereGeometry(0.08, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.09, 0));
   const L = TUFT_LOD, f1 = (L.N[1] / L.N[0]).toFixed(5), f2 = (L.N[2] / L.N[0]).toFixed(5), F = v => v.toFixed(2);
-  const inv = v => (1 / Math.max(v, 1e-3)).toFixed(5);   // (con ?hierba=0 los tramos miden 0: sin dividir por 0)
-  // Las matas, antes del viento: cuántas hojas quedan a esta distancia (f, de 1 a N[2]/N[0]) y el final suave (fo, de 1 a
-  // 0 en el círculo de GRASS.fade); cada hoja se hunde en su raíz cuando le toca (gk, una rampa de 2,5 puestos que acaba
-  // en gn) y las que quedan se ensanchan (wmul). De cerca (de < G0), gn pasa de N[0] en lo que mide la rampa, así que
-  // salen todas enteras, y wmul = 1: la mata de siempre. Ese margen se va hasta G1, donde gn es justo N[1] (y luego N[2]):
-  // ahí se cambia de malla y las que se dejan de dibujar ya están hundidas. jit, un ruido estable por mata, solo acerca
+  const inv = v => (1 / Math.max(v, 1e-3)).toFixed(5);   // (with ?hierba=0 the stretches measure 0: no dividing by 0)
+  // The tufts, before the wind: how many blades are left at this distance (f, from 1 to N[2]/N[0]) and the soft end (fo,
+  // from 1 to 0 in GRASS.fade's circle); each blade sinks into its root when its turn comes (gk, a ramp of 2.5 places that
+  // ends at gn) and those left widen (wmul). Up close (de < G0), gn goes past N[0] by the ramp's length, so
+  // they all come out whole, and wmul = 1: the usual tuft. That margin runs out at G1, where gn is exactly N[1] (and then
+  // N[2]): there the mesh is switched and those no longer drawn are already sunk. jit, a stable noise per tuft, only
+  // brings closer
   const LOD = `
         vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec3 hq = fract(ip.xzx * 0.1031); hq += dot(hq, hq.yzx + 33.33);
@@ -1433,7 +1442,7 @@ function groundShapes() {
       sh.uniforms.windTime = WIND;
       if (LEAN) sh.uniforms.windLean = WIND_LEAN;
       if (inst) { sh.uniforms.grassLodK = GRASS.lodK; sh.uniforms.grassCenter = GRASS.center; sh.uniforms.grassFade = GRASS.fade; }
-      // (con instancias, la fase del viento sale del sitio de cada mata)
+      // (with instances, the wind's phase comes from each tuft's spot)
       const at = inst ? 'vec3 wp = (instanceMatrix * vec4(position, 1.0)).xyz;' : 'vec3 wp = position;';
       const head = '#include <common>\nuniform float windTime;\nattribute float sway;' + (LEAN ? '\nuniform vec3 windLean;' : '') + (inst ? '\nattribute vec4 blade;\nattribute vec2 bside;\nuniform float grassLodK;\nuniform vec2 grassCenter;\nuniform vec2 grassFade;' : '');
       sh.vertexShader = sh.vertexShader.replace('#include <common>', head).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1442,9 +1451,9 @@ function groundShapes() {
         float s = sin(windTime * 1.6 + wp.x * 0.35 + wp.z * 0.25) * 0.6 + sin(windTime * 2.9 + wp.x * 0.9 - wp.z * 0.4) * 0.3;
         ${!LEAN ? 'vec2 wl = vec2(0.0);' : inst ? LEAN_INST : 'vec2 wl = windLean.xz * windLean.y;'}
         transformed.xz += (vec2(s, s * 0.5) + wl) * ${inst ? '0.35' : '0.3'} * sway${inst ? ' * gk' : ''};`);
-      // (las matas, por las dos caras con la luz de arriba: la cara de atrás no da la vuelta a la normal)
+      // (the tufts, both faces with the light from above: the back face does not flip the normal)
       if (inst) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
-      // (la misma sombra de contacto que el suelo de debajo, leída en el vértice: ver contact3d.js)
+      // (the same contact shadow as the ground underneath, read at the vertex: see contact3d.js)
       injectContact(sh, r, inst ? 'vertInst' : 'vert');
     };
     m.customProgramCacheKey = () => contactKey(key);
@@ -1454,7 +1463,7 @@ function groundShapes() {
   const tuftMat = wind(mat({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 'grasstuft-lod', true);
   return { blade: { pos: blade, shade }, reed: { pos: reed }, pebble: { pos: pebble }, shroomStem: { pos: shroomStem }, shroomCap: { pos: shroomCap }, mat: m, tuft: tuftGeometry(), tuftMat };
 }
-// Junta geometrías sin índices pintando cada una de un color (multiplica el de la instancia)
+// Joins geometries without indices, painting each one a colour (it multiplies the instance's)
 export function mergeColored(list) {
   const pos = [], nor = [], c = [];
   for (const [g, rgb] of list) {
@@ -1470,7 +1479,7 @@ export function mergeColored(list) {
   return out;
 }
 
-// Árboles y rocas lejanos de un bloque: un tronco y una o dos bolas (o dos conos), sin sombras
+// A block's far trees and rocks: a trunk and one or two balls (or two cones), without shadows
 let FAR_MATS;
 export function buildFarNature(objs, season, groundY) {
   const M = (FAR_MATS ||= { bark: mats().bark.clone(), leaf: mat({ flatShading: true, roughness: 0.95 }), rock: mats().rock.clone(), snow: mats().snow.clone() }), trunks = [], lumps = [], cones = [], rocks = [], snow = [];
@@ -1479,7 +1488,7 @@ export function buildFarNature(objs, season, groundY) {
     if (o.kind === 'oak' || isFruit(o.kind) || o.kind === 'swampTree') {
       const { k, R, Ry, cy } = broadDims(o, y), P = o.kind === 'swampTree' ? SAUCE[season] : HOJAS[season], tint = leafTint(o, season), pal = season === 0 && isFruit(o.kind) && o.look === 'b' ? BLOSSOM[o.kind].c : P.c.map(c => leafC(c, 0.85, tint));
       trunks.push({ p: [x, (y + cy) / 2, z], s: [1.5 * k, cy - y, 1.5 * k] });
-      if (season < 3) {   // (en invierno, en ramas: también el sauce, que de cerca y en el impostor son ramillas peladas)
+      if (season < 3) {   // (in winter, bare branches: the willow too, which up close and in the impostor are bare twigs)
         lumps.push({ p: [x, cy + Ry * 0.2, z], s: [R * 0.95, Ry * 0.9, R * 0.95], r: [h, h * 2, 0], c: pal[Math.floor(h * pal.length)] });
         lumps.push({ p: [x + Math.cos(rot) * R * 0.45, cy - Ry * 0.1, z + Math.sin(rot) * R * 0.45], s: R * 0.6, c: pal[(Math.floor(h * 9)) % pal.length] });
       }
