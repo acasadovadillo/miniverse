@@ -1,5 +1,5 @@
-// Recolectar: elegir lo que hay delante del jugador, golpearlo con la herramienta,
-// soltar lo que da y recogerlo. También los efectos: astillas, textos flotantes y el golpe de la herramienta.
+// Gathering: choosing what is in front of the player, hitting it with the tool,
+// dropping what it gives and picking it up. Also the effects: splinters, floating texts and the tool's blow.
 import { CAM, aimCenter, closeView } from './camera.js';
 import { digTreasure } from './treasure.js';
 import { ITEMS, HARVEST, GRASS_DROPS, TOOL_COST, CROPS, hitsFor, hungerOf, thirstOf, pctOf, itemNoun } from './items.js';
@@ -36,24 +36,24 @@ import { uses as wearUses, harvestMat } from './toolwear.js';
 import { slowOf, slips, poorYield, wearStage } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
 import { waterY } from './world/rivers.js';
 
-// Lo que dice cada efecto al tomarlo (comida o poción)
+// What each effect says when taken (food or potion)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
 
-// Lo que se coloca libre (donde se apunte, con cualquier giro): muebles, estaciones, lo que va plano y las
-// alfombras. Los cuadros y el hogar, contra un muro, siguen yendo por casillas
-export const freePlace = id => !!id && !PIECES[id] && ['furniture', 'station', 'flat', 'rug'].includes(ITEMS[id]?.place);   // (las piezas, como el hogar y la valla, van por casillas)
-// Los tamaños que se eligen con V (índices de TABLE_SIZES: girarla ya lo hace R). Las alfombras ya vienen de su
-// tamaño del telar: rugK, su índice en RUG_SIZES
+// What is placed freely (wherever one aims, at any turn): furniture, stations, what goes flat and the
+// rugs. The pictures and the hearth, against a wall, still go by tiles
+export const freePlace = id => !!id && !PIECES[id] && ['furniture', 'station', 'flat', 'rug'].includes(ITEMS[id]?.place);   // (the pieces, like the hearth and the fence, go by tiles)
+// The sizes chosen with V (indices of TABLE_SIZES: turning it is already done by R). The rugs already come in their
+// size from the loom: rugK, its index in RUG_SIZES
 const sizesOf = id => (id === 'mesa_grande' ? [0, 2, 3, 5] : null);
 const rugK = id => Math.max(0, RUG_SIZES.findIndex(([w, h]) => w === ITEMS[id].size?.[0] && h === ITEMS[id].size?.[1]));
 
-const REACH = 1.7;          // alcance en casillas
+const REACH = 1.7;          // reach in tiles
 const HAND_SIDE = { hacha: 0.3, pico: 0.2, azada: 0.18, pala: 0.15 };   // m: where each long tool goes down, right of the body's middle (faceUse)
 const CLAY_ON = !apagada('panaderia'), CLAY_R = 3, CLAYEY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP, B.LAKE]);   // (clay: where the soil has it, and how near the water, in tiles)
 const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   // (the soils with worms, and how often one is found)
 // The swamp's grass, mown: wild water mint now and then (remedios, nutrition.js herbal)
 const SWAMP_GRASS = [...GRASS_DROPS, ['mint', 1, 2, 0.15]];
-const COOLDOWN = 0.32;      // segundos entre golpes
+const COOLDOWN = 0.32;      // seconds between blows
 const HAND_H = 1, TOSS_V = 1.7, TOSS_MOST = 4;   // (soltarfisica, toss) m over the feet a thing leaves the hand; m/s it goes; drops at most
 const HURL_H = 1.45, HURL_V = 17, HURL_KG = 0.6, HURL_UP = 0.62;   // (hurl) m over the feet; m/s of something that weighs nothing, slower by its kg; rad up at full power
 // Which system offered each target of pickTarget (a WeakMap: the targets are theirs, not to be written on)
@@ -69,26 +69,26 @@ const CHIPS = {
   sawdust: ['#e8d3a8', '#d6b98a', '#f2e4c4'], mortar: ['#c9c4b8', '#a9a397', '#e2ded4'], straw: ['#d8c070', '#c4a858', '#e8d890'],
 };
 
-const TURN_WAIT = 0.22, TURN_SPEED = 1.7;   // R: lo que dura un toque (s) y lo que gira mantenida (rad/s)
-const TURN_STEP = Math.PI / 12;             // los toques de R van de 15° en 15° (encajados: 90° son 6 toques)
-const PLACE_REACH = 4;   // casillas de distancia a las que se puede colocar algo con el ratón
-const DIG_REACH = 3.2;   // metros (de los pies al centro de la casilla) hasta donde llega la pala
+const TURN_WAIT = 0.22, TURN_SPEED = 1.7;   // R: how long a tap lasts (s) and how fast it turns when held (rad/s)
+const TURN_STEP = Math.PI / 12;             // R's taps go in 15° steps (snapped: 90° is 6 taps)
+const PLACE_REACH = 4;   // tiles away at which something can be placed with the mouse
+const DIG_REACH = 3.2;   // metres (from the feet to the tile's centre) the shovel reaches
 
 export class Gathering {
   constructor(game) {
     this.game = game;
-    this.drops = [];        // objetos en el suelo esperando a que los recojan
+    this.drops = [];        // objects on the ground waiting to be picked up
     this.parts = [];        // astillas
-    this.floaters = [];     // textos que suben ("+3 Madera")
+    this.floaters = [];     // texts that rise ("+3 Wood")
     this.pending = new Map();
     this.turned = new Set();   // (the tiles whose earth has been turned this session: worms)
     this.clayed = new Set();   // (and those that have given their clay)
     this.target = null;
-    this.rot = 0;           // giro de lo que va contra un muro (cuadros y hogar: cuatro, con R)
-    this.angle = 0;         // giro de lo que se coloca libre (radianes: R lo va girando poco a poco)
-    this.size = 0;          // tamaño de la alfombra o de la mesa grande (V)
+    this.rot = 0;           // turn of what goes against a wall (pictures and hearth: four, with R)
+    this.angle = 0;         // turn of what is placed freely (radians: R turns it little by little)
+    this.size = 0;          // size of the rug or the big table (V)
     this.turn = null;       // R pulsada: { dir, at }
-    this.cursor = null;     // casilla bajo el ratón (para colocar donde apunta), [x, y]
+    this.cursor = null;     // tile under the mouse (to place where it points), [x, y]
     this.cursorAt = 0;
     this.cooldown = 0;
     this.swing = 0;
@@ -124,19 +124,19 @@ export class Gathering {
   pointTo(tile) { this.cursor = tile; this.cursorAt = performance.now(); }
   reset(save) { this.drops = dropsFromSave(this.game, save?.groundDrops); this.parts = []; this.floaters = []; this.target = null; }   // (what lay on the world's ground, saved with it: groundsave.js)
 
-  // Qué hay justo delante del jugador (o qué casilla labraría la azada, o dónde iría lo que se coloca)
+  // What is right in front of the player (or which tile the hoe would till, or where what is being placed would go)
   pickTarget() {
     const g = this.game, p = g.player;
-    if (!p || g.mode !== 'play' || g.gamemode === 'spectator' || p.swim) return null;   // (el espectador no toca nada; nadando, tampoco)
-    // (en el modo construir, lo que se "lleva" es el mueble o la estación elegidos en la barra, o lo que se mueve)
+    if (!p || g.mode !== 'play' || g.gamemode === 'spectator' || p.swim) return null;   // (the spectator touches nothing; swimming, neither)
+    // (in build mode, what is "held" is the furniture or the station chosen on the bar, or what is being moved)
     const virt = g.build.on ? g.build.heldItem() : null;
     if (g.build.on && !virt) return null;
     const held = virt || g.inv.held, def = held && ITEMS[held.id], tool = def?.tool;
     // (a torch or a lamp in the hand is a light carried, not furniture on its way: where it would go shows only while the click
     // is held to set it down, handlamp.js. The owner's play test, 2026-12-24)
     if (!virt && isHandLight(held?.id) && !g.handLamp?.placing) return null;
-    // Lo que se coloca libre va al punto del ratón (si se ha movido hace poco), o un paso por delante, girado como
-    // diga R; se arrima a la pared que roce y no se pone si corta algo
+    // What is placed freely goes to the mouse's point (if it moved recently), or a step ahead, turned as
+    // R says; it snaps to the wall it brushes and is not placed if it cuts through something
     const sc = g.placeScene, up = sc !== g.scene;   // (up on an upper floor: there, world/storey.js)
     if (freePlace(held?.id) && sc.fitFree) {
       const mp = g.mousePoint();
@@ -147,8 +147,8 @@ export class Gathering {
       return { free: true, ok: f.ok && !far, far, why: f.why, fit: f, place: held.id, model: f.model, x: f.ox, y: f.oy, a: f.a, rot: k, up };
     }
     if (def?.place) {
-      // Lo que se coloca va a la casilla del ratón, si se ha movido hace poco y está a PLACE_REACH casillas
-      // como mucho; si no, a la de delante (también dentro de casa)
+      // What is placed goes to the mouse's tile, if it moved recently and is within PLACE_REACH tiles
+      // at most; if not, to the one in front (also inside the house)
       let [tx, ty] = [Math.floor(p.x + p.face.x), Math.floor(p.y + p.face.y)], far = false;
       const mt = g.mouseTile();
       if (mt) this.pointTo(mt);
@@ -156,33 +156,33 @@ export class Gathering {
         [tx, ty] = this.cursor;
         far = Math.max(Math.abs(tx - Math.floor(p.x)), Math.abs(ty - Math.floor(p.y))) > PLACE_REACH;
       }
-      // Lo que va contra un muro (los cuadros y el hogar) se gira solo hacia el que tenga detrás (con R, si hay dos,
-      // al otro)
+      // What goes against a wall (the pictures and the hearth) turns by itself toward the one it has behind (with R, if
+      // there are two, to the other)
       let rot = this.rot % (def.place === 'rug' ? RUG_SIZES.length : held.id === 'mesa_grande' ? TABLE_SIZES.length : 4);
       if (def.place === 'wall' || held.id === 'chimenea') rot = [0, 1, 2, 3].map(i => (rot + i) % 4).find(r => sc.canPlace?.(tx, ty, held.id, p, r)) ?? this.rot;
-      const fence = ['fence', 'gate'].includes(PIECES[held.id]?.kind);   // (la valla y su puerta no se giran: se unen a sus vecinas; y van fuera, como en el modo construir)
+      const fence = ['fence', 'gate'].includes(PIECES[held.id]?.kind);   // (the fence and its gate do not turn: they join their neighbours; and they go outside, as in build mode)
       if (fence) rot = 0;
       return { tile: [tx, ty], ok: !far && (!fence || g.scene === g.world) && !!sc.canPlace?.(tx, ty, held.id, p, rot), far, place: held.id, rot, up };
     }
-    for (const s of g.systems) { if (typeof s.target !== 'function') continue; let t; try { t = s.target(p, held, def); } catch (e) { reportFault(e, `${s.constructor.name}.target`); } if (t) { if (typeof t === 'object') OFFERED.set(t, s); return t; } }   // (aislado: ver game.js, hook. OFFERED: who offers it)
+    for (const s of g.systems) { if (typeof s.target !== 'function') continue; let t; try { t = s.target(p, held, def); } catch (e) { reportFault(e, `${s.constructor.name}.target`); } if (t) { if (typeof t === 'object') OFFERED.set(t, s); return t; } }   // (isolated: see game.js, hook. OFFERED: who offers it)
     if (!g.scene.harvestablesNear) return null;
     if (tool === 'azada' && g.scene === g.world) {
       const [tx, ty] = g.aimTile();
       return { tile: [tx, ty], ok: g.world.canTill(tx, ty) };
     }
     if (tool === 'pala' && g.scene === g.world) return this.shovelTarget(def);
-    // La guadaña siega también la hierba de la casilla apuntada, si ahí no hay una mata, una flor u otra planta
+    // The scythe also mows the grass of the aimed tile, if there is no bush, flower or other plant there
     if (tool === 'guadana' && g.scene === g.world && g.world.grassAt) {
       const [tx, ty] = g.aimTile();
       const onTile = g.scene.harvestablesNear(p.x, p.y).some(o => Math.floor(o.x) === tx && Math.floor(o.y) === ty);
       if (!onTile && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < 2.6 && g.world.grassAt(tx, ty, g.days.dayIndex)) return { tile: [tx, ty], grass: true, ok: true, label: tr('gather.mow') };
     }
-    // (en primera persona, lo que está en la cruceta: un tronco alto, una mata baja)
+    // (in first person, what is under the crosshair: a tall trunk, a low bush)
     const ray = aimCenter() && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
     if (ray) {
       let hit = null, near = Infinity;
       for (const o of g.scene.harvestablesNear(p.x, p.y)) {
-        if (o.flower && tool && tool !== 'guadana') continue;   // (con el hacha o el pico, las flores no tapan lo de detrás)
+        if (o.flower && tool && tool !== 'guadana') continue;   // (with the axe or the pick, the flowers do not hide what is behind)
         const ox = o.x - ray.o[0], oy = o.y - ray.o[2], l = Math.hypot(ray.d[0], ray.d[2]) || 1e-6, t = Math.max(0, (ox * ray.d[0] + oy * ray.d[2]) / (l * l)), gap = Math.hypot(ox - ray.d[0] * t, oy - ray.d[2] * t);
         const y = ray.o[1] + ray.d[1] * t - g.view3d.groundY(g.scene, o.x, o.y), top = HARVEST[o.kind]?.tool === 'hacha' ? 4 : 1.4;
         if (Math.hypot(o.x - p.x, o.y - p.y) <= REACH && gap < 0.6 && y > -0.2 && y < top && t < near) { near = t; hit = o; }
@@ -202,10 +202,10 @@ export class Gathering {
     return best && { obj: best };
   }
 
-  // La pala: la casilla del cursor (en primera persona, la de la cruceta), si llega; si no, la de delante. Vacía, cava; con
-  // tierra, la suelta. Lo que dice digWhy se recuerda mientras no cambie la casilla ni el mundo (se mira en cada fotograma)
-  // Apuntando a una pared (la de un hoyo o la de un montón), como en Minecraft: se cava el bloque de la pared y la tierra se
-  // suelta delante de ella, en la casilla más baja (así un hoyo hondo se rellena apuntando a su pared)
+  // The shovel: the cursor's tile (in first person, the crosshair's), if it reaches; if not, the one in front. Empty, it
+  // digs; with earth, it drops it. What digWhy says is remembered while neither the tile nor the world changes (it is
+  // checked every frame) Aiming at a wall (a hole's or a heap's), as in Minecraft: the wall's block is dug and the earth is
+  // dropped in front of it, on the lower tile (so a deep hole is filled by aiming at its wall)
   shovelTarget(def) {
     const g = this.game, p = g.player, w = g.world, up = !!def.empty, mp = g.mousePoint();
     let mt = mp && [Math.floor(mp[0]), Math.floor(mp[1])];
@@ -217,30 +217,30 @@ export class Gathering {
         break;
       }
     }
-    // (con el cursor lejos, esa casilla, en rojo: como al colocar. Sin cursor, la de delante)
+    // (with the cursor far, that tile, in red: as when placing. With no cursor, the one in front)
     const [tx, ty] = mt || g.aimTile();
     const far = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) > DIG_REACH, key = `${tx},${ty},${up},${w.touches},${far}`;
     if (this.digMemo?.key !== key) this.digMemo = { key, why: far ? tr('why.place.far') : w.digWhy(tx, ty, up) };
-    // (un animal o una criatura en la casilla: se quedaría dentro de la tierra o en el hoyo, chocando con sus paredes. Va
-    // aparte de lo recordado porque se mueven)
+    // (an animal or a creature on the tile: it would stay inside the earth or in the hole, bumping into its walls. It
+    // goes apart from what is remembered because they move)
     const why = this.digMemo.why || (this.someoneOn(tx, ty) ? tr('gather.someone') : '');
     return { tile: [tx, ty], ok: !why, why, mark: true, shovel: up ? 'soltar' : 'cavar', label: why || tr(up ? 'gather.drop_earth' : 'gather.dig') };
   }
 
-  // ¿Hay un animal (del rancho o salvaje), una criatura o alguien del pueblo (un vecino, Nilo, tus hijos) en la casilla (o
-  // rozándola)?
+  // Is there an animal (ranch or wild), a creature or someone from the village (a neighbour, Nilo, your children) on the
+  // tile (or brushing it)?
   someoneOn(tx, ty) {
     const g = this.game, on = a => a && !a.inside && !a.dead && !a.hidden && Math.abs(dxOf(a.x, tx + 0.5)) < 0.75 && Math.abs(a.y - ty - 0.5) < 0.75;
     return g.ranch.animals.some(on) || g.wildlife.list.some(on) || g.mobs.list.some(on) || g.neighbors.people.some(on) || on(g.world.nilo) || [...(g.family.ents?.values() || [])].some(on);
   }
 
-  // Texto de ayuda según lo que se tiene en la mano y lo que hay delante
+  // Help text according to what is held and what is in front
   hint() {
     const g = this.game, held = g.inv.held, def = held && ITEMS[held.id], t = this.target;
     if (!g.player || g.mode !== 'play' || g.busy) return '';
     const pow = g.throwPower?.() || 0;
     if (pow > 0) return { text: tr('gather.throw_power', { n: Math.round(pow * 10) * 10 }), key: 'Q' };
-    if (g.player.swim) return '';   // (nadando no se usa nada: ver use)
+    if (g.player.swim) return '';   // (swimming nothing is used: see use)
     if (def?.food) return tr(def.drink ? 'act.drink' : 'act.eat', { item: itemNoun(held.id) });
     if (def?.heal) return tr('act.drink', { item: itemNoun(held.id) });
     // (a canteen or a jug: the fresh water aimed at fills it (needs.target); anything else, a sip, or that it is empty)
@@ -260,9 +260,9 @@ export class Gathering {
     return tr(`gather.need.${rule.tool === 'guadana' || rule.tool === 'hacha' ? rule.tool : 'pico'}`);
   }
 
-  // Girar lo que se coloca libre: dejando R pulsada, gira sin parar (con Shift, al revés); cada toque lo lleva
-  // al siguiente múltiplo de 15°, así que tras un giro libre unos toques lo vuelven a cuadrar con las casillas
-  // (y con la pared). Al soltar tras mantenerla, si queda casi recto (a menos de 5°), se endereza
+  // Turning what is placed freely: holding R, it turns without stopping (with Shift, the other way); each tap takes it
+  // to the next multiple of 15°, so after a free turn a few taps square it again with the tiles
+  // (and with the wall). On releasing after holding, if it is almost straight (less than 5°), it is straightened
   turnStart(dir) { if (!this.turn) this.turn = { dir, at: performance.now(), from: this.angle }; }
   turning() { const t = this.turn, held = (performance.now() - t.at) / 1000 - TURN_WAIT; if (held > 0) this.angle = t.from + t.dir * TURN_SPEED * held; }
   turnEnd() {
@@ -272,7 +272,7 @@ export class Gathering {
     this.turn = null;
     const Q = Math.PI / 2;
     if (performance.now() - t.at < TURN_WAIT * 1000) {
-      const s = t.from / TURN_STEP;   // (el margen, para no quedarse donde ya está por un error de redondeo)
+      const s = t.from / TURN_STEP;   // (the margin, so as not to stay where it already is because of a rounding error)
       this.angle = (t.dir > 0 ? Math.floor(s + 1e-6) + 1 : Math.ceil(s - 1e-6) - 1) * TURN_STEP;
     } else { const n = Math.round(this.angle / Q) * Q; if (Math.abs(this.angle - n) < 5 * Math.PI / 180) this.angle = n; }
     this.angle = ((this.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -288,7 +288,7 @@ export class Gathering {
     if (this.strike && g.time + dt * 0.5 >= this.strike.at) this.flushStrike();   // (on the frame nearest the moment)
     this.target = this.pickTarget();
 
-    // Objetos en el suelo: caen, rebotan y luego van hacia el jugador
+    // Objects on the ground: they fall, bounce and then go toward the player
     const car = DROP_PHYS_ON ? driven(g) : null;
     if (DROP_PHYS_ON) beginDrops();
     for (let i = this.drops.length - 1; i >= 0; i--) {
@@ -296,11 +296,11 @@ export class Gathering {
       d.t += dt;
       if (DROP_PHYS_ON) { if (!d.ph) adopt(d); if (car && d.scene === g.scene) carHit(g, d, car); dropStep(g, d, dt); }   // (soltarfisica: falls, bounces, slides and rests where it can: dropphysics.js)
       else if (d.z > 0 || d.vz > 0) { d.vz -= 160 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (d.z === 0) d.vz = d.vz < -25 ? -d.vz * 0.35 : 0; }
-      if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); if (d.ph) disturb(g, d); continue; }   // (lo que se suelta al morir dura un rato)
-      if (!p || d.scene !== g.scene || g.gamemode === 'spectator') continue;   // (el espectador no recoge)
+      if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); if (d.ph) disturb(g, d); continue; }   // (what is dropped on dying lasts a while)
+      if (!p || d.scene !== g.scene || g.gamemode === 'spectator') continue;   // (the spectator does not pick up)
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
       let fit = true;
-      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back || (DROP_PHYS_ON && p.crouch)) && ITEMS[d.id] && g.live.mayTake(d) && (fit = this.fits(d, dist))) {   // (soltarfisica: the ball you kick about is picked up crouching; what does not fit stays where it lies)   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
+      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back || (DROP_PHYS_ON && p.crouch)) && ITEMS[d.id] && g.live.mayTake(d) && (fit = this.fits(d, dist))) {   // (soltarfisica: the ball you kick about is picked up crouching; what does not fit stays where it lies)   // (the thrown ball is for the dog; what is from a newer version, without ITEMS, stays on the ground)
         if (dist < 0.35) {
           // (playing together, whoever runs the world says how many are yours: it stays at your feet until it answers, live.js grab)
           if (g.live.asks(d)) { const n = Math.min(d.count || 1, g.inv.room(d.id)); if (n > 0) { g.live.grab(d, n); d.x = p.x; d.y = p.y; } else d.full = g.inv.v; continue; }
@@ -316,7 +316,7 @@ export class Gathering {
       } else if (DROP_PHYS_ON && dist < 1 && fit) shove(g, d);   // (not for you, or not yet: it is pushed along; dropphysics.js. What does not fit is stepped over: it would go along with you)
     }
     if (DROP_PHYS_ON) sendMoves(g, dt);
-    // Los objetos recogidos seguidos se juntan en un solo texto ("+4 Madera")
+    // Objects picked up in a row are gathered into a single text ("+4 Wood")
     for (const [id, e] of this.pending) {
       e.t += dt;
       if (e.t > 0.25) {
@@ -361,15 +361,15 @@ export class Gathering {
     this.float(tr('compass_north.facing', { dir: tr(`minimap.heading.${['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'][Math.round(h / 45) % 8]}`), n: d }), '#e8eef4');
     this.cooldown = 0.5;
   }
-  // Texto que sube sobre la cabeza del jugador (en el mundo: x, y de la rejilla y el número de fila)
+  // Text that rises over the player's head (in the world: x, y of the grid and the row number)
   float(text, color = '#ffffff') {
     const p = this.game.player;
     if (!p) return;
-    if (this.floaters.length >= 4) this.floaters.shift();   // como mucho cuatro a la vez
+    if (this.floaters.length >= 4) this.floaters.shift();   // at most four at once
     this.floaters.push({ text, color, x: p.x, y: p.y, row: this.floaters.length, t: 0 });
   }
 
-  // Astillas que saltan de lo que se golpea (en el mundo: x, y de la rejilla y z de altura, en casillas)
+  // Splinters that fly from what is hit (in the world: x, y of the grid and z of height, in tiles)
   chips(x, y, kind, n = 8, z = 0.4, zr = 0.6) {
     const cols = CHIPS[kind] || CHIPS.wood;
     for (let i = 0; i < n; i++) {
@@ -378,7 +378,8 @@ export class Gathering {
     }
   }
 
-  // Gotas que salpican del agua (al nadar, al caer en ella): salen de la superficie, poco y cerca, y se hunden al caer
+  // Drops that splash from the water (when swimming, when falling into it): they come off the surface, few and close,
+  // and sink as they fall
   splash(x, y, n = 6, k = 1, lv = waterY(x, y)) {   // (lv: the water's level there, a dell's pond's own)
     if (this.parts.length > 200) return;
     const cols = CHIPS.water;
@@ -388,21 +389,21 @@ export class Gathering {
     }
   }
 
-  // Usar una herramienta cansa (da hambre, como en Minecraft; con la tala o la minería al 5, la mitad) y la gasta un
-  // uso. Siempre se puede trabajar: con el hambre a cero lo que baja es la vida (según la dificultad)
+  // Using a tool tires (it makes you hungry, as in Minecraft; with felling or mining at 5, half) and uses it up by one
+  // use. One can always work: with hunger at zero what goes down is health (according to the difficulty)
   // Also stamina (needs.work: TOOL_COST × toolK, halved by the skill; the buff turns it off there): the hunger cost stays
   // exactly as it was. And dirt on the body (body.work: a little per use, Plan E §2.3), whatever the buff
   // mat: what is worked (toolwear.js MAT_WEAR), for a wear by material; none, one use as before
   spend(kind, slot = this.game.inv.selected, mat = null) {   // (slot: the hammer of build mode is not in the hand: plans.js)
     const g = this.game;
-    if (!(g.buffs?.incansable > g.time)) g.combat?.exert(TOOL_COST[kind] * (g.skills?.costCut(kind) ? 0.5 : 1));   // (la sopa de verduras quita el cansancio un rato)
+    if (!(g.buffs?.incansable > g.time)) g.combat?.exert(TOOL_COST[kind] * (g.skills?.costCut(kind) ? 0.5 : 1));   // (the vegetable soup takes away tiredness for a while)
     g.needs?.work(kind);
     g.wildlife?.toolHit();   // (heard by the wild animals: presence.js)
     g.body?.work(kind);   // (and it dirties you and wears the clothes on a little: Plan E §2.3, §3.2, on the time worked)
     this.wearOut(slot, mat);
     return true;
   }
-  // Lo que se lleva en la mano (herramienta o arma) se gasta un uso; si se acaba, se rompe (en creativo, no)
+  // What is held (tool or weapon) uses up one use; if it runs out, it breaks (in creative, no)
   // (mat: what it hit; by it a blow may take none, one or more uses: toolwear.js)
   wearOut(slot = this.game.inv.selected, mat = null) {
     const g = this.game, s = g.inv.slots[slot], def = s && ITEMS[s.id];
@@ -423,7 +424,7 @@ export class Gathering {
   // shovel that cannot dig there) is said on the click
   use(auto = false) {
     const g = this.game, p = g.player;
-    if (!p || g.busy || hud.dialogOpen || g.talk?.takesClick || g.mode !== 'play' || this.cooldown > 0 || (p.pose && !g.fishing.canUse(p)) || p.swim || g.gamemode === 'spectator') return;   // (nadando, las manos son para nadar)
+    if (!p || g.busy || hud.dialogOpen || g.talk?.takesClick || g.mode !== 'play' || this.cooldown > 0 || (p.pose && !g.fishing.canUse(p)) || p.swim || g.gamemode === 'spectator') return;   // (swimming, the hands are for swimming)
     this.flushStrike();   // (a new use goes through: the blow still on its way lands first)
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
@@ -436,15 +437,15 @@ export class Gathering {
     if (held?.id === 'phone') return auto || !g.phone ? undefined : void g.phone.open(g.inv.selected);   // (its screen: phone.js; ?telefono=0, nothing)
     if (isHandLight(held?.id) && g.handLamp) return auto ? undefined : void g.handLamp.down();   // (a click lights it or puts it out; held, it is set down: handlamp.js)
     if (def?.place) return this.place(held.id, auto);
-    if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)
+    if (def?.bow) { if (!auto) g.archery.press(); return; }   // (hold it drawn; on releasing, it goes)
     if (def?.gun) { if (!auto) g.firearms?.press(); return; }   // (a shot each press: firearms.js; ?armas=0, nothing)
     // (a canteen or a jug: a sip, unless the fresh water aimed at fills it (needs.target). Like food, what other systems
     // offer (a crop to harvest…) waits until it is put away. Never with the button held, like eating)
     if (def?.canteen && !this.fills(this.target)) return auto ? undefined : this.sip(g.inv.selected);
-    if (this.target?.use) {   // lo que propone otro sistema (sembrar, pescar…)
+    if (this.target?.use) {   // what another system offers (sowing, fishing…)
       const t = this.target, swing = def?.tool && !t.still;
       if (auto && !t.auto) return;
-      if (swing) { this.swing = 0.25; this.swingItem = held.id; }   // (también se ve el gesto: regar, lanzar la caña…; still: with the line out, fishing.js does its own)
+      if (swing) { this.swing = 0.25; this.swingItem = held.id; }   // (the gesture is seen too: watering, casting the rod…; still: with the line out, fishing.js does its own)
       if (t.tile && !t.still) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);   // (watering, sowing, reaping: facing the tile, plan U2)
       // (a tool's blow that says so, blow: the cooldown its use sets (a number), or true if it sets none, and then none is set
       // here either (true > 0 in JS: hence typeof). It lands with the tool, and the cadence stays that one)
@@ -459,13 +460,13 @@ export class Gathering {
       return r;
     }
     if (auto && !(this.target?.obj || this.target?.ok)) return;
-    if (auto && def?.tool === 'pala') return;   // (la pala, clic a clic: mantenido, cavaría y soltaría sin parar)
+    if (auto && def?.tool === 'pala') return;   // (the shovel, click by click: held, it would dig and drop without stopping)
     if (!g.scene.harvestablesNear) return;
     // (slot: what the blow wears. The wheel's empty hand (inv.bare) leaves selected on a slot that holds a tool: none)
     const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = held ? g.inv.selected : null;
     // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
     if (!auto && !held && !o && g.brawl?.air?.()) return;
-    this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1) * (tool ? slowOf(held) : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower; worn, slower: worntool.js)
+    this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1) * (tool ? slowOf(held) : 1);   // (the iron ones go faster than the hand; with no stamina, slower; worn, slower: worntool.js)
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
@@ -521,7 +522,7 @@ export class Gathering {
       Audio.till();
       return;
     }
-    if (t?.grass && tool === 'guadana') {   // (la hierba de una casilla: da fibra y vuelve a salir)
+    if (t?.grass && tool === 'guadana') {   // (a tile's grass: it gives fibre and grows back)
       if (!this.spend('guadana', slot, 'grass')) return;
       const [tx, ty] = t.tile;
       g.world.mow(tx, ty, g.days.dayIndex);
@@ -529,7 +530,7 @@ export class Gathering {
       const wet = g.scene === g.world && !apagada('remedios') && g.world.gen?.biomeAt(tx, ty) === B.SWAMP;
       this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS }, false, poorYield(held));
       g.skills?.gain('agricultura', 0.5);
-      g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
+      g.ranch?.mowed();   // (with a silo, the hay is stored by itself)
       g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
       Audio.swish();
       return;
@@ -552,12 +553,12 @@ export class Gathering {
       g.scene.remove(o);
       if (g.scene === g.world) g.nature?.harvested(o.kind);   // (felled or picked: Known in the nature book)
       this.chips(o.x, o.y, rule.chips, 16);
-      const fruit = o.bare && rule.fruit ? { ...rule, drops: rule.drops.filter(([id]) => id !== rule.fruit) } : rule;   // (la palmera a la que se le acaban de coger los cocos ya no tiene)
+      const fruit = o.bare && rule.fruit ? { ...rule, drops: rule.drops.filter(([id]) => id !== rule.fruit) } : rule;   // (the palm whose coconuts were just picked no longer has them)
       // (with the weight inventory, a tree leaves its log lying where it falls instead of the wood: carry.js)
       if (!g.carry?.felled(o, fruit)) this.spawnDrops(o, fruit, skill && Math.random() < (g.skills?.bonus(skill) || 0), tool && poorYield(held));
-      const ore = rule.drops.find(([id]) => XP_ORE[id]);   // (el carbón y las piedras preciosas dan experiencia)
+      const ore = rule.drops.find(([id]) => XP_ORE[id]);   // (coal and gemstones give experience)
       if (ore) g.xp?.add(roll(...XP_ORE[ore[0]]));
-      if (o.kind === 'bush' && tool === 'guadana') g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
+      if (o.kind === 'bush' && tool === 'guadana') g.ranch?.mowed();   // (with a silo, the hay is stored by itself)
       if (skill) { g.skills?.gain(skill, 3); g.stats?.add(skill === 'tala' ? 'talados' : skill === 'mineria' ? 'picados' : 'segados', 1); }
       Audio.fell();
     }
@@ -567,23 +568,23 @@ export class Gathering {
   groundMat(tx, ty) { const g = this.game, b = g.scene === g.world ? g.world.gen?.biomeAt(tx, ty) : null; return b === B.BEACH || b === B.DESERT ? 'sand' : 'soil'; }
   // The shovel cannot dig there: said on the click (use), with no blow
   noDig(t) { this.float(t?.why || tr('gather.shovel.no_dig'), '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; }
-  // Cavar con la pala vacía (se llena) o soltar la tierra que lleva (se vacía): el suelo de la casilla baja o sube un bloque
-  // (ver scenes.js, digTile). Si es la casilla que pisa uno, con ella: cae al hoyo o sube al montón, suave (z)
-  // (slot: where the shovel was on the click, held what was in it: use checked it can dig there, flushStrike that it is
-  // still there)
+  // Digging with the empty shovel (it fills) or dropping the earth it carries (it empties): the tile's ground goes down or
+  // up a block (see scenes.js, digTile). If it is the tile someone stands on, with it: they drop into the hole or rise onto
+  // the heap, smoothly (z) (slot: where the shovel was on the click, held what was in it: use checked it can dig there,
+  // flushStrike that it is still there)
   shovel(t, held, slot = this.game.inv.selected) {
     const g = this.game, p = g.player, up = !!ITEMS[held.id].empty;
     const [tx, ty] = t.tile, under = Math.floor(p.x) === tx && Math.floor(p.y) === ty && !p.boat, was = under ? g.world.surfaceAt(p.x, p.y) : 0;
     const wasWet = !!g.world.water(tx + 0.5, ty + 0.5), first = !up && !wasWet && g.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.dig?.[`${tx},${ty}`] === undefined;
     g.world.digTile(tx, ty, up ? 1 : -1, g.days.dayIndex);
     const wet = !!g.world.water(tx + 0.5, ty + 0.5);
-    if (under) p.z = (p.z || 0) + was - g.world.surfaceAt(p.x, p.y);   // (los pies, donde estaban: cae o sube suave)
-    // (la misma pala, con su desgaste, llena o vacía; y luego se gasta un uso)
+    if (under) p.z = (p.z || 0) + was - g.world.surfaceAt(p.x, p.y);   // (the feet, where they were: they drop or rise smoothly)
+    // (the same shovel, with its wear, full or empty; and then one use is spent)
     g.inv.slots[slot] = { ...held, id: up ? ITEMS[held.id].empty : ITEMS[held.id].full };
     g.inv.changed();
     this.spend('pala', slot, this.groundMat(tx, ty));
-    // (en el agua de un canal, o al abrirlo y entrar el agua: salpica y suena a agua; la tierra que salta, solo si queda en
-    // seco, que bajo el agua no se vería)
+    // (in a channel's water, or on opening it and the water coming in: it splashes and sounds like water; the earth that
+    // flies, only if it lands on dry ground, since under the water it would not be seen)
     if (wasWet || wet) { this.splash(tx + 0.5, ty + 0.5, 14, 1.3); g.view3d?.fx?.rippleAt?.(tx + 0.5, ty + 0.5, 1.4, 0.6); Audio.splash(); }
     if (!wet) this.chips(tx + 0.5, ty + 0.5, 'dirt', up ? 10 : 14);
     if (!wasWet && !wet) { if (up) Audio.dump(); else Audio.dig(); }
@@ -621,9 +622,9 @@ export class Gathering {
   // Lo que suelta al romperse (poor: a tool about to break, one less of each, never below one: worntool.js)
   spawnDrops(o, rule, extra = false, poor = false) {
     for (let [id, min, max, chance = 1] of rule.drops) {
-      if (extra) { max++; extra = false; }   // la habilidad a veces da uno más
+      if (extra) { max++; extra = false; }   // the skill sometimes gives one more
       if (Math.random() > chance) continue;
-      if (id === 'semillas') {   // semillas de algo que crezca en esta estación
+      if (id === 'semillas') {   // seeds of something that grows in this season
         const season = this.game.days.season, ok = Object.keys(CROPS).filter(c => CROPS[c].seasons.includes(season));
         if (!ok.length) continue;
         id = seedOf(ok[Math.floor(Math.random() * ok.length)]);
@@ -636,21 +637,21 @@ export class Gathering {
     }
   }
 
-  // Poner en el mundo la estación o el mueble que se lleva en la mano
+  // Putting into the world the station or the furniture held in the hand
   place(id, auto) {
     const g = this.game, t = this.pickTarget();
     if (auto) return;
     this.cooldown = COOLDOWN;
     if (!t?.ok) { this.float(t?.far ? tr('gather.too_far', { n: PLACE_REACH }) : t?.why || tr('why.place.no_room'), '#ffb0a0'); Audio.error(); return; }
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
-    if (t.moor) g.world.moorBoat(...t.moor);   // (la barca: amarrada en el agua)
+    if (t.moor) g.world.moorBoat(...t.moor);   // (the boat: moored in the water)
     else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
     if (id === 'oil_lamp' && !t.moor && !g.build.on) g.handLamp?.setDown(t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.inv.slots[g.inv.selected]);   // (a clay lamp set down alight goes on burning its oil: handlamp.js)
     if (id === LAMP && !t.moor) lampPut(g, t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.build.on ? null : g.inv.slots[g.inv.selected]);   // (with the oil it had: lampoil.js)
     if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);
     const owner = g.build.on ? g.build.carry?.owner : null;   // (a petrol station being moved, whose it is: fuelpump.js)
-    if (g.build.on) g.build.paid(id); else g.inv.take(g.inv.selected, 1);   // (construyendo, se pagan sus materiales)
+    if (g.build.on) g.build.paid(id); else g.inv.take(g.inv.selected, 1);   // (while building, its materials are paid)
     this.chips(t.free ? t.fit.cx : t.tile[0] + 0.5, t.free ? t.fit.cy : t.tile[1] + 0.5, 'dirt', 8);
     Audio.place();
     if (ITEMS[id].place === 'station') g.stats?.add('estaciones', 1);
@@ -681,7 +682,7 @@ export class Gathering {
     const ate = { ...it };   // (as it was: a fish's freshness, for the poisoning)
     g.inv.take(slot, 1);
     if (g.combat?.survival) { g.combat.nutri?.remedy(ate.id); g.combat.nutri?.herbal(ate.id); }   // (a broth or a potion eases a sickness: nutrition.js, enfermar; an infusion, remedios)
-    // (los platos de la cocina quitan más hambre con cada nivel de cocina)
+    // (the kitchen's dishes take away more hunger with each cooking level)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;
     if (fed && g.combat) { const was = g.combat.hunger; g.combat.feed(fed); const got = g.combat.hunger - was; if (got > 0) this.float(tr('item.restores.hunger', { n: pctOf(got) }), FLOAT_HUNGER); if (g.combat.survival) { g.combat.nutri?.eat(ate, fed, got, cooked); if (cooked) g.combat.mind?.feel('ate_well'); } }
     if (quench && N) { const was = N.thirst; N.quench(quench); const got = N.thirst - was; if (got > 0) this.float(tr('item.restores.thirst', { n: pctOf(got) }), FLOAT_THIRST); }
@@ -740,7 +741,7 @@ export class Gathering {
   // No stamina left (needs.js): tools go slower, never stop
   tired() { return !!this.game.needs?.exhausted; }
 
-  // Tirar objetos de la mochila al suelo, delante del jugador
+  // Dropping objects from the backpack onto the ground, in front of the player
   throwOut(id, n, extra) {
     const p = this.game.player;
     if (!p) return false;
@@ -774,7 +775,7 @@ export class Gathering {
       this.addDrop(launch(d, h0, fx * vh + (p.vx || 0), fy * vh + (p.vy || 0), v * Math.sin(HURL_UP * power) + 0.8));
     }
   }
-  // Un objeto más en el suelo (jugando juntos, lo ven todos)
+  // One more object on the ground (playing together, everyone sees it)
   addDrop(d) {
     if (BULKY_PARTS[d.id]) { for (const [m, k] of BULKY_PARTS[d.id]) for (let i = 0; i < k * (d.count || 1); i++) this.addDrop({ ...d, id: m, count: undefined }); return; }   // (its parts: a big thing would never be picked up)
     this.drops.push(dated(d)); this.game.live.dropped(d);   // (food with its day, to go on going off on the ground: groundsave.js)

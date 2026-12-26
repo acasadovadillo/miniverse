@@ -1,25 +1,25 @@
-/* pelo.js: peinados del creador de Miniverse. Casquete que sigue el cráneo, mechones opacos y textura de hebra, sin alpha.
+/* pelo.js: the hairstyles of Miniverse's creator. A cap that follows the skull, opaque locks and a strand texture, no alpha.
 
-   USO: se carga con <script src="parts/pelo.js"> antes o después de persona.js. persona.build lo usa solo:
+   USE: it is loaded with <script src="parts/pelo.js"> before or after persona.js. persona.build uses it by itself:
      P.build({ sex: 'f', skin: '#e8b07a', hair: '#7a4a2a', hairStyle: 'largo', ... }, { det: 1 | 2, res: 512 | 1024 })
    hairStyle: corto, largo, coleta, rizado, mono, tupe, pinchos, cresta.
-   look.hairVersion: pinchos 'puntas' (8-11 cm, sin pico único) | 'cepillo' (romo, 3-4 cm); cresta 'alta' (8-11 cm) | 'baja' (4 cm, borde romo).
+   look.hairVersion: pinchos 'puntas' (8-11 cm, no single peak) | 'cepillo' (blunt, 3-4 cm); cresta 'alta' (8-11 cm) | 'baja' (4 cm, blunt edge).
    look.crece 0..3 (Plan E §5.3, hair that grows with real days): each step lengthens the edge about 1.5 cm (more at the
    nape), lets the fringe fall over the forehead and, on the long styles, lengthens the ends; tied styles (coleta, mono,
    and trenza through sueltos) only get loose strands round the face. calvo: no cap, the hair left on the sides and the
    back painted short; rapado: shaved to the skin (painted) and filling in, a brush cut (pinchos cepillo) at step 2 and a
    short cut (corto) at step 3.
-   Lo demás (trenza, panuelo) sigue en persona.js. Sin este archivo, persona funciona con sus peinados de siempre.
+   The rest (trenza, panuelo) stays in persona.js. Without this file, persona works with its usual hairstyles.
 
-   LO QUE EXPORTA: peinado(look) devuelve { cola, tapaOrejas, forma(C), malla(C), pinta(Q) } o null; ESTILOS, los ids; PRESUPUESTO, triángulos de la sección 4.2 a det 1.
+   WHAT IT EXPORTS: peinado(look) returns { cola, tapaOrejas, forma(C), malla(C), pinta(Q) } or null; ESTILOS, the ids; PRESUPUESTO, the triangles of section 4.2 at det 1.
 
-   CÓMO ESTÁ HECHO
-     - Coordenadas de cráneo (th, h): th en grados, 0 delante, 90 a la izquierda, 180 detrás; h en altos de cabeza, 0 barbilla, 1 coronilla.
-     - casco(): el casquete, con grosor y borde por estilo. Lleva el bloque R.casco2 del lienzo (th en horizontal, de la coronilla al borde en vertical).
-     - ruta(): camino sobre el cráneo. Se interpola en el mundo y se vuelve a apoyar, así cruza la coronilla sin saltos.
-     - cae(): lo que cuelga: un hilo que cae y choca con cabeza, cuello, tronco y hombros, de ahí la caída sobre el pecho o la espalda.
-     - cinta(): mechón de sección en tienda (4 triángulos por tramo) o cerrada (8). tubo(): sección de n lados, para colas, moños y rizos.
-     - El contacto se hornea en oscV (etiqueta 'H'): raíz y bordes del mechón oscuros, y así se separan unos de otros sin más triángulos. */
+   HOW IT IS MADE
+     - Skull coordinates (th, h): th in degrees, 0 in front, 90 to the left, 180 behind; h in head heights, 0 chin, 1 crown.
+     - casco(): the cap, with thickness and edge per style. It carries the canvas block R.casco2 (th horizontally, from the crown to the edge vertically).
+     - ruta(): a path over the skull. It is interpolated in the world and set back onto it, so it crosses the crown without jumps.
+     - cae(): what hangs: a strand that falls and collides with head, neck, trunk and shoulders, hence the fall over the chest or the back.
+     - cinta(): a lock with a tent section (4 triangles per stretch) or closed (8). tubo(): an n-sided section, for tails, buns and curls.
+     - The contact is baked into oscV (label 'H'): the lock's root and edges dark, and so they separate from each other without more triangles. */
 LOOK.parts.pelo = (THREE, LOOK) => {
   const { sin, cos, abs, max, min, pow, hypot, atan2, floor, PI } = Math;
   const deg = r => r * 180 / PI;
@@ -33,9 +33,9 @@ LOOK.parts.pelo = (THREE, LOOK) => {
   const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vlerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   const signo = x => (x < 0 ? -1 : 1);
   const nor180 = th => { let t = th; while (t > 180) t -= 360; while (t < -180) t += 360; return t; };
-  const ruidoP = (th, y) => LOOK.fbm2((th + 180) / 30, y, 2, 12, 0);   // periódico en th
+  const ruidoP = (th, y) => LOOK.fbm2((th + 180) / 30, y, 2, 12, 0);   // periodic in th
 
-  // Líneas de nacimiento del pelo, por |th|: lo pintado en la cara (hl) y el borde del casquete (hlC)
+  // Hairlines, by |th|: what is painted on the face (hl) and the cap's edge (hlC)
   const HL = {
     corto: [[0, 0.785], [22, 0.782], [38, 0.755], [50, 0.71], [62, 0.665], [72, 0.625], [79, 0.585], [84, 0.52], [87, 0.45], [90, 0.45], [94, 0.60], [100, 0.50], [108, 0.40], [118, 0.33], [132, 0.285], [150, 0.26], [180, 0.25]],
     cortoC: [[0, 0.80], [22, 0.797], [38, 0.77], [50, 0.732], [62, 0.69], [72, 0.655], [84, 0.635], [94, 0.625], [100, 0.53], [108, 0.43], [118, 0.365], [132, 0.32], [150, 0.30], [180, 0.295]],
@@ -44,7 +44,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     rizado: [[0, 0.72], [20, 0.715], [40, 0.675], [60, 0.585], [80, 0.46], [100, 0.36], [130, 0.27], [180, 0.215]],
   };
 
-  // ================================================================ el taller: lo que comparten los peinados
+  // ================================================================ the workshop: what the hairstyles share
   function Taller(C) {
     const { V, oscV, pv, idx, PH, PM, P, sec, padT, dirCraneo, yH, chin, H, zCab, d, det, R, rng, jx, jy } = C;
     const T = { C, grueso: null, borde: null, caida: 3.2 }, B = R.casco2, BM = R.mechon, Wh = { head: 1 }, cc = [0, yH(0.62), zCab - 0.01];
@@ -56,7 +56,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       const s = pow(clamp((0.992 - h) / (0.992 - ed)), 1 / 1.6);
       return max(0, T.grueso(th, s, h) * (1 - pow(s, T.caida)));
     };
-    // Coordenadas de cráneo del punto p, por el rayo desde el centro: vale también cerca de la coronilla
+    // Skull coordinates of point p, by the ray from the centre: it also works near the crown
     const aCraneo = T.aCraneo = p => {
       const dx = p[0] - cc[0], dy = p[1] - cc[1], dz = p[2] - cc[2], th = deg(atan2(p[0] / (0.29 * H), (p[2] - zCab) / (0.40 * H))), el = atan2(dy, hypot(dx, dz));
       let a = 0.2, b = 0.999;
@@ -69,20 +69,20 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       for (let i = 0; i <= n; i++) { const u = i / n * m, j = min(floor(u), m - 1), t = u - j; o.push(cr(ctrl[max(j - 1, 0)], ctrl[j], ctrl[j + 1], ctrl[min(j + 2, m)], t)); }
       return o;
     };
-    // Camino por encima del casquete. ctrl: [th, h, separación]; devuelve n + 1 puntos del mundo
+    // A path over the cap. ctrl: [th, h, gap]; returns n + 1 world points
     T.ruta = (ctrl, n) => {
       const mundo = ctrl.map(c => vadd(craneo(c[0], c[1]), vmul(dirCraneo(c[0], min(c[1], 0.999)), tCap(c[0], c[1]) + (c[2] || 0))));
       const sep = spline(ctrl.map(c => [c[2] || 0]), n);
       return spline(mundo, n).map((p, i) => { const q = aCraneo(p); return vadd(craneo(q[0], q[1]), vmul(dirCraneo(q[0], q[1]), tCap(q[0], q[1]) + sep[i][0])); });
     };
-    // Empuja p fuera de cabeza, cuello, tronco y hombros, con cl de holgura
+    // Pushes p out of head, neck, trunk and shoulders, with cl of clearance
     const empuja = (p, cl, soloZ) => {
       let x = p[0], z = p[2]; const y = p[1], h = (y - chin) / H;
       if (h > -0.02 && h < 0.995) {
         const th = deg(atan2(x / (0.29 * H), (z - zCab) / (0.40 * H))), q = PH(th, h), rS = hypot(q[0], q[2] - zCab), r = hypot(x, z - zCab);
         if (r < rS + cl) { const k = (rS + cl) / (r || 1e-4); x *= k; z = zCab + (z - zCab) * k; }
       }
-      if (h < 0.15 && soloZ) {   // soloZ -1 por la espalda, +1 por delante: se mueve solo en z y no se abre por encima de los hombros
+      if (h < 0.15 && soloZ) {   // soloZ -1 down the back, +1 in front: it moves only in z and does not open out over the shoulders
         const yy = max(y, d.yP), s = sec(yy), a = s[0] + cl, e = s[4], ux = min(1, abs(x) / a);
         if (ux < 1) { const kk = pow(1 - pow(ux, 2 / e), e / 2); if (soloZ < 0) { const zb = s[3] - (s[2] + padT(yy, 180) + cl) * kk; if (z > zb) z = zb; } else { const zb = s[3] + (s[1] + padT(yy, 0) + cl) * kk; if (z < zb) z = zb; } }
         return [x, y, z];
@@ -96,7 +96,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       }
       return [x, y, z];
     };
-    // El hilo que cae. o: g gravedad, cl holgura, yFin altura a la que para, guia(p) -> [x, z] al que tiende y kg su fuerza
+    // The falling strand. o: g gravity, cl clearance, yFin height at which it stops, guia(p) -> [x, z] it tends to and kg
+    // its strength
     T.cae = (p0, d0, L, o = {}) => {
       const paso = 0.012, pts = [p0], g = o.g === undefined ? 0.2 : o.g, cl = o.cl === undefined ? 0.012 : o.cl; let p = p0, dr = vnorm(d0);
       for (let s = 0; s < L; s += paso) {
@@ -109,24 +110,24 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       }
       return pts;
     };
-    // Ondula un poco lo que cuelga, más cuanto más abajo: una regla no es pelo
+    // Waves what hangs a little, more the lower it goes: a ruler is not hair
     T.ondula = (pts, amp, ciclos, fase) => pts.map((p, i) => { const k = i / (pts.length - 1), a = amp * sm(0.1, 0.7, k); return [p[0] + a * sin(k * ciclos * 2 * PI + fase), p[1], p[2] + a * 0.4 * cos(k * ciclos * 1.3 * 2 * PI + fase)]; });
-    // Reparte n + 1 puntos a igual distancia por la línea
+    // Spreads n + 1 points at equal distance along the line
     T.muestra = (pts, n) => {
       const ac = [0]; for (let i = 1; i < pts.length; i++) ac.push(ac[i - 1] + vlen(vsub(pts[i], pts[i - 1])));
       const L = ac[ac.length - 1], o = []; let j = 0;
       for (let i = 0; i <= n; i++) { const t = L * i / n; while (j < pts.length - 2 && ac[j + 1] < t) j++; o.push(vlerp(pts[j], pts[j + 1], clamp((t - ac[j]) / ((ac[j + 1] - ac[j]) || 1e-6)))); }
       return o;
     };
-    // Hacia fuera, en cualquier punto: rayo desde el centro del cráneo arriba, desde el eje del cuerpo abajo
+    // Outward, at any point: a ray from the skull's centre at the top, from the body's axis at the bottom
     const afuera = T.afuera = p => {
       const k = sm(yH(-0.05), yH(0.18), p[1]), yb = clamp(p[1], d.yP, chin), cB = [0, p[1], sec(yb)[3]], c = vlerp(cB, [0, yH(0.58), zCab - 0.01], k);
       return vnorm(vsub(p, c));
     };
-    // Peso de lo que cuelga: de la cabeza al tronco, por altura
+    // Weight of what hangs: from the head to the trunk, by height
     T.pesoCuelga = p => { const y = p[1], t = sm(yH(0.14), chin - 0.09, y), t2 = sm(chin - 0.02, chin - 0.14, y); return { head: 1 - t, neck: t * (1 - t2), torso: t * t2 }; };
 
-    // Une dos anillos con las caras hacia fuera de su centro
+    // Joins two rings with the faces outward from their centre
     const puente = T.puente = (a, b) => {
       let c = [0, 0, 0]; for (const i of a) c = vadd(c, pv(i)); for (const i of b) c = vadd(c, pv(i)); c = vmul(c, 1 / (a.length + b.length));
       for (let j = 0; j < a.length - 1; j++) {
@@ -141,7 +142,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         if (vdot(n, vsub(cen, cc)) > 0) idx.push(a[j], a[j + 1], b[j + 1], a[j], b[j + 1], b[j]); else idx.push(a[j], b[j + 1], a[j + 1], a[j], b[j], b[j + 1]);
       }
     };
-    // Casquete. o: nT, nS, borde(th), grueso(th, s, h), osc(th, s, h), lump, caida, base
+    // Cap. o: nT, nS, borde(th), grueso(th, s, h), osc(th, s, h), lump, caida, base
     T.casco = o => {
       T.borde = o.borde; T.grueso = o.grueso; T.caida = o.caida === undefined ? 3.2 : o.caida;
       const { nT, nS } = o, base = o.base === undefined ? 0.8 : o.base, lump = o.lump || 0, qA = vadd(PH(0, 0.9995), [0, o.grueso(0, 0, 1), 0]); let prev = null;
@@ -160,7 +161,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       }
     };
 
-    // Mechón. o: w medio ancho, alto cresta, baja cuánto se hunden los bordes, punta y raiz ancho relativo en los extremos, cerrada, peso(p), oscR y oscP oscuro de raíz y punta, sale(p)
+    // Lock. o: w half width, alto crest, baja how far the edges sink, punta and raiz relative width at the ends, cerrada, peso(p), oscR and oscP darkness of root and tip, sale(p)
     T.cinta = (pts, o = {}) => {
       const N = pts.length - 1, w0 = o.w === undefined ? 0.012 : o.w, alto = o.alto === undefined ? 0.003 : o.alto, baja = o.baja === undefined ? 0.0035 : o.baja, cerrada = !!o.cerrada;
       const punta = o.punta === undefined ? 0.12 : o.punta, raiz = o.raiz === undefined ? 0.45 : o.raiz, oscR = o.oscR === undefined ? 0.8 : o.oscR, oscP = o.oscP === undefined ? 1 : o.oscP, borde = o.borde === undefined ? 0.8 : o.borde, peso = o.peso || (() => Wh), sale = o.sale || afuera, afina = o.afina === undefined ? 0.5 : o.afina;
@@ -185,7 +186,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         pr = ring;
       }
     };
-    // Tubo. rf(k) radio; o: n lados, peso(p, k), oscR, oscP, achata, tapa, u0 (franja del lienzo)
+    // Tube. rf(k) radius; o: n sides, peso(p, k), oscR, oscP, achata, tapa, u0 (strip of the canvas)
     T.tubo = (pts, rf, o = {}) => {
       const N = pts.length - 1, nL = o.n || 5, peso = o.peso || (() => Wh), oscR = o.oscR === undefined ? 0.78 : o.oscR, oscP = o.oscP === undefined ? 1 : o.oscP, u0 = o.u0 === undefined ? rng() * 0.7 : o.u0, ach = o.achata === undefined ? 1 : o.achata;
       let ac = 0; for (let i = 1; i <= N; i++) ac += vlen(vsub(pts[i], pts[i - 1]));
@@ -208,12 +209,12 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     return T;
   }
 
-  // ================================================================ pintura compartida
+  // ================================================================ shared painting
   function oscureceNacimiento(Q) {
     const { R, capa, oscu, suave, CX, CY, est } = Q, col = LOOK.mix(capa, oscu, 0.5), yy = t => CY(est.hl(abs(t)) + 0.004);
     suave(R.cara, 3, 'source-over', 0.8, k2 => { k2.fillStyle = col; k2.beginPath(); k2.moveTo(R.cara.x - 3, yy(180)); for (let t = -180; t <= 180; t += 2) k2.lineTo(CX(t), yy(t)); k2.lineTo(R.cara.x + R.cara.w + 3, yy(180)); k2.lineTo(R.cara.x + R.cara.w + 3, R.cara.y - 3); k2.lineTo(R.cara.x - 3, R.cara.y - 3); k2.closePath(); k2.fill(); });
   }
-  // Hebras por líneas de flujo sobre R.casco2: flujo(th, s) devuelve la tangente [grados, s] de cada paso
+  // Strands along flow lines over R.casco2: flujo(th, s) returns the tangent [degrees, s] of each step
   function pintaCasco(Q, flujo, o = {}) {
     const { g, R, capa, claro, oscu, rn, res, suave, relleno } = Q, r = R.casco2, UU = t => r.x + r.w * (t + 180) / 360, VV = v => r.y + r.h * v;
     oscureceNacimiento(Q);
@@ -223,7 +224,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       for (let i = 0; i < pasos; i++) { const f = flujo(th, s), l = hypot(f[0] / 180, f[1]) || 1; th += f[0] / l * largo; s += f[1] / l * largo / 180; k2.lineTo(UU(clamp(th, -180, 180)), VV(clamp(s))); }
       k2.stroke();
     };
-    // Masas: bandas anchas y blandas, lo que se ve a distancia media
+    // Masses: wide soft bands, what is seen at middle distance
     suave(r, 4, 'multiply', (o.masa === undefined ? 0.36 : o.masa) * 0.55, k2 => { k2.lineCap = 'round'; for (let i = 0; i < 30; i++) traza(k2, -180 + rn() * 360, rn() * 0.8, 7, 7, 3 + rn() * 4, oscu, 0.5 + rn() * 0.5); k2.globalAlpha = 1; });
     suave(r, 4, 'screen', (o.brillo === undefined ? 0.2 : o.brillo) * 0.7, k2 => { k2.lineCap = 'round'; for (let i = 0; i < 30; i++) traza(k2, -180 + rn() * 360, rn() * 0.7, 6, 7, 1.6 + rn() * 2.4, claro, 0.5 + rn() * 0.5); k2.globalAlpha = 1; });
     // Hebras
@@ -231,10 +232,10 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     const n = res > 512 ? 2600 : 1200;
     for (let i = 0; i < n; i++) { const cl = rn() < 0.42; traza(g, -180 + rn() * 360, rn(), 4 + floor(rn() * 4), 3 + rn() * 5, 0.2 + rn() * 0.36, cl ? claro : oscu, (cl ? 0.13 : 0.19) * (0.4 + rn() * 0.6)); }
     g.restore(); g.globalAlpha = 1;
-    // Más oscuro en el borde y una luz mate alta
+    // Darker at the edge and a high matt sheen
     const gg = g.createLinearGradient(0, r.y, 0, r.y + r.h); gg.addColorStop(0, 'rgba(0,0,0,0.05)'); gg.addColorStop(0.22, 'rgba(255,240,215,0.08)'); gg.addColorStop(0.5, 'rgba(255,240,215,0.02)'); gg.addColorStop(1, 'rgba(0,0,0,0.16)'); g.fillStyle = gg; g.fillRect(r.x, r.y, r.w, r.h);
   }
-  // Hebras de los mechones: más contraste que el casquete, porque cada uno enseña poco lienzo
+  // The locks' strands: more contrast than the cap, because each one shows little canvas
   function pintaMechon(Q) {
     const { g, R, capa, claro, oscu, rn, res, relleno } = Q, r = R.mechon;
     relleno(r, capa, 2);
@@ -284,17 +285,17 @@ LOOK.parts.pelo = (THREE, LOOK) => {
           const t = lerp(-56, 56, (i + 0.5) / nF) + (rng() - 0.5) * (d2 ? 6 : 9), he = hE(t), corte0 = 0.004 + pow(rng(), 1.6) * (d2 ? 0.034 : 0.06), corte = k ? corte0 * (1 - 0.12 * k) + ladea(t) : corte0;
           T.cinta(T.ruta([[t - sg0 * 24, min(0.95, he + 0.19), 0.006], [t - sg0 * (9 + 2 * k), he + 0.07 - 0.006 * kf, (0.006 + 0.001 * k) * lerp(1, 0.25, sm(28, 52, abs(t)))], [t + sg0 * (3 + 2 * k), he - corte, 0.0028 * lerp(1, 0.2, sm(28, 52, abs(t)))]], d2 ? 9 : 3), { w: (d2 ? 0.0118 : 0.023) * (0.75 + rng() * 0.5) * (1 + 0.05 * k), alto: 0.0034, baja: d2 ? 0.0055 : 0.014, punta: d2 ? 0.16 : 0.3 + 0.03 * k, afina: 0.75, redonda: true, oscR: 0.86, borde: 0.86 });
         }
-        // Remolino: la coronilla no queda lisa
+        // Whorl: the crown is not left smooth
         const nR = d2 ? 10 : 3;
         for (let i = 0; i < nR; i++) { const t = nor180(-180 + 360 * (i + 0.5) / nR + (rng() - 0.5) * 16); T.cinta(T.ruta([[nor180(t - sg0 * 50), 0.992, 0.002], [nor180(t - sg0 * 18), 0.95, 0.003], [t, 0.86, -0.006]], d2 ? 4 : 2), { w: (d2 ? 0.0135 : 0.026), alto: 0.003, baja: d2 ? 0.006 : 0.012, punta: 0.3, raiz: 0.8, oscR: 0.96 }); }
-        // Encima: del remolino hacia delante y a los lados
+        // On top: from the whorl forward and to the sides
         const nA = d2 ? 18 : 4;
         for (let i = 0; i < nA; i++) {
           const t = lerp(-110, 110, (i + 0.5) / nA) + (rng() - 0.5) * 9, he = hE(t), e = (0.002 + rng() * (d2 ? 0.007 : 0.0045)) * lerp(1, 0.3, sm(45, 95, abs(t)));
           T.cinta(T.ruta([[t * 1.5 + sg0 * 20, 0.985, e * 0.5], [t * 1.15 + sg0 * 8, lerp(0.985, he, 0.42), e], [t + sg0 * 2, lerp(0.985, he, 0.82), e * 0.6 * lerp(1, 0.4, sm(45, 95, abs(t)))]], seg), { w: (d2 ? 0.0145 : 0.024) * (0.85 + rng() * 0.3), alto: 0.004, baja: d2 ? 0.006 : 0.014, punta: 0.3, oscR: 0.86 });
         }
       }
-      // Lados y nuca: cortos, hacia abajo y atrás, con la punta irregular
+      // Sides and nape: short, downward and back, with an irregular tip
       for (const sg of [1, -1]) {
         const nL = d2 ? 7 : 2;
         for (let i = 0; i < nL; i++) { const a = lerp(68, 118, (i + 0.5) / nL) + rng() * 4, he = hE(a); T.cinta(T.ruta([[sg * (a - 8), min(0.86, he + 0.2), 0.001], [sg * (a - 1), he + 0.09, 0.0015], [sg * (a + 5), he - 0.006 - rng() * 0.018, 0.0012]], seg), { w: (d2 ? 0.0105 : 0.017), alto: 0.0022, baja: d2 ? 0.003 : 0.006, punta: 0.3, oscR: 0.88 }); }
@@ -305,7 +306,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     pinta(Q) { const sg0 = barrido(Q.look); pintaCasco(Q, (th, s) => [sg0 * 26 * (1 - s) + (abs(th) > 100 ? 0 : 0), 1]); pintaMechon(Q); },
   };
 
-  // ---------------------------------------------------------------- tupé: la frente alzada 4 cm en una ola ancha; lados pegados y peinados hacia atrás
+  // ---------------------------------------------------------------- quiff: the forehead raised 4 cm in a wide wave; sides flat and combed back
   ESTILOS.tupe = {
     forma: C => {
       const hl0 = C.curva1(HL.corto), hc0 = C.curva1(HL.cortoC);
@@ -321,14 +322,14 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         },
         osc: (th, s) => lerp(1, 0.8, sm(0.8, 1, s) * sm(70, 30, abs(th)) + 0.75 * sm(0.55, 1, s) * sm(50, 90, abs(th))),
       });
-      // La ola: mechones anchos que nacen en la frente, suben y se van hacia atrás. Sin pico: las puntas se hunden en el casquete
+      // The wave: wide locks that start at the forehead, rise and go back. No peak: the tips sink into the cap
       const nQ = d2 ? 15 : 6;
       for (let i = 0; i < nQ; i++) {
         const t = lerp(-56, 56, (i + 0.5) / nQ) + (rng() - 0.5) * 5, he = hE(t), off = sg0 * (6 + rng() * 5);
         T.cinta(T.ruta([[t, he + 0.004, 0.001], [t + off * 0.5, he + 0.05, 0.007 + 0.0018 * k], [t + off, he + 0.14, 0.007 + 0.0016 * k], [t * 0.8 + off * 1.3, min(0.97, he + 0.2), -0.006]], seg), { w: (d2 ? 0.0145 : 0.024) * (0.9 + rng() * 0.25), alto: 0.0045, raiz: 0.75, punta: 0.3, oscR: 0.74, oscP: 1 });
       }
       for (const sg of [1, -1]) {
-        // Lados peinados hacia atrás, tirantes
+        // Sides combed back, pulled tight
         const nL = d2 ? 3 : 2;
         for (let i = 0; i < nL; i++) { const k = (i + 0.5) / nL, h0 = lerp(0.60, 0.84, k) + (rng() - 0.5) * 0.03, a0 = 64 + rng() * 14; T.cinta(T.ruta([[sg * a0, h0, 0.0002], [sg * (a0 + 32), h0 + 0.012 + rng() * 0.015, 0.001], [sg * (a0 + 62 + rng() * 14), h0 - 0.05, 0.0002]], seg), { w: (d2 ? 0.019 : 0.021) * (0.8 + rng() * 0.4), alto: 0.0012, baja: 0.002, punta: 0.3, oscR: 0.97, borde: 0.95 }); }
         const nB = d2 ? 8 : 3;
@@ -338,7 +339,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     pinta(Q) { const sg0 = barrido(Q.look); pintaCasco(Q, (th, s) => { const a = abs(th); return [a < 70 ? sg0 * 18 : signo(th) * sm(70, 110, a) * 26 * (1 - s), 1]; }, { masa: 0.42 }); pintaMechon(Q); },
   };
 
-  // ---------------------------------------------------------------- largo: raya en medio, cortinas hasta 1,18 m; caen delante del hombro y por la espalda
+  // ---------------------------------------------------------------- long: middle parting, curtains down to 1.18 m; they fall in front of the shoulder and
+  // down the back
   ESTILOS.largo = {
     tapaOrejas: true,
     forma: C => { const hl = C.curva1(HL.largo); return { hl, hlC: a => hl(a) + 0.012 - 0.07 * G(a - 96, 16), raya: true }; },
@@ -361,7 +363,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         return pts.map(p => { if (p[1] >= yA) return p; const y = p[1] - ex * min(1, (yA - p[1]) / span); return [p[0], y, p[2] + guia(y) - guia(p[1])]; });
       };
 
-      // Pared trasera: filas de hilos que caen del occipital. Dos caras: la de dentro, oscura, tapa el hueco detrás del cuello
+      // Back wall: rows of strands that fall from the occiput. Two faces: the inner one, dark, covers the gap behind the neck
       const cols = d2 ? 28 : 10, filas = d2 ? 9 : 4, thA = 84, colsP = [], colsI = [];
       for (let j = 0; j <= cols; j++) {
         const th = nor180(lerp(thA, 360 - thA, j / cols)), a = abs(th), h0 = 0.64, n0 = C.dirCraneo(th, h0), p0 = vadd(T.craneo(th, h0), vmul(n0, T.tCap(th, h0) * 0.7));
@@ -376,7 +378,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         bridge(colsP[j], colsP[j + 1], out);
         bridge(colsI[j], colsI[j + 1], [-out[0], 0, -out[2]]);
       }
-      // Mechones de la espalda, de la raya abajo, por encima de la pared. Las puntas se pasan de largo: el final no es recto
+      // Locks of the back, from the parting down, over the wall. The tips overshoot: the end is not straight
       const nB = d2 ? 18 : 6, tramos = d2 ? 18 : 4;
       for (let i = 0; i < nB; i++) {
         const k = (i + 0.5) / nB, th = nor180(lerp(118, 242, k) + (rng() - 0.5) * 6), sg = signo(th), a = abs(th);
@@ -384,7 +386,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         const hilo = T.cae(fin, [0, -1, 0], 1.1, { g: 0.3, cl: 0.018, soloZ: -1, yFin: yFin - 0.015 - rng() * 0.05 + 0.07 * sm(150, 118, a), kg: 0.24, guia: p => [p[0] * 0.965, zEspalda(p[1]) - 0.012] });
         T.cinta(estira(T.ondula(T.muestra(ruta.concat(hilo.slice(1)), tramos + 2), 0.0055, 1.4 + rng(), rng() * 6), extra(th, i), -1), { w: (d2 ? 0.017 : 0.028) * (0.85 + rng() * 0.3), alto: 0.0042, baja: 0.003, punta: 0.3, afina: 0.78, raiz: 0.25, oscR: 0.92, borde: 0.84, peso: T.pesoCuelga });
       }
-      // Cortinas: delante, enmarcan la cara y caen sobre el pecho; las de atrás pasan por la oreja y se van detrás del hombro
+      // Curtains: in front, they frame the face and fall over the chest; those behind pass by the ear and go behind the
+      // shoulder
       const planes = d2
         ? [[0.07, 58, 72, 1, 0.0165], [0.088, 62, 80, 1, 0.018], [0.106, 70, 88, 1, 0.018], [0.12, 78, 94, 1, 0.017], [0.112, 88, 104, -1, 0.018], [0.09, 96, 112, -1, 0.019]]
         : [[0.078, 60, 76, 1, 0.027], [0.108, 74, 92, 1, 0.029], [0.098, 92, 110, -1, 0.03]];
@@ -402,7 +405,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     },
   };
 
-  // Recogidos: todo el pelo va a un punto del occipital
+  // Tied styles: all the hair goes to a point on the occiput
   const recogeHacia = (T, C, thA, hA, nDet1, nDet2) => {
     const { det, est, rng } = C, d2 = det > 1, n = d2 ? nDet2 : nDet1, seg = d2 ? 9 : 3, hE = t => est.hlC(abs(t));
     for (let i = 0; i < n; i++) {
@@ -419,7 +422,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     });
   };
   const flujoRecogido = (sA) => (th, s) => { const a = abs(th), sg = signo(th); return a < 95 ? [-th * 0.1, -1] : [sg * (180 - a) * 0.9, (sA - s) * 60]; };
-  const atadura = (T, C, c, ax, r) => {   // atadura de tela o cuero: un aro corto
+  const atadura = (T, C, c, ax, r) => {   // a cloth or leather tie: a short ring
     const { R, V, oscV, det } = C, nL = det > 1 ? 10 : 6, RM = R.mono, a = vnorm(ax), e1 = vnorm(vcross(a, [0, 1, 0])), e2 = vcross(a, e1); let pr = null;
     for (const [dz, k] of [[-0.006, 0.95], [0, 1.05], [0.006, 0.95]]) {
       const ring = [];
@@ -444,7 +447,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     }
   };
 
-  // ---------------------------------------------------------------- coleta: cola de 28 cm desde el occipital
+  // ---------------------------------------------------------------- ponytail: a 28 cm tail from the occiput
   ESTILOS.coleta = {
     cola: true,
     forma: C => { const hl = C.curva1(HL.recogido); return { hl, hlC: a => hl(a) + 0.012, raya: false }; },
@@ -453,7 +456,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       cascoRecogido(T, C);
       recogeHacia(T, C, 180, hTie, 8, 26);
       sueltos(T, C, crece(C.look));
-      // La cola: varias guedejas que nacen de la atadura, se abren un poco y acaban a distinto largo
+      // The tail: several hanks that come out of the tie, open a little and end at different lengths
       const c0 = vadd(T.craneo(180, hTie), [0, 0, -T.tCap(180, hTie) - 0.012]), nG = d2 ? 7 : 3, sgL = barrido(C.look), yn = chin + 0.1 * H;
       const peso = (p, k) => { const wN = sm(0.06, 0.3, k), w2 = sm(0.3, 0.65, k); return { neck: (1 - wN) * 0.3, head: (1 - wN) * 0.7, torso: wN * (1 - w2), braid: wN * w2 }; };
       const eje = T.cae(c0, [sgL * 0.06, -0.75, -0.6], 0.34, { g: 0.22, cl: 0.024 }), L0 = 0.28;
@@ -469,7 +472,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     pinta(Q) { pintaCasco(Q, flujoRecogido(0.72), { masa: 0.3, brillo: 0.16 }); pintaMechon(Q); pintaAtadura(Q); },
   };
 
-  // ---------------------------------------------------------------- moño: atrás, no en la coronilla. Una espiral de pelo, sin bola lisa
+  // ---------------------------------------------------------------- bun: at the back, not on the crown. A spiral of hair, not a smooth
+  // ball
   ESTILOS.mono = {
     forma: C => { const hl = C.curva1(HL.recogido); return { hl, hlC: a => hl(a) + 0.012, raya: false }; },
     malla(T, C) {
@@ -478,7 +482,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       recogeHacia(T, C, 180, hTie, 8, 26);
       sueltos(T, C, crece(C.look));
       const k0 = m ? 1.06 : 1, c0 = vadd(T.craneo(180, hTie), [0, 0, -T.tCap(180, hTie) - 0.004]), a = vnorm([0, 0.16, -1]), e1 = [1, 0, 0], e2 = vcross(a, e1);
-      // La espiral sale de fuera y acaba en el centro, en lo alto del moño
+      // The spiral starts outside and ends at the centre, at the top of the bun
       const vueltas = d2 ? 2.7 : 1.45, n = d2 ? 58 : 12, pts = [];
       for (let i = 0; i <= n; i++) { const k = i / n, f = k * vueltas * 2 * PI + 0.7, rr = lerp(0.034, 0.004, pow(k, 0.85)) * k0, ax = lerp(0.008, 0.039, sm(0, 0.85, k)) * k0 - 0.008 * sm(0.8, 1, k), wob = 1 + 0.06 * sin(f * 2.3 + 1); pts.push(vadd(vadd(c0, vmul(a, ax)), vadd(vmul(e1, cos(f) * rr * wob), vmul(e2, sin(f) * rr * wob * 0.94)))); }
       const r0 = (d2 ? 0.0145 : 0.0185) * k0;
@@ -487,7 +491,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     pinta(Q) { pintaCasco(Q, flujoRecogido(0.66), { masa: 0.3, brillo: 0.16 }); pintaMechon(Q); },
   };
 
-  // ---------------------------------------------------------------- rizado: masa de lóbulos con valles oscuros y guedejas en S encima; tapa las orejas
+  // ---------------------------------------------------------------- curly: a mass of lobes with dark valleys and S-shaped hanks on top; it covers the
+  // ears
   ESTILOS.rizado = {
     tapaOrejas: true,
     forma: C => { const hl = C.curva1(HL.rizado); return { hl, hlC: a => hl(a) + 0.008, raya: false }; },
@@ -496,7 +501,8 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       // (at most 8-10 % more a step, and the front not lowered: the curls at the forehead stay up, off the eyes)
       const { det, est, rng } = C, d2 = det > 1, kc = crece(C.look), hE = t => est.hlC(abs(t)) - kc * (0.004 * sm(30, 70, abs(t)) + 0.02 * sm(70, 150, abs(t))), lobos = [], nL = d2 ? 170 : 30, rL = (d2 ? 0.0175 : 0.037) * (1 + 0.04 * kc);
       const borde = th => { const b = hE(th) - 0.05 * (0.5 + 0.5 * sin(th * PI / 180 * (d2 ? 11 : 7) + 1.3)) - 0.02 * ruidoP(th, 5.5); return kc ? max(0.12, b) : b; };
-      // Lóbulos: lo que se solapan decide si hay valle o no. Unos 66 de 2,5 cm cubren el casquete casi sin pisarse
+      // Lobes: how much they overlap decides whether there is a valley or not. About 66 of 2.5 cm cover the cap almost
+      // without overlapping
       for (let i = 0; i < nL; i++) {
         const k = (i + 0.5) / nL, th = nor180(i * 137.508 + (rng() - 0.5) * 14), s = pow(k, 0.5) * 1.02, h = lerp(0.985, borde(th) - 0.01, pow(min(s, 1), 1.6));
         lobos.push({ q: T.craneo(th, h), r: rL * (0.84 + rng() * 0.32) });
@@ -507,7 +513,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         grueso: (th, s, h) => { const a = abs(th), b = 0.0165 + 0.006 * sm(50, 100, a) + 0.0016 * kc; return b + (d2 ? 0.026 : 0.025) * (1 + 0.05 * kc) * campo(T.craneo(th, h)); },
         osc: (th, s, h) => lerp(LOOK.hsv(LOOK.sobrio(C.look.hair || '#3a2a20'))[2] > 0.5 ? 0.52 : 0.66, 1.03, pow(campo(T.craneo(th, h)), 0.7)) * lerp(1, 0.9, sm(0.85, 1, s)),
       });
-      // Guedejas en S de la coronilla al borde. Las del borde se pasan y rompen la línea
+      // S-shaped hanks from the crown to the edge. Those at the edge overshoot and break the line
       const nS = d2 ? 0 : 13;
       for (let i = 0; i < nS; i++) {
         const k = (i + 0.5) / nS, th0 = nor180(i * 137.508 + 40 + (rng() - 0.5) * 16), ed = borde(th0), u0 = pow(k, 0.55), h0 = d2 ? lerp(0.86, ed + 0.07, u0) : lerp(0.985, ed + 0.09, u0), largo = ((d2 ? 0.1 : 0.26) + rng() * (d2 ? 0.06 : 0.12)) * (1 + 0.08 * kc * sm(50, 110, abs(th0))), sgS = rng() < 0.5 ? -1 : 1, am = (d2 ? 6 : 10) + rng() * 4, ctrl = [], nC = 6;
@@ -546,9 +552,9 @@ LOOK.parts.pelo = (THREE, LOOK) => {
           grueso: (th, s) => { const a = abs(th); return (0.015 + 0.0025 * kc * sm(0.9, 0.5, s)) * lerp(1, 0.42, sm(50, 92, a) * sm(0.15, 0.6, s)) * lerp(1, 0.6, sm(115, 170, a) * sm(0.3, 0.8, s)); },
           osc: (th, s) => lerp(1, 0.86, sm(0.5, 1, s)),
         });
-        // Arriba, mechones gruesos de raíz que suben como llamas, de 6-7 cm en lo alto y de 3-4 en el borde. Ninguno en el
-        // centro: no hay un pico único. (All of them point up, at least 45° over the horizon, none under the crown: behind,
-        // where the skull turns down, they would stick out flat like horns)
+        // On top, locks thick at the root that rise like flames, 6-7 cm at the top and 3-4 at the edge. None in the
+        // centre: there is no single peak. (All of them point up, at least 45° over the horizon, none under the crown:
+        // behind, where the skull turns down, they would stick out flat like horns)
         const nP = d2 ? 56 : 18;
         for (let i = 0; i < nP; i++) {
           const k = (i + 0.9) / (nP + 0.9), th = nor180(i * 137.508 + (rng() - 0.5) * 22), a = abs(th), h = max(lerp(0.985, lerp(0.89, 0.87, sm(40, 110, a)), pow(k, 0.85)), borde(th) + 0.03), nrm = C.dirCraneo(th, h);
@@ -559,15 +565,16 @@ LOOK.parts.pelo = (THREE, LOOK) => {
           const r0 = (d2 ? 0.0112 : 0.021) * (0.85 + rng() * 0.3) * (1 + 0.12 * kc);
           T.tubo(pts, q => r0 * pow(1 - q, d2 ? 0.8 : 0.55) * lerp(1, 1.1, G(q - 0.25, 0.15)) + 0.0006, { n: d2 ? 5 : 4, oscR: 0.84, oscP: 1.06, achata: d2 ? 0.5 : 0.75 });
         }
-        // Lados y nuca: pegados, hacia abajo y atrás (hundidos por los bordes y por la punta: ninguno es una lámina al aire)
+        // Sides and nape: flat, downward and back (sunk at the edges and at the tip: none is a sheet in the air)
         const nF = d2 ? 44 : 9;
         for (let i = 0; i < nF; i++) {
           const k = (i + 0.5) / nF, th = nor180(i * 137.508 + 70 + (rng() - 0.5) * 14), ed = borde(th), s = 0.5 + 0.36 * pow(k, 0.7), h = lerp(0.992, ed + 0.02, pow(s, 1.6)), a = abs(th), sg = signo(th), dth = a < 130 ? sg * 10 : sg * 2, largo = lerp(0.14, 0.08, s);
-          if (a < 52) continue;   // la frente queda limpia
+          if (a < 52) continue;   // the forehead stays clear
           T.cinta(T.ruta([[th - dth * 0.4, h + largo * 0.5, -0.002], [th + dth * 0.3, h, a < 105 ? 0 : 0.0015], [th + dth, max(ed + 0.004, h - largo * 0.5), -0.003]], d2 ? 4 : 2), { w: (d2 ? 0.0135 : 0.02) * (0.8 + rng() * 0.4) * (1 + 0.06 * kc), alto: 0.0032, baja: d2 ? 0.005 : 0.011, punta: 0.16, raiz: 0.75, oscR: 0.86, oscP: 1.02 });
         }
       } else {
-        // Cepillo romo: un casquete que llega casi a un plano, de 3-4 cm arriba y 1 cm en lados y nuca. Encima, tacos pequeños que rompen el borde
+        // Blunt brush cut: a cap that almost reaches a plane, 3-4 cm on top and 1 cm on the sides and nape. On top, small tufts that break the
+        // edge
         const yTop = chin + H + 0.024 + 0.012 * kc, rugo = q => LOOK.noise2(q[0] * 95 + q[1] * 31 + 40, q[2] * 95 - q[1] * 27 + 40, 256, 256);
         T.casco({
           nT: d2 ? 128 : 28, nS: d2 ? 26 : 5, lump: d2 ? 0.003 : 0.004, caida: 8, borde, base: 0.92,
@@ -588,7 +595,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
     pinta(Q) { pintaCasco(Q, (th, s) => [(abs(th) > 90 ? 0 : -th * 0.05), 1], { masa: 0.25, brillo: 0.12 }); pintaMechon(Q); },
   };
 
-  // ---------------------------------------------------------------- cresta: dos versiones. Lados pintados: pelo al uno, no calva
+  // ---------------------------------------------------------------- crest: two versions. Painted sides: clipped hair, not bald
   ESTILOS.cresta = {
     defecto: 'alta',
     forma: () => ({ hl: () => 1.2, hlC: () => 1.2, raya: false }),
@@ -597,20 +604,20 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       // the nape; the shaved sides fill in, in the paint)
       const { det, rng, V, oscV, R, dirCraneo, m } = C, d2 = det > 1, BM = R.mechon, baja = v === 'baja', N = d2 ? 72 : 19, nTuf = d2 ? 21 : 9, seccion = d2 ? 3 : 2, kC = crece(C.look);
       T.grueso = null;
-      // Eje: de la frente a la nuca por encima de la coronilla
+      // Axis: from the forehead to the nape over the crown
       const mundo = [[0, 0.81], [0, 0.90], [0, 0.965], [180, 0.985], [180, 0.90], [180, 0.74], [180, 0.56], [180, 0.40], [180, 0.30]].map(c => T.craneo(c[0], c[1]));
       const eje = T.muestra(T.spline(mundo, 90).map(p => { const q = T.aCraneo(p); return T.craneo(q[0], q[1]); }), N);
       const anillos = [], uBase = 0.05, tufos = [];
       { let u = -0.02; while (u < 1.02) { const w = (d2 ? 0.028 : 0.05) + rng() * (d2 ? 0.05 : 0.07); tufos.push({ u: u + w * 0.6, w, h: 0.55 + rng() * 0.45 }); u += w * (0.75 + rng() * 0.5); } }
       eje.forEach((c, i) => {
         const u = i / N, q = T.aCraneo(c), dir = dirCraneo(q[0], q[1]), flow = vnorm(vsub(eje[min(i + 1, N)], eje[max(i - 1, 0)])), lado = vnorm(vcross(flow, dir)), up = vnorm(vcross(lado, flow));
-        // Altura: 8-11 cm la alta, con mechones; 4 cm y borde romo la baja
+        // Height: 8-11 cm the tall one, with locks; 4 cm and a blunt edge the low one
         const env = (baja ? lerp(0.042, 0.03, sm(0.75, 1, u)) * sm(0, 0.09, u) * lerp(1, 0.85, sm(0.85, 1, u)) + 0.006 : lerp(0.086, 0.046, sm(0.42, 1, u)) * sm(0, 0.12, u) + 0.012) * (1 + 0.13 * kC * sm(0.7, 0.3, u));
         let pk = 0; for (const t of tufos) { const dq = abs(u - t.u) / t.w; if (dq < 1) pk = max(pk, t.h * pow(1 - dq, 0.6)); }
         const ft = pk, pico = baja ? 0.96 + 0.05 * sin(u * 61) : lerp(0.62, 1.04, pk), alto = env * pico;
         const bw = (baja ? 0.021 : 0.019) * (m ? 1 : 0.92) * sm(0, 0.05, u + 0.012) * sm(1, 0.95, u - 0.012) * (1 + 0.14 * kC) + 0.002;
         const lean = baja ? 0.05 : 0.34 * sm(0.05, 0.7, u) - 0.02;
-        const secc = [];   // de un lado de la base, por lo alto, al otro lado
+        const secc = [];   // from one side of the base, over the top, to the other side
         const perfil = d2 ? [[-1, -0.04], [-0.86, 0.34], [-0.52, 0.72], [0, 1], [0.52, 0.72], [0.86, 0.34], [1, -0.04]] : [[-1, -0.04], [-0.72, 0.5], [0, 1], [0.72, 0.5], [1, -0.04]];
         perfil.forEach(([x, y], j) => {
           const w2 = bw * x * lerp(1, 0.72, y), p = vadd(vadd(c, vmul(lado, w2)), vadd(vmul(up, alto * y), vmul(flow, lean * alto * y * y))), iv = V(p, BM.x + BM.w * ((uBase + u * 0.8 + j * 0.008) % 1), BM.y + BM.h * (0.98 - 0.7 * max(0, y)), { head: 1 }, 'mech', 'H');
@@ -622,14 +629,15 @@ LOOK.parts.pelo = (THREE, LOOK) => {
       for (let i = 0; i < N; i++) {
         const q = T.aCraneo(eje[i]), dir = dirCraneo(q[0], q[1]);
         const a = anillos[i], b = anillos[i + 1], flow = vsub(eje[i + 1], eje[i]), lado = vnorm(vcross(flow, dir));
-        // Cada lado de la sección mira hacia su lado
+        // Each side of the section faces its side
         for (let j = 0; j < a.length - 1; j++) { const sg = j < (a.length - 1) / 2 ? -1 : 1, s1 = [a[j], a[j + 1]], s2 = [b[j], b[j + 1]]; C.bridge(s1, s2, vmul(lado, sg)); }
       }
       void seccion; void rng;
     },
     pinta(Q) {
       const { g, R, capa, claro, oscu, piel, rn, res, CX, CY, suave } = Q, hl = (() => { const t = HL.corto; return a => { let i = 0; while (i < t.length - 2 && t[i + 1][0] < a) i++; return lerp(t[i][1], t[i + 1][1], clamp((a - t[i][0]) / (t[i + 1][0] - t[i][0]))); }; })();
-      // Lados al uno: una sombra del color del pelo, con borde blando y puntitos. Se lee como pelo rapado, no como calva
+      // Clipped sides: a shadow of the hair's colour, with a soft edge and little dots. It reads as shaved hair, not as
+      // baldness
       const zona = (k2, dh) => { k2.beginPath(); k2.moveTo(CX(-180), CY(hl(180) + dh)); for (let t = -180; t <= 180; t += 3) k2.lineTo(CX(t), CY(hl(abs(t)) + dh)); k2.lineTo(CX(180), CY(1.01)); k2.lineTo(CX(-180), CY(1.01)); k2.closePath(); k2.fill(); };
       const vC = LOOK.hsv(capa)[2], vP = LOOK.hsv(piel)[2], claroSobre = vC > vP + 0.08, tono = LOOK.mix(LOOK.mix(capa, oscu, claroSobre ? 0.4 : 0.25), piel, claroSobre ? 0.62 : 0.3);
       const kc = crece(Q.look), kS = 1 + 0.45 * kc;   // (grown, the sides fill in: denser, darker, more cut ends)
