@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.4">
+<meta name="miniverse-version" content="2026-12-26.5">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1551,7 +1551,7 @@
      anything else, the on-foot HUD in the corners so the world shows in the middle and on the right:
        top left: the bars (narrower, no names) and under them the objective; top right: a small minimap (minimap.js S_PHONE)
        and left of it one line with the time and the money; under that line, in the middle: the notices and the name of a
-       place; bottom left: the joystick and the row of squares; the right edge under the minimap: one column of buttons, the big one at the bottom (mobile.js #tcol).
+       place; bottom left: the joystick; bottom middle: the row of squares, the tool wheel in its middle; the right edge under the minimap: one column of buttons, the big one at the bottom (mobile.js #tcol).
      html body.mobile: over the rules that smarthud.js, dashboard.js, talkui.js and social.js put in the page after these */
   html body.mobile { --nd-x: calc(12px + env(safe-area-inset-left, 0px)); --nd-w: 150px; --ph-r: calc(10px + env(safe-area-inset-right, 0px)); --ph-l: calc(12px + env(safe-area-inset-left, 0px)); --ph-b: env(safe-area-inset-bottom, 0px); --ph-mid: calc(var(--nd-x) + 256px); }
   html body.mobile #nd-legend, html body.mobile #nd-tag { display: none; }

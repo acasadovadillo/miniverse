@@ -150,15 +150,17 @@ const TAP = new Set(['KeyT']);
 // one more of them, the same size (the user, 2026-12-25: «all the buttons on the right the same size»), and the hidden
 // ones (seated, building, a talk) take no room
 const MAIN = [
-  ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], 'use', ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['Space', '⤒', 'touch.jump'],
+  ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], 'use', ['ShiftLeft', '⤓', 'touch.shift'], ['Space', '⤒', 'touch.jump'],
 ];
 const TK_H = 40;   // (the width: the minimap's, --mm, the user 2026-12-26: «as wide as the minimap»; routemark.js keeps the route's mark clear of it)
-// the bottom row, ROW_X px right of the safe left edge (past the joystick), ROW_STEP apart (the old pause button last),
-// and the drawer behind ⋯
-const ROW_X = 158, ROW_STEP = 52;
-const ROW = [['KeyI', '🎒', 'touch.i'], ['KeyM', '🗺', 'touch.m'], ['KeyT', '💬', 'touch.t'], ['more', '⋯', 'touch.more']];
+// the bottom row, in the middle of the screen, ROW_STEP apart, with the tool wheel (Tab) right in its middle (the user,
+// 2026-12-26: «the bottom bar centred, and the tool wheel in the centre of its icons»): the menu, the bag and the map on its
+// left, the chat, crafting (out of the drawer, so that both sides have three) and the drawer behind ⋯ on its right
+const ROW_STEP = 52;
+const ROW = [['pause'], ['KeyI', '🎒', 'touch.i'], ['KeyM', '🗺', 'touch.m'], ['Tab', '◎', 'touch.f'], ['KeyT', '💬', 'touch.t'], ['KeyC', '🧰', 'touch.c'], ['more', '⋯', 'touch.more']];
+const rowLeft = i => `calc(50% + ${(i - (ROW.length - 1) / 2) * ROW_STEP - 22}px)`;
 const DRAWER = [
-  ['KeyC', '🧰', 'touch.c'], ['KeyB', '🔨', 'touch.b'], ['KeyJ', '📖', 'touch.j'], ['KeyO', '❤', 'touch.o'], ['KeyV', '👁', 'touch.z'],
+  ['KeyB', '🔨', 'touch.b'], ['KeyJ', '📖', 'touch.j'], ['KeyO', '❤', 'touch.o'], ['KeyV', '👁', 'touch.z'],
   ['KeyQ', '⤵', 'touch.q'], ['KeyR', '⟳', 'touch.r'], ['KeyF', '🐎', 'touch.ride'], ['KeyN', '♪', 'touch.n'], ['KeyG', '✋', 'touch.g'],
   ['KeyH', '⤴', 'touch.h'], ['KeyZ', '👥', 'touch.tab'], ['KeyU', '📐', 'touch.u'], ['KeyK', '🦵', 'touch.kick'], ['KeyY', '✋', 'touch.y'],
 ];
@@ -191,9 +193,9 @@ function initKeys(box) {
   css.textContent = `
   #touch .tk { position: fixed; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; padding: 0; margin-right: env(safe-area-inset-right, 0px); margin-bottom: env(safe-area-inset-bottom, 0px); }
   #touch .tk small { font: 600 8.5px var(--font-ui, sans-serif); opacity: .85; margin-top: 2px; letter-spacing: .02em; }
-  /* (the row at the bottom, right of the joystick: 44 px squares 8 px apart, the pause last) */
+  /* (the row at the bottom, in the middle: 44 px squares 8 px apart, ROW) */
   #touch .tr, body.mobile #touch [data-k='pause'] { position: fixed; right: auto; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; padding: 0; margin: 0 0 env(safe-area-inset-bottom, 0px); }
-  body.mobile #touch [data-k='pause'] { left: calc(${ROW_X + ROW.length * ROW_STEP}px + env(safe-area-inset-left, 0px)); }
+  #touch .tr[data-key='Tab'] { border-radius: 50%; font-size: 22px; }   /* (the tool wheel, in the middle: round, as the wheel it opens) */
   /* (the column: from under the minimap to the bottom, filled from the bottom up; the full interface's time goes left of it, index.html) */
   #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: var(--mm, 104px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; pointer-events: none; }
   #touch #tcol > * { position: static !important; margin: 0 !important; pointer-events: auto; }
@@ -205,7 +207,7 @@ function initKeys(box) {
   #touch #tcol [data-k='use'] > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol [data-k='use'] small { margin: 0; font: 600 10.5px var(--font-ui, sans-serif); opacity: .85; white-space: nowrap; }
   /* (the drawer behind the dots: six columns of 54 x 50 over the row, scrolled if a short window cannot hold it) */
-  #tdrawer { position: fixed; left: calc(${ROW_X}px + env(safe-area-inset-left, 0px)); bottom: 64px; display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 50px; gap: 6px; padding: 10px; box-sizing: border-box; max-height: calc(100vh - 72px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: rgba(12, 14, 18, .82); border: 1px solid rgba(255, 255, 255, .15); margin-bottom: env(safe-area-inset-bottom, 0px); }
+  #tdrawer { position: fixed; left: 50%; transform: translateX(-50%); bottom: 64px; display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 50px; gap: 6px; padding: 10px; box-sizing: border-box; max-height: calc(100vh - 72px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: rgba(12, 14, 18, .82); border: 1px solid rgba(255, 255, 255, .15); margin-bottom: env(safe-area-inset-bottom, 0px); }
   #tdrawer[hidden] { display: none; }
   #tdrawer button { position: static; width: 54px; height: 50px; border-radius: 10px; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; margin: 0; }
   #tdrawer small { font: 600 8.5px var(--font-ui, sans-serif); margin-top: 3px; opacity: .85; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -240,7 +242,10 @@ function initKeys(box) {
     b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`);
     col.append(b);
   }
-  ROW.forEach(([code, glyph, lk], i) => { const b = mk(code, glyph, lk, 'tr'); b.style.left = `calc(${ROW_X + i * ROW_STEP}px + env(safe-area-inset-left, 0px))`; box.append(b); });
+  ROW.forEach(([code, glyph, lk], i) => {
+    if (code === 'pause') { const b = box.querySelector("[data-k='pause']"); if (b) b.style.left = rowLeft(i); return; }   // (the old pause button, index.html)
+    const b = mk(code, glyph, lk, 'tr'); b.style.left = rowLeft(i); box.append(b);
+  });
   const drawer = document.createElement('div'); drawer.id = 'tdrawer'; drawer.hidden = true;
   for (const [code, glyph, lk] of DRAWER) { const b = mk(code, glyph, lk, 'td'); b.dataset.tap = '1'; b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`); drawer.append(b); }
   box.append(drawer);
