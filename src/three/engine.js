@@ -31,6 +31,7 @@ import { PAL } from '../arte.js';
 import { World3D } from './world3d.js';
 import { safeCompileAsync } from './safecompile.js';
 import { Actors, toolModel, swingArm, pullBow, wearLook, gunParts } from './actors.js';
+import { eyeStroke } from './toolpose3d.js';
 import { wearStage } from '../worntool.js';
 import { ITEMS } from '../items.js';
 import { Fx } from './fx.js';
@@ -977,6 +978,9 @@ export class View3D {
     hold.rotation.z = 0;
     hold.position.set(0.38 + Math.cos(game.time * 4.5) * 0.01 * walk, -0.44 + Math.abs(Math.sin(game.time * 4.5)) * 0.015 * walk - Math.min(0, arm) * 0.025, -0.72);
     hold.rotation.x = -arm * 0.38;
+    // (a big tool, worked with both hands: its own way, toolpose3d.js)
+    const S = eyeStroke(m?.anim);
+    if (S) { hold.position.x += S[0]; hold.position.y += S[1] + Math.min(0, arm) * 0.025; hold.position.z += S[2]; hold.rotation.set(S[3], S[4], S[5], 'YXZ'); } else hold.rotation.y = 0;
   }
   // A long gun from your own eyes (firearms.js pose): low at the right, its muzzle a little down and in, swaying with the
   // walk; aimed (zoom), up to the eye, the sights in the middle of the view; kicked back and up by a shot; the rifle's bolt

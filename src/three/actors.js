@@ -10,6 +10,7 @@ import { reflective } from './reflect3d.js';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
 import { armIK, bendTrunk, legIK, ankleIn, pelvisPoint } from './ik.js';
+import { twoHanded, toolHands } from './toolpose3d.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
@@ -50,7 +51,7 @@ import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './mod
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
 import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
-import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
+import { GESTURE_DUR, HIT_K, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY, holdOf } from '../carry-items.js';
 import { handLight, handLit, HAND_LIGHT } from '../handlamp.js';
 import { inBounds, distToPath } from '../world/village.js';
@@ -1089,10 +1090,15 @@ export class Actors {
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
     if (ik.due && e.climb && m.climbHand > 0) climbHands(P, e.climb, m.climbHand);
     if (gun) { this.gunHands(m, P); this.gunPlace(m); }
+    else if (ik.due && m.twoW > 0 && m.two && this.bothFree(m, e)) m.twoPlaced = toolHands(m, P, m.two);
     if (q) q[0] = q[1] = null;
     if (R) R.w = 0;   // (asked again by the next pose)
     ik.due = undefined;
   }
+
+  // Are both hands free for a big tool's stroke (three/toolpose3d.js)? Not riding, afloat, seated, on the ground or with the arms full,
+  // nor from one's own eyes (engine.js draws the tool then)
+  bothFree(m, e) { return !((m === this.player && this.view.first) || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || e.climb || m.rag || m.guardK > 0.3); }
 
   // A long gun in both hands (firearms.js pose; plan of the user's play test, 2026-12-24: «no sujeta bien el arma»): the gun
   // is placed by the body and both wrists go to it (armIK), never the other way round. Low (aim 0): the butt under the
@@ -1893,7 +1899,7 @@ export class Actors {
   poseBones(m, e, P, pz, lying, dt, game) {
     m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
-    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) || m.gunPlaced ? 1 : 0;   // (the hands closed in the guard and its blows, and round a gun held in both: three/mh/ingame.js fistMorph)
+    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) || m.gunPlaced || m.twoW > 0.3 ? 1 : 0;   // (the hands closed in the guard and its blows, and round a gun held in both: three/mh/ingame.js fistMorph)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -1914,6 +1920,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (after walking: the blow rules over the arm's swing)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
+    m.twoFree = !!e && this.bothFree(m, e);
     if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, gun: game.firearms?.pose || null, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, brush: e.emote?.k === 'brush', emote: e.emote, lit: handLit() }, dt);   // (emote: the food in the hand to the mouth, plan U3; lit: the torch or the lamp burns, handlamp.js)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
@@ -2491,11 +2498,12 @@ export class Actors {
   // blows chain). g: { held, swing, swingItem, swingDur, cooldown }
   hold(m, g, dt, empty = false) {
     const id = empty ? null : g.held, P = m.person;
+    if (m.twoPlaced) { gunLetGo(m); m.gunPlaced = m.twoPlaced = false; }   // (last frame's stroke had moved the hand's group)
     if (g.swing > (m.lastSwing || 0) + 1e-4) {
       // (swingKind: a blow that plays another gesture than its item's, the axe on a log; swingReach: how far ahead what it hits
       // is, the player's own: gather.js strikeAt)
       const kind = g.swingKind && Object.hasOwn(GESTURES, g.swingKind) ? g.swingKind : gestureOf(g.swingItem), ge = GESTURES[kind];
-      m.anim = { t: 0, item: g.swingItem, kind, ge: typeof ge === 'function' ? ge(g.swingReach > 0 ? g.swingReach : null) : ge, dur: g.swingDur > 0 ? g.swingDur : gestureDur(kind, g.cooldown) };   // (swingDur: the length gather.js timed the blow on, to land at its HIT_K: gestures.js)
+      m.anim = { t: 0, item: g.swingItem, kind, ge: typeof ge === 'function' ? ge(g.swingReach > 0 ? g.swingReach : null) : ge, reach: g.swingReach > 0 ? g.swingReach : null, dur: g.swingDur > 0 ? g.swingDur : gestureDur(kind, g.cooldown) };   // (swingDur: the length gather.js timed the blow on, to land at its HIT_K: gestures.js)
     }
     m.lastSwing = g.swing;
     // (brushing a horse, the brush in the hand while the gesture lasts: g.brush for yours, another player's from their gesture)
@@ -2504,7 +2512,7 @@ export class Actors {
     const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
     const reading = !a && !left && !bite && !!g.readMap && id === PAPER_MAP && !g.fishPose;   // (a paper map unfolded: papermap.js)
     const calling = PHONE_ON && !a && !left && !bite && !!g.phoneOn && id === PHONE && !g.fishPose;   // (the phone's screen open: phone.js)
-    const show = reading ? PAPER_OPEN : calling ? PHONE_OPEN : a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
+    const show = reading ? PAPER_OPEN : calling ? PHONE_OPEN : a ? (SITE_HAND[a.kind] ?? (a.kind === 'palear' && a.t > a.dur * HIT_K.palear && ITEMS[id]?.tool === 'pala' ? id : a.item)) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
     if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; m.needle = m.hand.children[0]?.userData.needle || null; }
     if (m.needle) turnNeedle(m.needle, dt);
@@ -2564,9 +2572,15 @@ export class Actors {
       m.toolIdle = false;
       return;
     }
+    // (a big tool's stroke: both hands on it, armPass; eased in from the carry and back out once it ends, so chained blows run on)
+    const two = a && P.r?.bones?.handL && twoHanded(a.kind, a.item);
+    if (two) { const Q = (m.two ||= { pose: null, item: null, k: 0, w: 0, reach: null }); Q.pose = two; Q.item = a.item; Q.k = Math.min(1, (a.t + dt) / a.dur); Q.reach = a.reach; m.twoW = Math.min(1, (m.twoW || 0) + dt / 0.12); m.ik ||= { arm: [null, null] }; }
+    else if (m.twoW > 0) m.twoW = m.two.item === m.holding && !a ? Math.max(0, m.twoW - dt / 0.2) : 0;
+    if (m.two) m.two.w = m.twoW * m.twoW * (3 - 2 * m.twoW);
     if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (using something, the arm nearly straight)
     // (a fixed posture: fishing. fishPose, not pose: pose is sitting or lying, and the other players bring it)
     if (!a) {
+      if (m.holdTool && ITEMS[m.holding]?.tool === 'guadana') m.hand.rotation.x = -0.6;   // (the scythe, long: carried upright, its blade over the head, not across the face)
       if (g.fishPose) fishArms(P, g.fishPose);
       else if (m.holdTool && m.runArm > 0.01) {   // (jogging or sprinting with a tool: its arm swings less forward, a little lower, the elbow straighter)
         const k = m.runArm, x = arm.rotation.x;
@@ -2577,11 +2591,14 @@ export class Actors {
     }
     a.t += dt;
     const k = Math.min(1, a.t / a.dur), ge = a.ge;
+    if (two && m === this.player && this.view.first) { if (k >= 1) m.anim = null; return; }   // (your own eyes: engine.js draws the tool's stroke, and no arm of the body goes across it)
     arm.rotation.x = keys(ge.arm, k);
     if (ge.fore && P.fore) P.fore[T].rotation.x = keys(ge.fore, k);   // (the elbow: bent coming down, the blade straightened out at the blow)
     if (ge.side) arm.rotation.z = keys(ge.side, k) * mir;
-    if (ge.twist) P.torso.rotation.y += keys(ge.twist, k) * mir;
-    if (ge.lean) bendTrunk(P, keys(ge.lean, k), false);   // (0.32 at most: spine and chest; the hip stays, here before the crouch and the seat write the legs)
+    // (both hands on a big tool: that stroke's own turn and lean, twoPose)
+    const tk = two && m.twoFree ? two : ge;
+    if (tk.twist) P.torso.rotation.y += keys(tk.twist, k) * mir;
+    if (tk.lean) bendTrunk(P, keys(tk.lean, k), false);   // (0.32 at most: spine and chest; the hip stays, here before the crouch and the seat write the legs)
     if (ge.tilt) m.hand.rotation.x = keys(ge.tilt, k);
     if (k >= 1) m.anim = null;
   }
@@ -2605,6 +2622,7 @@ const GESTURES = {
   cavar: s => hoeKeys(s),
   chop: s => chopKeys(s),
   palear: { dur: GESTURE_DUR.palear, arm: [[0, 0], [0.3, -1.1], [0.55, 0.45], [0.8, -0.7], [1, 0]], twist: [[0, 0], [0.3, -0.12], [0.8, 0.2], [1, 0]], lean: [[0, 0], [0.3, 0.05], [0.55, 0.32], [0.8, 0.05], [1, 0]], tilt: [[0, 0], [0.55, 0.35], [0.8, -0.25], [1, 0]] },
+  mow: { dur: GESTURE_DUR.mow, arm: [[0, 0], [0.26, -0.8], [0.74, -0.75], [1, 0]], twist: [[0, 0.05], [0.26, 0.6], [0.74, -0.6], [1, 0.05]], lean: [[0, 0.1], [0.26, 0.2], [0.5, 0.26], [0.74, 0.2], [1, 0.1]], side: [[0, 0], [0.26, -0.25], [0.74, 0.2], [1, 0]] },
   barrer: { dur: GESTURE_DUR.barrer, arm: [[0, 0], [0.25, -1.2], [0.75, -1.15], [1, 0]], twist: [[0, 0], [0.25, 0.9], [0.72, -0.9], [1, 0]], side: [[0, 0], [0.25, -0.25], [0.72, 0.2], [1, 0]] },
   tajo: { dur: GESTURE_DUR.tajo, arm: [[0, 0], [0.32, -2.4], [0.62, 0.3], [1, 0]], side: [[0, 0], [0.32, 0.5], [0.62, -0.5], [1, 0]], twist: [[0, 0], [0.32, -0.4], [0.62, 0.4], [1, 0]] },
   regar: { dur: GESTURE_DUR.regar, arm: [[0, 0], [0.25, -0.9], [0.75, -0.9], [1, 0]], tilt: [[0, 0], [0.25, 1.5], [0.75, 1.5], [1, 0]] },
@@ -3292,19 +3310,20 @@ export function toolModel(id) {
   const wood = M('#7a4e2c', { surf: 'plain' }), grip = M('#4a2e1c', { surf: 'plain' }), g = new THREE.Group();
   const at = (geo, m, p, r = [0, 0, 0], s = [1, 1, 1]) => mesh(geo, m, { p, r, s }, g);
   // Handle: a little thicker at the bottom, with a wrapped grip and an end cap
-  const haft = (len, r = 0.022) => {
-    at(new THREE.CylinderGeometry(r * 0.9, r * 1.1, len, 8), wood, [0, len / 2 - 0.1, 0]);
-    at(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.13, 8), grip, [0, -0.03, 0]);
-    at(G.ball, grip, [0, -0.1, 0], [0, 0, 0], [r * 1.4, r * 1.1, r * 1.4]);
+  // (tail: how much of it runs on behind the hand that carries it, for the other one to hold: three/toolpose3d.js)
+  const haft = (len, r = 0.022, tail = 0) => {
+    at(new THREE.CylinderGeometry(r * 0.9, r * 1.1, len + tail, 8), wood, [0, (len - tail) / 2 - 0.1, 0]);
+    at(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.13, 8), grip, [0, -0.03 - tail, 0]);
+    at(G.ball, grip, [0, -0.1 - tail, 0], [0, 0, 0], [r * 1.4, r * 1.1, r * 1.4]);
     return len - 0.1;   // where it ends
   };
   const kind = def.knife ? 'knife' : def.weapon ? 'espada' : def.tool;
   if (kind === 'hacha') {
-    const top = haft(0.62), y = top - 0.07;
+    const top = haft(0.62, 0.022, 0.13), y = top - 0.07;
     at(profile('axe', AXE, 0.034), head, [0.012, y, 0]);
     at(profile('axeEdge', AXE_EDGE, 0.04, 0.003), edge, [0.012, y, 0]);
   } else if (kind === 'pico') {
-    const top = haft(0.62), y = top - 0.04;
+    const top = haft(0.62, 0.022, 0.13), y = top - 0.04;
     at(profile('pick', PICK, 0.036), head, [0, y, 0]);
     at(new THREE.CylinderGeometry(0.034, 0.034, 0.09, 8), head, [0, y, 0]);
     for (const sx of [-1, 1]) at(G.cone, edge, [sx * 0.262, y - 0.068, 0], [0, 0, sx * 2.25], [0.018, 0.05, 0.018]);
@@ -3324,15 +3343,15 @@ export function toolModel(id) {
     for (const sx of [-1, 1]) at(new THREE.BoxGeometry(0.014, 0.07, 0.07), edge, [sx * 0.105, y, 0]);
     at(new THREE.BoxGeometry(0.03, 0.012, 0.03), wood, [0, y + 0.048, 0]);   // (the end of the handle, through the eye)
   } else if (kind === 'guadana') {
-    const top = haft(0.9, 0.02);
-    at(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6), wood, [0, 0.32, 0.06], [Math.PI / 2, 0, 0]);   // handgrip
-    at(G.ball, grip, [0, 0.32, 0.125], [0, 0, 0], 0.022);
+    const top = haft(1.27, 0.02, 0.3);
+    at(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6), wood, [0, 0.16, 0.06], [Math.PI / 2, 0, 0]);   // handgrip
+    at(G.ball, grip, [0, 0.16, 0.125], [0, 0, 0], 0.022);
     at(profile('scythe', SCYTHE, 0.012, 0.003), head, [0, top - 0.02, 0]);
     at(profile('scytheEdge', SCYTHE_EDGE, 0.016, 0.002), edge, [0, top - 0.02, 0]);
     at(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8), head, [0, top - 0.02, 0]);
   } else if (kind === 'azada') {
     // (a field hoe's long haft, as the scythe's: at 0.66 its blade never got down to the ground ahead, plan U review)
-    const top = haft(0.9);
+    const top = haft(0.9, 0.022, 0.25);
     at(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 8), head, [0, top - 0.02, 0]);
     at(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 6), head, [0, top - 0.01, 0.04], [Math.PI / 2, 0, 0]);
     const plate = at(profile('hoe', HOE, 0.016), head, [0, top - 0.02, 0.09], [Math.PI - 0.35, 0, 0]);
@@ -3409,7 +3428,7 @@ export function toolModel(id) {
   } else haft(0.5);
   // (what wears, for wearLook: the iron and its edge, and where a chip would come out of the edge, if it has one)
   g.traverse(o => { if (o.isMesh && (o.material === head || o.material === edge)) o.userData.wearPart = o.material === edge ? 'edge' : 'head'; });
-  if (NOTCH[kind]) g.userData.notch = NOTCH[kind](kind === 'hacha' ? 0.45 : kind === 'pico' ? 0.48 : kind === 'pala' ? 0.7 : 0.8);
+  if (NOTCH[kind]) g.userData.notch = NOTCH[kind](kind === 'hacha' ? 0.45 : kind === 'pico' ? 0.48 : kind === 'pala' ? 0.7 : kind === 'guadana' ? 1.17 : 0.8);
   g.rotation.x = Math.PI / 2 - 0.3;   // in the hand, forward
   if (kind === 'pala') g.rotation.y = Math.PI;   // (the shovel, with the earth face up)
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });

@@ -53,7 +53,7 @@ const NEWS_FROM = 6, NEWS_EVERY = 60, PULL = [0.6, 0.35];   // the garden's morn
 const MULCH = new Set(['straw', 'heno']);
 // The cooldown of a watering and of a scythe's stroke through ripe wheat, s: their targets say it (blow) so gather.js lands them
 // with the tool's gesture, the cadence the same (plan U1)
-const WATER_CD = 0.3, REAP_CD = 0.35;
+const WATER_CD = 0.3, REAP_CD = 0.45;
 // (the family a soil can be tired of, as it is said)
 const FAMILIES = new Map([['brassica', 'farm.family.brassica'], ['root', 'farm.family.root'], ['nightshade', 'farm.family.nightshade'], ['grass', 'farm.family.grass'], ['cucurbit', 'farm.family.cucurbit'], ['allium', 'farm.family.allium'], ['legume', 'farm.family.legume'], ['berry', 'farm.family.berry']]);
 const ALMANAC = { now: 0, glass_only: 1, wait: 2, no: 2, tonight: 2 };   // (the order of the crops in the diary)
@@ -184,11 +184,11 @@ export class Farm {
   daysHere(id, tx, ty, level = this.glassAt(tx, ty), warm = 0) {
     const key = id + (level > OPEN ? level : '') + (warm ? `+${warm}` : ''), m = this.days[key], l = this.land(tx, ty), today = this.today;
     if (m && m.l === l && m.day === today) return m.n;
-    const n = this.daysTo(id, ty, l.Tl, level, warm);
+    const n = this.daysTo(id, ty, l.Tl, level, warm, tx);
     this.days[key] = { l, day: today, n };
     return n;
   }
-  daysTo(id, ty, Tl, level = NONE, warm = 0) {
+  daysTo(id, ty, Tl, level = NONE, warm = 0, tx = 0) {
     const crop = CROPS[id], g = GROW[id], base = this.game.days.base, out = this.next_;
     let grow = 0, idle = 0;
     for (let i = 0; i < 100; i++) {
@@ -855,7 +855,7 @@ export class Farm {
     const crops = Object.keys(GROW).map(id => {
       const g = GROW[id], n = this.daysHere(id, tx, ty, level), now = T.min <= g.kill ? 'tonight' : n === Infinity ? 'no' : T.mean <= g.base || T.mean >= g.stop ? 'wait' : 'now';
       // (what does not grow in the open but would in a greenhouse)
-      const m = now === 'now' || level === SHUT || T.mean >= g.stop || U.min <= g.kill || U.mean <= g.base || U.mean >= g.stop ? Infinity : this.daysTo(id, ty, l.Tl, SHUT);
+      const m = now === 'now' || level === SHUT || T.mean >= g.stop || U.min <= g.kill || U.mean <= g.base || U.mean >= g.stop ? Infinity : this.daysTo(id, ty, l.Tl, SHUT, 0, tx);
       return m < Infinity ? { id, days: m, kill: g.kill, now: 'glass_only' } : { id, days: n, kill: g.kill, now };
     });
     return { mean: T.mean, min: T.min, max: T.max, level, nights, crops, soil: this.soilCount(x, y), pests: this.pests.count(x, y, WARN_R, this.today) };

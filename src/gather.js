@@ -23,7 +23,7 @@ import { reportFault } from './faults.js';
 const VERB = { Talar: 'fell', Cortar: 'cut', Segar: 'mow', Coger: 'pick', Picar: 'mine' };   // (items.js HARVEST's verb → its text, gather.verb.*)
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS, weightOf } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
-import { gestureOf, gestureDur, HIT_K } from './gestures.js';
+import { gestureOf, gestureDur, HIT_K, GESTURE_DUR } from './gestures.js';
 import { dropsFromSave, dated } from './groundsave.js';
 import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, groundAt, beginDrops, shove, driven, carHit, disturb, sendMoves } from './dropphysics.js';
 import { knifeOf } from './knives.js';
@@ -109,6 +109,7 @@ export class Gathering {
   strikeAt(item, run, extra, kind = gestureOf(item), reach = 0) {
     const g = this.game;
     if (this.strike) this.flushStrike();
+    if (TWO_HANDS.has(ITEMS[item]?.tool)) this.cooldown = Math.max(this.cooldown, GESTURE_DUR[kind]);   // (a big tool: no blow before the last one is over)
     this.swing = 0.25; this.swingItem = item; this.swingDur = gestureDur(kind, this.cooldown);
     this.swingKind = kind !== gestureOf(item) ? kind : null; this.swingReach = reach;
     this.strike = { at: g.time + this.swingDur * HIT_K[kind], scene: g.scene, slot: g.inv.selected, held: g.inv.held || null, run, ...extra };
@@ -201,6 +202,9 @@ export class Gathering {
     }
     return best && { obj: best };
   }
+
+  // Grass a sweep of the scythe takes with the tile aimed at: standing, and no bush, flower or other plant on it
+  mowable(tx, ty) { const g = this.game, x = tx + 0.5, y = ty + 0.5; return !!g.world.grassAt(tx, ty, g.days.dayIndex) && !g.scene.harvestablesNear(x, y).some(o => Math.floor(o.x) === tx && Math.floor(o.y) === ty); }
 
   // The shovel: the cursor's tile (in first person, the crosshair's), if it reaches; if not, the one in front. Empty, it
   // digs; with earth, it drops it. What digWhy says is remembered while neither the tile nor the world changes (it is
@@ -466,7 +470,7 @@ export class Gathering {
     const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = held ? g.inv.selected : null;
     // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
     if (!auto && !held && !o && g.brawl?.air?.()) return;
-    this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1) * (tool ? slowOf(held) : 1);   // (the iron ones go faster than the hand; with no stamina, slower; worn, slower: worntool.js)
+    this.cooldown = (TWO_HANDS.has(tool) ? GESTURE_DUR[gestureOf(held.id)] : COOLDOWN * (1 - 0.07 * (tier - 1))) * (this.tired() ? TIRED_SLOW : 1) * (tool ? slowOf(held) : 1);   // (the iron ones go faster than the hand; with no stamina, slower; worn, slower: worntool.js)
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
@@ -524,14 +528,19 @@ export class Gathering {
     }
     if (t?.grass && tool === 'guadana') {   // (a tile's grass: it gives fibre and grows back)
       if (!this.spend('guadana', slot, 'grass')) return;
-      const [tx, ty] = t.tile;
-      g.world.mow(tx, ty, g.days.dayIndex);
-      this.chips(tx + 0.5, ty + 0.5, 'leaf', 10);
-      const wet = g.scene === g.world && !apagada('remedios') && g.world.gen?.biomeAt(tx, ty) === B.SWAMP;
-      this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS }, false, poorYield(held));
-      g.skills?.gain('agricultura', 0.5);
-      g.ranch?.mowed();   // (with a silo, the hay is stored by itself)
-      g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
+      // (one sweep takes a swath: the tile aimed at and the grass at both its sides, as with ripe wheat, farm.js reap)
+      const [ax, ay] = t.tile, f = g.player.face, [sx, sy] = Math.abs(f.x) > Math.abs(f.y) ? [0, 1] : [1, 0];
+      for (const i of [0, -1, 1]) {
+        const tx = ax + i * sx, ty = ay + i * sy;
+        if (i && !this.mowable(tx, ty)) continue;
+        g.world.mow(tx, ty, g.days.dayIndex);
+        this.chips(tx + 0.5, ty + 0.5, 'leaf', i ? 6 : 10);
+        const wet = g.scene === g.world && !apagada('remedios') && g.world.gen?.biomeAt(tx, ty) === B.SWAMP;
+        this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS }, false, poorYield(held));
+        g.skills?.gain('agricultura', 0.5);
+        g.ranch?.mowed();   // (with a silo, the hay is stored by itself)
+        g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
+      }
       Audio.swish();
       return;
     }
