@@ -23,6 +23,7 @@ const RIGHT = 14, OVER = 0.3;       // px to the right of the point; m over the 
 const TALL = 1.7, TALL_1P = 1.2;    // m over its foot, at most (a tree is taller: by its trunk). In first person, lower: in sight
 const WIDE = 1.2;                   // m (half): from here on, what is aimed at is ground or water, not a thing
 const HOLD_MS = 80, CURSOR = 18;
+const HAND_H = 1.05;   // m: where a phone's key goes on a thing, a door's handle
 // (how tall a thing to cut or pick is, m: a tree's row goes at head height on its trunk, a bush's over it)
 const HARVEST_TALL = o => (HARVEST[o.kind]?.tool === 'hacha' ? 3 : 0.9);
 const DOT_DX = 7, DOT_DY = 14;     // px from the white dot to the corner of the rows: the key 13 px right of it (its margin is 6), its row (28) level with it
@@ -91,7 +92,8 @@ export class Prompts {
     }
     const target = !rows.length ? null : down ? down.target : near ? hl || spot : obj || (social ? g.social.picked : null);
     if (!target) this.id = undefined;
-    hud.prompt(rows, target ? this.place(target, down ? down.target : near ? hl || spot : obj) : null, 'E', head);
+    this.centre = false;
+    hud.prompt(rows, target ? this.place(target, down ? down.target : near ? hl || spot : obj) : null, 'E', head, this.centre);
     if (down || this.downK) { const k = down && !down.dim ? down.k : -1; if (k !== this.downK) { this.downK = k; hud.promptHold('mouse:l', k); } if (!down) this.downK = 0; }
     this.shown = !!target;
     this.tick(near);
@@ -117,11 +119,21 @@ export class Prompts {
       const gy = b?.abs ? 0 : view.groundY?.(g.scene, x, y) || 0, foot = (b ? b.y0 : 0) + gy, top = (b ? b.y1 : view.personHeight?.(e, 1.5) ?? 1.5) + gy;
       this.p.x = x; this.p.y = y; this.p.h = Math.min(top + OVER, foot + (CAM.first ? TALL_1P : TALL));
     }
+    // (a phone, the user, 2026-12-26, «as in GTA VI»: a thing's key goes right on the thing, at a hand's height on it (a door's
+    // handle, a gate's middle, a tree's trunk), not over its top; a person's rows still go beside them, under their tag)
+    const touch = !e && !!g.touchCtx, h = touch && (this.fresh || this.p.at !== id) ? this.handH(b, x, y) : this.p.h;
+    if (touch) { this.p.at = id; this.p.h = h; }
     const p = g.player, v = this.v3.set(p.x + nearX(this.p.x, p.x) - p.x, this.p.h, this.p.y).project(view.camera);
     if (!(v.z < 1) || !(Math.abs(v.x) < 1.2) || !(Math.abs(v.y) < 1.2)) return this.cursor(m);
-    at[0] = (v.x + 1) / 2 * innerWidth + RIGHT; at[1] = (1 - v.y) / 2 * innerHeight - 11;
+    if (touch) { this.centre = true; at[0] = (v.x + 1) / 2 * innerWidth; at[1] = (1 - v.y) / 2 * innerHeight; }
+    else { at[0] = (v.x + 1) / 2 * innerWidth + RIGHT; at[1] = (1 - v.y) / 2 * innerHeight - 11; }
     if (this.fresh) { this.fresh = false; if (this.shown) hud.promptFade(); }
     return at;
+  }
+  // (a hand's height on a thing, m over the ground: HAND_H, or 0.6 of its height when it is lower)
+  handH(b, x, y) {
+    const g = this.game, gy = b?.abs ? 0 : g.view3d.groundY?.(g.scene, x, y) || 0, foot = (b ? b.y0 : 0) + gy, top = (b ? b.y1 : 1.5) + gy;
+    return foot + Math.min(HAND_H, (top - foot) * 0.6);
   }
   cursor(m) {
     this.id = undefined;

@@ -103,6 +103,7 @@ function big(title, sub) {
   bigOut = setTimeout(() => { el.hidden = true; }, BIG_HOLD + BIG_OUT);
 }
 
+const cat = [0, 0];   // (prompt's point, moved so the key sits on it: reused)
 export const hud = {
   get dialogOpen() { return !!dialog; },
   faces: {},   // nombre → aspecto: their face in the Brief tab (ui/brief.js) and the colour of their name in the subtitles
@@ -125,7 +126,9 @@ export const hud = {
     if (w && document.body.classList.contains('mobile') && el.firstChild?.nodeType === 3) { el.firstChild.nodeValue = t(w); el.classList.add('word'); }
     return el;
   },
-  prompt(rows, at = null, key = 'E', head = null) {
+  // (centre: at is the point of the thing itself, and the first row's key goes right on it, its text to its right, as GTA VI
+  // does on a door's handle: a phone's rows, ui/prompts.js)
+  prompt(rows, at = null, key = 'E', head = null, centre = false) {
     if (typeof rows === 'string' || rows === null || rows === undefined) { one.key = key; one.text = rows || ''; rows = rows ? single : none; }
     const P = prompt, el = P.el ||= $('prompt');
     let sig = head && rows.length ? `${head.name}\u0001${head.tier}\u0001${head.hearts}\u0001${head.doing}\u0001${head.mood}\u0003` : '';
@@ -139,7 +142,12 @@ export const hud = {
     const follow = !!at;
     if (follow !== P.follow) { P.follow = follow; P.x = P.y = NaN; el.classList.toggle('follow', follow); if (!follow) el.style.transform = ''; }
     if (!follow) return;
-    if (!P.w) { P.w = el.offsetWidth; P.h = el.offsetHeight; }   // (measured once per content, not per frame)
+    if (!P.w) {   // (measured once per content, not per frame; and where the first key's centre is in the box)
+      P.w = el.offsetWidth; P.h = el.offsetHeight;
+      const k = P.chips?.[0]?.el, b = el.getBoundingClientRect(), r = k?.getBoundingClientRect();
+      P.cx = r ? r.left - b.left + r.width / 2 : 0; P.cy = r ? r.top - b.top + r.height / 2 : 0;
+    }
+    if (centre) { cat[0] = at[0] - P.cx; cat[1] = at[1] - P.cy; at = cat; }
     const safe = 24 * Math.max(0.85, Math.min(1.3, innerHeight / 1080));
     let lo = safe, hi = innerWidth - P.w - safe, top = safe, bot = innerHeight - P.h - safe;
     // (a phone: out of the notches, and off the joystick at the bottom left and the column of buttons on the right, as wide

@@ -868,7 +868,7 @@ export class Game {
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) { const n = this.npcOf(r); return n ? this.pinNear(r, n.x, n.y, 1.9) : r; } }
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
     const door = upHere ? sc.upper.doorNear(p.x, p.y) : sc.doorNear?.(p.x, p.y), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
-    if (da) return this.pinNear(da, door[0] + 0.5, door[1] + 0.5, 1.9);
+    if (da) return this.pinNear(da, door[0] + 0.5, door[1] + 0.5, (upHere ? sc.upper : sc).pieceAt?.(door[0], door[1])?.kind === 'gate' ? 1.15 : 2);   // (a field gate is as high as the fence)
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
