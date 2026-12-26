@@ -1,7 +1,8 @@
-// Primeros pasos: lo que antes contaba Nilo de golpe, de uno en uno. Arriba a la izquierda sale lo que toca, con una
-// pista y lo que falta; al hacerlo hay una recompensa y sale lo siguiente, hasta tener banco, cama y huerto. Es de cada
-// jugador, no del mundo. Lo que se cuenta (matorrales, árboles…) se cuenta desde que empieza ese paso. A las partidas de
-// antes de que esto existiera no les sale, pero en el diario (J) se puede repasar, ya sin recompensas.
+// First steps: what Nilo used to tell all at once, one by one. At the top left shows what comes next, with a
+// hint and what is missing; on doing it there is a reward and the next one shows, until one has a bench, a bed and a
+// garden. It belongs to each player, not to the world. What is counted (bushes, trees…) is counted from when that step
+// starts. Games from before this existed do not get it, but in the journal (J) it can be gone over again, without
+// rewards by then.
 import { CROPS } from './items.js';
 import { seedOf } from './cropdata.js';
 import { inTavern } from './world/village.js';
@@ -14,8 +15,8 @@ const $ = id => document.getElementById(id);
 // Seeds of something that grows now (in winter, the first of the winter crops: the broad beans)
 const seedNow = g => { const c = Object.keys(CROPS).find(id => CROPS[id].seasons.includes(g.days.season)); return c ? seedOf(c) : null; };
 
-// id, lo que hay que hacer y una pista. Se cumple con stat + need (cuántos más que al empezar el paso), o con done(g).
-// money e items: la recompensa (items puede depender del momento). skip(g): este paso ahora no se puede hacer
+// id, what must be done and a hint. It is met with stat + need (how many more than when the step started), or with
+// done(g). money and items: the reward (items may depend on the moment). skip(g): this step cannot be done now
 // (their texts: steps.<id> and steps.<id>.hint in the language files, read when shown)
 export const STEPS = [
   { id: 'nilo', done: g => g.craft.taught.has('banco'), money: 20 },
@@ -42,9 +43,9 @@ for (const st of STEPS) Object.defineProperties(st, { text: { get: () => t(`step
 export class Steps {
   constructor(game) {
     this.game = game;
-    this.i = 0;           // el paso por el que va (STEPS.length: terminados)
-    this.base = null;     // cuánto llevaba lo que se cuenta al empezar este paso
-    this.pay = true;      // si dan recompensa (repasándolos, no)
+    this.i = 0;           // the step it is on (STEPS.length: finished)
+    this.base = null;     // how much of what is counted there was when this step started
+    this.pay = true;      // whether they give a reward (going over them again, no)
     this.t = 0;
     this.shown = null;
     $('quest-x')?.addEventListener('click', e => { e.stopPropagation(); this.askLeave(); });
@@ -54,12 +55,12 @@ export class Steps {
   reset(save) {
     const s = save.steps;
     if (s) { this.i = Math.min((s.v || 1) < V && s.i >= NEW_AT ? s.i + 1 : s.i, STEPS.length); this.base = s.base ?? null; this.pay = s.pay !== false; }
-    else { this.i = save.inventory ? STEPS.length : 0; this.base = null; this.pay = !save.inventory; }   // (una partida de antes de esto: ya sabe jugar)
+    else { this.i = save.inventory ? STEPS.length : 0; this.base = null; this.pay = !save.inventory; }   // (a game from before this: they already know how to play)
     this.shown = null;
     this.paint();
   }
   save(out) { out.steps = { i: this.i, base: this.base, pay: this.pay, v: V }; }
-  // Lo que se lleva de este paso: [hecho, de cuánto] (si es de los que se cuentan)
+  // How far this step has gone: [done, out of how many] (if it is one of those that are counted)
   progress(st = this.step) {
     const g = this.game;
     if (!st?.stat) return null;
@@ -72,7 +73,7 @@ export class Steps {
     this.t = 0;
     if (this.over) this.paint(); else this.check();   // (over, its place is the site's: plans.js line)
   }
-  // Mira si el paso actual está hecho y, si lo está, pasa al siguiente. Los que ahora no se pueden hacer se saltan
+  // Checks whether the current step is done and, if so, moves to the next. Those that cannot be done now are skipped
   check() {
     const g = this.game;
     for (let n = 0; n <= STEPS.length && !this.over; n++) {
@@ -97,7 +98,7 @@ export class Steps {
     if (this.over) { hud.toast(t('steps.over'), 'good'); g.onSave?.(); }
   }
   next() { this.i++; this.base = null; }
-  // Volver a empezar desde el diario (ya sin recompensas)
+  // Starting again from the journal (without rewards by then)
   restart() { this.i = 0; this.base = null; this.pay = false; this.shown = null; this.paint(); }
   leave() { this.i = STEPS.length; this.base = null; this.shown = null; this.paint(); }
   async askLeave() {
@@ -108,7 +109,7 @@ export class Steps {
     g.busy = false;
     if (pick === 0) this.leave();
   }
-  // Lo que se ve arriba a la izquierda (solo se toca la página si ha cambiado)
+  // What is seen at the top left (the page is only touched if it has changed)
   paint() {
     const el = $('quest');
     if (!el) return;

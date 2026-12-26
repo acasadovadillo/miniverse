@@ -1,6 +1,6 @@
-// Retratos de los diálogos: la cara en 3D de quien habla (la misma persona que en el juego, con su peinado,
-// sus ojos, su barba…), de tres cuartos, con los hombros y una luz de estudio. Un solo renderizador para
-// todos; cada retrato se pinta la primera vez que hace falta y se guarda.
+// Dialogue portraits: the 3D face of whoever speaks (the same person as in the game, with their hairstyle,
+// their eyes, their beard…), in three-quarter view, with the shoulders and a studio light. A single renderer for
+// all; each portrait is painted the first time it is needed and is kept.
 import * as THREE from 'three';
 import { RealPerson } from './realperson.js';
 import { TONE_MAPPING, CURVA, renderUngraded } from './look.js';
@@ -20,24 +20,25 @@ function setup() {
   renderer.setPixelRatio(1);
   renderer.setSize(PORTRAIT_SIZE, PORTRAIT_SIZE, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = TONE_MAPPING; renderer.toneMappingExposure = CURVA.exp;   // (como en el juego: ver STUDIO)
+  renderer.toneMapping = TONE_MAPPING; renderer.toneMappingExposure = CURVA.exp;   // (as in the game: see STUDIO)
   const scene = new THREE.Scene();
   const key = new THREE.DirectionalLight('#fff2dc', 2.5 * STUDIO); key.position.set(-1.4, 2.4, 3);
   const rim = new THREE.DirectionalLight('#cfe0ff', 1.3 * STUDIO); rim.position.set(2.2, 1.6, -2);
   scene.add(key, rim, new THREE.HemisphereLight('#eef2ff', '#7a5a3a', 1.15 * STUDIO));
-  // (la cámara se pone a la altura de cada cabeza, con los hombros: ver portrait3D)
+  // (the camera is placed at the height of each head, with the shoulders: see portrait3D)
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 20);
   return (R = { renderer, scene, camera });
 }
 
-// (este renderizador es otro contexto de la gráfica, que vive siempre: la malla, el material y el lienzo del prototipo,
-// que son de todas las personas con este look, se quedarían subidos aquí mientras viva el vecino. Se pinta con copias
-// que solo conoce él, y se sueltan al acabar: la textura copiada comparte la imagen, y soltarla solo la borra de aquí)
+// (this renderer is another graphics context, which lives for ever: the prototype's mesh, material and canvas,
+// which belong to all the people with this look, would stay uploaded here as long as the neighbour lives. It is painted
+// with copies that only it knows, and they are released at the end: the copied texture shares the image, and releasing
+// it only deletes it from here)
 function ownCopies(p) {
   if (p.mhb) return mhCopies(p);
   const mesh = p.r.mesh, own = [mesh.geometry.clone(), mesh.material.clone()];
   const base = mesh.material;
-  own[1].onBeforeCompile = base.onBeforeCompile; own[1].customProgramCacheKey = base.customProgramCacheKey;   // (clone() no copia el parche de la piel)
+  own[1].onBeforeCompile = base.onBeforeCompile; own[1].customProgramCacheKey = base.customProgramCacheKey;   // (clone() does not copy the skin patch)
   if (base.map) own.push((own[1].map = base.map.clone()));
   [mesh.geometry, mesh.material] = own;
   return own;
@@ -85,7 +86,7 @@ export function portrait3D(look, { force = false } = {}) {
   const { renderer, scene, camera } = R || setup();
   let p;
   try { p = new RealPerson(look, { now: true }); }
-  catch (err) {   // (si no se puede hacer, un retrato vacío: el juego sigue)
+  catch (err) {   // (if it cannot be made, an empty portrait: the game goes on)
     console.warn('Miniverse: no se pudo hacer el retrato', err);
     const out = blank();
     cache.set(k, out);
@@ -96,7 +97,7 @@ export function portrait3D(look, { force = false } = {}) {
   const own = ownCopies(p);
   p.facing = 0.32;
   p.update(0.5, 0);
-  p.root.rotation.y = 0.32;   // de tres cuartos, mirando un poco hacia la derecha
+  p.root.rotation.y = 0.32;   // three-quarter view, looking a little to the right
   scene.add(p.root);
   p.root.updateMatrixWorld(true);
   const head = p.head.getWorldPosition(new THREE.Vector3());
@@ -105,9 +106,9 @@ export function portrait3D(look, { force = false } = {}) {
   sized(PORTRAIT_SIZE, PORTRAIT_SIZE);
   renderUngraded(renderer, scene, camera);   // (a studio picture: no colour grade, look.js)
   scene.remove(p.root);
-  // (se sueltan las copias y la persona, no su malla ni su lienzo de verdad: son los mismos que los de quien tenga este look
-  // en el mundo, y geometry.dispose los borraría también de la gráfica del juego. Se liberan juntos cuando ya no los usa
-  // nadie: persona.js trim)
+  // (the copies and the person are released, not their real mesh nor canvas: they are the same as those of whoever has this
+  // look in the world, and geometry.dispose would also delete them from the game's graphics context. They are freed together
+  // when no one uses them any more: persona.js trim)
   for (const x of own) x?.dispose();
   p.r.mesh.skeleton?.dispose();
   p.mhb?.skel.dispose();   // (its bones' texture: one for each person painted would stay here)

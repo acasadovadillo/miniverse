@@ -78,7 +78,7 @@ const KINDS = {
   zorro: { predator: true, town: true, biomes: [B.MEADOW], hours: [20, 6], speed: 1.2, flee: 6, fear: 20, r: 0.3 },
 };
 
-// Los que pastan: hasta dónde llega el morro, cuántas casillas se comen como mucho, cada cuánto (segundos) y cuánto tardan
+// The grazers: how far the muzzle reaches, how many tiles they eat at most, how often (seconds) and how long they take
 const GRAZE = { ciervo: { mouth: 0.75, max: 5, every: [25, 60], eat: [6, 11] } };
 // With the senses they graze most of the time, in bouts (bout, seconds; rest between two), lifting the head every down
 // seconds for up seconds (twice as often when uneasy); what they eat of the field is as before (one tile every `every`)
@@ -183,7 +183,7 @@ export class Wildlife {
   update(dt) {
     const g = this.game;
     if (!g.world) return;
-    if (g.live.guest) { if (this.groups.size) this.disband(); this.attend(dt, null); this.follow(dt); this.cues(dt); return; }   // (en el mundo de otro, donde dice su juego)
+    if (g.live.guest) { if (this.groups.size) this.disband(); this.attend(dt, null); this.follow(dt); this.cues(dt); return; }   // (in someone else's world, where their game says)
     const players = g.mobs.players(), walkers = players.filter(q => q.gm !== 'spectator'), senses = sensesOn(), gone = senses ? GONE_S : GONE;
     this.attend(dt, walkers);
     // (el que se queda lejos de todos, o dentro de algo construido, se va; a wounded one only beyond LEASH, so its trail
@@ -209,7 +209,7 @@ export class Wildlife {
     if (g.live.joined && (this.sendT += dt) >= SEND_EVERY) {
       const m = this.list.map(w => [w.id, w.type, r2(w.x), r2(w.y), w.hurt > 0 ? 1 : 0, w.grazing ? 1 : 0, w.gutshot ? 1 : w.bleed || 0, w.lying ? 1 : 0, w.sx ?? r2(w.x), w.sy ?? r2(w.y), w.limp || 0, wildF(w)]), s = JSON.stringify(m);
       this.resend += this.sendT; this.sendT = 0;
-      if (s !== this.lastSent || this.resend >= RESEND) { this.lastSent = s; this.resend = 0; g.live.net?.send({ t: 'wild', w: m }); }   // (de vez en cuando, aunque no cambie: por quien acaba de entrar)
+      if (s !== this.lastSent || this.resend >= RESEND) { this.lastSent = s; this.resend = 0; g.live.net?.send({ t: 'wild', w: m }); }   // (now and then, even if it does not change: for whoever has just come in)
     }
   }
   stays(w, players, gone) {
@@ -586,7 +586,8 @@ export class Wildlife {
     POND_BANKS.set(d, banks);
     return banks;
   }
-  // Uno nuevo en un sitio que le vaya, a cierta distancia de quien juega (y de los demás) y fuera del pueblo
+  // A new one in a place that suits it, at some distance from whoever plays (and from the others) and outside the
+  // village
   spawn(q, walkers) {
     const near = sensesOn() ? NEAR_S : NEAR, a = Math.random() * Math.PI * 2, r = within(near);
     const x = wrapX(q.x + Math.cos(a) * r), y = q.y + Math.sin(a) * r, h = this.game.days.hourAt(x);
@@ -595,25 +596,25 @@ export class Wildlife {
     const ok = Object.entries(KINDS).filter(([, k]) => !k.predator && k.biomes.includes(biome) && !!k.water === water && h >= k.hours[0] && h < k.hours[1]);
     if (!ok.length || this.world.blocked?.(x, y) || this.deepPond(x, y)) return;
     const [type] = ok[Math.floor(Math.random() * ok.length)];
-    if (this.built(x, y, KINDS[type].r + 0.5)) return;   // (ni dentro de una casa ni pegado a ella)
+    if (this.built(x, y, KINDS[type].r + 0.5)) return;   // (neither inside a house nor right against it)
     const at = { x, y };
     if (!KINDS[type].water) { collide(at, this.world.collidersNear(x, y), KINDS[type].r); if (Math.hypot(at.x - x, at.y - y) > 0.05) return; }
-    const n = type === 'jabali' && Math.random() < 0.4 ? 2 : 1;   // (los jabalíes, a veces en pareja)
+    const n = type === 'jabali' && Math.random() < 0.4 ? 2 : 1;   // (the boars, sometimes in pairs)
     for (let i = 0; i < n; i++) this.summon(type, x + i * 0.8, y + i * 0.5);
   }
   move(w, dt, walkers) {
     const k = KINDS[w.type], g = this.game;
-    if (!(w.eating > 0)) { w.grazing = false; w.drinking = false; }   // (lo que llegó por red, si ahora los mueve este juego)
+    if (!(w.eating > 0)) { w.grazing = false; w.drinking = false; }   // (what came over the network, if this game moves them now)
     if (k.predator) { if (this.game.predators) this.game.predators.move(w, dt, walkers); else this.wander(w, dt, k, k.speed); return; }   // (wolves and foxes: predators.js)
     if (w.charge) { this.moveCharge(w, dt, walkers); return; }
     if (w.bleed === 2) { if (w.aw || w.flight || w.alert) this.calm(w); this.moveWounded(w, dt, walkers, k); return; }
     if (sensesOn()) { this.moveAware(w, dt, walkers, k); return; }
     let sp = k.speed, q = null, d = Infinity, flee = false;
     for (const o of walkers) { const od = distOf(o.x, o.y, w.x, w.y); if (od < d) { d = od; q = o; } }
-    if (q && (d < k.fear * (q.crouch ? CREEP : 1) || w.scared > g.time)) {   // huye, alejándose de quien tiene más cerca (agachado, se deja acercar)
+    if (q && (d < k.fear * (q.crouch ? CREEP : 1) || w.scared > g.time)) {   // it flees, moving away from whoever is nearest (crouched, it lets one come close)
       const ax = dxOf(w.x, q.x), ay = w.y - q.y, l = Math.hypot(ax, ay) || 1;
       w.tx = w.x + (ax / l) * 6; w.ty = w.y + (ay / l) * 6; w.wait = 0; sp = k.flee;
-      w.eating = 0; w.grazing = false;   // (si estaba comiendo, lo deja)
+      w.eating = 0; w.grazing = false;   // (if it was eating, it stops)
       if (w.escT > g.time) { w.tx = w.x + Math.cos(w.esc) * 6; w.ty = w.y + Math.sin(w.esc) * 6; }   // (round something in its way: see below)
       else { flee = true; w.fa = Math.atan2(ay, ax); }
     } else if (w.eating > 0) { w.vx = w.vy = 0; if ((w.eating -= dt) <= 0) this.ate(w); return; }
@@ -632,8 +633,9 @@ export class Wildlife {
     }
     const s = Math.min(dist, sp * dt), p = { x: w.x + (dx / dist) * s, y: w.y + (dy / dist) * s };
     if (!k.water) collide(p, this.world.collidersNear(p.x, p.y), k.r);
-    // (los del agua, en la de verdad: en lo cavado con agua tampoco entran, como los de tierra; ver scenes.js, reflood)
-    if (this.offLimits(p, k)) {   // (cada uno en su medio, fuera del pueblo y de lo construido)
+    // (the water ones, in real water: in what is dug with water they do not go either, like the land ones; see
+    // scenes.js, reflood)
+    if (this.offLimits(p, k)) {   // (each one in its medium, outside the village and what is built)
       // (fleeing into a bank or a wall: it turns along it for a moment, or it would stand there with the player on it)
       if (flee && !(w.escNo > g.time)) {
         if (this.reaim(w, k, Math.max(s, 0.05), 6, q, d)) { w.esc = Math.atan2(w.ty - w.y, w.tx - w.x); w.escT = g.time + ESCAPE_FOR; return; }
@@ -652,8 +654,8 @@ export class Wildlife {
     w.vx = (p.x - w.x) / dt; w.vy = (p.y - w.y) / dt;
     w.x = wrapX(p.x); w.y = p.y;
   }
-  // (cada uno en su medio, fuera del pueblo y de lo construido) May an animal of kind k not stand at p? (a land one: nor in a
-  // dell's pond deeper than it wades: deepPond)
+  // (each one in its medium, outside the village and what is built) May an animal of kind k not stand at p? (a land one: nor
+  // in a dell's pond deeper than it wades: deepPond)
   offLimits(p, k) {
     const W = this.world;
     return !!(k.water ? W.natWater : W.water).call(W, p.x, p.y) !== !!k.water || (k.water && W.digH(Math.floor(p.x), Math.floor(p.y)) !== null) || (!k.water && this.deepPond(p.x, p.y)) || (!k.town && inBounds(p.x, p.y)) || this.built(p.x, p.y, k.r);   // (town: a fox goes to the coops)
@@ -1253,8 +1255,8 @@ export class Wildlife {
     }
     if (dead) for (const w of dead) this.game.hunt?.bledOut(w);
   }
-  // Al pararse: si le toca comer y tiene hierba delante del morro, se pone a pastar (si no, lo vuelve a mirar en la
-  // próxima parada)
+  // On stopping: if it is time to eat and it has grass in front of its muzzle, it starts grazing (if not, it looks
+  // again at the next stop)
   tryGraze(w) {
     const k = GRAZE[w.type], g = this.game;
     if (w.herd && w.type === 'jabali') {   // (a boar of a herd roots about, its head down)
@@ -1280,11 +1282,11 @@ export class Wildlife {
     w.grazeNext = g.time + within(k.every);
   }
   headDown(w, s) { Object.assign(w, { grazeAt: null, eating: s, headUp: false, headT: within(BOUT.down), grazing: true }); }
-  // Se la ha comido: queda como segada (si nadie la ha segado mientras)
+  // It has eaten it: it stays as if mown (if nobody has mown it meanwhile)
   ate(w) {
     if (w.grazeAt) {   // (null: only head down, see tryGraze)
       const [tx, ty] = w.grazeAt, today = this.game.days.dayIndex;
-      const touched = !!this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));   // (sin crearlo: ver arriba)
+      const touched = !!this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));   // (without creating it: see above)
       if (touched && this.world.pasture(tx, ty, today)) this.world.mow(tx, ty, today);
       w.ate = (w.ate || 0) + 1;
     }
@@ -1345,10 +1347,10 @@ export class Wildlife {
   }
   // The wild animals bleeding or lying wounded (a new array: for missions and tests, not for every frame)
   wounded() { return this.list.filter(w => w.bleed > 0 || w.lying); }
-  // Uno nuevo (también con /summon: lo hace quien lleva el mundo). Its spawn point (sx, sy) keys its trail: trailKey
+  // A new one (also with /summon: whoever runs the world does it). Its spawn point (sx, sy) keys its trail: trailKey
   summon(type, x, y) { const w = new Wild(type, wrapX(x), y, `w${++this.n}`); w.sx = qs(w.x); w.sy = qs(w.y); this.list.push(w); return w; }
   entities(scene) { return scene === this.world ? this.list : null; }
   kindOf(type) { return KINDS[type]; }
-  // El salvaje más cercano a un punto (para que el perro le ladre)
+  // The wild animal nearest to a point (so the dog barks at it)
   near(x, y, r) { return this.list.find(w => w.type !== 'cisne' && !KINDS[w.type].predator && Math.hypot(w.x - x, w.y - y) < r) || null; }
 }

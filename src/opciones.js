@@ -1,14 +1,15 @@
-// Los interruptores de la dirección, en un solo sitio y con una sola regla, para comparar en el mismo código lo de
-// ahora con lo de antes (el banco, las pruebas a mano, F3):
-//   ?<parte>=0      esa parte, como estaba antes de mejorarla
-//   ?<parte>=<otro> para mirarla (solo donde se dice: ?contacto=ver, ?contacto=rojo)
-// Las partes: hierba (todas las hojas a cualquier distancia), impostores (los árboles sencillos de lejos), relieve (sin
-// guardarlo en el navegador), contacto (sin sombra de contacto), sombras (todo el mapa cada dos fotogramas), personas
-// (todas a todo, sin dormidas ni detalle de lejos) y suelo (el de antes del 2026-11-10). Los nombres de antes siguen
-// valiendo: ?hierba=sinlod, ?sombras=todas, ?personas=todas, ?suelo=v2. And inventario: ?inventario=casillas (or =0) is
-// the slot inventory of before the weight one (carry.js weightMode), a temporary way back. Aparte, ?q=low (menos calidad) y
-// ?relieve-max=N (cuántos bloques del relieve se guardan), que no son volver a lo de antes.
-// También en los hilos: cada uno lee la dirección con la que se creó (terrain.js le pasa al del suelo lo que le toca)
+// The address switches, in a single place and with a single rule, to compare in the same code what is
+// now with what was before (the bench, the hand tests, F3):
+//   ?<part>=0       that part, as it was before improving it
+//   ?<part>=<other> to look at it (only where it says: ?contacto=ver, ?contacto=rojo)
+// The parts: hierba (all the blades at any distance), impostores (the simple trees far away), relieve (without
+// saving it in the browser), contacto (without contact shadow), sombras (the whole map every two frames), personas
+// (all at full, without sleeping ones nor far detail) and suelo (the one before 2026-11-10). The old names still
+// work: ?hierba=sinlod, ?sombras=todas, ?personas=todas, ?suelo=v2. And inventario: ?inventario=casillas (or =0) is
+// the slot inventory of before the weight one (carry.js weightMode), a temporary way back. Separately, ?q=low (less
+// quality) and ?relieve-max=N (how many relief blocks are saved), which are not going back to what was before.
+// Also in the threads: each one reads the address it was created with (terrain.js passes the ground's thread what concerns
+// it)
 const RAW = (() => { try { return new URLSearchParams(globalThis.location?.search || ''); } catch { return new URLSearchParams(); } })();
 // The address as it came (before the options menu adds its own: below), to tell what the address forces from what was chosen
 const URL_RAW = new URLSearchParams(RAW);
@@ -310,13 +311,13 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // with it, ambience and interface buses of their own in audio.js and those three in Settings › Display, applied on reload)
 // Whether the address itself brings it (not the options menu: see URL_RAW)
 export const enUrl = k => URL_RAW.has(k);
-// El valor tal cual (o null)
+// The value as it is (or null)
 export const opcion = k => RAW.get(k);
-// ¿Está esta parte como antes?
+// Is this part as before?
 export const apagada = parte => { const v = RAW.get(parte); return v !== null && (v === '0' || v === PARTES[parte]); };
 // Plan CR P6: the new creator and its people (?creador=viejo: those of before)
 export const CREADOR_NUEVO = !apagada('creador');
-// Las que están como antes (para F3 y el banco)
+// The ones that are as before (for F3 and the bench)
 export const apagadas = () => Object.keys(PARTES).filter(apagada);
-// Lo que hay que pasarle a un hilo para que vea lo mismo: '&parte=0' por cada una de las que le tocan
+// What must be passed to a thread so it sees the same: '&part=0' for each of those that concern it
 export const paraHilo = partes => partes.filter(apagada).map(p => `&${p}=0`).join('');

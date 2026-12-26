@@ -1,8 +1,8 @@
-// Piezas de construcción: no son objetos de la mochila, se pagan con materiales al ponerlas
-// y devuelven esos materiales al quitarlas. needs: la estación que hay que tener cerca para ponerlas (lo de madera, el
-// banco de carpintero; lo de piedra, la mesa de cantero; los tejados de teja y de pizarra, el horno, donde se cuecen:
-// ver build.js, stationFor). Cada casilla tiene tres capas: suelo, objeto y tejado (y los cuadros,
-// colgados, la suya).
+// Building pieces: they are not backpack items, they are paid with materials on placing them
+// and return those materials on removing them. needs: the station one must have nearby to place them (the wooden
+// things, the carpenter's bench; the stone things, the mason's table; the tile and slate roofs, the furnace, where they
+// are fired: see build.js, stationFor). Each tile has three layers: floor, object and roof (and the pictures,
+// hanging, their own).
 import { ITEMS } from './items.js';
 import { defineNames } from './i18n.js';
 import { apagada } from './opciones.js';
@@ -26,12 +26,12 @@ export const PIECES = {
   tejado_paja: { name: 'Tejado de paja', cat: 'Tejados', layer: 'roof', cost: [['fibra', 3]] },
   tejado_gris: { name: 'Tejado de pizarra', cat: 'Tejados', layer: 'roof', cost: [['tablas', 1], ['piedra', 1]], needs: 'horno' },
   tejado_verde: { name: 'Tejado verde', cat: 'Tejados', layer: 'roof', cost: [['tablas', 1], ['piedra', 1]], needs: 'horno' },
-  // (las vallas y sus puertas fueron también objetos de la mochila; ya solo se construyen aquí)
+  // (the fences and their gates were also backpack items; now they are only built here)
   valla: { name: 'Valla de madera', cat: 'Vallas', layer: 'placed', kind: 'fence', cost: [['tablas', 1]], needs: 'banco' },
   puerta_valla: { name: 'Puerta de valla', cat: 'Vallas', layer: 'placed', kind: 'gate', cost: [['tablas', 3]], needs: 'banco' },
   valla_piedra: { name: 'Murete de piedra', cat: 'Vallas', layer: 'placed', kind: 'fence', cost: [['piedra', 2]], needs: 'cantero' },
-  // El hogar da luz y calor; si hay tejado encima, el tejado dibuja su chimenea. Es también un objeto (se fabrica
-  // en el banco, se coloca girándolo y se recoge con X), así que no sale en la paleta de construir
+  // The hearth gives light and heat; if there is a roof above, the roof draws its chimney. It is also an item (it is
+  // crafted at the bench, placed by turning it and picked up with X), so it does not show on the build palette
   chimenea: { name: 'Hogar con chimenea', cat: 'Casa', layer: 'placed', kind: 'hearth', cost: [['piedra', 8]] },
 };
 // (a stone doorway with a bell gable on top: a door like the others; three/chapel3d.js)
@@ -64,13 +64,13 @@ const PIPE_PIECES = { pipe: { cat: 'Cocina y baño', layer: 'placed', kind: 'pip
 Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES, PIPE_PIECES);
 defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES, ...PIPE_PIECES }, 'piece');
 defineNames(PIECES, 'piece', ['name']);   // (and the older ones')
-export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (el hogar, de la casa, se fabrica en el banco)
+export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (the hearth, of the house, is crafted at the bench)
 
-// Capa de una cosa colocable: las piezas dicen la suya; los objetos de la mochila van en la de objetos
-// (los cuadros van en su propia capa, colgados del muro: debajo puede haber un mueble)
-// (y las alfombras, en la suya, en el suelo: encima puede haber un mueble)
+// Layer of a placeable thing: the pieces say theirs; the backpack items go in the objects one
+// (the pictures go in their own layer, hanging from the wall: underneath there may be a piece of furniture)
+// (and the rugs, in theirs, on the floor: on top there may be a piece of furniture)
 export const layerOf = id => PIECES[id]?.layer || ({ wall: 'hang', rug: 'rug' })[ITEMS[id]?.place] || 'placed';
-// "silla@1" → ['silla', 1] (el número es el giro)
+// "silla@1" → ['silla', 1] (the number is the turn)
 export const parsePlaced = raw => { const i = raw.indexOf('@'); return i < 0 ? [raw, 0] : [raw.slice(0, i), +raw.slice(i + 1)]; };
 
 // How far a fence arm reaches from its tile's centre towards a neighbour: to the tile edge, or into a wall's tile up to

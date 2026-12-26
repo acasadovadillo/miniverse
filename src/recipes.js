@@ -1,5 +1,5 @@
-// Recetas: qué se fabrica, dónde (a mano o en una estación) y con qué.
-// Una receta se desbloquea cuando ya has tenido todos sus ingredientes, salvo las que te enseña alguien (`teach`).
+// Recipes: what is crafted, where (by hand or at a station) and with what.
+// A recipe unlocks when you have already had all its ingredients, except those someone teaches you (`teach`).
 import { t, formatMessage } from './i18n.js';
 import { ITEMS, itemNoun, FISH, RUG_MADE, rugId, ARMOR_PIECES, ARMOR_METALS } from './items.js';
 import { small } from './catch.js';
@@ -20,12 +20,12 @@ export const STATIONS = {
 };
 // (the bakery's brick bread oven, bakery.js; ?panaderia=0: none. Its name from the language files)
 if (!apagada('panaderia')) for (const id of ['bread_oven', 'windmill']) Object.defineProperty(STATIONS, id, { enumerable: true, value: { get name() { return ITEMS[id].name; } } });   // (and the windmill that grinds its flour: machines.js)
-// «un banco de carpintero», «una mesa de cantero»: para los avisos
+// «un banco de carpintero», «una mesa de cantero» (a carpenter's bench, a mason's table): for the notices
 export const aStation = id => formatMessage('{s, a}', { s: itemNoun(id) });
 
 const R = (station, out, n, ins, extra = {}) => ({ id: out, station, out, n, ins, ...extra });
-// Una alfombra de cada tamaño: cuesta según lo que ocupa (la de 2×2, cuatro veces lo de la de 1×1). En la lista sale
-// la de 1×1 y el tamaño se elige al fabricarla (variant: la alfombra de 1×1 de la que es)
+// A rug of each size: it costs according to what it takes up (the 2×2 one, four times the 1×1 one). The list shows
+// the 1×1 one and the size is chosen when crafting it (variant: the 1×1 rug it belongs to)
 const rugs = (kind, ins) => RUG_MADE.map(size => { const a = size[0] * size[1]; return R('telar', rugId(kind, size), 1, ins.map(([id, n]) => [id, n * a]), a > 1 ? { variant: kind } : {}); });
 
 export const RECIPES = [
@@ -38,8 +38,8 @@ export const RECIPES = [
   R('telar', 'mochila_grande', 1, [['cuero', 4], ['tela', 3], ['tablas', 2], ['cuerda', 3]]),
   R('mano', 'sombrero', 1, [['fibra', 6], ['cuerda', 1]]),
   R('mano', 'banco', 1, [['tablas', 6], ['piedra', 2]], { teach: 'Nilo' }),
-  // La mesa de cantero, a mano como el banco: con ella cerca se construye lo de piedra (pieces.js) y en ella se hace
-  // lo que es sobre todo de piedra
+  // The mason's table, by hand like the bench: with it nearby the stone things are built (pieces.js) and at it one
+  // makes what is mostly of stone
   R('mano', 'cantero', 1, [['piedra', 8], ['tablas', 2]]),
 
   R('cantero', 'horno', 1, [['piedra', 14]]),
@@ -66,8 +66,8 @@ export const RECIPES = [
   R('banco', 'ice_box', 1, [['tablas', 10], ['fibra', 6], ['lingote_hierro', 1]]),   // (double walls packed with fibre)
   R('banco', 'wash_tub', 1, [['tablas', 6], ['lingote_hierro', 1]]),
   R('cantero', 'chimenea', 1, [['piedra', 8]]),
-  // (las vallas y sus puertas no se fabrican: se construyen con B, con un banco cerca; ver pieces.js)
-  // Cuadros: un marco de tablas, el lienzo de tela y bayas para los colores
+  // (the fences and their gates are not crafted: they are built with B, with a bench nearby; see pieces.js)
+  // Pictures: a frame of planks, the canvas of cloth and berries for the colours
   ...['cuadro_valle', 'cuadro_mar', 'cuadro_flores', 'cuadro_noche'].map(id => R('banco', id, 1, [['tablas', 1], ['tela', 1], ['bayas', 2]])),
   R('banco', 'encimera', 1, [['tablas', 5], ['piedra', 1]]),
   R('cantero', 'fregadero', 1, [['piedra', 8], ['tablas', 2], ['lingote_cobre', 1]]),
@@ -77,7 +77,7 @@ export const RECIPES = [
   R('banco', 'lampara', 1, [['lingote_cobre', 1], ['tablas', 1], ['carbon', 1]]),
   R('mano', 'antorcha', 3, [['madera', 1], ['carbon', 1]]),
 
-  // (fundir minerales y hacer carbón lleva su tiempo y combustible: ver machines.js)
+  // (smelting ores and making charcoal takes its time and fuel: see machines.js)
   R('horno', 'yunque', 1, [['lingote_cobre', 3], ['piedra', 6]]),
   R('horno', 'frasco', 3, [['piedra', 2], ['carbon', 1]]),
   R('horno', 'glass', 2, [['piedra', 2], ['carbon', 1]]),
@@ -85,7 +85,7 @@ export const RECIPES = [
   R('yunque', 'alambique', 1, [['lingote_hierro', 2], ['piedra', 4], ['frasco', 1]]),
   R('banco', 'mapa_vacio', 1, [['tela', 2], ['carbon', 1]]),
   R('banco', 'noria', 1, [['tablas', 24], ['piedra', 12], ['lingote_hierro', 2]]),
-  // (el pozo: en un hoyo de 5 bloques cavado con la pala; lo caro es cavarlo. Ver scenes.js, fitWell)
+  // (the well: in a 5-block hole dug with the shovel; the costly part is digging it. See scenes.js, fitWell)
   R('cantero', 'pozo', 1, [['piedra', 16], ['tablas', 6], ['cuerda', 3]]),
   // (the big well, on 2 × 2 tiles: three times the small one; digging its hole is four times the work)
   R('cantero', 'big_well', 1, [['piedra', 48], ['tablas', 18], ['cuerda', 9]]),
@@ -194,7 +194,7 @@ export const RECIPES = [
   R('mano', 'abono', 2, [['fibra', 2], ['bayas', 1]]),
   R('yunque', 'espada', 1, [['lingote_hierro', 2], ['tablas', 1]]),
   R('yunque', 'espada_oro', 1, [['lingote_oro', 3], ['rubi', 1]]),
-  // Armaduras: lo mismo que en Minecraft (casco 5 lingotes, peto 8, grebas 7, botas 4)
+  // Armour: the same as in Minecraft (helmet 5 ingots, chestplate 8, leggings 7, boots 4)
   ...ARMOR_METALS.flatMap(([metal]) => ARMOR_PIECES.map(([piece], i) => R('yunque', `${piece}_${metal}`, 1, [[`lingote_${metal}`, [5, 8, 7, 4][i]]]))),
   R('cocina', 'pocion', 1, [['baba', 2], ['miel', 1]]),
   R('banco', 'barca', 1, [['tablas', 40], ['cuerda', 6]]),
@@ -225,7 +225,7 @@ export const RECIPES = [
   ...rugs('alfombra_rayas', [['tela', 2], ['lana', 2]]),
   ...rugs('alfombra_rombos', [['tela', 3], ['lana', 1]]),
   ...rugs('alfombra_trenzada', [['fibra', 6], ['tela', 1]]),
-  // Ropa (en el telar)
+  // Clothes (at the loom)
   R('telar', 'camisa', 1, [['tela', 2]]),
   R('telar', 'pantalon', 1, [['tela', 2]]),
   R('telar', 'falda', 1, [['tela', 2]]),
@@ -356,7 +356,7 @@ export const RECIPES = [
   R('mano', 'splint', 1, [['tablas', 2], ['cuerda', 1]]),
   R('cocina', 'disinfectant', 1, [['sidra', 2]]),
 ];
-// Herramientas: todas de hierro, en el yunque
+// Tools: all of iron, at the anvil
 for (const tool of ['hacha', 'pico', 'guadana', 'azada', 'pala']) RECIPES.push(R('yunque', `${tool}_hierro`, 1, [['lingote_hierro', 3], ['tablas', 1]]));
 RECIPES.push(R('yunque', 'hammer', 1, [['lingote_hierro', 1], ['tablas', 1]]));
 // Knives (knives.js), at the anvil: an iron blade on a wooden handle (?cuchillos=0: not listed)
@@ -399,11 +399,11 @@ if (!apagada('mapapapel')) RECIPES.push(R('banco', 'paper_map', 1, [['cuero', 1]
 if (!apagada('coachtrip')) RECIPES.push(R('banco', 'coach_shelter', 1, [['tablas', 22], ['lingote_hierro', 1]]));   // (the coach stop's shelter: coachstop.js)
 for (const r of RECIPES) if (!ITEMS[r.out] || r.ins.some(([id]) => !ITEMS[id])) throw new Error(`Receta rota: ${r.id}`);
 
-// ¿Está desbloqueada? `seen`: objetos que el jugador ha tenido alguna vez; `taught`: recetas aprendidas (las que enseña
-// alguien, teach, y las que piden su plano, plan: ver buildables.js, solo se aprenden así)
+// Is it unlocked? `seen`: items the player has had at some point; `taught`: recipes learnt (those someone
+// teaches, teach, and those that need their plan, plan: see buildables.js, are only learnt this way)
 export const unlocked = (r, seen, taught) => taught.has(r.id) || (!r.teach && !r.plan && r.ins.every(([id]) => seen.has(id)));
 
-// Pista para una receta bloqueada
+// Hint for a locked recipe
 export function lockedHint(r, seen) {
   if (r.teach) return t('craft.ask_who', { name: r.teach });
   const missing = r.ins.filter(([id]) => !seen.has(id)).map(([id]) => ITEMS[id].name.toLowerCase());

@@ -1,6 +1,6 @@
-// Iconos de los objetos y sprites de recolección: tocón y tierra labrada. Los de los materiales, la comida, las
-// semillas, los peces, los bichos, la ropa, las alfombras y los cuadros son de píxel (16×16 con contorno); los de lo
-// que se coloca y las herramientas se hacen desde su modelo 3D (three/icons.js).
+// Item icons and gathering sprites: stump and tilled earth. Those of the materials, the food, the
+// seeds, the fish, the bugs, the clothes, the rugs and the pictures are pixel art (16×16 with an outline); those of
+// what is placed and the tools are made from their 3D model (three/icons.js).
 import { mk, ramp, poly, line, ellipse, blob, outlined } from '../util.js';
 import { ITEMS, CROPS, FISH, BUGS } from '../items.js';
 import { modelIcon } from '../three/icons.js';
@@ -45,7 +45,7 @@ const DRAW = {
   pinones(R) { for (const [x, y] of [[4, 9], [7, 7], [10, 9], [6, 11], [9, 12], [12, 12], [3, 12]]) { R(x, y, 2, 3, '#e0c088'); R(x, y, 1, 1, '#fff0c8'); R(x + 1, y + 2, 1, 1, '#a8844a'); } },
   pan_bellota(R, g) { ellipse(g, 8, 10, 7, 4, '#8a5a30'); ellipse(g, 8, 9, 6, 3, '#b07a44'); for (const x of [4, 7, 10]) R(x, 8, 2, 1, '#e0b878'); },
   estofado(R, g) { ellipse(g, 8, 10, 7, 4, '#6a6a76'); ellipse(g, 8, 9, 6, 3, '#c87a3a'); R(5, 8, 2, 2, '#4f9a52'); R(9, 9, 2, 1, '#4a4ab8'); R(10, 7, 1, 1, '#fff0c8'); R(1, 9, 2, 1, '#4a4a54'); R(13, 9, 2, 1, '#4a4a54'); R(7, 2, 1, 3, 'rgba(255,255,255,.5)'); R(10, 1, 1, 3, 'rgba(255,255,255,.4)'); },
-  // Lo que se coloca: dibujos de frente, pensados para leerse a 16 píxeles
+  // What is placed: front drawings, meant to read at 16 pixels
   harina(R, g) { ellipse(g, 8, 11, 6, 4, '#e8dcc4'); R(4, 4, 8, 8, '#d8c8a0'); R(4, 4, 8, 1, '#b8a878'); R(6, 2, 4, 2, '#c8b890'); R(7, 1, 2, 1, '#8a6a40'); R(5, 7, 6, 3, '#f4ecd8'); R(7, 8, 2, 1, '#e0b850'); },
   alfombra_persa(R) { for (let x = 1; x < 15; x += 2) { R(x, 2, 1, 1, '#f0e0b0'); R(x, 13, 1, 1, '#f0e0b0'); } R(1, 3, 14, 10, '#8a2a2a'); R(2, 4, 12, 8, '#2a3a6a'); R(6, 5, 4, 6, '#c84a3a'); R(5, 6, 6, 4, '#c84a3a'); R(7, 7, 2, 2, '#f0e0b0'); R(3, 5, 1, 1, '#f0e0b0'); R(12, 5, 1, 1, '#f0e0b0'); R(3, 10, 1, 1, '#f0e0b0'); R(12, 10, 1, 1, '#f0e0b0'); },
   alfombra_rayas(R) { for (let x = 1; x < 15; x += 2) { R(x, 2, 1, 1, '#f0e8d8'); R(x, 13, 1, 1, '#f0e8d8'); } R(1, 3, 14, 2, '#c8643a'); R(1, 5, 14, 2, '#e8c060'); R(1, 7, 14, 2, '#3a6a8a'); R(1, 9, 14, 2, '#f0e8d8'); R(1, 11, 14, 2, '#6a8a4a'); },
@@ -57,7 +57,7 @@ const DRAW = {
   cuadro_noche(R) { R(1, 3, 14, 11, '#3a2a1e'); R(2, 4, 12, 9, '#1a2a5a'); R(11, 5, 2, 2, '#f8f0c0'); R(4, 5, 1, 1, '#f8f0c0'); R(7, 6, 1, 1, '#f8f0c0'); R(2, 10, 12, 3, '#14202e'); R(4, 9, 3, 3, '#2a2a3a'); R(9, 9, 3, 3, '#2a2a3a'); R(5, 10, 1, 1, '#ffd070'); R(10, 10, 1, 1, '#ffd070'); },
   alfombra(R) { R(1, 4, 14, 9, '#8a3a3a'); R(2, 5, 12, 7, '#c0644a'); R(5, 7, 6, 3, '#e8c070'); R(7, 8, 2, 1, '#8a3a3a'); for (let x = 1; x < 15; x += 2) { R(x, 3, 1, 1, '#e8c070'); R(x, 13, 1, 1, '#e8c070'); } },
 };
-// La carne: un muslo, un filete y una chuleta (a: el color; b: su brillo; c: el borde; marks: las marcas de la parrilla)
+// The meat: a drumstick, a steak and a chop (a: the colour; b: its shine; c: the edge; marks: the grill marks)
 const drumstick = (R, g, a, b, c) => { ellipse(g, 6, 6, 5, 5, c); ellipse(g, 6, 6, 4, 4, a); ellipse(g, 5, 5, 2, 2, b); line(g, 9, 9, 13, 13, c); line(g, 9, 10, 12, 13, '#f0e8d8'); R(12, 12, 3, 2, '#f0e8d8'); R(13, 11, 2, 2, '#f0e8d8'); };
 const steak = (R, g, a, b, c, marks) => { ellipse(g, 8, 9, 7, 5, c); ellipse(g, 8, 9, 6, 4, a); ellipse(g, 6, 8, 3, 2, b); if (marks) for (const x of [5, 8, 11]) R(x, 6, 1, 6, marks); else { R(9, 10, 3, 1, c); R(5, 11, 2, 1, c); } };
 const chop = (R, g, a, b, c, marks) => { R(10, 7, 4, 2, '#f0e8d8'); R(13, 6, 2, 2, '#f0e8d8'); R(13, 8, 2, 2, '#f0e8d8'); ellipse(g, 6, 8, 5, 5, c); ellipse(g, 6, 8, 4, 4, a); ellipse(g, 5, 7, 2, 2, b); if (marks) for (const x of [4, 7]) R(x, 6, 1, 5, marks); };
@@ -203,7 +203,7 @@ Object.assign(DRAW, {
   moneda_antigua(R, g) { blob(g, 8, 8, 6, '#c8a030'); blob(g, 8, 8, 4, '#e8c050'); R(7, 5, 2, 6, '#a88020'); R(5, 7, 6, 2, '#a88020'); },
   calavera(R) { R(4, 3, 8, 7, '#f0ece0'); R(5, 10, 6, 3, '#f0ece0'); R(5, 5, 2, 2, '#2a1c22'); R(9, 5, 2, 2, '#2a1c22'); R(7, 8, 2, 1, '#2a1c22'); for (const x of [6, 8, 10]) R(x, 11, 1, 2, '#c8c4b8'); },
   baba(R, g) { ellipse(g, 8, 11, 6, 3, '#6ad84a'); ellipse(g, 8, 9, 4, 3, '#8ae86a'); R(6, 8, 2, 1, '#ffffff'); },
-  // Mapas: el pergamino en blanco y el dibujado (tierra, agua y una cruz)
+  // Maps: the blank parchment and the drawn one (land, water and a cross)
   mapa_vacio(R) { R(3, 3, 10, 10, '#e8d8b0'); R(3, 3, 10, 1, '#c8b088'); R(3, 12, 10, 1, '#b89868'); R(2, 3, 1, 10, '#a8764a'); R(13, 3, 1, 10, '#a8764a'); },
   // (the halves of Inés's map, missions/strongbox.js: old yellowed paper torn down a jagged line; a dotted way and half of the
   // cross on each one)
@@ -415,7 +415,7 @@ function ingot(R, g, col) {
   poly(g, [[11, 11], [15, 7], [15, 10], [11, 14]], r.d);
   R(5, 8, 6, 1, '#ffffff');
 }
-// Ropa y mochila: dibujadas con el color de la prenda (c: rampa de ese color)
+// Clothes and backpack: drawn with the garment's colour (c: a ramp of that colour)
 const WEAR_DRAW = {
   camisa(R, g, c) { poly(g, [[4, 3], [12, 3], [15, 7], [13, 9], [12, 7], [12, 15], [4, 15], [4, 7], [3, 9], [1, 7]], c.b); R(6, 3, 4, 2, c.d); R(7, 5, 2, 8, c.l); R(4, 14, 8, 1, c.d); },
   tunica(R, g, c) { poly(g, [[4, 2], [12, 2], [15, 6], [13, 8], [12, 6], [13, 15], [3, 15], [4, 6], [3, 8], [1, 6]], c.b); R(6, 2, 4, 2, c.d); R(4, 9, 8, 2, '#5a3a22'); R(7, 9, 2, 2, '#e8c050'); },
@@ -510,7 +510,7 @@ const WEAR_DRAW = {
   leather_bag(R, g, c) { R(3, 3, 10, 12, c.b); R(3, 3, 10, 5, c.d); R(5, 10, 6, 3, c.d); R(7, 7, 2, 2, '#c8a048'); R(4, 1, 1, 3, c.d); R(11, 1, 1, 3, c.d); R(3, 14, 10, 1, c.d); },
   mochila_grande(R, g, c) { R(2, 1, 12, 3, '#d8cfbc'); R(2, 2, 12, 1, '#b8ad96'); R(3, 4, 10, 11, c.b); R(3, 4, 10, 4, c.d); R(5, 10, 6, 4, c.d); R(7, 7, 2, 2, '#c8a048'); R(2, 3, 1, 13, '#6a4a2a'); R(13, 3, 1, 13, '#6a4a2a'); },
 };
-// Armaduras: cada pieza con su forma, del color del metal (con brillo)
+// Armour: each piece with its shape, in the colour of the metal (with shine)
 const ARMOR_DRAW = {
   casco(R, g, c) { ellipse(g, 8, 9, 6, 5, c.b); R(2, 9, 12, 4, c.b); R(4, 10, 8, 3, '#2a2420'); R(2, 12, 2, 2, c.d); R(12, 12, 2, 2, c.d); R(5, 5, 3, 1, c.l); },
   peto(R, g, c) { poly(g, [[3, 2], [6, 3], [10, 3], [13, 2], [15, 6], [13, 7], [13, 15], [3, 15], [3, 7], [1, 6]], c.b); R(7, 3, 2, 12, c.d); R(4, 5, 2, 6, c.l); R(3, 14, 10, 1, c.d); },
@@ -542,14 +542,14 @@ Object.assign(WEAR_DRAW, {
 for (const [id, def] of Object.entries(ITEMS)) if (def.armor) WEAR_DRAW[id] = ARMOR_DRAW[def.piece];
 
 
-// Icono de 18×18 (16×16 más el contorno). color: el de la prenda (la ropa)
-// Una poción: el frasco con su color dentro (y un brillo más claro)
+// 18×18 icon (16×16 plus the outline). color: the garment's (the clothes)
+// A potion: the flask with its colour inside (and a lighter shine)
 function potionIcon(R, color) {
   R(6, 1, 4, 3, '#a8764a'); R(7, 4, 2, 2, '#c8e8f8'); R(4, 6, 8, 8, '#c8e8f8'); R(5, 8, 6, 5, color);
   const n = parseInt(color.slice(1), 16), light = [16, 8, 0].map(s => Math.round(((n >> s) & 255) * 0.45 + 255 * 0.55)).reduce((t, v) => t * 256 + v, 0);
   R(6, 8, 2, 2, `#${light.toString(16).padStart(6, '0')}`);
 }
-// Lo que este juego no conoce (de una versión más nueva): un «?» dorado sobre una caja
+// What this game does not know (from a newer version): a golden «?» on a box
 function unknownIcon(R) {
   R(2, 2, 12, 12, '#6a4428'); R(3, 3, 10, 10, '#8a5a34');
   for (const [x, y, w, h] of [[6, 4, 4, 1], [5, 5, 1, 2], [10, 5, 1, 2], [9, 7, 1, 1], [8, 8, 1, 1], [7, 9, 1, 2], [7, 12, 1, 1]]) R(x, y, w, h, '#f0c840');
@@ -557,7 +557,7 @@ function unknownIcon(R) {
 export function itemIcon(id, color) {
   const def = ITEMS[id], k = def?.wear ? `${id}|${color || def.dye}` : id;
   if (cache.has(k)) return cache.get(k);
-  const r3d = !def?.wear && modelIcon(id);   // (lo que tiene modelo 3D, desde el modelo)
+  const r3d = !def?.wear && modelIcon(id);   // (what has a 3D model, from the model)
   if (r3d) { cache.set(k, r3d); cache.set(k + ':url', r3d.toDataURL()); return r3d; }
   const c = mk(18, 18), g = c.getContext('2d');
   g.translate(1, 1);
@@ -568,8 +568,8 @@ export function itemIcon(id, color) {
   else if (FISH[id]) fishIcon(R, g, FISH[id]);
   else if (BUGS[id]) bugIcon(R, g, BUGS[id], id);
   else if (def?.potion) potionIcon(R, def.potion);
-  else if (DRAW[id] || DRAW[def?.rug]) (DRAW[id] || DRAW[def.rug])(R, g);   // (las alfombras, igual de cualquier tamaño)
-  else if (!def) unknownIcon(R);   // (de una versión más nueva del juego: ver knownItem en items.js)
+  else if (DRAW[id] || DRAW[def?.rug]) (DRAW[id] || DRAW[def.rug])(R, g);   // (the rugs, the same at any size)
+  else if (!def) unknownIcon(R);   // (from a newer version of the game: see knownItem in items.js)
   else R(4, 4, 8, 8, '#ff00ff');
   const icon = outlined(c);
   cache.set(k, icon);

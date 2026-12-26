@@ -1,6 +1,6 @@
-// Vecinos del pueblo: cada uno con su casa, su horario (trabajan, pasean, duermen), su manera de hablar,
-// lo que le gusta que le regalen y una amistad que sube hablando y regalando. Con los corazones llegan
-// pequeños eventos y regalos. Nilo es el vecino de siempre: no se mueve de la plaza.
+// Village neighbours: each one with their house, their timetable (they work, stroll, sleep), their way of talking,
+// what they like to be given and a friendship that rises by talking and giving gifts. With the hearts come
+// small events and gifts. Nilo is the neighbour of always: he does not move from the square.
 import { Person } from './entities.js';
 import { ITEMS, CROPS, itemNoun } from './items.js';
 import { NILO, STALL, TAVERN, HOUSES, houseStands, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
@@ -24,7 +24,7 @@ import { stepFolkGrime } from './folkgrime.js';
 import { WET_SOIL } from './mud.js';
 
 const GRIME_S = 1, GRIME_OFF = apagada('cuerpo');   // (s between two looks at what is on them; ?cuerpo=0: no overlay at all)
-// Puntos del pueblo por los que se camina (sobre el camino, para no chocar con nada) y cómo se unen: village.js
+// Village points along which one walks (on the path, so as not to bump into anything) and how they join: village.js
 const NODES = WALK_NODES, EDGES = WALK_EDGES;
 const LINKS = {};
 for (const [a, b] of EDGES) { (LINKS[a] ||= []).push(b); (LINKS[b] ||= []).push(a); }
@@ -107,8 +107,9 @@ const PEOPLE = {
     },
   },
 };
-// La gente de la taberna: Anselmo, tras la barra, y sus clientes. No pasean: están en su sitio a sus horas (hours: de
-// cuándo a cuándo; más de 24, de madrugada). seat: dónde están y hacia dónde miran; sits: sentados en un taburete o una silla
+// The tavern's people: Anselmo, behind the bar, and his customers. They do not stroll: they are in their place at their hours
+// (hours: from when to when; over 24, in the small hours). seat: where they are and which way they face; sits: sitting on a
+// stool or a chair
 const STOOL_H = 0.27, CHAIR_H = 0.14, TO_N = Math.PI, TO_E = Math.PI / 2, TO_W = -Math.PI / 2;
 Object.assign(PEOPLE, {
   anselmo: {
@@ -237,9 +238,9 @@ class Neighbor extends Person {
   // An hour of today, or a moment, as the village's ms
   ms(v) { return v > 1000 ? v : Math.floor((this.game?.days.now ?? 0) / DAY) * DAY + v * HOUR_MS; }
   // ---------- by the clock of before (?routines=0) ----------
-  // (los de la taberna) ¿Está a esta hora?
+  // (the tavern's people) Are they here at this hour?
   isIn(hour) { const [a, b] = this.def.hours, h = hour < 6 ? hour + 24 : hour; return h >= a && h < b; }
-  // A dónde le toca ir según la hora
+  // Where they should go according to the hour
   goal(hour) { let g = this.def.schedule[0][1]; for (const [h, n] of this.def.schedule) if (hour >= h) g = n; return g; }
   oldPlaceAt(hour) { if (this.def.seat) { this.hidden = !this.isIn(hour); return; } const g = this.goal(hour); this.node = g; [this.x, this.y] = NODES[g]; this.path = []; this.hidden = this.atHome = g.startsWith('door'); }
   oldUpdate(dt, hour) {
@@ -402,7 +403,7 @@ export class Neighbors {
   friend(id) { return (this.friends[id] ||= { pts: 0, talk: -1, gift: -1, events: [] }); }
   hearts(id) { return Math.min(10, Math.floor(this.friend(id).pts / 100)); }
   addPoints(id, n) { const f = this.friend(id); f.pts = Math.max(0, Math.min(1000, f.pts + n)); }
-  // Alguien nuevo se muda al pueblo (proyecto "Casa nueva")
+  // Someone new moves to the village (project "Casa nueva", new house)
   moveIn(id) { if (!this.people.some(p => p.id === id)) { const n = this.make(id); n.placeAt(this.game.days.hour); this.people.push(n); } }
 
   // The clock they follow. With the clock stopped (/gamerule doDaylightCycle false), the hour it stopped at and the few minutes
@@ -457,7 +458,7 @@ export class Neighbors {
       if (n.buried || n.dead) { n.buried = n.dead = false; n.placeAt(this.game.days.hour); }
       if (n.def.law && this.game.law?.drive(n, dt)) { this.drop(n); continue; }   // (after somebody: law.js moves him)
       n.update(dt, now);
-      // (si le han quitado la silla o el taburete, de pie; si vuelve a haberlo, sentado)
+      // (if their chair or stool has been taken away, standing; if there is one again, sitting)
       if (!ROUTINES && n.def.sits) { const has = !!this.world.at('placed', Math.floor(n.x), Math.floor(n.y)); if (has !== !!n.pose) n.pose = has ? { kind: 'sit', yaw: n.def.seat[2], h: n.def.sits } : null; }
     }
     // (what the day leaves on them, mud on the boots in wet weather and their trade's own: folkgrime.js; only looks, every GRIME_S)
@@ -695,7 +696,7 @@ export class Neighbors {
       await hud.say(def.name, [t('npc.mend.done', { item: itemNoun(r.it.id) })]);
     }
   }
-  // Tratos (trades.js): los que ofrece, uno detrás de otro, hasta que te despides
+  // Trades (trades.js): the ones they offer, one after another, until you say goodbye
   async trade(id) {
     const g = this.game, def = PEOPLE[id], f = this.friend(id), T = g.trades;
     for (;;) {
@@ -782,7 +783,7 @@ export class Neighbors {
     this.gesture(id, npc, typeof gs === 'string' ? gs : gs[def.temper] || 'shrug');
   }
 
-  // Pestaña del diario: amistades
+  // Journal tab: friendships
   journal() {
     const all = Object.entries(PEOPLE).filter(([id, d]) => d.fixed || this.people.some(p => p.id === id)), day = this.game.days.realDay;
     return all.map(([id, d]) => {

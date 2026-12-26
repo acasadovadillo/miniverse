@@ -63,12 +63,12 @@ const HARVEST_COLOR = { excellent: '#ffe08a', good: '#a8f0a0', poor: '#d8c3a0' }
 // harvest); never killed. hit: the share of them, chosen by the tile and the day (the same in every game); grow: the days
 // lost; health: how good that day counts for its health (0..1, as a frost bite's 0.5)
 const HAIL = { hit: 0.4, grow: 0.6, health: 0.3 };
-const WATERS = { aspersor: 1, noria: 4 };   // lo que riega solo cada mañana: hasta cuántas casillas a cada lado
+const WATERS = { aspersor: 1, noria: 4 };   // what waters by itself every morning: up to how many tiles on each side
 
 export class Farm {
   constructor(game) {
     this.game = game;
-    this.can = 0;   // agua que queda en la regadera
+    this.can = 0;   // water left in the watering can
     this.lands = new Map();   // chunk → { Tl, swamp } (they never change)
     this.day_ = {}; this.next_ = {}; this.under_ = {};   // (reused by fieldAt and climateAt)
     this.rooms = null;   // (the greenhouses of the world: greenhouse.js)
@@ -90,7 +90,7 @@ export class Farm {
 
   d(tx, ty, create) { return this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), create); }
   cropAt(tx, ty) { return this.d(tx, ty)?.crops?.[key(tx, ty)]; }
-  ready(c) { return !!c && !c.dead && !!CROPS[c.id] && c.grow >= CROPS[c.id].days; }   // (sin CROPS: de una versión más nueva, que este juego no conoce)
+  ready(c) { return !!c && !c.dead && !!CROPS[c.id] && c.grow >= CROPS[c.id].days; }   // (without CROPS: from a newer version, which this game does not know)
   stage(c) { return c.dead ? -1 : this.age(c); }
   age(c) {
     const days = CROPS[c.id].days;
@@ -291,13 +291,13 @@ export class Farm {
   // «tomato and pumpkin»
   names(ids) { return fmt.list(ids.map(id => t('farm.name_low', { crop: itemNoun(id) }))); }
 
-  // Cultivos y árboles plantados de un trozo; y, de los árboles con fruta, cómo están hoy (dress)
+  // Crops and planted trees of a chunk; and, of the fruit trees, how they are today (dress)
   addContent(cx, cy, d, out) {
     // (the wild ones are the generator's own objects, kept, with the blows they have taken: they are written on, not copied)
     for (const o of out.objects) if (FRUIT[o.kind]) this.dress(d, o);
     if (!d) return;
-    // (un cultivo o un árbol de una versión más nueva que este juego no conoce no se ve ni se toca, pero sigue en el trozo:
-    // la casilla queda ocupada)
+    // (a crop or a tree from a newer version that this game does not know is neither seen nor touched, but it stays in the
+    // chunk: the tile stays taken)
     for (const [k, c] of Object.entries(d.crops || {})) {
       if (!CROPS[c?.id]) continue;
       const [tx, ty] = k.split(',').map(Number);
@@ -319,7 +319,7 @@ export class Farm {
       }
     }
   }
-  // Talar un árbol plantado: desaparece (no vuelve a crecer solo)
+  // Felling a planted tree: it disappears (it does not grow back by itself)
   remove(o) {
     const [tx, ty] = o.tile, d = this.d(tx, ty);
     delete d.trees[key(tx, ty)];
@@ -353,13 +353,13 @@ export class Farm {
   // order: the crop grows with the water it had, the frost of the night, the soil dries, the rain, the sprinklers and the
   // water wheels wet it. Only numbers from the place, the day and the world's seed: living a day again gives the same
   onDay(day) {
-    if (this.game.live.guest) return;   // (en el mundo de otro, los cultivos los hace crecer su juego)
+    if (this.game.live.guest) return;   // (in someone else's world, their game makes the crops grow)
     const w = this.world, played = this.playedOn(day - 1), F = this.day_, N = this.next_, waters = [], weeds = played && this.pests.on(day), glass = new Array(SHUT + 1).fill(null);
     for (const [ck, d] of w.deltas) {
       if (ck.startsWith('u:') || (!d.crops && !d.placed && !d.trees && !d.soil)) continue;
       const [cx, cy] = ck.split(',').map(Number);
       if (d.weeds && !weeds) for (const k in d.weeds) d.weeds[k]++;   // (they wait too: nobody played, or there are none now)
-      let changed = !!d.trees && Object.keys(d.trees).length > 0, any = false;   // (los arbolitos crecen)
+      let changed = !!d.trees && Object.keys(d.trees).length > 0, any = false;   // (the saplings grow)
       for (const k in d.tilled) { any = true; break; }
       if (any) {
         const tx = cx * CHUNK, ty = cy * CHUNK, swamp = this.land(tx, ty).swamp, start = this.soilStartAt(tx, ty);
@@ -471,7 +471,7 @@ export class Farm {
     else { c.grow = crop.days - crop.regrow; delete c.ripe; delete c.pk; }
   }
 
-  // Qué hacer con lo que se lleva en la mano mirando a una casilla
+  // What to do with what is held in the hand looking at a tile
   target(p, held, def) {
     const g = this.game;
     if (g.scene !== this.world) return null;
@@ -513,7 +513,7 @@ export class Farm {
     }
     return null;
   }
-  // E junto a un cultivo listo o a un manzano con fruta
+  // E next to a ripe crop or an apple tree with fruit
   interact(p, scene) {
     if (scene !== this.world) return null;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -547,7 +547,7 @@ export class Farm {
     }
     return out;
   }
-  // ¿Hay agua delante? (la de ríos, lagos y el mar, el estanque del pueblo o un pozo)
+  // Is there water in front? (that of rivers, lakes and the sea, the village pond or a well)
   waterAhead(p) {
     for (const r of [1, 1.6]) {
       const x = p.x + p.face.x * r, y = p.y + p.face.y * r;
@@ -586,8 +586,8 @@ export class Farm {
     Audio.noiseHit(1400, 0.25, 0.15, 'highpass');
     g.skills?.gain('agricultura', 0.3);
   }
-  // Caer de un salto sobre tierra labrada sin nada plantado la deshace, como en Minecraft (andar por encima, no; y
-  // con algo plantado, aunque esté seco, tampoco). El espectador no pisa nada
+  // Landing from a jump on tilled earth with nothing planted undoes it, as in Minecraft (walking over it, no; and
+  // with something planted, even if it is dry, no either). The spectator steps on nothing
   trample(p) {
     const g = this.game, tx = Math.floor(p.x), ty = Math.floor(p.y), k = key(tx, ty), d = this.d(tx, ty);
     if (g.scene !== this.world || g.gamemode === 'spectator' || d?.tilled?.[k] === undefined || this.cropAt(tx, ty) || d.cover?.[k]) return false;
@@ -1013,7 +1013,8 @@ export class Farm {
     }
     return null;
   }
-  // Sacudirlo: cae la fruta y, hasta que vuelva a salir, no se ve en el árbol. With a hive near, now and then one more
+  // Shaking it: the fruit falls and, until it comes out again, it is not seen on the tree. With a hive near, now and
+  // then one more
   pickFruit(o) {
     const tx = Math.floor(o.x), ty = Math.floor(o.y), d = this.d(tx, ty, true), f = FRUIT[o.kind], g = this.game;
     if (!this.hasFruit(d, o) || this.lotNo(tx, ty)) return;   // (somebody else has just picked it)
