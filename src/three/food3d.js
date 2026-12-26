@@ -1,8 +1,8 @@
-// La comida y la bebida en 3D, a su tamaño de verdad (o casi: un poco más grande, para que se lea en la mano): frutas
-// y verduras, tarros, jarras y vasos, cuencos, panes, tartas, carnes crudas y asadas, quesos, huevos y peces. Se ven en
-// la mano de quien las lleva (actors.js), tiradas en el suelo (icons.js, dropModel) y en su icono (icons.js, modelIcon,
-// con el encuadre de su familia: foodView). Cada una, un grupo con el centro de lo que se agarra en el origen; se hace una
-// vez por objeto y se clona.
+// The food and the drink in 3D, at their real size (or almost: a little bigger, so it reads in the hand): fruit
+// and vegetables, jars, jugs and glasses, bowls, breads, cakes, raw and roast meats, cheeses, eggs and fish. They are seen
+// in the hand of whoever carries them (actors.js), dropped on the ground (icons.js, dropModel) and in their icon
+// (icons.js, modelIcon, with their family's framing: foodView). Each one, a group with the centre of what is gripped at
+// the origin; it is made once per item and cloned.
 import * as THREE from 'three';
 import { mat } from './geo.js';
 import { ITEMS, FISH } from '../items.js';
@@ -19,7 +19,7 @@ function add(g, geo, m, p = [0, 0, 0], s = 1, r = [0, 0, 0]) {
   const o = new THREE.Mesh(geo, m); o.position.set(...p); o.scale.set(...(typeof s === 'number' ? [s, s, s] : s)); o.rotation.set(...r);
   o.castShadow = true; g.add(o); return o;
 }
-// Una esfera deformada (manzana, tomate, calabaza acostillada, huevo…)
+// A deformed sphere (apple, tomato, ribbed pumpkin, egg…)
 function blob(f, seg = 20) {
   const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.75)), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v); p.setXYZ(i, v.x, v.y, v.z); }
@@ -35,16 +35,16 @@ const LUMP = blob(v => { const k = 1 + 0.12 * Math.sin(v.x * 7) * Math.sin(v.y *
 const SLAB = blob(v => { v.y *= 0.32; v.x *= 1.35; const k = 1 + 0.08 * Math.sin(Math.atan2(v.z, v.x) * 3); v.x *= k; v.z *= k; });
 const LOAF = blob(v => { v.x *= 1.6; v.y = v.y > 0 ? v.y * 0.75 : v.y * 0.3; });
 const FISHG = blob(v => { v.x *= 0.35; v.y *= 0.55 * (1 - 0.6 * Math.max(0, -v.z) ** 2); v.z *= 1.9; });
-// (la anguila: larga, fina y en ese; la cabeza del pulpo, un saco blando)
+// (the eel: long, thin and S-shaped; the octopus's head, a soft sack)
 const EEL_S = z => 0.35 * Math.sin(z * 1.5);
 const EEL = blob(v => { v.x *= 0.22; v.y *= 0.3 * (1 - 0.5 * Math.max(0, -v.z)); v.z *= 2.6; v.x += EEL_S(v.z); }, 24);
 const MANTLE = blob(v => { v.y = v.y > 0 ? v.y * 1.25 : v.y * 0.7; const k = 1 + 0.06 * Math.sin(v.x * 9) * Math.sin(v.z * 7); v.x *= k; v.z *= k; });
-// Un frasco de botica (las pociones): panza redonda, cuello y tapón de corcho
+// An apothecary's flask (the potions): a round belly, a neck and a cork stopper
 const FLASK = new THREE.LatheGeometry([[0, -0.07], [0.045, -0.066], [0.068, -0.035], [0.07, 0], [0.058, 0.032], [0.026, 0.056], [0.019, 0.07], [0.019, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
-// (cada familia con su encuadre de icono: ver foodView)
+// (each family with its icon framing: see foodView)
 const viewOf = (f, v) => Object.assign(f, { view: v });
 
-// Familias de comida
+// Food families
 const fruit = (geo, c, s, { stem = '#5a3a20', leaf = null, calyx = null } = {}) => g => {
   add(g, geo, M(c, { roughness: 0.45 }), [0, 0, 0], s);
   if (stem) add(g, CYL, M(stem), [0, s * 0.95, 0], [0.006, s * 0.4, 0.006], [0.2, 0, 0.1]);
@@ -55,10 +55,10 @@ const jar = (fill, lid = '#c8b8a0') => viewOf(g => {
   add(g, CYL, GLASS(), [0, 0, 0], [0.04, 0.09, 0.04]);
   add(g, CYL, M(fill, { roughness: 0.3 }), [0, -0.008, 0], [0.036, 0.07, 0.036]);
   add(g, CYL, M(lid, { roughness: 0.95 }), [0, 0.05, 0], [0.05, 0.014, 0.05]);
-  add(g, TORUS, M('#8a5a34'), [0, 0.042, 0], [0.042, 0.042, 0.03], [Math.PI / 2, 0, 0]);   // (el cordel)
+  add(g, TORUS, M('#8a5a34'), [0, 0.042, 0], [0.042, 0.042, 0.03], [Math.PI / 2, 0, 0]);   // (the string)
 }, 'drink');
 const mug = (drink, foam = null) => viewOf(g => {
-  add(g, CYL, M('#8a5a34', { roughness: 0.6 }), [0, 0, 0], [0.045, 0.11, 0.045]);   // (de madera, con aros)
+  add(g, CYL, M('#8a5a34', { roughness: 0.6 }), [0, 0, 0], [0.045, 0.11, 0.045]);   // (wooden, with hoops)
   for (const y of [-0.035, 0.035]) add(g, CYL, M('#4a4440', { metalness: 0.5, roughness: 0.4 }), [0, y, 0], [0.047, 0.008, 0.047]);
   add(g, TORUS, M('#7a4e2c'), [0.055, 0, 0], [0.025, 0.035, 0.03], [0, 0, 0]);
   add(g, CYL, M(drink, { roughness: 0.2 }), [0, 0.05, 0], [0.04, 0.008, 0.04]);
@@ -74,8 +74,9 @@ const bottle = (drink, glassy = true) => viewOf(g => {
   add(g, CYL, M('#8a6a4a'), [0, 0.12, 0], [0.012, 0.02, 0.012]);
   if (glassy) add(g, CYL, M(drink, { roughness: 0.2 }), [0, -0.01, 0], [0.032, 0.095, 0.032]);
 }, 'drink');
-// Una poción: el frasco de vidrio con lo de dentro de su color (que brilla un poco), el corcho y su cordel
-// (lo de dentro, con su color entero, sin apagar: es mágico y tiene que leerse; el frasco, de vidrio fino, que no lo tape)
+// A potion: the glass flask with what is inside in its colour (which glows a little), the cork and its string
+// (what is inside, in its full colour, not toned down: it is magic and must read; the flask, of thin glass, so it does not
+// hide it)
 const FLASK_GLASS = () => (MATS.get('flask') || MATS.set('flask', Object.assign(mat({ color: '#e8f0f2', transparent: true, opacity: 0.28, roughness: 0.05 }), { userData: { clear: true } })).get('flask'));
 const potion = color => viewOf(g => {
   add(g, FLASK, FLASK_GLASS(), [0, 0, 0], 1);
@@ -107,23 +108,23 @@ const roast = (c, bone = true) => g => {
   add(g, LUMP, M(c, { roughness: 0.8 }), [0, 0, 0], [0.065, 0.045, 0.05]);
   if (bone) { add(g, CYL, M('#efe6d2'), [0.085, 0, 0], [0.01, 0.06, 0.01], [0, 0, Math.PI / 2]); add(g, BALL, M('#efe6d2'), [0.115, 0, 0], 0.016); }
 };
-// Un pez (f: su ficha de FISH, si es de los de pescar): el cuerpo con su cola y sus ojos; la anguila larga y en ese, el
-// siluro con sus barbas, y el pez dorado de metal brillante
+// A fish (f: its FISH entry, if it is one of those caught fishing): the body with its tail and its eyes; the eel long
+// and S-shaped, the catfish with its barbels, and the goldfish of shiny metal
 const fishModel = (c, cooked = false, f = {}) => viewOf(g => {
   const body = M(cooked ? '#a8703a' : c, f.rare ? { roughness: 0.25, metalness: 0.6 } : { roughness: cooked ? 0.8 : 0.35, metalness: cooked ? 0 : 0.15 });
   if (f.thin) {
     add(g, EEL, body, [0, 0, 0], 0.06);
-    const at = z => 0.06 * EEL_S(z / 0.06);   // (lo que se aparta de lado en ese sitio, para seguir la ese)
-    add(g, BALL, body, [at(-0.15), 0.004, -0.15], [0.005, 0.02, 0.03]);   // (la aleta de la cola, fina)
+    const at = z => 0.06 * EEL_S(z / 0.06);   // (how far it shifts sideways at that spot, to follow the S)
+    add(g, BALL, body, [at(-0.15), 0.004, -0.15], [0.005, 0.02, 0.03]);   // (the tail fin, thin)
     for (const s of [-1, 1]) add(g, BALL, M('#101010', { roughness: 0.2 }), [at(0.13) + s * 0.01, 0.006, 0.13], 0.005);
     return;
   }
   add(g, FISHG, body, [0, 0, 0], 0.06);
-  add(g, CONE, body, [0, 0, -0.13], [0.04, 0.05, 0.008], [Math.PI / 2, 0, Math.PI / 2]);   // la cola
+  add(g, CONE, body, [0, 0, -0.13], [0.04, 0.05, 0.008], [Math.PI / 2, 0, Math.PI / 2]);   // the tail
   for (const s of [-1, 1]) add(g, BALL, M('#101010', { roughness: 0.2 }), [s * 0.015, 0.008, 0.08], 0.006);
   if (f.whiskers) for (const s of [-1, 1]) for (const k of [0, 1]) add(g, CYL, M('#3a3428'), [s * (0.016 + k * 0.006), -0.006 - k * 0.01, 0.12], [0.0025, 0.07, 0.0025], [Math.PI / 2 - 0.5 - k * 0.5, 0, s * (0.6 + k * 0.3)]);
 }, 'fish');
-// El pulpo: la cabeza blanda arriba y ocho brazos curvados alrededor, que se afinan
+// The octopus: the soft head on top and eight curved arms around it, which taper
 const octopus = c => viewOf(g => {
   const m = M(c, { roughness: 0.45 });
   add(g, MANTLE, m, [0, 0.035, -0.01], [0.042, 0.05, 0.045]);
@@ -300,13 +301,13 @@ Object.assign(BUILD, {
   seed_garlic: g => { for (let i = 0; i < 4; i++) { const o = add(g, CLOVE, M(i % 2 ? '#e2d0d2' : '#eee6da', { roughness: 0.5 }), [Math.cos(i * 1.7) * 0.026, (i === 3 ? 0.016 : 0), Math.sin(i * 1.7) * 0.022], 0.019); o.rotation.set(0.9 + i * 0.2, i * 1.9, 0.5); } },
   seed_broad_bean: g => { for (let i = 0; i < 6; i++) { const a = i * 2.4, d = 0.034 * Math.sqrt(i / 6); bean(g, [Math.cos(a) * d, (i % 3) * 0.008, Math.sin(a) * d], 0.017, i % 2 ? '#a0784a' : '#b08a58', [0.2 * i, a, 0.15]); add(g, BALL, M('#2a1c14'), [Math.cos(a) * d + Math.cos(a) * 0.0155, (i % 3) * 0.008, Math.sin(a) * d - Math.sin(a) * 0.0155 * 0.7], [0.002, 0.003, 0.004]); } },
 });
-// Las pociones (su color, de la ficha)
+// The potions (their colour, from the entry)
 for (const [id, def] of Object.entries(ITEMS)) if (def.potion) BUILD[id] ||= potion(def.potion);
-// Lo plano se ve mejor más desde arriba: los quesos, la mantequilla, la tortilla, la tostada y el filete
+// Flat things look better more from above: the cheeses, the butter, the omelette, the toast and the steak
 for (const id of ['queso', 'queso_cabra', 'mantequilla', 'tortilla', 'tostada_miel', 'filete', 'pulpa', 'coco_tostado']) viewOf(BUILD[id], 'flat');
 
 const CACHE = new Map();
-// El modelo de una comida o bebida (o null si no lo tiene): un grupo nuevo cada vez (comparte geometrías y materiales)
+// The model of a food or drink (or null if it has none): a new group each time (it shares geometries and materials)
 export function foodModel(id) {
   const f = BUILD[id];
   if (!f || !ITEMS[id]) return null;
@@ -314,8 +315,8 @@ export function foodModel(id) {
   return CACHE.get(id).clone();
 }
 export const hasFood = id => !!BUILD[id] && !!ITEMS[id];
-// Desde dónde se mira su icono: 'food' (de tres cuartos), 'flat' (más desde arriba: platos, cuencos, carnes), 'drink'
-// (más de lado: jarras, vasos, botellas, tarros, frascos) o 'fish' (el pez tumbado en diagonal, de lado)
+// Where its icon is viewed from: 'food' (three-quarter view), 'flat' (more from above: plates, bowls, meats), 'drink'
+// (more from the side: jugs, glasses, bottles, jars, flasks) or 'fish' (the fish lying diagonally, from the side)
 export const foodView = id => BUILD[id]?.view || 'food';
 
 // ---------- What is found on the sea bed (for three/seabed3d.js: one small geometry each, to instance) ----------

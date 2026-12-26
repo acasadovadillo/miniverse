@@ -1,7 +1,7 @@
-// El panel de depuración (F3, como en Minecraft): cuánto cuesta cada fotograma (simulación y dibujo), qué dibuja
-// la gráfica, cuánta memoria hay en uso, qué trozos y bloques de suelo están hechos, dónde está el jugador (casilla,
-// trozo, bioma, luz, latitud y longitud), la hora y el tiempo, y cuántas criaturas, animales y vecinos hay. Para
-// medir sin improvisar: cuando algo va lento, aquí se ve qué parte es.
+// The debug panel (F3, as in Minecraft): how much each frame costs (simulation and drawing), what the graphics card
+// draws, how much memory is in use, which chunks and ground blocks are done, where the player is (tile,
+// chunk, biome, light, latitude and longitude), the hour and the weather, and how many creatures, animals and
+// neighbours there are. To measure without guessing: when something is slow, here one sees which part it is.
 import { CENTER } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES } from '../world/biomes.js';
@@ -19,13 +19,13 @@ const $ = id => document.getElementById(id);
 const n1 = v => v.toFixed(1).replace('.', ',');
 const clock = h => { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const MB = b => `${Math.round(b / 1048576)} MB`;
-const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);   // (el panel es HTML; un mensaje de error, no)
+const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);   // (the panel is HTML; an error message, no)
 
 export function initDebug(game) {
   const el = $('debug');
   const version = document.querySelector('meta[name="miniverse-version"]')?.content || '';
   let timer = 0;
-  // Lo del bucle desde la última vez que se miró (medias y el fotograma más largo)
+  // The loop's figures since the last time it was looked at (means and the longest frame)
   function frameStats() {
     const p = game.perf;
     if (!p || !p.frames) return 'sin fotogramas';
@@ -33,31 +33,32 @@ export function initDebug(game) {
     p.frames = p.steps = 0; p.update = p.draw = p.max = 0;
     return out;
   }
-  // Las cifras de cada parte del dibujo, juntas en un bloque: el relieve, la hierba, los árboles lejanos, las sombras, la
-  // sombra de contacto, las personas y los programas de sombreado. Cada línea, la parte y lo suyo; arriba, las que la
-  // dirección deja como antes (ver opciones.js), para no leer unas cifras creyendo que son las de ahora
+  // The figures of each part of the drawing, together in a block: the relief, the grass, the far trees, the shadows, the
+  // contact shadow, the people and the shader programs. Each line, the part and its figures; on top, those the
+  // address leaves as before (see opciones.js), so as not to read some figures believing they are the current ones
   function parts(v) {
     const out = [], row = (k, t) => out.push(`  <b>${k}</b> ${t}`), off = apagadas();
     out.push(`<b>por partes</b>${off.length ? ` · como antes por la dirección: ${off.map(p => `?${p}=0`).join(' ')}` : ''}`);
     const rs = v.terrain?.stats;
     if (rs && (rs.calc || rs.hits)) row('relieve', `${rs.hits} bloques guardados (${n1(rs.msHit / Math.max(1, rs.hits))} ms cada uno) · ${rs.calc} calculados (${n1(rs.msCalc / Math.max(1, rs.calc))} ms) · mallas ${n1(rs.msBuild / Math.max(1, rs.built))} ms` + (rs.padded ? ` (allanar ${n1(rs.msPad / rs.padded)} ms en ${rs.padded})` : ''));
     if (v.world) {
-      // (las matas de hierba por trozo: cuántas mallas, con qué nivel de detalle, y cuántas matas se mandan a dibujar)
+      // (the grass tufts per chunk: how many meshes, at what level of detail, and how many tufts are sent to be drawn)
       let n = 0, hid = 0, matas = 0; const lod = [0, 0, 0];
       for (const b of v.world.nature.values()) for (const pc of b.tufts?.values() || []) for (const q of pc.parts || []) { n++; if (!q.im.visible) { hid++; continue; } lod[q.lod ?? 0]++; matas += q.im.count; }
       if (n) row('hierba', `${n} trozos (cerca ${lod[0]} · media ${lod[1]} · lejos ${lod[2]} · fuera ${hid}) · ${matas} matas`);
     }
-    // (los árboles lejanos: si el atlas está listo o cuánto le queda, y los bloques de cerca que se están fundiendo)
+    // (the far trees: whether the atlas is ready or how much it has left, and the near blocks that are blending)
     const imp = v.world?.impostorStats?.();
     if (imp) row('lejos', imp.replace(/^impostores: /, 'impostores '));
-    // (el mapa de sombras: cuántas veces por segundo se repinta lo fijo y cuánto cuesta lo que se mueve en cada fotograma)
+    // (the shadow map: how many times a second the fixed things are repainted and how much what moves costs each frame)
     if (v.shadows) row('sombras', v.shadows.text().replace(/^sombras: /, ''));
-    // (la sombra de contacto: lo que falta por pintar y subir, y lo que cuesta en este hilo)
+    // (the contact shadow: what is left to paint and upload, and what it costs in this thread)
     if (v.terrain?.contact?.on) row('contacto', v.terrain.contact.text().replace(/^[^:]*: /, ''));
     const a = v.actors?.stats;
     if (a) row('personas', `${a.modelos} · ${a.vistas} vistas · ${a.dormidas} dormidas · a todo ${a.t0} / 30 Hz ${a.t1} / 15 Hz ${a.t2} · de lejos ${a.lod1} · ${(a.tris / 1000).toFixed(0)}k triángulos${a.protos !== undefined ? ` · ${a.protos} mallas en caché (${a.protosLibres} sin usar), ${a.lienzos} lienzos` : ''}${Number.isFinite(v.actorsMs) ? ` · actores ${n1(v.actorsMs)} ms` : ''}`);
-    // (los programas de sombreado: cuántos hay, los que se compilaron antes de pintar al entrar y lo nuevo que esperó a
-    // los suyos escondido en vez de parar el juego (y lo de cerca, que no espera); ver engine.js, prepare, gate y gateNear)
+    // (the shader programs: how many there are, those compiled before painting on entering and the new things that waited
+    // for theirs hidden instead of stopping the game (and the near things, which do not wait); see engine.js, prepare, gate
+    // and gateNear)
     const g = v.gateStats, r = v.renderer;
     if (g && r) row('programas', `${r.info.programs?.length ?? '?'} · al entrar, ${g.prep} pedidos antes de pintar (${n1(g.prepMs)} ms de este hilo) · después, ${g.held} cosas esperaron a los suyos (la que más, ${n1(g.ms / 1000)} s), ${g.near} cerca sin esperar, ${g.known} ya vistos listos, ${g.asked} preguntados (${n1(g.askMs)} ms)${v.gated?.length ? ` · ${v.gated.length} esperando` : ''}${g.top ? ` · al tope: ${g.top}` : ''}`);
     return out;
@@ -67,7 +68,7 @@ export function initDebug(game) {
     lines.push(`<b>Miniverse ${version}</b> · F3 cierra`);
     lines.push(frameStats());
     if (r) lines.push(`dibujo: ${info.calls} llamadas · ${(info.triangles / 1000).toFixed(0)}k triángulos · ×${v.pixelRatio.toFixed(2)} (${Math.round(innerWidth * v.pixelRatio)}×${Math.round(innerHeight * v.pixelRatio)}) · sombras ${r.shadowMap.enabled ? 'sí' : 'no'}${Settings.autoLevel ? ` · quality: auto, ${Settings.autoLevel}${Settings.autoFps ? ` (${Settings.autoFps} fps avg)` : ''}` : ''}`);
-    // (lo que ocupan en la gráfica las texturas, compartidas una vez, y los búferes de dibujo: mapas de sombras, atlas…)
+    // (what the textures take up on the graphics card, shared ones once, and the draw buffers: shadow maps, atlases…)
     const vr = r && vramOf(r.getContext());
     if (mem) lines.push(`memoria: ${mem.geometries} geometrías · ${mem.textures} texturas${vr ? ` (${Math.round(vr.texMB)} MB en la gráfica, más ${Math.round(vr.rbMB)} MB de búferes)` : ''} · ${r.info.programs?.length ?? '?'} programas${performance.memory ? ` · JS ${MB(performance.memory.usedJSHeapSize)}` : ''}`);
     // (the geometry on the graphics card, every vertex and index buffer; of it, the MakeHuman people's shapes, and their
@@ -93,7 +94,8 @@ export function initDebug(game) {
     if (MUSIC_DEBUG) { let m = ''; try { m = Music.debugLine?.() || ''; } catch (e) { m = String(e?.message || e); } if (m) lines.push(esc(m)); }
     lines.push(...parts(v));
     const l = game.live;
-    // (los últimos fallos distintos, si los ha habido: el punto rojo de abajo a la derecha dice el último; ver faults.js)
+    // (the latest distinct failures, if there have been any: the red dot at the bottom right says the last one; see
+    // faults.js)
     if (faults.last) {
       lines.push(`<span class="bad">errores: ${faults.total}${faults.kinds > 1 ? ` (${faults.kinds} distintos)` : ''}</span>`);
       for (const k of recentFaults(4)) lines.push(`<span class="bad">· hace ${Math.round((Date.now() - k.at) / 1000)} s, en ${esc(faultLabel(k.where))}${faultLabel(k.where) !== k.where ? ` (${esc(k.where)})` : ''}${k.n > 1 ? `, ${k.n} veces` : ''}: ${esc(k.message)}${k.place}</span>`);

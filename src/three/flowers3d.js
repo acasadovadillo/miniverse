@@ -1,12 +1,12 @@
-// Las flores silvestres que se cogen (la margarita y el diente de león): sus formas, que usan el campo (nature3d.js,
-// en instancias) y el modelo de lo que se lleva y se tira al suelo (models.js). Están algo más grandes que de verdad
-// (unas dos veces), para que se vean desde la cámara del juego.
+// The wild flowers that are picked (the daisy and the dandelion): their shapes, used by the field (nature3d.js,
+// in instances) and the model of what is carried and dropped on the ground (models.js). They are somewhat bigger than
+// real (about twice), so they can be seen from the game's camera.
 import * as THREE from 'three';
 
 const geo = (pos) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
 
-// Una tira plana que sale del centro en la dirección a, subiendo up (radianes sobre el plano), de la anchura que dice
-// wAt(t) a lo largo (t de 0 a 1) y con la punta caída droop: la base de los pétalos y de las hojas
+// A flat strip that comes out of the centre in direction a, rising up (radians over the plane), with the width wAt(t)
+// gives along it (t from 0 to 1) and with the tip drooping droop: the base of the petals and the leaves
 function strip(pos, a, r0, r1, up, wAt, steps = 4, droop = 0) {
   const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
   const at = (t, side) => {
@@ -20,23 +20,23 @@ function strip(pos, a, r0, r1, up, wAt, steps = 4, droop = 0) {
   }
 }
 
-// Margarita: 21 lígulas blancas, estrechas y largas, abiertas en plano con la punta algo caída (la cabeza mira hacia +y)
+// Daisy: 21 white ray florets, narrow and long, opened flat with the tip drooping a little (the head faces +y)
 export function daisyPetals() {
   const pos = [];
   for (let i = 0; i < 21; i++) {
     const a = (i / 21) * Math.PI * 2 + (i % 2) * 0.05;
-    // (estrecha en el arranque, ancha a lo largo y con la punta redonda)
+    // (narrow at the start, wide along it and with a round tip)
     strip(pos, a, 0.006, 0.034 + (i % 3) * 0.002, 0.08, t => 0.0046 * (t < 0.15 ? 0.45 + t / 0.15 * 0.55 : t < 0.78 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.78) / 0.22) ** 2))), 6, 0.004);
   }
   return geo(pos);
 }
-// El botón amarillo del centro: una cúpula baja
+// The yellow button in the centre: a low dome
 export const daisyDisc = () => new THREE.SphereGeometry(0.0095, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1);
 
-// Diente de león: una borla de lígulas amarillas en cuatro coronas, las de fuera casi planas y las de dentro de pie
+// Dandelion: a tuft of yellow florets in four crowns, the outer ones almost flat and the inner ones upright
 export function dandelionHead() {
   const pos = [];
-  // (cada corona, un poco más arriba que la de fuera: la borla queda abombada y llena)
+  // (each crown, a little higher than the outer one: the tuft ends up domed and full)
   for (const [r, n, up, y0] of [[0.032, 34, 0.12, 0], [0.028, 30, 0.42, 0.002], [0.023, 26, 0.7, 0.003]]) {
     const ring = [];
     for (let i = 0; i < n; i++) strip(ring, (i / n) * Math.PI * 2 + up * 3, 0.001, r, up, t => 0.0027 * (t < 0.85 ? 1 : (1 - t) / 0.15 * 0.7 + 0.3), 2, 0.0015);
@@ -45,12 +45,12 @@ export function dandelionHead() {
   }
   return geo(pos);
 }
-// El centro de la borla, abombado y lleno (las lígulas de dentro, apretadas)
+// The tuft's centre, domed and full (the inner florets, packed tight)
 export const dandelionDome = () => new THREE.SphereGeometry(0.02, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1);
-// El cáliz verde de debajo, con las brácteas vueltas hacia abajo
+// The green calyx underneath, with the bracts turned downward
 export const dandelionCup = () => new THREE.ConeGeometry(0.0105, 0.016, 8, 1, false).rotateX(Math.PI).translate(0, -0.0085, 0);
-// El vilano: la bola de semillas en que se vuelve al madurar. Cada semilla, un pelo fino que sale del centro con su
-// paracaídas (una estrellita) en la punta, repartidas por la esfera (menos abajo, donde está el tallo)
+// The clock: the ball of seeds it turns into when ripe. Each seed, a fine hair coming out of the centre with its
+// parachute (a little star) at the tip, spread over the sphere (except at the bottom, where the stalk is)
 export function dandelionPuff() {
   const pos = [], N = 90, R = 0.026, w = 0.00045, golden = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < N; i++) {
@@ -58,7 +58,7 @@ export function dandelionPuff() {
     const d = [Math.cos(f) * r, y, Math.sin(f) * r], p = Math.abs(d[1]) < 0.9 ? [-d[2], 0, d[0]] : [1, 0, 0];
     const pl = Math.hypot(...p), px = p.map(v => (v / pl) * w), tip = d.map(v => v * R);
     pos.push(-px[0], -px[1], -px[2], px[0], px[1], px[2], ...tip);
-    // (el paracaídas: tres puntas finas alrededor de la del pelo)
+    // (the parachute: three fine tips around that of the hair)
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2, q = [px[0] * Math.cos(a) * 9, px[1] * 9 + Math.sin(a) * 0.004, px[2] * Math.cos(a) * 9];
       pos.push(...tip, tip[0] + q[0] + d[0] * 0.002, tip[1] + q[1] + d[1] * 0.002, tip[2] + q[2] + d[2] * 0.002, tip[0] + d[0] * 0.003, tip[1] + d[1] * 0.003, tip[2] + d[2] * 0.003);
@@ -69,19 +69,19 @@ export function dandelionPuff() {
   return g;
 }
 
-// Hojas de la roseta, tumbadas a lo largo de +x desde la base. La de la margarita, en cuchara (rabillo y lámina redonda)
+// Leaves of the rosette, lying along +x from the base. The daisy's, spoon-shaped (a stalk and a round blade)
 export function daisyLeaf() {
   const pos = [];
   strip(pos, 0, 0, 0.075, 0.18, t => (t < 0.35 ? 0.0035 : 0.011 * Math.sin(((t - 0.35) / 0.65) * Math.PI * 0.95 + 0.15)), 6, 0.012);
   return geo(pos);
 }
-// La del diente de león, larga y con dientes que miran hacia la base
+// The dandelion's, long and with teeth pointing toward the base
 export function dandelionLeaf() {
   const pos = [];
   strip(pos, 0, 0, 0.13, 0.12, t => { const tooth = (t * 5) % 1; return (0.006 + 0.012 * Math.sin(t * Math.PI)) * (0.55 + 0.45 * tooth); }, 14, 0.02);
   return geo(pos);
 }
-// El tallo: un cilindro fino de 1 de largo, centrado (se escala a lo largo que haga falta)
+// The stalk: a thin cylinder of length 1, centred (it is scaled to whatever length is needed)
 export const stemGeo = () => new THREE.CylinderGeometry(0.5, 0.65, 1, 5);
 
 let G;
@@ -115,7 +115,7 @@ export const FLOWER_FAR = () => (GF ||= {
 });
 export const FLOWER_COLORS = { petals: '#f2efe6', disc: '#e0ad22', dandelion: '#efbd1c', dome: '#e8b41a', cup: '#4f6a2c', puff: '#f4f2ee', leafD: '#4c6a32', leafT: '#557030', stem: '#5f7c3a' };
 
-// Un ramillete de tres, de pie, para el modelo (lo que se lleva y se tira): las piezas en un Builder de models.js
+// A posy of three, upright, for the model (what is carried and dropped): the pieces in a Builder from models.js
 export function flowerBunch(m, kind) {
   const F = FLOWER_GEO(), C = FLOWER_COLORS, key = k => 'leafc:' + C[k], daisy = kind === 'margarita';
   [[-0.012, 0.0, 0.2, 0.14], [0.014, 0.008, -0.15, 0.17], [0.0, -0.014, 0.05, 0.12]].forEach(([x, z, lean, h]) => {

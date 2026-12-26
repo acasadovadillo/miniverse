@@ -1,22 +1,22 @@
-// Lo que se ve del guardado seguro (ver accounts.js y worldkey.js):
-// - los avisos de arriba (setNotice): que no se guarda en GitHub desde hace rato y por qué, que el permiso de guardado va a
-//   caducar, que el admin guarde el código de recuperación de la llave del mundo. Se quedan hasta que dejan de valer (o se
-//   cierran con ✕: entonces, hasta que cambie lo que dicen);
-// - la ventana del código de recuperación (showKeyCode): se enseña ahí, con un botón para copiarlo al gestor de
-//   contraseñas, y en ningún otro sitio (ni en el chat ni en la consola);
-// - la parte de Ajustes › Cuenta del guardado (saveSettings): cómo va, cuándo caduca el permiso si se sabe y, para el admin,
-//   cambiar su token y la llave del mundo (ver el código o recuperarla con él).
+// What is seen of the safe saving (see accounts.js and worldkey.js):
+// - the notices at the top (setNotice): that it has not saved to GitHub for a while and why, that the saving permission is
+//   about to expire, that the admin should keep the world key's recovery code. They stay until they stop being valid (or are
+//   closed with ✕: then, until what they say changes);
+// - the recovery code's window (showKeyCode): it is shown there, with a button to copy it to the password
+//   manager, and nowhere else (neither in the chat nor in the console);
+// - the saving part of Ajustes › Cuenta (saveSettings): how it is going, when the permission expires if known and, for the
+//   admin, changing their token and the world key (seeing the code or recovering it with it).
 import { Profile } from '../accounts.js';
 import { t, fmt } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
-export const EXPIRY_WARN = 7 * DAY;   // cuánto antes de que caduque el permiso de guardado se avisa
+export const EXPIRY_WARN = 7 * DAY;   // how long before the saving permission expires it warns
 const dayOf = at => fmt.date(at, { day: 'numeric', month: 'long' });
 const when = at => (new Date(at).toDateString() === new Date().toDateString() ? t('save.when.time', { time: fmt.date(at, { hour: '2-digit', minute: '2-digit' }) })
   : t('save.when.date', { date: fmt.date(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }));
 
-// ---------- Avisos de arriba ----------
+// ---------- Notices at the top ----------
 const notices = new Map();   // id → { text, closed }
 export function setNotice(id, text, kind = 'warn') {
   const cur = notices.get(id);
@@ -31,7 +31,7 @@ function paintNotices() {
   if (!box) {
     box = document.createElement('div');
     box.id = 'save-notices';
-    // (arriba en el centro, por encima del juego y de los menús, por debajo del aviso de versión nueva)
+    // (top centre, above the game and the menus, below the new-version notice)
     box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;width:min(560px,calc(100vw - 32px));pointer-events:none';
     document.body.append(box);
   }
@@ -51,7 +51,7 @@ function paintNotices() {
   }
 }
 
-// El aviso de que no se guarda en GitHub (st: Profile.syncState()), con el motivo y qué hacer
+// The notice that it is not saving to GitHub (st: Profile.syncState()), with the reason and what to do
 export function syncNoticeText(st, { admin = false, adminName = t('save.the_admin'), user = '' } = {}) {
   if (!st) return null;
   const who = admin ? 'admin' : 'user', kind = ['offline', 'expired', 'denied', 'limit'].includes(st.kind) ? st.kind : 'other';
@@ -60,7 +60,7 @@ export function syncNoticeText(st, { admin = false, adminName = t('save.the_admi
 }
 // What was saved last on this computer is damaged, and an older copy was opened (at: when it is from; chunksave.js)
 export const brokenNoticeText = at => (at ? t('save.parts.broken', { when: when(at) }) : t('save.parts.broken_old'));
-// El aviso de que el permiso de guardado va a caducar (at: cuándo), o null si falta más de una semana
+// The notice that the saving permission is about to expire (at: when), or null if it is more than a week away
 export function expiryNoticeText(at, { admin = false, adminName = t('save.the_admin'), user = '' } = {}) {
   if (!at) return null;
   const left = at - Date.now();
@@ -70,8 +70,8 @@ export function expiryNoticeText(at, { admin = false, adminName = t('save.the_ad
   return `${head} ${t(`save.renew.${who}`, { admin: adminName, user })}`;
 }
 
-// ---------- El código de recuperación de la llave del mundo ----------
-// Solo aquí: en una ventana, con un botón para copiarlo. onSeen: cuando lo ha copiado o dice que ya lo tiene
+// ---------- The world key's recovery code ----------
+// Only here: in a window, with a button to copy it. onSeen: when they have copied it or say they already have it
 export function showKeyCode(code, onSeen = null) {
   let box = $('key-code');
   box?.remove();
@@ -103,8 +103,8 @@ export function showKeyCode(code, onSeen = null) {
   return box;
 }
 
-// ---------- Ajustes › Cuenta: el guardado ----------
-// Un campo que no se ve y su botón
+// ---------- Ajustes › Cuenta: the saving ----------
+// A field that is hidden and its button
 function oneField(hint, text, max) {
   const form = document.createElement('form'), input = document.createElement('input'), b = document.createElement('button');
   form.className = 'st-row';
@@ -113,8 +113,8 @@ function oneField(hint, text, max) {
   form.append(input, b);
   return form;
 }
-// box: la página de la cuenta en Ajustes; head(texto): un título; onKey: tras recuperar la llave del mundo (para volver a conectar);
-// onCodeSeen: el admin ha visto el código (para no recordárselo más)
+// box: the account page in Ajustes; head(text): a title; onKey: after recovering the world key (to connect again);
+// onCodeSeen: the admin has seen the code (so as not to remind them any more)
 export function saveSettings(box, head, { onKey = null, onCodeSeen = null } = {}) {
   if (!Profile.id || Profile.server) return;
   head(t('save.title'));
@@ -124,7 +124,7 @@ export function saveSettings(box, head, { onKey = null, onCodeSeen = null } = {}
   const exp = Profile.tokenExpires;
   if (exp) line(t(`save.until.${Profile.admin ? 'admin' : 'user'}`, { day: dayOf(exp) }));
   if (!Profile.admin) return;
-  // Cambiar el token de admin (cuando caduca o se renueva): queda cifrado con tu contraseña en accounts.json
+  // Changing the admin token (when it expires or is renewed): it stays encrypted with your password in accounts.json
   const form = oneField(t('save.token.new'), t('save.token.change'), 300);
   const msg = line('');
   form.onsubmit = async e => {
@@ -136,7 +136,7 @@ export function saveSettings(box, head, { onKey = null, onCodeSeen = null } = {}
     msg.textContent = err || t('save.token.changed');
   };
   box.append(form);
-  // La llave del mundo: ver su código de recuperación o, si no se puede abrir, recuperarla con él
+  // The world key: seeing its recovery code or, if it cannot be opened, recovering it with it
   head(t('save.key.title'));
   const keyErr = Profile.worldKeyError;
   if (!keyErr) {

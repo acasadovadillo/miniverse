@@ -1,11 +1,11 @@
-// Las texturas de fotos: fotos CC0 de ambientCG (ver assets/LICENCIAS.md) reducidas
-// y sin su color propio, en assets/tex/ con un nombre que cambia con su contenido. Cada una guarda el dibujo de la foto
-// con la media de cada canal en `mean` (de 0 a 255); `m` es lo que mide en el mundo, en metros (ancho, alto); `k`, si
-// lo lleva, rebaja su contraste (la pizarra, de lejos, hacía ruido); `detail`, que el suelo la usa también de detalle en gris.
-// textures.js da una sola textura de la gráfica por foto y cada material la tiñe con su color (ver photoTex): para
-// eso tienen que haber llegado antes de hacer los materiales, y la vista las pide nada más crearse (preloadPhotos),
-// mientras se entra con la cuenta. Si alguna no ha llegado, se ve el lienzo pintado por código y la foto encima cuando
-// llega, como antes. Sin vista (el mundo del servidor) no se descarga ninguna.
+// The photo textures: CC0 photos from ambientCG (see assets/LICENCIAS.md) shrunk
+// and without their own colour, in assets/tex/ with a name that changes with their content. Each one keeps the photo's drawing
+// with the mean of each channel in `mean` (from 0 to 255); `m` is what it measures in the world, in metres (width, height);
+// `k`, if it has it, lowers its contrast (the slate, from afar, was noisy); `detail`, that the ground also uses it as grey
+// detail. textures.js gives a single graphics texture per photo and each material tints it with its colour (see photoTex): for
+// that they must have arrived before the materials are made, and the view requests them as soon as it is created
+// (preloadPhotos), while one signs in with the account. If any has not arrived, the canvas painted by code is seen and the
+// photo on top when it arrives, as before. Without a view (the server's world) none is downloaded.
 
 export const PHOTOS = {
   teja: { file: 'teja.eef90e8b.webp', mean: 162, m: [2.9, 2.9] },   // RoofingTiles014B, 512×512
@@ -24,8 +24,9 @@ export const PHOTOS = {
   arena: { file: 'arena.9221d77b.webp', mean: 191, m: [2.0, 2.0] },   // Ground080, 512×512 (the pitted surface of the fountain's limestone: fountain3d.js)
 };
 const LOADS = new Map(), READY = new Map();
-// La foto de una clave, cuando llegue (o null si falla); null en seguida si no hay a dónde (sin documento). Se descodifica
-// fuera del hilo principal (decode): al usarla ya está lista, sin el parón de descodificarla al subirla a la gráfica
+// The photo of a key, when it arrives (or null if it fails); null at once if there is nowhere to put it (no document). It
+// is decoded off the main thread (decode): when it is used it is ready, without the pause of decoding it on uploading it
+// to the graphics card
 export function photo(key) {
   const p = PHOTOS[key];
   if (!p || typeof document === 'undefined') return null;
@@ -33,17 +34,17 @@ export function photo(key) {
     const img = new Image();
     img.decoding = 'async';
     img.src = new URL(`../../assets/tex/${p.file}`, import.meta.url).href;
-    // (si no se puede preparar, se usa como antes: cada variante, su copia teñida)
+    // (if it cannot be prepared, it is used as before: each variant, its tinted copy)
     const ok = () => { try { READY.set(key, prep(p, img)); } catch (e) { console.warn(`No se ha podido preparar la textura ${p.file}`, e); } res(img); };
     const bad = () => { console.warn(`No ha llegado la textura ${p.file}: se queda la pintada`); res(null); };
-    // (decode() puede fallar sin que falle la imagen, por ejemplo con poca memoria: entonces, lo de siempre, al cargar)
+    // (decode() can fail without the image failing, for example with little memory: then, as always, on loading)
     img.decode().then(ok, () => { if (img.complete) (img.naturalWidth ? ok : bad)(); else { img.onload = ok; img.onerror = bad; } });
   }));
   return LOADS.get(key);
 }
-// Lo que textures.js necesita de cada foto, preparado al llegar (en la pantalla de entrada, sin prisa) y no al hacer los
-// materiales: la imagen que va a la gráfica (la pizarra, ya con su contraste rebajado), el histograma de cada canal (para
-// sacar el tinte de cada variante) y, en las de detalle del suelo, el canal rojo (para hornearlas en gris)
+// What textures.js needs of each photo, prepared on arrival (on the sign-in screen, without hurry) and not when making
+// the materials: the image that goes to the graphics card (the slate, with its contrast already lowered), the histogram
+// of each channel (to get each variant's tint) and, in the ground detail ones, the red channel (to bake them in grey)
 function prep(p, img) {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
   c.width = img.width; c.height = img.height;
@@ -55,10 +56,10 @@ function prep(p, img) {
   for (let i = 0; i < d.length; i += 4) { hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; }
   return { img: src, w: img.width, h: img.height, hist, red };
 }
-// La foto ya preparada (ver prep), o null si aún no ha llegado (o no llega)
+// The photo already prepared (see prep), or null if it has not arrived yet (or does not arrive)
 export const photoNow = key => READY.get(key) || null;
 
-// Empieza a bajar todas (las que usa el juego) y dice cuándo han llegado o fallado todas. Una sola vez
+// Starts downloading all of them (those the game uses) and says when they have all arrived or failed. Only once
 let ALL = null, settled = false;
 export function preloadPhotos() {
   if (ALL) return ALL;
@@ -69,5 +70,5 @@ export function preloadPhotos() {
   });
   return ALL;
 }
-// ¿Han llegado (o fallado) ya todas las que se pidieron?
+// Have all those requested arrived (or failed) yet?
 export const photosSettled = () => settled;

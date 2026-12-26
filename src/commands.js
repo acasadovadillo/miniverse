@@ -1,7 +1,7 @@
-// Los comandos, como en Minecraft (en inglés; lo que se les pasa se entiende también en español). Los escribe un
-// jugador en el chat o, desde el terminal del servidor, el mundo del servidor, que es op (ver server.js). Las
-// coordenadas son las que enseña el juego (el pueblo en 0, 0) y ~ es donde está quien lo escribe (~5: cinco más).
-// runCommand(game, texto, say): say(texto, tipo) cuenta lo que pasa.
+// The commands, as in Minecraft (in English; what is passed to them is also understood in Spanish). A
+// player types them in the chat or, from the server's terminal, the server's world, which is op (see server.js). The
+// coordinates are those the game shows (the village at 0, 0) and ~ is where whoever types it is (~5: five more).
+// runCommand(game, text, say): say(text, kind) reports what happens.
 import { Profile } from './accounts.js';
 import { t, has, noun } from './i18n.js';
 import { ITEMS, itemNoun } from './items.js';
@@ -18,19 +18,19 @@ import { placeKind } from './explore.js';
 import { wrapX, dxOf, distOf, inPlanet } from './world/planet.js';
 import { WEATHER } from './time.js';
 
-// Horas con nombre para /time set (además de HH:MM)
+// Named hours for /time set (besides HH:MM)
 const NAMED_HOURS = { sunrise: 6, day: 7, noon: 12, sunset: 19, night: 21, midnight: 0, amanecer: 6, dia: 7, mediodia: 12, tarde: 17, noche: 21, medianoche: 0 };
 const clockText = h => { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
 // The words in <> of the help and usage lines (<player>, <item>…), in the current language: t('cmd.give.usage', W). They go
 // as parameters because tools/i18n_check.py compares what looks like markup between the languages
 const W = Object.defineProperties({}, Object.fromEntries(['player', 'user', 'your_user', 'item', 'count', 'effect', 'text', 'action', 'minutes', 'piece', 'biome', 'achievement', 'rule'].map(k => [k, { enumerable: true, get: () => t('cmd.word.' + k) }])));
-// /op y /deop (dar o quitar los comandos de op) solo se escriben en el terminal del servidor, como en Minecraft
+// /op and /deop (giving or removing the op commands) are only typed in the server's terminal, as in Minecraft
 const opHere = (game, say, cmd) => say(`${t('cmd.op_here', { ...W, cmd })}${game.live.amOp ? ' ' + t('cmd.op_here.you') : ''}`, 'err');
-// Los comandos de op: si no lo eres, se dice y no se hace nada
+// The op commands: if you are not one, it is said and nothing is done
 const needOp = (game, say, cmd) => { if (game.live.amOp) return false; say(t('cmd.need_op', { cmd }), 'err'); return true; };
 const plain = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-// Un objeto por su nombre (sin tildes ni mayúsculas) o por su identificador (con _ o con espacios)
+// An item by its name (without accents or capitals) or by its identifier (with _ or with spaces)
 function findItem(text) {
   const want = plain(text), id = want.replace(/\s+/g, '_');
   // (the big things of the weight inventory, carry-items.js, are not given or cleared by name: they are carried)
@@ -38,7 +38,7 @@ function findItem(text) {
   if (ITEMS[id] && ok(id)) return id;
   return Object.keys(ITEMS).find(k => ok(k) && plain(ITEMS[k].name) === want) || Object.keys(ITEMS).find(k => ok(k) && plain(ITEMS[k].name).startsWith(want)) || null;
 }
-// Lo que se puede escribir en cada comando (en inglés, como en Minecraft, y en español)
+// What can be typed in each command (in English, as in Minecraft, and in Spanish)
 const GM_NAMES = { supervivencia: 'survival', survival: 'survival', s: 'survival', 0: 'survival', creativo: 'creative', creative: 'creative', c: 'creative', 1: 'creative', espectador: 'spectator', spectator: 'spectator', sp: 'spectator', 3: 'spectator' };
 const WEATHER_NAMES = { blizzard: 'ventisca', ventisca: 'ventisca', storm: 'tormenta', clear: 'sol', clouds: 'nubes', cloudy: 'nubes', rain: 'lluvia', thunder: 'tormenta', fog: 'niebla', snow: 'nieve', sol: 'sol', despejado: 'sol', nubes: 'nubes', nublado: 'nubes', lluvia: 'lluvia', tormenta: 'tormenta', niebla: 'niebla', nieve: 'nieve', hail: 'granizo', granizo: 'granizo', sleet: 'aguanieve', aguanieve: 'aguanieve' };
 const weatherSaid = w => (has(`cmd.weather.word.${w}`) ? t(`cmd.weather.word.${w}`) : w);
@@ -47,8 +47,8 @@ const EFFECTS = { speed: 'rapido', rapidez: 'rapido', strength: 'fuerza', fuerza
 const PLACES = { village: 'aldea', aldea: 'aldea', temple: 'templo', templo: 'templo', lighthouse: 'faro', faro: 'faro', cave: 'cueva', cueva: 'cueva', camp: 'campamento', campamento: 'campamento', tower: 'torre', torre: 'torre', shipwreck: 'barco', barco: 'barco', mine: 'mina', mina: 'mina', spring: 'manantial', manantial: 'manantial', tree: 'arbol', arbol: 'arbol', tor: 'risco', risco: 'risco', salt_lick: 'salegar', salegar: 'salegar' };
 const LOCATE_R = 6000;
 const BIOME_IDS = { desert: B.DESERT, desierto: B.DESERT, ice: B.ICE, hielo: B.ICE, snowy_tundra: B.SNOW, tundra: B.SNOW, forest: B.FOREST, bosque: B.FOREST, taiga: B.PINES, pinos: B.PINES, swamp: B.SWAMP, pantano: B.SWAMP, plains: B.MEADOW, pradera: B.MEADOW, ocean: B.OCEAN, mar: B.OCEAN, beach: B.BEACH, playa: B.BEACH, mountains: B.ROCKY, montana: B.ROCKY, lake: B.LAKE, lago: B.LAKE };
-// Lo que se puede hacer aparecer con /summon: criaturas (las lleva quien lleva el mundo), animales salvajes (los
-// de cada uno) y de granja (del mundo)
+// What can be made to appear with /summon: creatures (whoever runs the world runs them), wild animals (each
+// player's own) and farm animals (the world's)
 export const SUMMON = {
   slime: ['mob', 'limo'], limo: ['mob', 'limo'], skeleton: ['mob', 'esqueleto'], esqueleto: ['mob', 'esqueleto'], bat: ['mob', 'murcielago'], murcielago: ['mob', 'murcielago'],
   deer: ['wild', 'ciervo'], ciervo: ['wild', 'ciervo'], boar: ['wild', 'jabali'], jabali: ['wild', 'jabali'], swan: ['wild', 'cisne'], cisne: ['wild', 'cisne'],
@@ -60,22 +60,22 @@ export const SUMMON = {
 };
 // What /tp takes for the marked route's end (route.js), in English and in Spanish
 const MARK_WORDS = new Set(['destination', 'dest', 'marker', 'route', 'waypoint', 'destino', 'marcador', 'ruta']);
-const FILL_MAX = 4096;   // casillas que puede tocar un /fill
+const FILL_MAX = 4096;   // tiles a /fill can touch
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
 const r2 = v => Math.round(v * 100) / 100;
 const yes = v => ({ true: true, false: false, si: true, 'sí': true, no: false })[plain(v)];
 
-// Coordenadas: las del juego (el pueblo en 0, 0), o con ~ desde donde está quien lo escribe
+// Coordinates: the game's (the village at 0, 0), or with ~ from where whoever types it is
 const isCoord = v => v !== undefined && (v[0] === '~' ? v === '~' || num(v.slice(1)) !== null : num(v) !== null);
 function coord(v, here, center) { if (v[0] === '~') return here + (v.length > 1 ? num(v.slice(1)) : 0); return center + num(v); }
 const coords = (game, vx, vy) => { const p = game.player; return [wrapX(coord(vx, p.x, CENTER.x)), coord(vy, p.y, CENTER.y)]; };
 const shown = (x, y) => `${Math.round(dxOf(x, CENTER.x))}, ${Math.round(y - CENTER.y)}`;
-// Hacia dónde queda (en el mundo: el norte, hacia arriba del mapa)
+// Which way it lies (in the world: north, toward the top of the map)
 function heading(dx, dy) {
   const dirs = ['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'];
   return t(`place.dir.${dirs[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8]}`);
 }
-// Pedirle algo a unos jugadores (por su nombre, @a o @s): a ti te lo hace tu juego; a los demás, el suyo
+// Asking something of some players (by their name, @a or @s): to you your game does it; to the others, theirs
 function order(game, say, who, m) {
   const targets = game.live.playersNamed(who);
   if (!targets.length) { say(t('cmd.nobody', { who }), 'err'); return null; }
@@ -83,14 +83,14 @@ function order(game, say, who, m) {
 }
 // What order() gives ([{ me: true } or { name }]), as a list to read
 const named = list => list.map(x => (x.me ? t('cmd.you') : x.name)).join(', ');
-// El jugador del principio, si es un jugador (y lo que queda), o @s
+// The player at the start, if it is a player (and what is left), or @s
 function whoFirst(game, args) {
   if (args.length && (args[0][0] === '@' || game.live.playersNamed(args[0]).length)) return [args[0], args.slice(1)];
   return ['@s', args];
 }
 // Who runs the world, to name them
 const runner = game => (game.live.host?.server ? t('cmd.runner.server') : game.live.hostName || t('cmd.runner'));
-// Lo que pide al que lleva el mundo jugando en el de otro (o lo hace tu juego si lo llevas tú)
+// What it asks of whoever runs the world when playing in someone else's (or your game does it if you run it)
 function toHost(game, say, m) {
   if (!game.live.guest) { const r = game.fromHost(m); if (r) say(r, 'ok'); return; }
   game.live.order(game.live.hostConn, m);
@@ -329,7 +329,7 @@ export const COMMANDS = {
       if (plain(what) === 'biome' || plain(what) === 'bioma') {
         const b = BIOME_IDS[plain(which)];
         if (b === undefined) { say(t('cmd.locate.biome_usage'), 'err'); return; }
-        // (en anillos alrededor de ti, cada vez más lejos: el primero que salga)
+        // (in rings around you, further and further: the first that comes up)
         for (let r = 0; r <= 8000; r += 24) {
           const n = Math.max(1, Math.round((2 * Math.PI * r) / 24));
           let best = null;
@@ -425,7 +425,7 @@ export const COMMANDS = {
       const v = yes(value);
       if (v === undefined) { say(t('cmd.gamerule.usage', { rule: key }), 'err'); return; }
       game.rules = { ...game.rules, [key]: v };
-      // (sin ciclo del tiempo, se queda el de ahora hasta que se vuelva a poner)
+      // (without the weather cycle, the current one stays until it is set again)
       if (key === 'doWeatherCycle') game.weatherLock = v ? (game.weatherLock?.until === null ? null : game.weatherLock) : { w: game.days.weather, until: null };
       game.onSave?.();
       say(`${key} = ${v}${key === 'doDaylightCycle' && !v ? ' ' + t('cmd.gamerule.clock') : ''}`, 'ok');
@@ -438,7 +438,7 @@ export const COMMANDS = {
       let who, to, at = null;
       if (args.length === 2 && isCoord(args[0]) && isCoord(args[1])) { who = '@s'; at = args; }
       else if (args.length === 3 && isCoord(args[1]) && isCoord(args[2])) { who = args[0]; at = args.slice(1); }
-      else [who = '', to = ''] = args.length === 1 ? ['@s', args[0]] : args;   // (con uno solo, el que va eres tú: /tp home, /tp <jugador>)
+      else [who = '', to = ''] = args.length === 1 ? ['@s', args[0]] : args;   // (with a single one, the one who goes is you: /tp home, /tp <player>)
       if (!who || (!to && !at)) { say(t('cmd.tp.usage', W), 'err'); return; }
       const live = game.live, movers = live.playersNamed(who), home = !at && to.toLowerCase() === 'home';
       const mark = !at && !home && MARK_WORDS.has(plain(to));   // (/tp destination: where your marked route goes, the pin on the map)
@@ -461,7 +461,7 @@ export const COMMANDS = {
       }
       const names = [];
       for (const m of movers) {
-        if (m.me) { if (Profile.server) continue; if (home ? game.teleportHome(true) : game.teleport(where.x, where.y, true)) names.push({ me: true }); }   // (lejos, a oscuras: ver Game.coverJump)
+        if (m.me) { if (Profile.server) continue; if (home ? game.teleportHome(true) : game.teleport(where.x, where.y, true)) names.push({ me: true }); }   // (far away, in the dark: see Game.coverJump)
         else { live.sendTp(m.conn, where); names.push({ name: m.peer.name }); }
       }
       if (!names.length) say(t('cmd.tp.none'), 'err');
@@ -497,7 +497,8 @@ export const COMMANDS = {
       sub = sub.toLowerCase();
       if (sub === 'madrid') sub = 'reset';
       if (!((sub === 'set' || sub === 'add') && value) && sub !== 'reset') { say(t('cmd.time.usage', W), 'err'); return; }
-      // (la hora es la del mundo: jugando en el mundo de otro, se le pide a quien lo lleva, que la cambia si eres op)
+      // (the hour is the world's: playing in someone else's world, it is asked of whoever runs it, who changes it if
+      // you are op)
       if (needOp(game, say, 'time')) return;
       const ask = m => { game.live.order(game.live.hostConn, { t: 'settime', ...m }); say(t('cmd.time.asked', { name: runner(game) }), 'ok'); };
       if (sub === 'reset' && game.live.guest) { ask({ madrid: true }); return; }
@@ -520,7 +521,7 @@ export const COMMANDS = {
       }
       if (game.live.guest) { ask({ h }); return; }
       T.setHour(h);
-      if (game.live.timers) game.live.timers.time = Infinity;   // (jugando juntos, que los demás la vean ya)
+      if (game.live.timers) game.live.timers.time = Infinity;   // (playing together, so the others see it at once)
       game.onSave?.();
       say(t('cmd.time.done', { time: clockText(h) }), 'ok');
     },
@@ -561,7 +562,7 @@ export const COMMANDS = {
 };
 const ALIASES = { tell: 'msg', w: 'msg', experience: 'xp', advancement: 'achievement', teleport: 'tp' };
 
-// Ejecutar un comando escrito (con la barra)
+// Running a typed command (with the slash)
 export function runCommand(game, text, say) {
   const [name = '', ...args] = text.trim().slice(1).split(/\s+/), c = COMMANDS[ALIASES[name.toLowerCase()] || name.toLowerCase()];
   if (c) return c.run(game, say, args);

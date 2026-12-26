@@ -32,11 +32,12 @@ export function deepOf(c, x, y, seed) {
 export const treeAt = (tx, ty, b, seed) => (keptLand()?.own(tx, ty) ? undefined : earth.treeAt(tx, ty, b, seed));   // (undefined: the generator's own choice, as then)
 export const shrubsAt = (x, y, seed) => (keptLand()?.own(x, y) ? 0.014 : earth.shrubsAt(x, y, seed));
 export const landCode = [earth.climate, earth.reliefOf, earth.deepOf, riverRaw, valley];   // (for ground.js groundTag)
-export { WATER_Y };   // (la altura del agua: ver planet.js)
+export { WATER_Y };   // (the water level: see planet.js)
 
 export const B = { OCEAN: 0, SHALLOW: 1, BEACH: 2, MEADOW: 3, FOREST: 4, PINES: 5, SWAMP: 6, DESERT: 7, SNOW: 8, ROCKY: 9, ICE: 10, LAKE: 11 };
 
-// Cada bioma con su color de la paleta sobria (sección 4.8 de docs/propuesta-arte.md), en cuatro tonos (ver tonos())
+// Each biome with its colour from the sober palette (section 4.8 of docs/propuesta-arte.md), in four tones (see
+// tonos())
 export const BIOMES = [
   { name: 'Mar', base: '#2f4a4f', water: 'deep' },
   { name: 'Aguas poco profundas', base: '#47666a', water: 'shallow' },
@@ -51,24 +52,24 @@ export const BIOMES = [
   { name: 'Hielo', base: '#b4cdd6' },
   { name: 'Lago', base: '#355a63', water: 'deep' },
 ];
-// La paleta del suelo (desde 2026-11-10): oliva más rico y algo más oscuro, que case con las matas de hierba de encima (el
-// detalle del suelo ya no aclara: ver terrain.js), con su contraste entre tonos (ver tonosSuelo). El agua y el hielo, y
-// todo con ?suelo=0 (o =v2), como antes
+// The ground palette (since 2026-11-10): a richer and somewhat darker olive, to match the grass tufts on top (the
+// ground detail no longer lightens: see terrain.js), with its contrast between tones (see tonosSuelo). The water and the
+// ice, and everything with ?suelo=0 (or =v2), as before
 const SUELO = { [B.BEACH]: ['#c4ae81', 0.6], [B.MEADOW]: ['#6a7845', 1], [B.FOREST]: ['#4d5a33', 1], [B.PINES]: ['#4a5537', 1], [B.SWAMP]: ['#4b5535', 1], [B.DESERT]: ['#b9a275', 0.6], [B.SNOW]: ['#dde1e2', 0.3], [B.ROCKY]: ['#7a766b', 0.8] };
 BIOMES.forEach((b, i) => { const s = !SUELO_V2 && SUELO[i]; b.pal = s ? tonosSuelo(s[0], s[1]) : tonos(b.base); b.rgb = b.pal.map(rgbOf); });
 
-// Bioma a partir del clima. j: pequeño desplazamiento aleatorio para que los bordes queden tramados. Q: lo que se
-// está dentro de un casquete polar (todo hielo, también el mar)
+// Biome from the climate. j: a small random offset so the borders end up dithered. Q: how far one
+// is inside a polar cap (all ice, also the sea)
 export function classify(T, M, C, R, L, K, P, f, j = 0, Q = 0, Tl = T, Ml = M) {
   if (Q + j * 2 > 0.5) return B.ICE;
-  const c = C + j * 0.3, t = T + j, m = M + j;   // la costa cambia despacio: poco azar, o la orilla sale muy ancha
+  const c = C + j * 0.3, t = T + j, m = M + j;   // the coast changes slowly: little randomness, or the shore comes out very wide
   if (c < 0.34) return B.OCEAN;
   if (c < 0.36) return B.SHALLOW;
-  const cold = t < 0.32;   // (el agua: con T, igual que wetness)
-  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c >= 0.36) return cold ? B.ICE : B.SHALLOW;      // ríos
+  const cold = t < 0.32;   // (the water: with T, the same as wetness)
+  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c >= 0.36) return cold ? B.ICE : B.SHALLOW;      // rivers
   if (L + j > 0.82) return cold ? B.ICE : L > 0.85 ? B.LAKE : B.SHALLOW;                        // lagos
-  if (m > 0.64 && !cold && P + j > 0.73) return B.SHALLOW;                                        // charcas del pantano (agua: con M)
-  // La tierra, con el clima de gran escala (Tl, Ml)
+  if (m > 0.64 && !cold && P + j > 0.73) return B.SHALLOW;                                        // swamp pools (water: with M)
+  // The land, with the large-scale climate (Tl, Ml)
   const tl = Tl + j, ml = Ml + j, coldL = tl < 0.32;
   if (c < 0.41) return coldL ? B.SNOW : B.BEACH;
   if (coldL) return B.SNOW;
@@ -80,28 +81,29 @@ export function classify(T, M, C, R, L, K, P, f, j = 0, Q = 0, Tl = T, Ml = M) {
   return B.MEADOW;
 }
 
-// Cuánta agua hay en un punto según el clima: lo mismo que decide classify (sin el tramado), pero seguido, para
-// que la orilla no salga a escalones. > 0 bajo el agua (1: lo hondo de un río; más, mar adentro o en un lago),
-// < 0 en tierra (cuanto más lejos de la orilla, más negativo). En el hielo y el frío solo queda el mar.
+// How much water there is at a point according to the climate: the same that classify decides (without the dithering),
+// but continuous, so that the shore does not come out in steps. > 0 under the water (1: the deep part of a river; more,
+// out at sea or in a lake), < 0 on land (the further from the shore, the more negative). In the ice and the cold only
+// the sea is left.
 export function wetness(c) {
   if (c.Q > 0.5) return -1;
-  let u = (0.36 - c.C) / 0.02;                                                                 // el mar
+  let u = (0.36 - c.C) / 0.02;                                                                 // the sea
   if (c.T >= 0.32) {
-    if (c.C > 0.35 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // los ríos
-    u = Math.max(u, (c.L - 0.82) / 0.03);                                                     // los lagos
-    if (c.M > 0.64) u = Math.max(u, (c.P - 0.73) / 0.02);                                     // las charcas del pantano
+    if (c.C > 0.35 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // the rivers
+    u = Math.max(u, (c.L - 0.82) / 0.03);                                                     // the lakes
+    if (c.M > 0.64) u = Math.max(u, (c.P - 0.73) / 0.02);                                     // the swamp pools
   }
   return u;
 }
-// Lo que se hunde el suelo con esa agua (metros, negativo): en la orilla hay un escalón de 27 cm (el agua está a
-// WATER_Y, -0,12: así el borde es nítido, con 15 cm de agua, y no una lámina); luego baja suave (se entra andando) y,
-// hacia el centro de un río, cubre más que la cintura (1,2 m: ahí se nada, ver entities.js); el mar y los lagos, mar
-// adentro, pasan de 2 m
+// How far the ground sinks with that water (metres, negative): at the shore there is a 27 cm step (the water is at
+// WATER_Y, -0.12: so the edge is sharp, with 15 cm of water, and not a sheet); then it drops gently (one walks in) and,
+// toward the centre of a river, it is deeper than the waist (1.2 m: there one swims, see entities.js); the sea and the
+// lakes, out from the shore, go beyond 2 m
 // (c, x, y, seed: the climate and the point, for deepOf; without c, the depth of before, down to 2.2 m)
 export const depthOfWet = (u, c, x, y, seed) => (u <= 0 ? 0 : -0.27 - (0.3 * smoothstep(0, 0.6, u) + 0.75 * smoothstep(0.35, 0.8, u)) * (c?.z ?? 1) - 0.9 * smoothstep(1, 2.5, u) - (c ? deepOf(c, x, y, seed) : 0));
 // The ground's height at a point from its climate: under the water, the bed, from that water's own level (c.W); on land, the relief
 export const heightOf = (c, u, x, y, seed) => (u > 0 ? (c.W || 0) + depthOfWet(u, c, x, y, seed) : reliefOf(c, u, x, y, seed));
-// Qué orilla tiene: arena (costa y desierto), barro (lo normal), lodo oscuro (pantano) o grava (los ríos: G)
+// What shore it has: sand (coast and desert), mud (the usual), dark silt (swamp) or gravel (the rivers: G)
 export const shoreOf = (T, M, C, G = 0) => (G > 0.3 && C >= 0.36 ? 3 : C < 0.41 || (T > 0.62 && M < 0.46) ? 0 : M > 0.64 ? 2 : 1);
 
 const tmp = {};
