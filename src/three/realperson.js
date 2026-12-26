@@ -1,7 +1,7 @@
-// Las personas del juego: el cuerpo de la prueba de aspecto (real/persona.js, con sus peinados de real/pelo.js y las
-// ayudas de real/base.js), con la ropa, el peinado y los colores de cada look del juego. Sus huesos se llaman como las
-// piezas de los muñecos de antes (piernas, espinillas, brazos, antebrazos, tronco, cabeza), así que lo que hace el juego
-// con ellas (mirar a quien pasa, agacharse, el gesto de la herramienta, sentarse, tumbarse, montar) las mueve igual.
+// The game's people: the body from the look test (real/persona.js, with its hairstyles from real/pelo.js and the
+// helpers of real/base.js), with the clothes, the hairstyle and the colours of each look in the game. Its bones are
+// named like the pieces of the old dolls (legs, shins, arms, forearms, torso, head), so what the game does
+// with them (looking at whoever passes, crouching, the tool gesture, sitting, lying down, riding) moves them the same.
 import * as THREE from 'three';
 import { fullLook, clothesFor } from '../looks.js';
 import { Builder, paint, mergeParts } from './geo.js';
@@ -10,25 +10,26 @@ import { injectGrime, grimeMaterial, writeGrime, clearGrime, hasGrime } from './
 import { apagada } from '../opciones.js';
 import { mhOfLook } from './mh/folk.js';
 import { mhData, mhFailed, shapeReady, MhBody, prebuildMh } from './mh/ingame.js';
-// (se cargan con el juego, en este orden: base.js deja window.LOOK con sus ayudas, y pelo y persona solo se apuntan en
-// LOOK.parts; THREE lo usan dentro de sus funciones, así que basta con dárselo antes de construir a nadie. Así entran
-// también en la lista de archivos que index.html vuelve a pedir sin caché al cambiar de versión)
+// (they are loaded with the game, in this order: base.js leaves window.LOOK with its helpers, and pelo and persona only
+// register in LOOK.parts; they use THREE inside their functions, so it is enough to give it to them before building
+// anyone. That way they also go into the list of files that index.html requests again without cache when the version
+// changes)
 import './real/base.js';
 import './real/pelo.js';
 import './real/persona.js';
 
 let P = null;
-const KID = 0.68;   // la estatura de un niño, de la de un adulto
+const KID = 0.68;   // a child's height, as a share of an adult's
 // The surface overlay (three/grime.js: dirt, mud, wet, snow, blood, sweat), installed for every persona material before
 // the first person is built, so the one persona program carries it. ?cuerpo=0: not installed, the program of before
 const GRIME = !apagada('cuerpo');
 const grimeHook = (sh, mat) => injectGrime(sh, mat, { skin: 'vPiel.y', hair: 'vPiel.z', rough: 'float roughnessFactor = vPiel.x;' });
-// El generador, la primera vez que hace falta (el servidor sin pantalla no construye a nadie)
+// The generator, the first time it is needed (the server without a screen builds no one)
 const persona = () => (P ||= ((window.LOOK.THREE = THREE), GRIME && (window.LOOK.grime = grimeHook), window.LOOK.parts.persona(THREE, window.LOOK)));
-// (las páginas de prueba lo esperan: docs/pruebas-arte/t10/hoja.html y medir.html)
+// (the test pages wait for it: docs/pruebas-arte/t10/hoja.html and medir.html)
 export const loadReal = () => Promise.resolve(persona());
 
-// Los peinados del juego, en los de la prueba (los que no tiene, el más parecido)
+// The game's hairstyles, mapped onto the test's (those it does not have, the closest one)
 const HAIR = {
   corto: 'corto', largo: 'largo', coleta: 'coleta', rizado: 'rizado', mono: 'mono', rapado: 'rapado', calvo: 'calvo', pinchos: 'pinchos', melena: 'largo',
   coletas: 'coleta', trenza: 'trenza', cresta: 'cresta', tupe: 'tupe', afro: 'rizado', rastas: 'largo', coletaAlta: 'coleta', monos: 'mono', trenzas: 'trenza',
@@ -48,7 +49,7 @@ const COAT_HEM = 0.42;         // m from the ground: the hem of a knee-length co
 // (the clothes cut by code, mh/wardrobe.js, as the nearest this person has)
 const LIKE = { rolled_shirt: 'camisa', wool_jumper: 'camisa', dress: 'tunica', jeans: 'pantalon', cargo_trousers: 'pantalon', dungarees: 'pantalon', shorts: 'pantalon', long_skirt: 'falda', raincoat: 'wool_coat', long_coat: 'wool_coat', cap: 'gorro' }, JACKETS = new Set(['denim_jacket', 'leather_jacket']);
 const like = it => LIKE[it?.id] || it?.id;
-// El look del juego, en el de la persona realista: sexo, piel, pelo, cara y la ropa que lleva puesta
+// The game's look, in the realistic person's: sex, skin, hair, face and the clothes they wear
 export function toReal(look, kid = false) {
   const L = fullLook(look), W = look.wear || clothesFor(L), girl = L.sex === 'chica', g = [];
   const col = it => it && it.color, torn = (o, it) => { if (it && it.r > 0) o.rota = Math.min(2, it.r | 0); return o; };
@@ -98,7 +99,7 @@ export function toReal(look, kid = false) {
   if (L.beard && L.beard !== 'no' && !kid) out.barba = L.beard;
   if (look.beardGrow > 0 && !kid && !girl) out.barbaLargo = Math.min(4, look.beardGrow | 0);
   if (look.hairGrow > 0) out.crece = Math.min(3, look.hairGrow | 0);
-  // Un niño: la cabeza más grande para su cuerpo (5 cabezas de alto en vez de 6,8), más fino y a 1,17 m
+  // A child: the head bigger for their body (5 heads tall instead of 6.8), slimmer and at 1.17 m
   if (kid) Object.assign(out, { cabezas: 5, build: 'fino', escala: KID });
   if (coatHem) out.largoFalda = coatHem;
   // (an apron hangs as a 3D plate over the trousers: persona.js delantalPlancha. Over a skirt, it always had it)
@@ -118,11 +119,11 @@ function standIn(look) {
 }
 const EMPTY_GEO = new THREE.BufferGeometry();   // (a kit mesh with nothing to show keeps this, never released)
 const BELT_Y = [0.02, 0.12];                     // (where the belt is measured, over the hip bone)
-// La mochila: el cuero (con su color por vértice, el de cada mochila) y la hebilla, compartidos por todas
+// The backpack: the leather (with its per-vertex colour, each backpack's) and the buckle, shared by all
 const BAG = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
 const BUCKLE = new THREE.MeshStandardMaterial({ color: '#b8964a', metalness: 0.5, roughness: 0.4 }), BUCKLE_GEO = new THREE.BoxGeometry(0.03, 0.03, 0.01);
-// Una persona con lo que el juego espera de ella: root, body, torso, head, legs, shins, arms, fore (índice 0 a -x y
-// 1 a +x), facing, update, clone…
+// A person with what the game expects of them: root, body, torso, head, legs, shins, arms, fore (index 0 at -x and
+// 1 at +x), facing, update, clone…
 export class RealPerson {
   // (folk: not a player, who wears a MakeHuman body with ?creador=nuevo even without look.mh; now: the player's, made at
   // once: see wearMh)
@@ -134,16 +135,16 @@ export class RealPerson {
     // bones and its walk; making the ring person of each look, its canvas and its mesh, was a stumble of 100-250 ms. Until the
     // body is on, nothing is drawn)
     const mhw = mhOfLook(look, folk, baby ? 'baby' : kid), stand = !!mhw && !mhFailed();
-    const r = (this.r = persona().build(stand ? standIn(look) : toReal(look, kid))), k = kid ? KID : 1;   // (la escala va en su raíz: cadera y estatura, por ella)
+    const r = (this.r = persona().build(stand ? standIn(look) : toReal(look, kid))), k = kid ? KID : 1;   // (the scale goes on their root: hip and height, through it)
     if (stand) r.mesh.visible = false;
     this.root = new THREE.Group();
     this.root.add(r.root);
     const b = r.bones;
-    this.body = b.body; this.torso = b.torso; this.head = b.head; this.hand = b.handR; this.toolArm = 0;   // (lo que se lleva, en la mano derecha: arms[0])
+    this.body = b.body; this.torso = b.torso; this.head = b.head; this.hand = b.handR; this.toolArm = 0;   // (what is carried, in the right hand: arms[0])
     this.legs = [b.legR, b.legL]; this.shins = [b.shinR, b.shinL]; this.arms = [b.armR, b.armL]; this.fore = [b.foreR, b.foreL];
-    // Para el juego: la cadera (lo que hay que bajar al sentarse: ver SEAT_HIP en actors.js) y la estatura
+    // For the game: the hip (how far to lower when sitting: see SEAT_HIP in actors.js) and the height
     this.hipY = b.body.position.y * k; this.height = (r.d?.alto || 1.7) * k;
-    // La barriga del embarazo: del color de lo que se lleva encima (ver setBelly)
+    // The pregnancy belly: the colour of what is worn on top (see setBelly)
     const W = look.wear || clothesFor(fullLook(look)), top = W.outer || (W.encima?.id === 'delantal' || W.encima?.id === 'leather_apron' ? W.encima : W.torso || W.interiorArriba);
     this.bellyColor = window.LOOK.sobrio(top?.color || fullLook(look).skin);
     this.targetYaw = 0; this.speed = 0;
@@ -153,12 +154,13 @@ export class RealPerson {
     // The new creator's body (plan CR P5, ?creador=nuevo: three/mh/ingame.js), on these same bones; until it is made (the
     // pack still on its way, or another one made this frame), today's person
     this.mhb = null; this.mhWant = mhw; this.mhNow = now;
-    if (W.espalda) this.setBag(W.espalda);   // (la mochila, si la lleva puesta)
+    if (W.espalda) this.setBag(W.espalda);   // (the backpack, if they are wearing it)
     r.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    // El esqueleto solo se recalcula (y se sube a la gráfica) si algo ha cambiado: Three lo hace en cada fotograma con
-    // cada persona que se ve, aunque esté quieta o se anime a menos fotogramas (ver Actors.pose). Ha cambiado si se ha
-    // animado (dirty, de animate) o si se ha movido algo de lo que cuelga, que se ve en el hueso de la cadera en el mundo
-    // (las matrices de los huesos van en coordenadas del mundo: con la raíz movida y sin rehacerlas, se dibujaría donde estaba)
+    // The skeleton is only recomputed (and uploaded to the graphics card) if something has changed: Three does it every frame
+    // with every person in view, even if they are still or animated at fewer frames (see Actors.pose). It has changed if it has
+    // been animated (dirty, from animate) or if something it hangs from has moved, which shows in the hip bone in the world
+    // (the bones' matrices are in world coordinates: with the root moved and without redoing them, it would be drawn where it
+    // was)
     const sk = r.mesh.skeleton, up = sk.update.bind(sk), hip = sk.bones[0], last = new Float64Array(16);
     this.dirty = true; this.lodNow = 0;
     sk.update = () => {
@@ -190,9 +192,9 @@ export class RealPerson {
   get mhLevel() { return this.mhb ? this.mhb.level : -1; }
   set facing(yaw) { this.targetYaw = yaw; }
   get facing() { return this.targetYaw; }
-  // Andar y posar (los huesos) y girar hacia donde mira, por separado: el juego gira a todos en cada fotograma (crew.js lee
-  // hacia dónde mira) y anima a los de lejos a menos fotogramas, con el tiempo que haya pasado desde la última vez
-  // (gait: 0 walk, 1 jog, 2 sprint, or undefined to go by the speed alone: real/persona.js update)
+  // Walking and posing (the bones) and turning toward where they face, separately: the game turns everyone every frame
+  // (crew.js reads where they face) and animates the distant ones at fewer frames, with the time that has passed since the
+  // last time (gait: 0 walk, 1 jog, 2 sprint, or undefined to go by the speed alone: real/persona.js update)
   // (corto: shorter steps, 0..1; dist: the metres the body moved since the last call, which drive the cycle: real/persona.js
   // update. With dist the speed comes filtered already, actors.js: no second filter, that made the legs lag the body)
   update(dt, speed, gait, corto, dist) { this.animate(dt, speed, gait, corto, dist); this.turn(dt); }
@@ -208,18 +210,18 @@ export class RealPerson {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.root.rotation.y += d * Math.min(1, dt * rate);
   }
-  // El detalle: 0 de cerca, 1 de lejos (ver persona.js setLod)
+  // The detail: 0 up close, 1 far away (see persona.js setLod)
   set lod(n) { if (this.mhb) return; if (n !== this.lodNow) { this.lodNow = n; this.r.setLod(n); } }   // (a MakeHuman body: mhLevel)
   get lod() { return this.mhb ? (this.mhb.level === 2 ? 1 : 0) : this.lodNow; }
   // Triangles drawn now (F3 and the bench)
   get tris() { return this.mhb ? this.mhb.tris : this.lodNow ? this.r.trisL : this.r.tris; }
-  // Ya no se usa: suelta su malla compartida (persona.js release) y lo que es solo suyo (la barriga). La mochila es de
-  // geometría propia con materiales compartidos
+  // No longer used: it lets go of its shared mesh (persona.js release) and what is only its own (the belly). The
+  // backpack has its own geometry with shared materials
   dispose() {
     this.mhb?.dispose();
     this.r.release();
     for (const o of Object.values(this.kit || {})) if (o.geometry !== EMPTY_GEO) o.geometry.dispose();   // (the tools on the body: their geometry is only theirs)
-    if (this.bag) for (const o of this.bag.children) if (o.geometry !== BUCKLE_GEO) o.geometry.dispose();   // (la hebilla es de todas)
+    if (this.bag) for (const o of this.bag.children) if (o.geometry !== BUCKLE_GEO) o.geometry.dispose();   // (the buckle belongs to all)
     if (this.belly) { this.belly.geometry.dispose(); this.belly.material.dispose(); }
     if (this.grimeMat) { this.grimeMat.dispose(); this.grimeMat = null; }   // (never its map: the look's, shared)
   }
@@ -254,8 +256,9 @@ export class RealPerson {
     if (mesh.material !== this.grimeMat) writeGrime(mesh.material, s, this.grimeTall);
   }
   clone() { return new RealPerson(this.look, { kid: this.kid, world: this.world }); }
-  // La mochila a la espalda (item: { id, color }) o ninguna (null): se pone y se quita sin rehacer la persona (rehacerla son
-  // 100-250 ms de tirón). Devuelve la nueva, si la hay, para que quien la dibuja le ponga sus materiales (ver actors.js)
+  // The backpack on the back (item: { id, color }) or none (null): it is put on and taken off without rebuilding the person
+  // (rebuilding them is a 100-250 ms stutter). It returns the new one, if any, so whoever draws it can set its materials
+  // (see actors.js)
   setBag(item) {
     const k = item ? (item.id === 'mochila_grande' ? 'L' : item.id === 'leather_bag' ? 'M' : '') + (item.color || '#8a5a34') : null;   // (the big one and the leather one: their own shapes)
     if (k === this.bagKey) return null;
@@ -263,8 +266,9 @@ export class RealPerson {
     if (this.bag) { this.bag.parent?.remove(this.bag); for (const o of this.bag.children) if (o.geometry !== BUCKLE_GEO) o.geometry.dispose(); this.bag = null; }
     return item ? this.addBag(item) : null;
   }
-  // Dónde le quedan a este cuerpo la espalda, el pecho y los hombros, en el hueso del pecho y en reposo (con el esqueleto
-  // de cuando se hizo: así sale igual se ponga quieta, andando, sentada o agachada). Se mide una vez en su malla
+  // Where this body's back, chest and shoulders are, in the chest bone and at rest (with the skeleton
+  // from when it was made: so it comes out the same whether it is still, walking, sitting or crouching). It is measured
+  // once on its mesh
   bagFit() {
     if (this.fit) return this.fit;
     const b = this.r.bones, v = new THREE.Vector3(), M = new THREE.Matrix4(), A = new THREE.Matrix4();
@@ -273,7 +277,7 @@ export class RealPerson {
       if (!o.isSkinnedMesh || !this.fits(o)) return;
       const sk = o.skeleton, iT = sk.bones.indexOf(b.torso), iA = sk.bones.indexOf(b.armL);
       if (iT < 0) return;
-      M.multiplyMatrices(sk.boneInverses[iT], o.bindMatrix);   // (de la malla en reposo al hueso del pecho en reposo)
+      M.multiplyMatrices(sk.boneInverses[iT], o.bindMatrix);   // (from the mesh at rest to the chest bone at rest)
       if (top === null && iA >= 0) top = v.setFromMatrixPosition(A.copy(sk.boneInverses[iA]).invert()).applyMatrix4(sk.boneInverses[iT]).y;
       if (top === null) return;
       const pos = o.geometry.attributes.position;
@@ -328,18 +332,18 @@ export class RealPerson {
     }
     return made;
   }
-  // La mochila: cuerpo, solapa, bolsillo con su hebilla y las dos correas por encima de los hombros y bajo los brazos.
-  // Cuelga del hueso del pecho y se ajusta a cada cuerpo (bagFit)
+  // The backpack: body, flap, a pocket with its buckle and the two straps over the shoulders and under the arms.
+  // It hangs from the chest bone and fits each body (bagFit)
   addBag(item) {
     const T = this.r.bones.torso, W = window.LOOK, { back, front, top } = this.bagFit();
-    // (todo el cuero en una sola malla con su color por vértice, y la hebilla aparte: 2 llamadas en vez de 14)
+    // (all the leather in a single mesh with its per-vertex colour, and the buckle apart: 2 calls instead of 14)
     const base = W.sobrio(item.color || '#8a5a34'), leather = base, dark = W.mix(base, '#1a120c', 0.38), parts = [], big = item.id === 'mochila_grande', mid = item.id === 'leather_bag';   // (mid: ROADMAP F5, between the two)
     const g = new THREE.Group(), box = (c, x0, y0, z0, x1, y1, z1, r) => { const B = new Builder(); B.tint(c); B.roundBox(x0, y0, z0, x1, y1, z1, r, { s: 1 }); parts.push(B.geometry()); };
     const z = back + 0.012, y1 = top - 0.02 + (big ? 0.06 : mid ? 0.03 : 0), y0 = y1 - (big ? 0.56 : mid ? 0.46 : 0.36), X = big ? 0.165 : mid ? 0.15 : 0.135, D = big ? 0.21 : mid ? 0.17 : 0.14;
-    box(leather, -X, y0, z - D, X, y1, z, 0.035);                            // el cuerpo
+    box(leather, -X, y0, z - D, X, y1, z, 0.035);                            // the body
     if (big) { box('#d8cfbc', -0.19, y1 + 0.005, z - 0.15, 0.19, y1 + 0.115, z - 0.035, 0.05); box(W.mix(base, '#3a2a1a', 0.5), -0.18, y0 - 0.02, z + 0.002, -0.155, y1 + 0.05, z + 0.022, 0.006); box(W.mix(base, '#3a2a1a', 0.5), 0.155, y0 - 0.02, z + 0.002, 0.18, y1 + 0.05, z + 0.022, 0.006); }   // (the bedroll on top, the frame's two poles)
-    box(dark, -0.14, y1 - 0.11, z - 0.15, 0.14, y1 + 0.012, z + 0.004, 0.03);   // la solapa
-    box(dark, -0.09, y0 + 0.03, z - 0.165, 0.09, y0 + 0.15, z - 0.13, 0.012);   // el bolsillo
+    box(dark, -0.14, y1 - 0.11, z - 0.15, 0.14, y1 + 0.012, z + 0.004, 0.03);   // the flap
+    box(dark, -0.09, y0 + 0.03, z - 0.165, 0.09, y0 + 0.15, z - 0.13, 0.012);   // the pocket
     const buckle = new THREE.Mesh(BUCKLE_GEO, BUCKLE); buckle.position.set(0, y1 - 0.11, z - 0.153); g.add(buckle);
     const strap = (a, c) => {
       const A = new THREE.Vector3(...a), d = new THREE.Vector3(...c).sub(A), len = d.length(), B = new THREE.BoxGeometry(0.034, len, 0.012);
@@ -349,16 +353,16 @@ export class RealPerson {
     };
     for (const s of [-1, 1]) {
       const x = s * 0.095, sh = top + 0.062;
-      strap([x, y1 - 0.02, z], [x, sh, back * 0.45]); strap([x, sh, back * 0.45], [x, sh - 0.012, front * 0.4]);       // sube por la espalda y pasa el hombro
-      strap([x, sh - 0.012, front * 0.4], [x * 1.1, top - 0.1, front * 0.86]);                                       // baja por el pecho
-      strap([x * 1.1, top - 0.1, front * 0.86], [x * 1.75, y0 + 0.14, front * 0.25]); strap([x * 1.75, y0 + 0.14, front * 0.25], [s * 0.13, y0 + 0.06, z - 0.03]);   // y bajo el brazo, a la mochila
+      strap([x, y1 - 0.02, z], [x, sh, back * 0.45]); strap([x, sh, back * 0.45], [x, sh - 0.012, front * 0.4]);       // it goes up the back and over the shoulder
+      strap([x, sh - 0.012, front * 0.4], [x * 1.1, top - 0.1, front * 0.86]);                                       // it goes down the chest
+      strap([x * 1.1, top - 0.1, front * 0.86], [x * 1.75, y0 + 0.14, front * 0.25]); strap([x * 1.75, y0 + 0.14, front * 0.25], [s * 0.13, y0 + 0.06, z - 0.03]);   // and under the arm, to the backpack
     }
     g.add(new THREE.Mesh(mergeParts(parts), BAG));
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     T.add(g); this.bag = g;
     return g;
   }
-  // La barriga, de 0 a 1: crece hacia delante más que a lo ancho, sobre el vientre (cuelga del hueso de la cintura)
+  // The belly, from 0 to 1: it grows forward more than sideways, over the abdomen (it hangs from the waist bone)
   setBelly(k) {
     let made = null;
     if (k > 0 && !this.belly) {
@@ -375,8 +379,8 @@ export class RealPerson {
   }
 }
 
-// El bebé de la cuna: el mismo cuerpo a escala de bebé (4 cabezas de alto y unos 57 cm), tumbado boca arriba con la
-// cabeza hacia -z (como el de los muñecos) y envuelto hasta el cuello en su mantita
+// The cradle's baby: the same body at a baby's scale (4 heads tall and about 57 cm), lying face up with the
+// head toward -z (like the dolls') and wrapped up to the neck in its little blanket
 export function realBaby(look) {
   const L = fullLook(look), W = window.LOOK;
   const r = persona().build({ sex: L.sex === 'chica' ? 'f' : 'm', build: 'fino', cabezas: 4, escala: 0.33, skin: L.skin, hair: L.hair, hairStyle: 'corto', ojos: L.eyes,
@@ -390,10 +394,10 @@ export function realBaby(look) {
     const m = new THREE.Mesh(ball, cloth(c)); m.position.set(...p); m.scale.set(...s); m.castShadow = m.receiveShadow = true; root.add(m);
   }
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  root.userData.release = r.release;   // (al quitarlo: ver Actors.drop; la manta es compartida)
+  root.userData.release = r.release;   // (on removing it: see Actors.drop; the blanket is shared)
   return root;
 }
-// La manta del bebé: dos colores fijos, compartidos por todos
+// The baby's blanket: two fixed colours, shared by all
 const BLANKET_BALL = new THREE.SphereGeometry(1, 20, 14), BLANKET = new Map();
 // The crib's baby with a MakeHuman body (plan CR: a baby's shape, folk.js kidMhOf), laid as realBaby lays its ring one and
 // under the same blanket; its body is put on when actors.js says (buildNext), as anyone's. Returns { root, person }
@@ -414,7 +418,7 @@ export function mhBaby(look) {
 const babyLook = look => ({ ...look, hairStyle: 'rapado', beard: 'no', wear: { torso: { id: 'camisa', color: '#f4e6c8' } } });
 // Will this baby wear a MakeHuman body?
 export const babyMh = look => !!mhOfLook(babyLook(look), true, 'baby') && !mhFailed();
-// Deja hecho el prototipo de una persona (persona.js prebuild), para que salga sin tirón cuando haga falta
+// Gets the prototype of a person ready (persona.js prebuild), so it comes out without a stutter when needed
 export const prebuildReal = (look, kid = false) => persona().prebuild(toReal(look, kid));
 // And its MakeHuman body (plan CR P5, ?creador=nuevo), for someone who is not a player: folk.js; false if made already
 export const prebuildBody = (look, kid = false, folk = true) => mhData() !== null && prebuildMh(look, mhOfLook(look, folk, kid));
@@ -428,5 +432,5 @@ export function prebuildStandIn() {
 }
 // Is it made already (so putting it on screen costs nothing)?
 export const realReady = (look, kid = false) => persona().ready(toReal(look, kid));
-// Cuántos prototipos hay, cuántos sin usar y cuántos lienzos
+// How many prototypes there are, how many unused and how many canvases
 export const realStats = () => (P ? P.stats() : null);

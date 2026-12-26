@@ -1,6 +1,6 @@
-// Modo construcción: se elige una pieza de la paleta, se apunta a una casilla (con el ratón, el dedo
-// o lo que hay delante del jugador) y se pone pagando sus materiales. Quitar devuelve los materiales
-// (o el mueble a la mochila). Se puede quitar de todo, también de las casas del pueblo y de las aldeas.
+// Build mode: a piece is chosen from the palette, a tile is aimed at (with the mouse, the finger
+// or what is in front of the player) and it is placed paying its materials. Removing gives the materials back
+// (or the furniture to the backpack). Anything can be removed, also from the village houses and the hamlets.
 // What holds and what does not, structure.js: a roof needs a support, a door its frame, and a wall that holds a roof stays.
 // A wall, a window, a door, a post or a fence goes in the place of another in one go (swapFor). What you put less than UNDO_MS
 // ago comes back whole, at a tap; the rest of the pieces are taken down holding (needsHold), and give back part (salvage).
@@ -18,8 +18,8 @@ import { aabb, hull, solidsOf, placeBoxes, rayHits } from './world/fit.js';
 import { wallRuns } from './art/build.js';
 import { yawOf, rugRect } from './art/stations.js';
 
-const PICK_NEAR = 14;   // (se apunta a lo que haya hasta aquí: lo que está más lejos del alcance, tapa lo de detrás y dice que está lejos)
-export const REACH = 7;   // casillas de distancia a las que se puede construir
+const PICK_NEAR = 14;   // (it aims at whatever is up to here: what is beyond reach covers what is behind and says it is far)
+export const REACH = 7;   // tiles away at which one can build
 import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
 import { planKey, PLAN_REACH, planned, planAt, UPSTAIRS } from './plans.js';
@@ -30,7 +30,7 @@ import { PAINT_ON, WALL_PAINTS, TRIM_IDS, paintable, trimmable, PAINT_COST } fro
 import { inTavern } from './world/village.js';
 import { CAM } from './camera.js';
 import { ROOM_ON, ROOM_MATS } from './houseplans.js';
-export const BUILD_STATION_REACH = 16;   // a cuántas casillas puede estar la estación que pide una pieza (el banco, para lo de madera; la mesa de cantero, para lo de piedra)
+export const BUILD_STATION_REACH = 16;   // how many tiles away the station a piece needs may be (the bench, for wooden things; the mason's table, for stone ones)
 export const UNDO_MS = 10 * 60 * 1000;   // what you have just put comes back whole, this long
 export const HOLD_S = 0.3;               // s: the rest is taken down holding (like X: input.js HOLD_X)
 const FRAME_MS = 80;                     // ms a frame counts for it, at most
@@ -39,10 +39,10 @@ export const SALVAGE = { tablas: 0.5, piedra: 0.75, fibra: 0, tela: 0 };
 export const salvage = cost => cost.map(([m, n]) => { const k = SALVAGE[m] ?? 0.5; return [m, k ? Math.max(1, Math.floor(n * k)) : 0]; }).filter(([, n]) => n > 0);
 // "2 planks · 1 stone" (build.mat.<material>; another material, its name)
 export const matText = (list, sign = '') => list.map(([m, n]) => sign + (has('build.mat.' + m) ? tr('build.mat.' + m, { n }) : tr('build.mat.other', { n, item: ITEMS[m] }))).join(' · ');
-export const PIECE_IDS = Object.keys(PIECES).filter(id => (!ITEMS[id] || PIECES[id].palette) && (PIPES_ON || PIECES[id].kind !== 'pipe'));   // (el hogar se fabrica, como un mueble; la valla, además de fabricarse, se pone aquí. ?tuberias=0: no pipe)
+export const PIECE_IDS = Object.keys(PIECES).filter(id => (!ITEMS[id] || PIECES[id].palette) && (PIPES_ON || PIECES[id].kind !== 'pipe'));   // (the hearth is crafted, like furniture; the fence, besides being crafted, is placed here. ?tuberias=0: no pipe)
 
-// Dibujo de una pieza para su icono en la paleta: el tejado, como casilla suelta (pirámide con alero por
-// los cuatro lados); el hogar, con su chimenea
+// Drawing of a piece for its icon on the palette: the roof, as a lone tile (a pyramid with an eave on
+// all four sides); the hearth, with its chimney
 export function pieceSprite(id) {
   const p = PIECES[id];
   if (p.layer === 'floor') return floorSprite(id);
@@ -58,7 +58,8 @@ export function pieceSprite(id) {
   return wallSprite(id, 3);
 }
 
-// Todo lo que sale en la barra: las piezas y los muebles y estaciones (buildables.js). DEF: lo que cuesta y pide cada uno
+// Everything that shows on the bar: the pieces and the furniture and stations (buildables.js). DEF: what each one costs
+// and needs
 export const BUILD_IDS = [...PIECE_IDS.filter(id => !BUILDABLE[id]), ...Object.keys(BUILDABLE)];
 export const ALL_CATS = [...new Set([...Object.values(PIECES).map(p => p.cat), ...Object.keys(BUILD_CATS)])].filter(c => BUILD_IDS.some(id => DEF(id).cat === c));
 export function DEF(id) { return BUILDABLE[id] || PIECES[id]; }
@@ -68,22 +69,22 @@ export class BuildMode {
     this.game = game;
     this.on = false;
     this.piece = PIECE_IDS[0];
-    this.erase = false;          // la "pieza" de quitar (para móvil)
-    this.move = false;           // la herramienta de mover: coge un mueble o una estación y lo deja en otro sitio, sin coste
-    this.carry = null;           // lo que se lleva al mover: { id }
+    this.erase = false;          // the removing "piece" (for mobile)
+    this.move = false;           // the move tool: it picks up a piece of furniture or a station and leaves it elsewhere, at no cost
+    this.carry = null;           // what is carried while moving: { id }
     this.tool = null;            // 'copy' (save what you built as a plan) or 'stamp' (lay out the plan stampRef): houseplans.js. Or 'paint'
     this.stampRef = null;
     this.brush = null;           // the Paint tool's: { kind: 'wall' | 'trim' | 'none', id (a WALL_PAINTS id or a trim index), ref }; src/paint.js
-    this.cursor = null;          // casilla apuntada con el ratón o el dedo, [x, y]
+    this.cursor = null;          // tile aimed at with the mouse or the finger, [x, y]
     this.cursorAt = 0;
-    this.painted = null;         // al arrastrar, no repetir la misma casilla
+    this.painted = null;         // when dragging, do not repeat the same tile
     this.onChange = null;
-    this.dragLayer = null;       // al arrastrar quitando, la capa de lo primero que se quitó
+    this.dragLayer = null;       // when dragging while removing, the layer of the first thing removed
     this.recent = new Map();     // `layer:tile` → { id, t }: what you put here, for UNDO_MS (this session only)
     this.held = null;            // what is being taken down, holding: { key, tile, layer, ms, last, at } (tick)
     this.stroke = undefined;     // dragging: the id being swapped for another, or null (a stroke that puts new pieces)
     this.holdsMemo = { k: '', v: false };
-    this.pickV = 0;              // (cambia al quitar algo: lo apuntado hay que volver a mirarlo)
+    this.pickV = 0;              // (it changes on removing something: what is aimed at must be checked again)
     this.mats = { ...ROOM_MATS }; // the Room tool's floor, walls and roof (houseplans.js): the last of each chosen
   }
   // The architect's view (U; choosing Room too): from above, over the plot; only in build mode, in the world, downstairs.
@@ -128,10 +129,11 @@ export class BuildMode {
     const list = ['quitar', 'mover', ...BUILD_IDS.filter(id => this.available(id))], cur = this.erase ? 0 : this.move ? 1 : this.tool ? -1 : list.indexOf(this.piece);
     this.select(list[(cur + d + list.length) % list.length]);
   }
-  // ¿Sale en la barra? Las piezas, siempre; los muebles y las estaciones, cuando se conoce su receta (como al fabricar)
+  // Does it show on the bar? The pieces, always; the furniture and the stations, when their recipe is known (as when
+  // crafting)
   available(id) { const b = BUILDABLE[id]; return !b || this.game.admin || !!this.game.craft?.known.has(b.recipe); }
-  // Lo que el modo construir lleva "en la mano" para colocarlo como un mueble (ver gather.js, pickTarget): el mueble o
-  // la estación elegidos, o lo que se está moviendo; null con una pieza de casilla, quitando o sin nada cogido
+  // What build mode carries "in hand" to place it like furniture (see gather.js, pickTarget): the furniture or
+  // the station chosen, or what is being moved; null with a tile piece, while removing or with nothing picked up
   // The scene the hammer works on: up on an upper floor, the storey's over it (world/scenes.js makeUpper), but for laying
   // more of the upper floor itself; downstairs, the game's. inWorld: the world, or its storey
   get scene() {
@@ -147,7 +149,7 @@ export class BuildMode {
     if (this.carry) return { id: this.carry.id };
     return !this.erase && !this.move && !this.tool && BUILDABLE[this.piece] ? { id: this.piece } : null;
   }
-  // Soltar lo que se movía sin haberlo colocado: vuelven sus materiales
+  // Letting go of what was being moved without placing it: its materials come back
   dropCarry() {
     const c = this.carry, g = this.game;
     if (!c) return;
@@ -155,7 +157,7 @@ export class BuildMode {
     for (const [m, n] of DEF(c.id).cost) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); }
     g.gather.float(tr('build.carry_back', { item: DEF(c.id) }), '#fff3c0');
   }
-  // Lo que se cobra al colocar (lo llama gather.place): nada si se estaba moviendo o en creativo
+  // What is charged on placing (gather.place calls it): nothing if it was being moved or in creative
   paid(id) {
     const g = this.game;
     if (this.carry) { this.carry = null; this.onChange?.(); return; }
@@ -170,14 +172,14 @@ export class BuildMode {
   // (just before placing a piece of furniture or a station: counted now, so it is never placed without being paid)
   canPay(id) { const g = this.game; return g.admin || !!this.carry || DEF(id).cost.every(([m, n]) => this.have(m, true) >= n); }
 
-  // Casilla objetivo: la del ratón si se ha movido hace poco; si no, la de delante del jugador
+  // Target tile: the mouse's if it moved recently; if not, the one in front of the player
   target() {
     const p = this.game.player;
     if (!p) return null;
     if (this.erase || this.move) { const hit = this.pick(); if (hit) { this.pointTo(hit.tile); return hit.tile; } }
     if (this.tool === 'paint') { const o = this.paintUnder(); if (o) { this.pointTo(o.tile); return o.tile; } }
-    // Con ratón, la casilla que hay debajo (y, si está sobre la barra de construir, la última); con el dedo, la
-    // tocada hace poco; si no, la de delante
+    // With a mouse, the tile underneath (and, if it is over the build bar, the last one); with the finger, the one
+    // touched recently; if not, the one in front
     const sw = this.swapTile();
     if (sw) { this.pointTo(sw); return sw; }
     const mt = this.game.mouseTile();
@@ -189,8 +191,8 @@ export class BuildMode {
   // (a plan is erased from as far as it is drawn)
   reaches(hit) { const p = this.game.player; return hit.plan ? Math.hypot(hit.plan.x + 0.5 - p.x, hit.plan.ty + 0.5 - p.y) <= PLAN_REACH : this.inReach(hit.tile); }
   inReach(t) { const p = this.game.player; return Math.hypot(t[0] + 0.5 - p.x, t[1] + 0.5 - p.y) <= REACH; }
-  // ¿Está cerca la estación que pide la pieza? (lo de madera, el banco de carpintero; en creativo, nada). Se mira dos
-  // veces por segundo: esto se pregunta en cada fotograma
+  // Is the station the piece needs nearby? (wooden things, the carpenter's bench; in creative, nothing). It is checked
+  // twice a second: this is asked every frame
   stationFor(id) {
     const need = DEF(id)?.needs, g = this.game, p = g.player;
     if (!need || g.admin || !p || this.carry) return true;
@@ -204,7 +206,7 @@ export class BuildMode {
   }
   affordable(id) { return this.game.admin || !!this.carry || DEF(id).cost.every(([m, n]) => this.have(m) >= n); }
 
-  // Qué pasaría en la casilla: { ok, why, code, swap }
+  // What would happen on the tile: { ok, why, code, swap }
   check(t) {
     const g = this.game, sc = this.scene, no = (code, args) => ({ ok: false, code, why: tr('build.why.' + code, args) });
     // (up on an upper floor: what is built up there, through its storey; furniture, not yet. world/storey.js)
@@ -218,8 +220,8 @@ export class BuildMode {
       if (!hit.plan && this.lotOf(hit.tile)) return no('lot_owned');   // (on somebody else's plot: lots.js)
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
-    // Un mueble o una estación (o lo que se mueve): que se pueda pagar, con su estación cerca y donde quepa (lo dice
-    // gather.pickTarget, que es quien lo coloca, libre y con su giro)
+    // A piece of furniture or a station (or what is being moved): that it can be paid, with its station nearby and
+    // where it fits (as gather.pickTarget says, which is what places it, freely and with its turn)
     const held = this.heldItem();
     if (held) {
       if (!this.affordable(held.id)) return no('materials');
@@ -447,7 +449,7 @@ export class BuildMode {
     if (this.tool) return this.game.scene === this.game.world ? this.game.houseplans?.press(t, drag) : undefined;
     if (this.erase) return this.removeAt(t, drag, at);
     const held = this.heldItem();
-    if (held) {   // (un mueble o una estación: lo coloca gather, que cobra con paid())
+    if (held) {   // (a piece of furniture or a station: gather places it, charging with paid())
       if (drag) return;
       const g = this.game, c = this.check(t);
       if (!c.ok && (c.code === 'materials' || c.code === 'station' || c.code === 'upstairs')) { g.gather.float(c.why, '#ffb0a0'); Audio.error(); return; }
@@ -487,7 +489,8 @@ export class BuildMode {
     g.stats?.add('piezas', 1);
   }
 
-  // Mover: coger el mueble o la estación apuntados (vacíos: como al quitarlos) para dejarlos en otro sitio sin pagar
+  // Move: pick up the furniture or the station aimed at (empty: as when removing them) to leave them elsewhere without
+  // paying
   lift(t, drag = false, at = null) {
     if (drag) return;
     const g = this.game, c = this.check(t), hit = c.ok && this.eraseTarget(t, at), sc = this.sceneOf(hit);
@@ -503,8 +506,8 @@ export class BuildMode {
     this.onChange?.();
   }
 
-  // En una casilla, lo que se quitaría, de arriba abajo (para cuando no se apunta): { tile, layer }. La casilla es donde
-  // está guardado (una cama o una alfombra grandes ocupan más)
+  // On a tile, what would be removed, from top to bottom (for when nothing is aimed at): { tile, layer }. The tile is
+  // where it is stored (a big bed or rug takes more)
   removableAt(t) {
     const sc = this.scene;
     if (!t || !sc.at) return null;
@@ -538,7 +541,7 @@ export class BuildMode {
       if (!o.gate && hidden(tx, ty, outward(sc, tx, ty, alongX))) return true;
       add(alongX ? box(tx + 0.5, ty + 0.5, 0.5, 0.14, 0, high) : box(tx + 0.5, ty + 0.5, 0.14, 0.5, 0, high));
     } else if (PIECES[o.placed]?.kind === 'wall') {
-      // (el muro que da a la cámara, desde dentro, no se ve: se apunta a lo de detrás)
+      // (the wall facing the camera, from inside, is not seen: what is behind is aimed at)
       const m = o.mask ?? 0, sides = [m & 3 || !(m & 12) ? outward(sc, tx, ty, true) : null, m & 12 ? outward(sc, tx, ty, false) : null].filter(Boolean);
       if (sides.every(side => hidden(tx, ty, side))) return true;
       for (const [x0, x1, y0, y1] of wallRuns(m)) add({ ...aabb(o.x + x0, o.y + y0, o.x + x1, o.y + y1), y0: 0, y1: WALL_H });
@@ -546,7 +549,7 @@ export class BuildMode {
     else return false;
     return true;
   }
-  // Todo lo que se puede quitar cerca, cada cosa con la caja que ocupa de verdad: { tile, layer, o, box }
+  // Everything nearby that can be removed, each thing with the box it really takes up: { tile, layer, o, box }
   pickables() {
     const g = this.game, sc = this.scene, up = this.up, L = up ? UP_H : 0, p = g.player, view = g.view3d.world, out = [], memo = new Map();
     const box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
@@ -566,10 +569,10 @@ export class BuildMode {
       for (const o of [...c.objects, ...c.flats]) {
         if ((!o.placed && !o.unknown) || !o.tile || !o.layer || o.upper || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
         const [tx, ty] = o.tile;
-        // (lo de una versión más nueva, con «?»: se apunta, para decir que no se quita)
+        // (what is from a newer version, with «?»: it is aimed at, to say that it is not removed)
         if (o.unknown) add(o, o.layer === 'hang' ? box(o.x, o.y, 0.45, 0.45, 0.9, 2) : o.layer === 'rug' ? { ...aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1]), y0: 0, y1: 0.08 } : { ...o.obb, y0: 0, y1: 0.75 });
         else if (o.layer === 'roof') {
-          if (hidden(tx, ty, 'roof')) continue;   // (desde dentro no se ve)
+          if (hidden(tx, ty, 'roof')) continue;   // (from inside it is not seen)
           add(o, box(tx + 0.5, ty + 0.5, 0.5, 0.5, WALL_H, WALL_H + ROOF.thick + ROOF.level * ((sc.roofGeometry?.(tx, ty, memo)?.h.c ?? 0) + 0.5)));
         } else if (o.layer === 'rug') add(o, { ...(o.obb || aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1])), y0: 0, y1: 0.08 });
         else if (o.layer === 'hang') add(o, box(o.x, o.y, 0.45, 0.45, 0.9, 2));
@@ -582,8 +585,9 @@ export class BuildMode {
     }
     return out;
   }
-  // Lo primero que corta el rayo que sale por un punto de la pantalla (at; si no, el ratón): { tile, layer, o, box }, o
-  // null. Así se quita lo que se ve ahí: el tejado desde fuera, la pared aunque tenga tejado encima, y lo de dentro de casa
+  // The first thing the ray coming out of a point on the screen cuts (at; if not, the mouse): { tile, layer, o, box }, or
+  // null. So what is seen there is removed: the roof from outside, the wall even if it has a roof on top, and what is
+  // inside the house
   pick(at) {
     const g = this.game, sc = this.scene, m = g.mouse;
     if (!this.inWorld(sc) || !g.player || (!at && !m?.in)) return null;
@@ -601,14 +605,16 @@ export class BuildMode {
     if (!at) { m.pick = best; m.pickFrame = g.frameNo; m.pickV = this.pickV; }
     return best;
   }
-  // Con ratón (o tocando la pantalla), lo que se apunta; si no hay nada, nada. Sin apuntar, lo de esa casilla
+  // With a mouse (or touching the screen), what is aimed at; if there is nothing, nothing. Without aiming, what is on
+  // that tile
   eraseTarget(t, at) {
     const g = this.game;
     return this.inWorld(this.scene) && (at || g.mouse?.in) ? this.pick(at) : this.removableAt(t);
   }
   remove(t = this.target()) { return this.removeAt(t); }
-  // Quitar: si es lo que venía puesto (de una casa del pueblo o de una aldea), igual; se apunta que ya no está. drag: al
-  // arrastrar, una vez por pieza y solo de la misma capa que la primera, para que un temblor no se lleve lo de debajo.
+  // Removing: if it is something that came placed (from a village house or a hamlet), the same; it is noted that it is
+  // gone. drag: when dragging, once per piece and only from the same layer as the first, so that a tremor does not take
+  // away what is underneath.
   // A piece that needs holding starts here and ends in tick; moving on to another one starts again
   removeAt(t, drag = false, at = null) {
     if (this.tool === 'room') { this.game.houseplans?.roomCancel(true); return; }   // (right click: the room dragged, dropped)
@@ -704,21 +710,23 @@ export class BuildMode {
     g.gather.float(tr(`place.${who}_no`), '#ffb0a0'); Audio.error();
     return true;
   }
-  // Lo de una versión más nueva del juego (un id que este no conoce) no se quita ni se mueve: se perdería (ver knownItem).
-  // own: si es del jugador (lo fijo del pueblo lo pone el juego: siempre lo conoce)
+  // What is from a newer version of the game (an id this one does not know) is neither removed nor moved: it would be lost
+  // (see knownItem). own: whether it is the player's (the village's fixed things are placed by the game: it always knows
+  // them)
   unknown(id, own = true) {
     if (!own || PIECES[id] || ITEMS[id]) return false;
     this.game.gather.float(tr('build.newer'), '#ffb0a0'); Audio.error();
     return true;
   }
-  // El borde amarillo de lo que se va a quitar
+  // The yellow outline of what is about to be removed
   pickHighlight() {
     if (!this.on || !(this.erase || (this.move && !this.carry))) return null;
     const hit = this.pick();
     return hit && this.reaches(hit) ? { kind: 'placed', o: hit.o, yaw: hit.o.yaw, box: hit.box } : null;
   }
 
-  // Lo que se va a quitar (o mover), por su nombre: { item, id, hit } (null: nothing there; { newer } a thing of a newer version)
+  // What is about to be removed (or moved), by its name: { item, id, hit } (null: nothing there; { newer } a thing of a newer
+  // version)
   aimedThing() {
     const hit = this.eraseTarget(this.target()), sc = this.sceneOf(hit), raw = hit && (hit.plan ? hit.plan.id : sc.at(hit.layer, hit.tile[0], hit.tile[1])), id = raw && parsePlaced(raw)[0], def = id && (PIECES[id] || ITEMS[id]);
     return def?.name ? { item: def, id, hit } : id ? { newer: true } : null;
