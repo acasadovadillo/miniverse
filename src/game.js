@@ -576,7 +576,7 @@ export class Game {
     // (without the 'NaN,NaN' that the caves' stairs noted when they went up to the lighthouse by mistake, until
     // 2026-11-11)
     this.explored = new Set((save.explored || []).filter(k => typeof k !== 'string' || !k.includes('NaN')));
-    // (los iconos de lo que se lleva y de la comida, en ratos libres: ver icons.js)
+    // (the icons of what is carried and of the food, in spare moments: see icons.js)
     // (still: the player at the same spot, within half a metre, for 2 s, looked at only when a step is due: the icons' own
     // graphics context is not made while moving)
     if (this.view3d !== NO_VIEW) {
@@ -841,8 +841,8 @@ export class Game {
     hud.prompt(null);
   }
 
-  // ---------- interacción ----------
-  // Lo que se puede hacer con E aquí (text, run) y, a veces, algo más con X (alt: recoger un mueble)
+  // ---------- interaction ----------
+  // What can be done with E here (text, run) and, sometimes, something more with X (alt: picking up a piece of furniture)
   // (a phone has no cursor: what E is about, found by nearness, says where it is, so its rows go over it, ui/prompts.js;
   // { x, y, h, on }, on false when it is not known)
   // (is x, y in front of the camera, within AHEAD of where it looks? Close by, within 0.45 m, always: one stands in it)
@@ -880,7 +880,7 @@ export class Game {
       if (this.mouse) { const aim = this.aimed(); return aim && aim.kind === 'sys' ? this.actionFor(aim) : (this.mouse.front && this.dive?.action?.(p, sc)) || this.needs.swimAction(p, sc) || null; }
       return this.dive?.action?.(p, sc) || this.needs.swimAction(p, sc) || null;
     }
-    // Con ratón, solo lo que se apunta con el cursor (a AIM_REACH casillas como mucho). Riding with nothing aimed: get off,
+    // With a mouse, only what is aimed at with the cursor (AIM_REACH tiles away at most). Riding with nothing aimed: get off,
     // and X the saddlebags (horse.js action; anything aimed wins, as for every prompt)
     // (at the door of a job, aiming at that door or at nothing: what the job does there, the door kept on X; missions.js atSpot)
     if (this.mouse) {
@@ -1114,7 +1114,7 @@ export class Game {
     if (sc === this.world && this.law.locked(door)) return { text: t('law.locked'), run: () => Audio.error() };   // (the cell's, with somebody in it)
     if (this.rentout?.lockedAt(door)) return this.rentout.knockAction(door) || { text: t('rentout.locked'), run: () => Audio.error() };   // (closed: knock, and the tenant answers if in)   // (a house of yours let to somebody: rentout.js)
     if (!gate && closed && !(this.knocked?.k === k && this.time < this.knocked.until) && this.knockable(door)) return { text: t('act.door.knock'), run: () => this.knock(door) };
-    // (la puerta de valla, como las vallas, solo se quita con Quitar en el modo construir, B)
+    // (the fence gate, like the fences, is only removed with Remove in build mode, B)
     // (a little away, one walks up to it first and pushes or pulls it by hand: doorwalk.js; it swings when the hand gets there)
     if (closed || !inGap) return { text: t(`act.door.${closed ? 'open' : 'close'}${gate ? '_gate' : ''}`), run: () => this.doorWalk.use(door, () => { if (sc.doorClosed(...door) !== closed || (!closed && this.doorBlocked(door))) return; sc.toggleDoor(...door); Audio.place(); if (sc === this.world) this.wildlife.noise(door[0] + 0.5, door[1] + 0.5, EVENT.door); this.onSave?.(); }) };
     return null;
@@ -1329,7 +1329,7 @@ export class Game {
     this.gather.swing = 0.25; this.gather.swingItem = null;
     Audio.swish();
   }
-  // Recoger una mochila del suelo: si no llevas, te la pones con lo que tenga dentro; si llevas, solo vacía
+  // Picking up a backpack from the ground: if you carry none, you put it on with what it holds; if you carry one, only an empty one
   // (only the one that is still there in this game's copy of the world: a second press on what was aimed a moment ago
   // gives nothing; before, a backpack taken twice was one more each time. unplace says whether it was there. Two players
   // taking the same one before the change reaches the other are not caught here: nobody arbitrates placed things yet)
@@ -1385,8 +1385,8 @@ export class Game {
   }
   // Sleep (in bed o, which you lie down in first; null: where you are). needs.js: refusals, the day nap, the fade, rest
   sleep(o = null) { return this.needs.sleep(o); }
-  // Devolver a la mochila algo colocado
-  // carry: lo coge el modo construir para moverlo (no devuelve nada: se deja en otro sitio)
+  // Putting something placed back into the backpack
+  // carry: build mode takes it to move it (it gives nothing back: it is put down elsewhere)
   // Where what is put down goes: up on an upper floor, the storey over it (world/scenes.js makeUpper); else the scene
   get placeScene() { const p = this.player, W = this.world; return this.scene === W && p && W.upstairs?.(p.x, p.y, p.z) ? W.upper : this.scene; }
   pickUp(o, carry = false, sc = this.scene) {   // (sc: up on an upper floor, its storey: world/scenes.js makeUpper)
@@ -1474,7 +1474,7 @@ export class Game {
     return { first, lines: first ? tList('npc.nilo.first').map(l => formatMessage(l, { name: this.player.name })) : tList('npc.nilo.hammer'),
       after: () => { if (first) this.craft.teach('banco'); this.hammerTold = true; } };
   }
-  // Nilo amplía la casa del pueblo a cambio de materiales
+  // Nilo enlarges the village house in exchange for materials
   // The house north of the square, for sale to who lodges at the inn (inn.js): bought, it is laid furnished, as in a new game
   async buyHouse() {
     if (this.house.built || !this.house.lodger) return;

@@ -132,7 +132,7 @@ export class Hunt {
     if (g.live.guest) { g.live.net?.send({ t: 'hita', id: e.id, dmg, x: r2(p.x), y: r2(p.y) }, g.live.hostConn); return; }
     this.damage(e, dmg, [p.x, p.y], null);
   }
-  // Una flecha que le da (lo decide quien la dispara). zone: where it hit (ZONE, archery.js strike)
+  // An arrow that hits it (whoever shoots it decides). zone: where it hit (ZONE, archery.js strike)
   // stays: the arrow is left in it (a real one, not a creative player's)
   shot(e, dmg, zone = ZONE.body, stays = false) {
     const g = this.game, p = g.player;
@@ -154,7 +154,7 @@ export class Hunt {
   }
   // Can this animal bleed? (wild ones on land: deer and boar; never farm animals or pets, nor the swan on its lake)
   bleeds(e) { const A = ANIMALS[e.type]; return !!A?.wild && !A.swims && !A.predator && woundsOn(); }   // (a hit wolf or fox just runs: predators.js)
-  // (quien lleva el mundo) from: desde dónde; by: la conexión de quien ha pegado (null: tú); zone: where an arrow hit;
+  // (whoever runs the world) from: from where; by: the connection of whoever hit (null: you); zone: where an arrow hit;
   // peer: the profile id of whoever hit (by a guest), for the carcass of a bled-out animal; arrow: an arrow (stays: left in it)
   damage(e, dmg, from, by, { zone = ZONE.body, peer = null, arrow = false, stays = false } = {}) {
     const g = this.game, def = PREY[e.type], bleeds = this.bleeds(e);
@@ -224,7 +224,7 @@ export class Hunt {
     else if (a) R.remove(a); else R.gone.add(msg.id);
     this.reward({ ...msg, cq: qualityOn() ? cleanCq(msg.cq) : null, ar: Number.isInteger(msg.ar) ? Math.max(0, Math.min(99, msg.ar)) : 0, mo: msg.mo === 1 ? 1 : 0, cl: msg.cl === 1 || msg.cl === 2 ? msg.cl : 0 });
   }
-  // Lo que suelta (la cría, solo un trozo de carne), y lo que se aprende. bled: it bled out (far from you, maybe): its
+  // What it drops (the young, only a piece of meat), and what is learnt. bled: it bled out (far from you, maybe): its
   // carcass was placed by the host (placed), or else what it leaves falls only if you are in the world and near it
   // (id, sx, sy: a wild one's trail, so following it counts: tracks.js taken; cq: the record of its carcass; ar: the arrows in
   // it, in its record if it leaves a carcass; else they fall with the rest)

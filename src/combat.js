@@ -85,7 +85,7 @@ export class Combat {
   save(out) { if (this.pharm) out.pharm = { w: this.pharm.w, n: { ...this.pharm.n } }; out.cold = this.cold.save(); out.mind = this.mind.save(); out.hyg = this.hyg.save(); out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); if (!this.med.off) out.med = this.med.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
   get survival() { return this.game.gamemode === 'survival'; }
   get diff() { return DIFF[this.game.difficulty] || DIFF.normal; }
-  // Cansarse: cada EXHAUST, medio muslo menos de hambre (solo en supervivencia, y no en pacífico). What is not idle also
+  // Getting tired: every EXHAUST, half a drumstick less of hunger (only in survival, and not on peaceful). What is not idle also
   // dries a little (DRY_EXERT of it, needs.js); idle thirst comes only from the needs' own clock, so it is not counted twice
   exert(n, idle = false) {
     if (!this.survival || this.game.difficulty === 'peaceful') return;

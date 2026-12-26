@@ -1,9 +1,9 @@
-// Animales en 3D: los de la granja (con sus razas o pelajes), el caballo (que también se usa bajo el jinete),
-// las mascotas y los salvajes, y cómo se mueven. Miran hacia z+, con las patas apoyadas en y = 0.
+// Animals in 3D: the farm ones (with their breeds or coats), the horse (which is also used under the rider),
+// the pets and the wild ones, and how they move. They face z+, with their legs resting on y = 0.
 //
-// Los cuerpos son de una pieza: una esfera deformada (pecho, barriga, grupa, lomo) con el color por vértice,
-// así las manchas, la tripa más clara o el lomo más oscuro van pintados en la propia piel. Las patas tienen
-// rodilla (se doblan al andar), la cabeza va unida por el cuello y se mueve (pastan, miran), y la cola se agita.
+// The bodies are of one piece: a deformed sphere (chest, belly, rump, back) with per-vertex colour,
+// so the patches, the lighter belly or the darker back are painted on the skin itself. The legs have
+// a knee (they bend when walking), the head is joined by the neck and moves (they graze, look), and the tail swishes.
 //
 // The horse (Plan F phase 1, docs/planes/gta/PLAN-F-caballo.md §5): its leather saddlebags with a blanket roll, drawn
 // flat, half full or bulging (the fill is part of animalKey, so the model is made again only when it changes); the mud
@@ -118,7 +118,7 @@ const coat = (base, { back = 0.12, belly = null, spot = null, spots = null } = {
 };
 // Big patches (cow, piebald horse, spotted dog): a threshold of a noise
 const patches = (freq, seed, thr = 0.58) => n => { const v = noise(n.x * freq + seed, n.y * freq + seed * 2, n.z * freq * 0.8 + seed * 3); return Math.max(0, Math.min(1, (v - thr) * 7)); };
-// Rayas (gato atigrado): bandas de ruido a lo largo del cuerpo
+// Stripes (tabby cat): bands of noise along the body
 // The white spots of a calf, in rows along its back and flanks
 const dapples = n => {
   if (n.y < -0.25) return 0;
@@ -222,7 +222,7 @@ function leg(body, legs, { x, y, z, up, low, r0, r1, r2, color, foot, footColor,
   legs.push({ hip, knee, phase });
   return knee;
 }
-// Juntar cada parte (cuerpo, cabeza, cola, patas) en una malla
+// Merging each part (body, head, tail, legs) into one mesh
 // (u.geos: the geometries the merge made, this model's own: disposeAnimal releases them. What was not merged, a group with
 // a single piece, keeps a shared one: the cached blobs, G.ball)
 // key: what the model is made from (animalModel's arguments). The same ones always make the same pieces, so the merged
@@ -843,7 +843,7 @@ function bridleOn(head, u, shape, race, P, at = null) {
   u.bits = B.bits.map(q => q.clone().applyMatrix4(HEAD)); u.chin = B.chin.clone().applyMatrix4(HEAD);
   u.neckR = (P.r0 + P.r1) / 2;
 }
-// También el del jinete: con su pelaje, la silla con su manta y los estribos y, si las tiene, las alforjas
+// Also the rider's: with its coat, the saddle with its blanket and the stirrups and, if it has them, the saddlebags
 // (fill: how full the saddlebags look, 0 flat, 1 half, 2 bulging; see saddlebags. shod: with its shoes on, iron under the hooves.
 // race: its breed's key, horsebreeds.js raceKey). u.size: how big the whole is by an Español's (whoever shows it scales it); u.dy and
 // u.wk: how much higher its back is, and how much wider it is (the rider, the bags and the load)

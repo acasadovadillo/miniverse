@@ -1295,7 +1295,7 @@ export function initMenus(game) {
     try { bodyChip.frame(); } catch (e) { reportFault(e, 'BodyChip.frame'); }   // (isolated: render calls onFrame bare)
     if (chestAt && p && Math.hypot(p.x - chestAt[0], p.y - chestAt[1]) > CHEST_REACH) wins.close('s-chest');
     else if (chestOpts?.keep && wins.windowOpen('s-chest') && !chestOpts.keep()) wins.close('s-chest');
-    // (lo ha quitado alguien, o lo ha cambiado otro jugador: se cierra o se repinta. Only the old window: a container's list,
+    // (someone has removed it, or another player has changed it: it closes or is repainted. Only the old window: a container's list,
     // ui/chestlist.js, has no chest in chestUI, and asking it shut the list a moment after it opened)
     if (wins.windowOpen('s-chest') && ++chestTick % 6 === 0 && !chestUI.check()) wins.close('s-chest');
   };

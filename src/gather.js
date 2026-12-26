@@ -417,8 +417,8 @@ export class Gathering {
     g.inv.changed();
   }
 
-  // Usar lo que se tiene en la mano (herramienta, comida o la mano vacía).
-  // auto: el botón se mantiene pulsado; sigue golpeando, pero no come sin querer ni golpea al aire.
+  // Using what is held in the hand (a tool, food or the empty hand).
+  // auto: the button is held down; it keeps striking, but does not eat by mistake nor strike the air.
   // A blow's effect (the sound, the chips, the hit counted, the earth turned) waits for the tool to land, HIT_K of its
   // gesture in (gestures.js, plan U1): this.strike, run by update or by the next use. What is wrong (the wrong tool, a
   // shovel that cannot dig there) is said on the click

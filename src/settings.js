@@ -1,10 +1,10 @@
-// Ajustes del jugador (de este dispositivo): volúmenes, tamaño de los píxeles, texto grande,
-// reducir destellos, la interfaz (hud: 'minimal' o 'full'; main.js la cambia en caliente), su aspecto (skin: 'glass' o
-// 'wood', ui/skin.js), los sonidos de los menús (menuSfx), su movimiento (motion: 'full' o 'reduced'), las pistas de teclas
-// (hints, ui/smarthud.js) y los comentarios de los vecinos al pasar (remarks, remarks.js). Se
-// guardan en el navegador; si no se puede, se usan los de siempre.
-// Los volúmenes van además en la partida de cada cuenta: al entrar con tu cuenta se usan los tuyos, en
-// cualquier ordenador.
+// The player's settings (of this device): volumes, pixel size, large text,
+// reduced flashes, the interface (hud: 'minimal' or 'full'; main.js switches it live), its look (skin: 'glass' or
+// 'wood', ui/skin.js), the menus' sounds (menuSfx), their movement (motion: 'full' or 'reduced'), the key hints
+// (hints, ui/smarthud.js) and the neighbours' remarks in passing (remarks, remarks.js). They are
+// saved in the browser; if that cannot be done, the usual ones are used.
+// The volumes also go in each account's saved game: on signing in with your account yours are used, on
+// any computer.
 // musicMode (Plan J §3.6): 'dynamic' (the score follows what happens: ride, danger, stingers) or 'calm' (moods still
 // change, never ride, tense or stingers). It travels with the volumes in the save (a save without it keeps
 // this device's, 'dynamic' by default); an unknown value reads 'dynamic'.

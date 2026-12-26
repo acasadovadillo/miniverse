@@ -1,13 +1,13 @@
-// Animales salvajes: ciervos y jabalíes en los bosques y los prados, y cisnes en los lagos. Aparecen lejos del
-// jugador, pasean despacio y huyen si se acerca (o si les ladra un perro); al quedar muy lejos, se van. Nunca en
-// lo construido: ni aparecen ni entran bajo un tejado o sobre un suelo, y chocan con los muros con todo su cuerpo.
-// Se pueden cazar (hunt.js): para llegar a ellos hay que acercarse agachado o, a los más lentos, correr.
-// Son los mismos para todos, como en Minecraft: jugando juntos los lleva quien lleva el mundo, que los hace aparecer
-// alrededor de cada jugador, los mueve y les dice a los demás dónde están (y si pastan). No se guardan.
-// Los ciervos pastan: al pararse, si tienen hierba delante, bajan la cabeza y se la comen (queda como segada, para todos;
-// ver scenes.js, pasture). Pocas veces y unas pocas casillas cada uno, para que no se coman el campo. Solo la dejan
-// comida en los trozos que ya tienen algo cambiado (lo que se apunta de un trozo se guarda y se manda a quien entra: un
-// trozo que nadie ha tocado no se apunta por un ciervo que pasa); en los demás, bajan la cabeza igual y la hierba sigue.
+// Wild animals: deer and boars in the woods and the meadows, and swans on the lakes. They appear far from the
+// player, roam slowly and flee if one comes close (or if a dog barks at them); when left far away, they go. Never in
+// what is built: they neither appear nor go under a roof or onto a floor, and they bump into walls with their whole body.
+// They can be hunted (hunt.js): to reach them one must come close crouched or, the slowest ones, run.
+// They are the same for everyone, as in Minecraft: playing together whoever runs the world runs them, makes them appear
+// around each player, moves them and tells the others where they are (and whether they graze). They are not saved.
+// The deer graze: on stopping, if they have grass in front, they lower their head and eat it (it stays as if mown, for everyone;
+// see scenes.js, pasture). Rarely and a few tiles each, so they do not eat the field away. They only leave it
+// eaten in the chunks that already have something changed (what is noted of a chunk is saved and sent to whoever comes in: a
+// chunk nobody has touched is not noted for a passing deer); in the others, they lower their head all the same and the grass stays.
 //
 // Wounds (Plan G §3.2, docs/planes/gta/PLAN-G-caza.md): a hit that does not kill a deer or a boar makes it bleed (the host
 // decides it in hunt.js damage and runs it here). A light wound (bleed 1) bleeds for LIGHT_FOR seconds and then heals as
@@ -186,7 +186,7 @@ export class Wildlife {
     if (g.live.guest) { if (this.groups.size) this.disband(); this.attend(dt, null); this.follow(dt); this.cues(dt); return; }   // (in someone else's world, where their game says)
     const players = g.mobs.players(), walkers = players.filter(q => q.gm !== 'spectator'), senses = sensesOn(), gone = senses ? GONE_S : GONE;
     this.attend(dt, walkers);
-    // (el que se queda lejos de todos, o dentro de algo construido, se va; a wounded one only beyond LEASH, so its trail
+    // (one left far from everyone, or inside something built, goes; a wounded one only beyond LEASH, so its trail
     // leads somewhere, and a badly wounded one not while whoever wounded it is in a cave: they come back to its trail)
     // (one of a herd, only with all of it: herdTick)
     const herds = this.herdsNow();
@@ -1293,7 +1293,7 @@ export class Wildlife {
     w.eating = 0; w.headUp = false; w.grazing = false; w.grazeAt = null;
     w.wait = 1 + Math.random() * 3;
   }
-  // (invitado) Donde los tiene quien lleva el mundo: [[id, tipo, x, y, herido, pastando, bleed, lying, sx, sy, limp, f]] (the
+  // (guest) Where whoever runs the world has them: [[id, type, x, y, hurt, grazing, bleed, lying, sx, sy, limp, f]] (the
   // last six optional: an old host sends six or eleven, and then the spawn point is where the animal was first seen, and
   // it is calm: f, senses.js)
   netList(arr) {
@@ -1331,7 +1331,7 @@ export class Wildlife {
       w.x = wrapX(w.x + dx); w.y += dy;
     }
   }
-  // ¿Hay algo construido (un tejado o un suelo) a menos de r de este punto? Asked for every animal on every step: what each
+  // Is there something built (a roof or a floor) less than r from this point? Asked for every animal on every step: what each
   // tile has is kept until something changes in the world (touches), or 2 s (the village's own houses change without it)
   built(x, y, r) {
     if (this.builtAt(Math.floor(x), Math.floor(y))) return true;

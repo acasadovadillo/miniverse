@@ -1,4 +1,4 @@
-// Interfaz durante la partida: aviso de interacción, diálogos, nombre del lugar y fundido a negro.
+// The interface during the game: the interaction prompt, dialogues, the place's name and the fade to black.
 // The lines and questions of say, ask and askText are GTA subtitles, as in a talk (talk.js): the speaker's name in their
 // colour and the line, at the bottom in the middle (social.js subtitle), no box and no portrait. A line lasts by its length
 // (readTime, counted while playing) and E, Space or a click skips it; a question's options are the talk's rows at the

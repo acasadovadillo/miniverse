@@ -250,7 +250,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
   const barrido = look => ((look.semilla || 1) % 2 ? 1 : -1);
   const ESTILOS = {};
 
-  // ---------------------------------------------------------------- corto: arriba con volumen y flequillo roto; lados y nuca pegados, oreja a la vista
+  // ---------------------------------------------------------------- short: volume on top and a broken fringe; sides and nape close, the ear in view
   // How much a grown cut drops its edge at |th| (in head heights: a little over the ear, about 0.7 cm a step at the nape,
   // the same all across the back so the nape stays straight, never a V; nothing at the forehead, where the fringe falls
   // instead), and the number of steps
@@ -277,7 +277,7 @@ LOOK.parts.pelo = (THREE, LOOK) => {
         osc: (th, s) => lerp(1, 0.82, sm(0.55, 1, s)),
       });
       if (!look.sombrero) {
-        // Flequillo: mechones que salen de atrás, barridos a un lado, con la punta a alturas distintas sobre la frente
+        // Fringe: locks coming from behind, swept to one side, with their tips at different heights over the forehead
         // (grown, the fringe falls a little lower, swept to its side and broken into strands of their own lengths; the
         // edges of every strand sink into the cap under it: no daylight between the two)
         const nF = d2 ? 20 : 5;

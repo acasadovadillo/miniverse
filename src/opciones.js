@@ -24,7 +24,7 @@ if (RAW.get('optionsplus') !== '0' && RAW.get('opcionesmenu') !== '0' && typeof 
     if (s.contactShadow === false && !RAW.has('contacto')) RAW.set('contacto', '0');
   } catch { /* (the address alone, as before) */ }
 }
-// (cada parte, con el valor que tenía antes para lo mismo)
+// (each part, with the value it had before for the same thing)
 // Plan D (status bars and diving, docs/planes/gta/PLAN-D-barras-buceo.md), each with ?x=0: sed (thirst stays full, its
 // row hidden), cansancio (rest stays 100, no stamina cap), aguante (stamina: unlimited sprint, no row), buceo (no diving
 // and no underwater camera; crouch and sink as before), fondo (no seabed decor and no deep bed paint: drawing only) and

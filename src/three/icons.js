@@ -239,7 +239,7 @@ function forIcon(g, view) {
   return roll;
 }
 
-// El modelo en miniatura de un objeto tirado al suelo (centrado, de unos 0,45 m de alto como mucho), o null
+// The miniature model of an item dropped on the ground (centred, about 0.45 m tall at most), or null
 // (what is round and has no model of its own, the ball, the pearl, a stone, and the shells, which the sea bed draws: their own,
 // at their size, not the icon made a flat piece: kit3d.js roundDrop, food3d.js seabedFind)
 const SHELL_MAT = new Map();

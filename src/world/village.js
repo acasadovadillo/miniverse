@@ -21,7 +21,7 @@ const GATE = [20, 22];
 export const SPAWN = { x: 18.6, y: 31 };
 export const CENTER = { x: 21, y: 24 };
 export const NILO = { x: 22.4, y: 24.2 };
-// Casas de los vecinos (12×10 casillas, como la tuya). Dani's is a sited building (SITES.dani): it stands where its site was
+// Neighbours' houses (12×10 tiles, like yours). Dani's is a sited building (SITES.dani): it stands where its site was
 // chosen (its rectangle is set by setVillage), or not yet if none was free
 export const HOUSES = {
   rosa: { x0: 22, y0: 32, x1: 34, y1: 42, roof: 'tejado_azul', name: 'Rosa', who: 'house.who.rosa', beds: 2 },   // (and Lía's: who, the key of «Rosa and Lía», houseWho)
@@ -458,7 +458,7 @@ export function buildVillage() {
   if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `${apagada('gasolinera') ? 'fuel_pump' : 'fuel_station'}@${PUMP.rot}`;
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)
 
-  // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player
+  // Pond (the view puts the shore and the water lilies). pond: only animals, mobs and children go round it; the player
   // wades or swims through it (entities.js), as in any other water
   colliders.push({ x: POND.x, y: POND.y, rx: POND.rx * 0.98, ry: POND.ry * 0.98, pond: true });
   // (the storeys: what stands up on the upper floors, the inn's; scenes.js makeUpper)

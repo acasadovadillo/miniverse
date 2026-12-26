@@ -66,7 +66,7 @@ export function childLook(a, b, sex, rnd = Math.random) {
   };
 }
 
-// El look con la ropa que se lleva puesta (es lo que dibuja el muñeco). Plan E §5.1: a worn or torn piece says so (r, 1 or
+// The look with the clothes being worn (it is what the figure draws). Plan E §5.1: a worn or torn piece says so (r, 1 or
 // 2) in the slots whose wear is drawn (real/persona.js), and grow ({ hair, beard }, body.applied) adds the growth steps of
 // the hair and the beard. They go only in what is built here, never in the saved look; without wear or growth the result
 // is the one of always

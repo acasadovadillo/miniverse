@@ -1,8 +1,8 @@
 // (Since 2026-11-29 only with ?contorno=0: a white dot marks what is aimed at, ui/aimdot.js and point below. The shapes still
 // give the aim test, hit)
-// El borde amarillo de lo que se apunta con el cursor. Se dibuja después de todo, sobre el canal de plantilla: primero la
-// forma de la cosa (solo marca la plantilla) y luego esa misma forma engordada unos píxeles, de amarillo, solo fuera de lo
-// marcado. Sale la silueta, del mismo grosor a cualquier distancia.
+// The yellow edge of what is aimed at with the cursor. It is drawn after everything, on the stencil channel: first the
+// shape of the thing (it only marks the stencil) and then that same shape grown a few pixels, in yellow, only outside what is
+// marked. The silhouette comes out, the same thickness at any distance.
 //
 // The shape is always the one on screen this frame (drawn after everything has been animated):
 // - actors (people, animals, monsters, other players with their horse or boat): their own visible meshes. People are

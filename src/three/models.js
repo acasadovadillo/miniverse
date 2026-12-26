@@ -390,7 +390,7 @@ const BUILD = {
     m.box('dark', -0.42, 0.62, 0.2, -0.02, 0.8, 0.22).box('dark', 0.02, 0.62, 0.2, 0.42, 0.8, 0.22).box('brass', -0.28, 0.7, 0.22, -0.16, 0.725, 0.24).box('brass', 0.16, 0.7, 0.22, 0.28, 0.725, 0.24);
     m.box('dark', -0.42, 0.08, 0.2, -0.02, 0.56, 0.22).box('dark', 0.02, 0.08, 0.2, 0.42, 0.56, 0.22).ball('brass', -0.07, 0.32, 0.235, 0.022).ball('brass', 0.07, 0.32, 0.235, 0.022);
   },
-  // Baño: bañera de porcelana con patas de latón (dos casillas de largo), retrete y lavabo con espejo
+  // Bathroom: a porcelain bathtub with brass feet (two tiles long), a toilet and a washbasin with a mirror
   // The stairs up to an upper floor (world/storey.js), as the inn's: fifteen steps over three tiles, from the back edge of its
   // tile up along +z, closed at the sides and at its top end, with a rail on its right
   // A builder's ladder: two stiles leaning from the back edge of its tile to SCAFF_H at its front, and rungs every 28 cm
@@ -1348,7 +1348,7 @@ function treasure(m, open) {
   else m.box('dark', -0.4, 0.42, -0.28, 0.4, 0.62, 0.28).box('gold', -0.06, 0.3, 0.26, 0.06, 0.46, 0.29);
 }
 
-// Tierra labrada de una casilla (seca o mojada). mask: which neighbours are tilled too (1 +x, 2 -x, 4 +z, 8 -z), like
+// Tilled earth of one tile (dry or wet). mask: which neighbours are tilled too (1 +x, 2 -x, 4 +z, 8 -z), like
 // fences: towards them the bed and its furrows reach the tile edge, so a field is one piece of soil with long rows.
 // The rows run along x, or along z in a strip that only has neighbours along z. Three ridges per tile, a third of a
 // tile apart, so they keep the same spacing from one tile to the next

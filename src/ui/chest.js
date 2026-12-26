@@ -1,6 +1,6 @@
-// Cofre: dos lados (el mueble y la mochila). Un clic en una casilla pasa el montón al otro lado. Sirve también
-// para la mochila dejada en el suelo, las alforjas del caballo, la mesita, la cómoda y el armario (en el que solo
-// cabe ropa). And the parked wheelbarrow: its 12 stacks and, below them, the row of its big things, each with its «Take»
+// Chest: two sides (the furniture and the backpack). A click on a slot moves the stack to the other side. It also serves
+// for the backpack left on the ground, the horse's saddlebags, the bedside table, the chest of drawers and the wardrobe (in which only
+// clothes fit). And the parked wheelbarrow: its 12 stacks and, below them, the row of its big things, each with its «Take»
 // (barrow.js takeLoad); this file makes that row (index.html does not have it)
 // The container's side is a column of compartments, DayZ style (the user, 2026-12-03): a wardrobe has its hanging rail,
 // a shelf and two drawers, a chest of drawers three drawers… (COMPARTMENTS). Only a look over the same flat array of

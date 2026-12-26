@@ -381,7 +381,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   if (ITEMS[id].place === 'flat') return true;
   const local = vehicleSolids(id) || solidsOf(o.model || id), box = placeBoxes([hull(local)], x, y, a)[0];
   o.obb = box;
-  // (en el establo con la puerta abierta se entra: chocan sus paredes, no todo él; lo alto no molesta)
+  // (one goes into the stable with its door open: its walls collide, not all of it; what is high does not get in the way)
   // (the big wreck, too: its sides but the breach, its stern and its cargo, three/places3d.js wreckHull)
   // (the car lift: its two posts and its power unit, so a vehicle drives in between them; its beam is far over the roofs)
   if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull' || id === CARPORT_ID || id === SHELTER || id === 'car_lift') for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });

@@ -1695,7 +1695,7 @@ async function soloTests(game) {
       // With food in hand, the click is for eating
       inv.add('pan', 1); inv.select(inv.slots.findIndex(s => s?.id === 'pan'));
       const e = R.summon('gallina', X + 1.4, Y); e.wait = 9999; aimAt(e.x, 0.3, e.y); g.target = g.pickTarget(); check(!g.target?.prey, 'con pan en la mano, pega'); R.remove(e); R.gone.delete(e.id); inv.remove('pan', 1);
-      // El salvaje huye de quien va de pie; de quien va agachado, solo muy de cerca (at noon: in the dark of the real clock a
+      // The wild animal flees from whoever is standing; from whoever is crouched, only very close (at noon: in the dark of the real clock a
       // deer sees hardly anything, senses.js lightAt, and it had not noticed anybody standing 3 m away when the test looked)
       const W = game.wildlife, d = W.summon('ciervo', X + 3, Y); W.t = -999;
       game.days.hourAt = () => 12;

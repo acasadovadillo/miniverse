@@ -1101,7 +1101,7 @@ export class World3D {
   // Is there a built floor here? (the player stands a little higher)
   floorAt(x, y) { return !!this.scene?.at('floor', Math.floor(x), Math.floor(y)); }
 
-  // ---------- puertas y casas por dentro ----------
+  // ---------- doors and houses inside ----------
   // What the outline and the aim of the cursor need (outline.js): the leaf of a door or gate as it is now, a moored boat
   // and the instances of a tree ([instanced mesh, index, part type]), or null
   doorLeaf(tile) { return this.doors.get(`${tile[0]},${tile[1]}`)?.leaf || null; }

@@ -544,7 +544,7 @@ export class Neighbors {
     if (scene !== this.world || !ROUTINES || !this.people.some(n => n.id === 'rosa') || this.isOpen('rosa')) return null;
     return [{ kind: 'sys', box: box(STALL.x0 + 1, STALL.y0 + 0.5, 1, 0.5, 0, 1.3), act: () => ({ text: t('routine.card.read'), run: () => { Audio.blip(); hud.toast(this.awayText('rosa')); }, alt: this.game.law?.stallAlt('rosa') || undefined }) }];
   }
-  // Lo que se hace con un vecino (null: Nilo)
+  // What is done with a neighbour (null: Nilo)
   // (npc, n: whose tag goes over the prompt's rows, and row: what its E says under it; ui/prompts.js)
   // (nobody talks lying on the ground, knocked out or dead: brawl.js)
   actionFor(n) { if ((n || this.world.nilo)?.down) return null; const law = n?.def.law && this.game.law?.ramiroAction(); if (law) return law; const id = n ? n.id : 'nilo'; return { text: t('npc.action.talk', { name: PEOPLE[id].name }), row: t('talk.row.talk'), npc: id, n, run: () => this.talk(id, n || undefined) }; }

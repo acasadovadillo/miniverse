@@ -534,7 +534,7 @@ export class View3D {
     this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (little: it lightened and flattened the contrast)
   }
 
-  // ---------- cámara ----------
+  // ---------- camera ----------
   // The architect's view: high over the player, looking nearly straight down, the arrows turning it and + / − (or Ctrl + the wheel)
   // bringing it nearer or further; it eases there from wherever the camera was, and back (CAM.arch, camera.js)
   architect(game, scene, c, dt, ease) {
@@ -612,7 +612,7 @@ export class View3D {
       if (inT) { TOWER_CUT.player.value.set(p.x, ty + (p.z || 0) - (p.floor || 0), p.y); TOWER_CUT.toCam.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw)); } }
     this.camScene = cave ? null : scene;   // (for camGround: the digging there)
     const inside = !menu && !cave && this.world.insideHouse;
-    // En cuevas, la cámara va más alta y cerca; dentro de casa, algo más alta
+    // In caves, the camera goes higher and closer; inside a house, somewhat higher
     // Diving, at most 6 m away and nearly level, just low enough for the whole camera to stay under the water (room: what
     // there is between the diver and the surface; with little, a little below the diver, looking up at them): with the
     // camera of always (22 m, pitch 0.84), a diver 10 m down would be 13 m away, lost in the murk
@@ -949,7 +949,7 @@ export class View3D {
     const cheek = z < 0.6;   // (aimed, the stock is under the cheek: out of the view)
     if (this.vmTool.userData.stock && this.vmTool.userData.stock[0].visible !== cheek) for (const o of this.vmTool.userData.stock) o.visible = cheek;
   }
-  // Hasta dónde puede alejarse la cámara sin meterse en el suelo; con houses, también sin cruzar una casa
+  // How far the camera can move away without going into the ground; with houses, also without crossing a house
   // (ARM: the ground looked up on the arm's grid, armGm, shared with armWalk, and every step m only through the stretches where
   // a grid sample at either end is under watch m over it: what a grid step can hide is a bump that high, so the reach is the
   // one of looking every step m all along; the houses, every step m as always. keep: 0 the arm's, 1 pitchOver's first, kept

@@ -77,7 +77,7 @@ const whole = p => !p.mhWant || (!!p.mhb && texturesReady() && hairTextureReady(
 const blank = () => { const c = document.createElement('canvas'); c.width = c.height = PORTRAIT_SIZE; return c; };
 const WAIT_MS = 20000;   // the longest a portrait waits for the pack and its photos; then it is painted as it is
 
-// El retrato de un look, como lienzo de PORTRAIT_SIZE × PORTRAIT_SIZE (fondo transparente). Until its person can be drawn
+// The portrait of a look, as a PORTRAIT_SIZE × PORTRAIT_SIZE canvas (transparent background). Until its person can be drawn
 // whole, an empty canvas that is not kept (portraitSoon waits for it); force: painted anyway, but kept only if whole (a
 // face painted before its photos came is black: the next ask paints it again)
 export function portrait3D(look, { force = false } = {}) {

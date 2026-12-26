@@ -1,4 +1,4 @@
-// Las flechas en vuelo y clavadas: un astil, una punta y unas plumas, apuntando hacia donde van.
+// The arrows in flight and stuck in: a shaft, a head and some feathers, pointing where they go.
 // One that has been in an animal (a.b: archery.js, anatomy.js READING) is stained by what it went through (Plan R3-3): bright
 // and frothy, the lungs; dark, the liver; greenish brown, the gut; a few smears, the rest. With Settings › blood off, clean.
 import * as THREE from 'three';

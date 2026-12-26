@@ -77,8 +77,8 @@ export function toReal(look, kid = false) {
   else if (top === 'leather_apron') g.push({ id: 'delantal', color: col(W.encima), cuero: true });
   if (!legs || legs === 'falda') g.push(W.calcetines?.id === 'wool_socks' ? { id: 'medias', color: col(W.calcetines), lana: true } : { id: 'medias', color: col(W.calcetines) || '#5f5346' });
   g.push(W.pies?.id === 'lined_boots' ? { id: 'botas', color: col(W.pies) || '#5a4030', forro: FLEECE } : { id: W.pies ? 'botas' : 'zapatos', color: col(W.pies) || '#5a4030' });
-  // (la semilla, sin la mochila ni el abrigo: ponérselos o quitárselos no cambia la cara ni la postura; la mochila se pone
-  // sin rehacer la persona)
+  // (the seed, without the backpack or the coat: putting them on or taking them off changes neither the face nor the posture; the backpack is put on
+  // without remaking the person)
   // (and without the growth steps, hairGrow and beardGrow, that game.appearance() adds, nor the tear stage of a piece,
   // wear[slot].r, nor its cut, f: hair that grows and a shirt that tears keep the face and the posture; a look without them hashes as it
   // always did). Nor the new creator's shapes (look.mh, plan CR): this person does not draw them yet

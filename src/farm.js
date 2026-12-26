@@ -1,6 +1,6 @@
-// Huerto: sembrar en tierra labrada, regar (o que llueva), abonar y cosechar. También se plantan árboles con bellotas, piñas,
-// semillas de manzano o los plantones de Rosa; los frutales dan fruta en su época y las palmeras, cocos, cada pocos días (se
-// cogen con E).
+// Garden: sowing in tilled earth, watering (or the rain), manuring and harvesting. Trees are also planted with acorns, pine cones,
+// apple seeds or Rosa's saplings; the fruit trees give fruit in their season and the palms, coconuts, every few days (they
+// are picked with E).
 //
 // What makes a crop grow is the weather of its field (fieldclimate.js) and the water in its soil, not the calendar: every
 // morning (onDay, only in the game that runs the world) each crop grows by how good the day before was for it (cropdata.js),

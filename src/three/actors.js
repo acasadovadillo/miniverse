@@ -1877,8 +1877,8 @@ export class Actors {
     Audio.hooves(gait, m.hard, vol);
   }
 
-  // La pose de los huesos de una persona: andar (animate), en el aire, lo que lleva en la mano, agachada, sentada, a
-  // caballo o en barca, y mirar a quien tiene al lado. dt: el tiempo desde la última pose (ver pose)
+  // The pose of a person's bones: walking (animate), in the air, what is held in the hand, crouched, sitting, on
+  // horseback or in a boat, and looking at whoever is beside them. dt: the time since the last pose (see pose)
   // The order of what poses the bones, plan F4: each package adds its calls at its point, never reordering another's.
   //  1 animate (L)  2 hold, the tool's gesture (U)  3 the air and the crouch (L)  4 lean (L)  5 seated, lying, bath,
   //  vehicles (T2; the vehicle seat lines U's)  6 the guard, arms only (C)  7 emote, then the reel (C)  8 the stance's legs
@@ -1906,7 +1906,7 @@ export class Actors {
     P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);   // (gait: the player's three speeds, entities.js)
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
-    // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
+    // 2: (after walking: the blow rules over the arm's swing)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
     if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, gun: game.firearms?.pose || null, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, brush: e.emote?.k === 'brush', emote: e.emote, lit: handLit() }, dt);   // (emote: the food in the hand to the mouth, plan U3; lit: the torch or the lamp burns, handlamp.js)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
@@ -2892,7 +2892,7 @@ function tagOverHead(m) {
   const want = TAG_V.y + 0.34;
   m.tag.position.y += (want - m.tag.position.y) * (Math.abs(want - m.tag.position.y) > 0.5 ? 1 : 0.25);
 }
-// El nombre encima de la cabeza (de los demás jugadores): se ve siempre, también a través de las paredes.
+// The name over the head (of the other players): it is always seen, through the walls too.
 // The label is painted once into a texture: if the game's font is not in yet, it is painted again (with its own width)
 // as soon as it arrives, so it never stays in the fallback font
 const TAG_FONT = '600 30px Barlow, system-ui, sans-serif';

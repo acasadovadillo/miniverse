@@ -204,7 +204,7 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
   }
 }
 
-// El muro de tablas o de piedra que sigue a una ventana por alguno de sus lados (hasta 4 casillas, saltando ventanas), o null
+// The plank or stone wall that goes on from a window on any of its sides (up to 4 tiles, skipping windows), or null
 // What a wall tile shows outside, for the Paint tool (build.js paintCheck): 'stone' a window in a stone or ashlar wall (drawn as it),
 // 'glass' a door beside glass (a glass doorway), 'corner' a window at a corner or a T (no shutters); null, as it is
 export function paintsAs(scene, tx, ty) {
@@ -428,7 +428,7 @@ export function doorTile(scene, tx, ty, emit, extras) {
   const hinge = X ? [h0 + 0.02, 0, c + swing * hk] : [c + swing * hk, 0, h0 + 0.02];
   return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03 };
 }
-// La hoja de una puerta: tablas con sus refuerzos y el tirador. Gira sobre la bisagra: a = 0 cerrada, 1 abierta
+// A door's leaf: planks with their braces and the handle. It turns on the hinge: a = 0 closed, 1 open
 // A window's leaves (run, above): its two inner ones and, with shutters, its two outer ones. Each turns on its hinge (hu along
 // the wall, kh out of it, as run's u and k), dir the way across the window from the hinge, o the way its face looks, closed
 const WIN_OUT = 0.06;   // (the outer ones hang just outside the frame, and cover it closed)

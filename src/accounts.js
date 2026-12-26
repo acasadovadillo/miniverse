@@ -426,7 +426,7 @@ export const Profile = {
     backup?.(bytes);
     sendBefore(who);
   },
-  // Devuelve { local, remote } (remote: true si se ha subido, false si falló y null si no tocaba)
+  // Returns { local, remote } (remote: true if it was uploaded, false if it failed and null if it was not due)
   // (the upload goes on in its own queue: the next save here does not wait for it, only whoever asked for this one does)
   persist({ upload = false, whole = false } = {}) {
     const run = async () => {

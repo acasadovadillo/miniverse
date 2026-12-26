@@ -238,7 +238,7 @@ export class MapView {
     const v = dy / (this.px * this.relief.squash), x = dx / this.px, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [x * c - v * s, x * s + v * c];
   }
-  // Mueve el mapa grande lo que se ha arrastrado o pulsado, en píxeles de pantalla (from, to: where the pointer was and is, so that
+  // Moves the big map by how far it was dragged or pressed, in screen pixels (from, to: where the pointer was and is, so that
   // in 3D what is held stays under it)
   scroll(dx, dy, from = null, to = null) {
     if (this.globe?.on) { this.globe.drag(dx, dy, from, to); return; }

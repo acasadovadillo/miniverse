@@ -3,7 +3,7 @@ import { Audio } from './audio.js';
 import { CAM, DIST, ARCH, lookBy, mouseLook } from './camera.js';
 import { installKeymap } from './keymap.js';
 
-// use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
+// use: the use button is held down (to keep felling without pressing the key again)
 // dive: Shift held (swimming, it dives: entities.js diveStep; down is S, backwards, and has nothing to do with it)
 // run: W held after a second tap (jog, or sprint with sprint too). sprint: W held after a third tap. See pressW and gaitOf.
 // mapFast: on the map, Shift held (it moves faster; its own key, so it never leaves a jog behind when the map closes)

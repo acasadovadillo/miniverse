@@ -513,7 +513,7 @@ export class Explore {
     }
     return a;
   }
-  // Pieza fija de una aldea en una casilla (para puertas, vallas, tejados y colocar cosas)
+  // A hamlet's fixed piece on a tile (for doors, fences, roofs and placing things)
   // For the maps (ui/mapoverlay.js, ui/sattiles.js), of the discovered places only: the pieces of the hamlets in the chunk of
   // key k ("cx,cy"), or undefined; and the boxes [x0, y0, x1, y1] round a chunk where places keep the trees away (hides)
   builtIn(k) {

@@ -1247,7 +1247,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
 
     // ------------------------------------------------------------ walking: tables of 8 keys, the phase tied to distance
     const CL = {
-      //       0 pisa talón ...................................... despegue ... vuelo
+      //       0 heel strike .................................... toe-off ... swing
       // The walk (the game's stroll, 1.4 m/s, and the neighbours' pace): a real stride, the thigh from 27° forward to 16°
       // back and the knee giving a little as the heel lands, some 1.3 m a cycle for an adult (ZA), so a stroll is about
       // two steps a second with the feet still on the ground (the table of before had 0.9 m: a hurried patter)
@@ -1622,7 +1622,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           blob(k * 0.225, 0.17, 0.06, 0.12, pielSom, m ? 0.2 : 0.14);        // the jaw's plane
         });
         blob(0, hNar - 0.038, 0.012, 0.024, pielSom, 0.26); blob(0, hNar - 0.018, 0.05, 0.013, pielSom, 0.26); blob(0, hNar - 0.036, 0.065, 0.022, pielSom, 0.14); blob(0, hB - 0.062, 0.05, 0.012, pielSom, 0.36);   // the nasolabial fold, the nose's shadow and under the lip
-        // Sombra de barba: muy poca y bien repartida. Con look.barba, barba de verdad (pintaBarba: the shape and its growth)
+        // Beard shadow: very little and well spread. With look.barba, a real beard (pintaBarba: the shape and its growth)
         // (a grown beard paints its own stubble: the faint shadow of before is then left out, its random draws still taken so
         // the brows and the rest of the face stay as they were whatever the beard's step)
         const parcial = formaB === 'bigote' || formaB === 'perilla' || formaB === 'candado';

@@ -226,7 +226,7 @@ Object.assign(DRAW, {
   tinderbox(R, g) { R(2, 9, 12, 5, '#8a8f94'); R(2, 9, 12, 1, '#b4bac0'); R(2, 13, 12, 1, '#5e6368'); R(4, 10, 5, 2, '#2a2420'); R(3, 3, 8, 2, '#3a3e44'); R(3, 5, 2, 2, '#3a3e44'); R(9, 5, 2, 2, '#3a3e44'); R(4, 3, 6, 1, '#6a7078'); blob(g, 12, 5, 2, '#d8d2c4'); R(11, 4, 1, 1, '#f4f0e8'); },   // (a tin box of char cloth, the steel striker over it and a flint)
   lamp_oil(R) { R(7, 1, 2, 2, '#8a5a32'); R(7, 3, 2, 2, '#cfe4ec'); R(5, 5, 6, 9, '#cfe4ec'); R(6, 8, 4, 5, '#d8a838'); R(6, 7, 4, 1, '#f0cc60'); R(6, 6, 1, 3, '#f4fbff'); },   // (a small glass bottle of yellow oil, corked)
   oil_lamp(R) { R(3, 9, 9, 4, '#a85a36'); R(4, 13, 7, 1, '#7a3c22'); R(11, 9, 3, 2, '#a85a36'); R(4, 9, 7, 1, '#c87848'); R(1, 9, 3, 2, '#7a3c22'); R(1, 7, 2, 2, '#3a2a1a'); R(1, 4, 2, 3, '#ffb040'); R(1, 5, 1, 1, '#fff0b0'); },   // (a clay oil lamp, its wick alight at the spout)
-  // Alambique: base de piedra, el soporte con el quemador y tres frascos
+  // Still: a stone base, the stand with the burner and three flasks
   // The rowing boat, side on: its strakes one over the other, the high stem and the two oars
   barca(R) { R(1, 6, 1, 2, '#6f5138'); R(14, 6, 1, 2, '#6f5138'); R(1, 8, 14, 1, '#b99468'); R(1, 9, 14, 1, '#9a7650'); R(2, 10, 12, 1, '#84623f'); R(2, 11, 12, 1, '#9a7650'); R(3, 12, 10, 1, '#6f5138'); R(4, 13, 8, 1, '#584029'); for (let i = 0; i < 6; i++) { R(4 + i, 7 - i, 1, 1, '#c9b48e'); R(11 - i, 7 - i, 1, 1, '#d8c5a0'); } R(10, 1, 2, 2, '#c9b48e'); R(3, 1, 2, 2, '#d8c5a0'); },
   // (the other boats, boats.js: the hull low, with a mast and its sail, or an outboard on the stern)
