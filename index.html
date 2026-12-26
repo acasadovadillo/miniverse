@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.10">
+<meta name="miniverse-version" content="2026-12-26.11">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -141,6 +141,15 @@
   #chat.open .chat-line.old { opacity: 1; }
   #chat.open #chat-input { display: block; }
   body:not(.playing) #chat { display: none; }
+  /* (on a phone, the Enter button beside the field, and the open chat in what the keyboard leaves in sight, --vv-top and --vv-h,
+     chat.js: the field right over the keyboard. The user, 2026-12-26: «on a phone commands cannot be run») */
+  #chat-row { flex: none; display: flex; gap: 6px; }
+  #chat-send { display: none; }
+  body.mobile #chat.open { left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); width: auto; top: calc(var(--vv-top, 0px) + 6px); bottom: auto; height: calc(var(--vv-h, 100vh) - 12px); box-sizing: border-box; justify-content: flex-end; transition: none; }
+  body.mobile #chat.open #chat-input { flex: 1; min-width: 0; height: 44px; margin: 0; }
+  body.mobile #chat.open #chat-send { display: grid; place-items: center; flex: none; width: 60px; height: 44px; margin-top: 0; padding: 0; color: #14161a; background: var(--accent); border: 0; border-radius: var(--r-s); touch-action: none; }
+  #chat-send svg { width: 26px; height: 26px; }
+  #chat-send:active { filter: brightness(1.2); }
   #admin-tag { display: none; position: fixed; left: 16px; top: calc(var(--hud-top) + 53px); padding: 3px 10px; font-size: 15px; color: #ff9a5a; letter-spacing: 1px; }
   body.admin.playing #admin-tag, body.spectator.playing #admin-tag { display: block; }
   /* La lista de jugadores (mientras se mantiene Tab) */
@@ -1758,7 +1767,7 @@
   <div id="players" class="panel" aria-live="polite"><h3 data-i18n="gui.players.title">Players</h3><ul id="players-list"></ul></div>
   <div id="title-msg" hidden></div>
   <canvas id="held-map" hidden></canvas>
-  <div id="chat"><div id="chat-log"></div><input id="chat-input" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"></div>
+  <div id="chat"><div id="chat-log"></div><div id="chat-row"><input id="chat-input" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="send" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"><button id="chat-send" type="button" aria-label="Send" data-i18n-attr="aria-label:gui.chat.send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v7a3 3 0 0 1-3 3H5M10 10l-5 5 5 5"/></svg></button></div></div>
   <div id="toasts"></div>
 
   <!-- Inicio de sesión -->

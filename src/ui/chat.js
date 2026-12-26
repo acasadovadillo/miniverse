@@ -11,6 +11,13 @@ const FADE = 10000;   // milisegundos que un mensaje se queda a la vista con el 
 export function initChat(game) {
   const box = $('chat'), log = $('chat-log'), input = $('chat-input');
   let open = false;
+  // On a phone the open chat keeps to what the on-screen keyboard leaves in sight (index.html, --vv-top and --vv-h)
+  const vv = window.visualViewport, fit = () => {
+    if (!open || !vv) return;
+    box.style.setProperty('--vv-top', `${vv.offsetTop}px`); box.style.setProperty('--vv-h', `${vv.height}px`);
+    log.scrollTop = log.scrollHeight;
+  };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
 
   function say(text, kind = '') {
     const line = document.createElement('div');
@@ -33,6 +40,7 @@ export function initChat(game) {
     box.classList.add('open');
     input.value = prefix;
     input.focus();
+    fit();
     log.scrollTop = log.scrollHeight;
     return true;
   }
@@ -41,15 +49,28 @@ export function initChat(game) {
     open = false;
     box.classList.remove('open');
     input.blur();
+    if (document.body.classList.contains('mobile')) scrollTo(0, 0);   // (iOS may leave the page moved up when its keyboard goes)
   }
   function send(text) {
     if (!text.startsWith('/')) { say(`<${game.player?.name || 'Tú'}> ${text}`); game.live.chat(text); return; }   // (en directo, también a los demás)
     runCommand(game, text, say);
   }
 
+  // Enter: what is written goes, and the chat shuts
+  const submit = (text = input.value.trim()) => { hide(); if (text) send(text); };
+
+  // The phone's Enter button: it must not take the focus from the field (its blur shuts the chat before anything is sent), so
+  // the press is kept from the page; what was written then goes when the finger lifts, even if the chat did shut meanwhile
+  const btn = $('chat-send');
+  let written = null;
+  for (const type of ['pointerdown', 'mousedown', 'touchstart']) btn.addEventListener(type, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  btn.addEventListener('pointerdown', () => { written = open ? input.value.trim() : null; });
+  btn.addEventListener('pointerup', e => { e.preventDefault(); if (written !== null) submit(written); written = null; });
+  btn.addEventListener('pointercancel', () => { written = null; });
+
   input.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); const t = input.value.trim(); hide(); if (t) send(t); }
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') { e.preventDefault(); hide(); }
   });
   input.addEventListener('blur', hide);
