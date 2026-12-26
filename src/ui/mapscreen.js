@@ -498,7 +498,7 @@ export function initMapScreen(game) {
     if (!xy) { Audio.ui('deny'); return; }
     if (game.route && !game.route.off) { game.route.pickAt(xy[0], xy[1], at[0], at[1]); Audio.ui('select'); }
   }
-  // La rueda acerca hacia donde está el ratón (lo que se mueve poco a poco, como un trackpad, se va sumando)
+  // The wheel zooms in toward where the mouse is (what moves little by little, like a trackpad, adds up)
   let wheel = 0, wheelAt = 0;
   const zoom = (d, x, y) => { if (map.zoomAt(d, x, y)) Audio.ui('tick'); };
   big.addEventListener('wheel', e => {

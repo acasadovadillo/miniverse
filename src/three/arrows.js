@@ -76,7 +76,7 @@ export class ArrowsView {
         g.userData.b = b;
         s.geometry = k.shaft; s.material = k.mat; h.material = k.head; f.material = e.material = k.vane;
       }
-      // (clavada, ya está donde queda con la punta dentro: ver archery.js, stick)
+      // (stuck in, it is already where it stays with the tip inside: see archery.js, stick)
       D.set(a.vx, a.vh, a.vy).normalize();
       g.position.set(nearX(a.x, me?.x ?? a.x), a.h, a.y);
       g.quaternion.setFromUnitVectors(Z, D);

@@ -131,7 +131,7 @@ export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
-    try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ajustes por defecto */ }
+    try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* default settings */ }
     this.apply();
   },
   set(k, val) {
@@ -193,7 +193,7 @@ export const Settings = {
   // The language: 'auto', 'en' or 'es' (i18n.js reads it at startup; here it is saved and switched without reloading)
   setLang(v) { this.set('lang', v); return useLangSetting(v); },
   store() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch { /* no pasa nada */ } },
-  // Los volúmenes, para guardarlos en la partida, y ponerlos desde ella
+  // The volumes, to save them in the saved game, and to set them from it
   volumes() { return Object.fromEntries(VOLUMES.map(k => [k, k === 'musicMode' ? this.musicMode : this.v[k]])); },
   useVolumes(v) {
     if (!v) return;
