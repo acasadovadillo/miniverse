@@ -9,6 +9,10 @@
 // the cursor nor the canvas (the camera in first person) hear anything, and it stops listening when it closes. The page
 // is made once; while open it only touches the page when the slot changes or the stick moves. Its look is the CSS
 // below, injected so all of it stays in this file (as smarthud.js does).
+// On a phone (the user, 2026-12-26) the round button in the middle of the bottom row opens it with one tap (tap(), from
+// mobile.js touchHooks) and it stays open: a tap on a slot equips it and closes, a tap anywhere outside the ring closes it
+// choosing nothing, a tap on the strip of worn things opens the inventory, and a tap in its middle does nothing. A
+// finger dragged moves no stick. Smaller there (CSS below), so that the strip under it still fits a landscape phone.
 import { t, onLangChange } from '../i18n.js';
 import { ITEMS } from '../items.js';
 import { wearWord } from '../worntool.js';
@@ -60,6 +64,11 @@ const CSS = `
 #wheel-help { max-width: 128px; font: 500 12px/1.2 var(--font-ui); color: var(--ink-2); }
 #wheel-dot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px rgba(0, 0, 0, .6); opacity: .95; }
 body.wheel-open, body.wheel-open * { cursor: none !important; }
+/* (a phone: smaller, so the ring and the worn strip fit 844x390, and 844x340 with Safari's bars; the same pop when it opens) */
+body.mobile #wheel { transform: scale(.7); } body.mobile #wheel.on { transform: scale(.76); }
+body.mobile.short #wheel { transform: scale(.6); } body.mobile.short #wheel.on { transform: scale(.66); }
+/* (and the bottom row hidden meanwhile: the worn strip sits where it is, and a tap there is outside, so it closes) */
+body.mobile.wheel-open #touch .tr, body.mobile.wheel-open #touch [data-k='pause'] { visibility: hidden; }
 body.wheel-open #crosshair, body.wheel-open #aim-free, body.wheel-open #hud-bow, body.wheel-open #prompt, body.wheel-open #hint, body.wheel-open #hud-item, body.wheel-open #hud-tip { visibility: hidden !important; }
 `;
 
@@ -84,6 +93,7 @@ export class ToolWheel {
   constructor(game) {
     this.game = game;
     this.isOpen = false;
+    this.touch = false;    // (opened by a phone's tap: see tap)
     this.pressAt = null;   // when F went down (null: it is not held)
     this.sel = 0;          // the slot picked now
     this.sx = 0; this.sy = 0;   // the stick (px of mouse movement since it opened)
@@ -117,13 +127,24 @@ export class ToolWheel {
     this.listeners = [
       ['pointermove', e => {
         stop(e);
+        if (this.touch) return;   // (a phone: a finger dragged moves no stick, only a tap picks)
         // (with the pointer captured, movementX/Y; without it, the same, and the position as a fallback)
         let dx = e.movementX, dy = e.movementY;
         if (!dx && !dy && lastX !== null) { dx = e.clientX - lastX; dy = e.clientY - lastY; }
         lastX = e.clientX; lastY = e.clientY;
         if (Math.abs(dx) < 300 && Math.abs(dy) < 300) this.move(dx, dy);   // (it sometimes jumps hugely: ignored, as input.js does)
       }],
-      ['pointerdown', e => { stop(e); if (e.button !== 0 && e.button !== 2) return; this.swallowBtn = e.button; this.swallowUntil = performance.now() + SWALLOW_MAX; this.close(e.button === 0); }],
+      ['pointerdown', e => {
+        stop(e);
+        if (e.button !== 0 && e.button !== 2) return;
+        if (this.touch && this.tapAt(e.clientX, e.clientY) === 'mid') return;   // (a phone: its middle does nothing, it stays open)
+        this.swallowBtn = e.button; this.swallowUntil = performance.now() + SWALLOW_MAX;
+        if (!this.touch) { this.close(e.button === 0); return; }
+        const hit = this.tapAt(e.clientX, e.clientY);
+        if (hit === 'worn' && this.onWorn) { this.cancel(); this.onWorn(); return; }
+        if (typeof hit === 'number') { this.sel = hit; this.close(true); return; }
+        this.close(false);   // (outside the ring: closed, nothing chosen)
+      }],
       ['wheel', e => { stop(e); if (e.ctrlKey || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); this.step(e.deltaY > 0 ? 1 : -1); }],
       // The inventory's own key (I, or wherever the player moved it: keymap.js) or the down arrow: the inventory screen
       // (ui/inventory.js), as I does with the wheel shut
@@ -152,6 +173,29 @@ export class ToolWheel {
     this.offLang = onLangChange(() => { if (this.isOpen) this.paint(true); });
   }
   get open() { return this.isOpen; }
+
+  // ---------- a phone's tap ----------
+  // The round button (mobile.js): shut, it opens and stays open (touch mode); open, it closes choosing nothing (that tap is
+  // outside the ring, so the pointerdown above has closed it already and this only runs if it did not)
+  tap() {
+    if (this.isOpen) { this.cancel(); return; }
+    if (!canWheel(this.game) || this.game.vehicles?.seat) return;   // (seated in a vehicle: no wheel, as press)
+    this.touch = true;
+    this.show();
+  }
+  // Where a tap at x, y (px on the screen) lands: 'mid' (the name in the middle), a slot (sel: -1 the empty hand, 0..8),
+  // 'worn' (the strip under the ring) or null (outside). Measured on the page, so the phone's smaller ring counts
+  tapAt(x, y) {
+    const b = this.el.getBoundingClientRect(), k = b.width / (2 * (R_OUT + 10)) || 1;
+    const dx = x - (b.left + b.width / 2), dy = y - (b.top + b.height / 2), d = Math.hypot(dx, dy) / k;
+    if (d < R_IN - 7) return 'mid';
+    if (d <= R_OUT + 8) {
+      const a = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+      return selOf(((Math.round((a - 90) / SECTOR) % N) + N) % N);
+    }
+    const w = this.el.querySelector('#wheel-worn')?.getBoundingClientRect();
+    return w && w.width && x >= w.left - 8 && x <= w.right + 8 && y >= w.top - 8 && y <= w.bottom + 8 ? 'worn' : null;
+  }
 
   // ---------- F ----------
   // F down: nothing shows yet (as in GTA); held HOLD_MS, it opens (here or in frame, whichever comes first)
@@ -194,6 +238,7 @@ export class ToolWheel {
   close(commit) {
     if (!this.isOpen) { this.pressAt = null; clearTimeout(this.timer); this.timer = null; return; }
     this.isOpen = false;
+    this.touch = false;
     for (const [type, fn] of this.listeners) removeEventListener(type, fn, { capture: true });
     document.body.classList.remove('wheel-open');
     this.el.classList.remove('on'); this.vignette.classList.remove('on');
@@ -307,7 +352,7 @@ export class ToolWheel {
       uses += `<em class="${n ? '' : 'none'}">${n === Infinity ? '∞' : t('hud.wheel.arrows', { n })}</em>`;
     }
     this.usesEl.innerHTML = uses;
-    this.helpEl.textContent = this.helpOn ? t('hud.wheel.help') : '';
+    this.helpEl.textContent = this.helpOn ? t(this.touch ? 'hud.wheel.help_touch' : 'hud.wheel.help') : '';   // (a phone: its own words, taps)
   }
 
   // ---------- each frame (game.render) ----------

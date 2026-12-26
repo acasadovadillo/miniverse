@@ -1205,6 +1205,7 @@
  "hud.wheel.uses": "{left}/{max} uses",
  "hud.wheel.arrows": "{n, plural, =0 {No arrows} one {# arrow} other {# arrows}}",
  "hud.wheel.help": "Move the mouse · let go of\u00a0F to equip · right click: cancel",
+ "hud.wheel.help_touch": "Tap a slot to equip · tap outside to cancel",
  "hud.controls.tab": "While you hold it, the whole interface (the bars with their %) and who is playing",
  "hud.tip.social": "Greet whoever you point at (or right click on them) · hold it to provoke",
  "controls.social.keys": "<kbd>Y</kbd> or right click",

@@ -134,14 +134,18 @@ export function initJoystick(enabled, seated = () => false) {
 
 // ---------- the keys (the owner, 2026-12-12: the chat, X, sitting by holding crouch… had no way on a phone) ----------
 // Every button is a keyboard key: pressed, the game gets its keydown; let go, its keyup, at the real times, so that
-// tap and hold mean what they mean on a keyboard (input.js: Shift held sits down, F held opens the tool wheel and the same
-// finger dragged picks a tool, E held…). The keyup is caught on window before anything (the tool wheel swallows the
+// tap and hold mean what they mean on a keyboard (input.js: Shift held sits down, E held…; the tool wheel's
+// round button is the exception, one tap opens it: touchHooks). The keyup is caught on window before anything (the tool wheel swallows the
 // pointer while it is open). TAP keys go down and up together when the finger lifts (the chat: iOS shows the keyboard only
 // for a field focused on a lifted finger).
 const KEY_OF = { Space: ' ', ShiftLeft: 'Shift', Tab: 'Tab' };
 // (code: what the button does; sent as the key the player has for it, which keymap.js turns back)
 const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physOf(code), key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
 const TAP = new Set(['KeyT']);
+// What the game hangs here for a button that is not a key (main.js): wheel, the round button in the middle of the bottom row,
+// which opens the tool wheel with one tap and leaves it open until a slot or the outside is tapped (the user, 2026-12-26:
+// «press the button once and the wheel shows; it does not close until you pick a slot, or tap outside it»; ui/wheel.js tap)
+export const touchHooks = { wheel: null };
 // [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
 // iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
 // (the gun's aim, crosshair.js, and the car's radio). Jump and crouch first, right under the minimap (the user, 2026-12-26),
@@ -279,6 +283,7 @@ function initKeys(box) {
     e.preventDefault(); e.stopPropagation();
     const code = b.dataset.key;
     if (code === 'more') { drawer.hidden = !drawer.hidden; return; }
+    if (code === 'Tab' && touchHooks.wheel) { touchHooks.wheel(); return; }   // (the tool wheel: a tap opens it, see touchHooks)
     const tap = TAP.has(code) || !!b.dataset.tap;
     down.set(e.pointerId, { code, tap, b });
     b.classList.add('on');

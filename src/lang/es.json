@@ -1217,6 +1217,7 @@
  "hud.wheel.uses": "{left}/{max} usos",
  "hud.wheel.arrows": "{n, plural, =0 {Sin flechas} one {# flecha} other {# flechas}}",
  "hud.wheel.help": "Mueve el ratón · suelta\u00a0F para equipar · clic derecho: cancelar",
+ "hud.wheel.help_touch": "Toca una casilla para equipar · toca fuera para cancelar",
  "hud.controls.tab": "Mientras la mantienes, toda la interfaz (las barras con sus %) y quién está jugando",
  "hud.tip.social": "Saluda a quien apuntes (o clic derecho sobre él) · mantenla para increpar",
  "controls.social.keys": "<kbd>Y</kbd> o clic derecho",
