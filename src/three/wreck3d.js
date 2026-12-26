@@ -9,9 +9,10 @@ import { Builder, mat } from './geo.js';
 import { wood, stone } from './textures.js';
 import { WRECK_ON, DEBRIS_MAX } from '../wreckrules.js';
 
-const SHOWN = 16, NEAR = 30, EVERY = 1;
+const SHOWN = 16, NEAR = 30, EVERY = 1;   // heaps shown at most, how far (m) they are looked for, and how often (s)
 let MATS = null, GEOS = null, PLANK = null;
 const mats = () => (MATS ||= { wood: mat({ map: wood('#7a6450'), roughness: 0.9 }), stone: mat({ map: stone('#8e887c'), roughness: 0.95, flatShading: true }) });
+// A fixed pseudo-random number in [0, 1) for each i (the heaps come out the same every time)
 const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // The two heaps, round (0, 0) on the ground: splintered planks lying across each other, and broken stones in a low mound
 function geos() {
@@ -31,6 +32,8 @@ function geos() {
 
 export class WreckView {
   constructor(view) { this.view = view; this.group = new THREE.Group(); view.scene.add(this.group); this.pool = []; this.list = []; this.t = 0; this.at = null; this.seen = -1; this.gv = -1; this.fly = null; }
+  // Each frame: the nearest heaps looked for again when due (or when the world changed), set on the player's side of the
+  // seam, and the flying planks
   update(game, scene) {
     if (!WRECK_ON) return;
     const now = performance.now() / 1000, w = game.world;
@@ -44,6 +47,7 @@ export class WreckView {
     }
     this.debris(game, scene);
   }
+  // The rubble of the chunks around the player, the nearest SHOWN, each one put on a heap of the pool
   look(game, scene) {
     const L = this.list, p = game.player, w = game.world;
     L.length = 0;
@@ -77,6 +81,7 @@ export class WreckView {
       if (w.groundMoved(v, r.x, r.y, 0.5)) this.pool[i].position.y = this.view.groundY(scene, r.x, r.y);
     }
   }
+  // A new heap of the pool: the planks and the stones (each shown or hidden by what it is)
   make() {
     const G = geos(), M = mats(), g = new THREE.Group();
     for (const k of ['wood', 'stone']) { const m = new THREE.Mesh(G[k], M[k]); m.castShadow = m.receiveShadow = true; g.add(m); }

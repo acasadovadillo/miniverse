@@ -7,9 +7,10 @@ import { WATER_Y } from '../world/biomes.js';
 import { nearX } from '../world/planet.js';
 import { waterY } from '../world/rivers.js';
 
+// Others' rods drawn at most, how near (m) they must be, and the points of each line
 const PEERS = 2, PEER_R = 60, POINTS = 16;
 const TILT = Math.atan2(FRONT[2] - BACK[2], FRONT[1] - BACK[1]);         // (of the rod, from upright)
-const LEN = 1.3, BUTT = 0.08, GUIDES = [0, 1, 2];
+const LEN = 1.3, BUTT = 0.08, GUIDES = [0, 1, 2];   // (the rod's length and butt, and its line guides)
 const tip = new THREE.Vector3(), end = new THREE.Vector3(), pull = new THREE.Vector3();
 
 // ---------- the rods ----------
@@ -18,6 +19,7 @@ export class RodRestView {
     this.fx = fx; this.view = fx.view;
     this.rods = Array.from({ length: 1 + PEERS }, () => null);
   }
+  // Rod i (0: yours; then the others'), made the first time: the line, the rod on its rest and the bell at its tip
   rod(i) {
     let q = this.rods[i];
     if (q) return q;
@@ -29,7 +31,9 @@ export class RodRestView {
     this.fx.group.add(line, root);
     return (this.rods[i] = { line, root, hold, bell, tier: 0, parts: null, seen: { at: 0, phase: 0 } });
   }
+  // Hides rod i
   off(i) { const q = this.rods[i]; if (q) { q.line.visible = q.root.visible = false; } }
+  // Each frame: yours, if it is laid on its rest, and those of up to PEERS players nearby (from their state, st.rr)
   update(game, scene, playing, t) {
     const me = playing && scene === game.world && !this.view.cave, s = me ? game.rodrest?.s : null;
     if (s) this.draw(this.rod(0), scene, s.x, s.y, s.yaw, s.bx, s.by, s.phase === 'bite', s.nib > 0 ? Math.sin((s.nib / 0.3) * Math.PI) : 0, s.fly, s.tier, t); else this.off(0);
@@ -44,6 +48,8 @@ export class RodRestView {
     }
     for (; k <= PEERS; k++) this.off(k);
   }
+  // One rod at (x, z) turned yaw, its float at (bx, bz): it bends and the bell shakes with a bite (or a nibble), and while
+  // it is being cast (fly < 1) the line's end flies in an arc from the tip
   draw(q, scene, x, z, yaw, bx, bz, biting, nib, fly, tier, t) {
     if (q.tier !== tier) {
       // (the rod itself: the one of the hand, its pieces found once)
