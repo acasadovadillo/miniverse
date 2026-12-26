@@ -1,11 +1,12 @@
 // The tools you carry, seen on your body (third person, and by the other players through the network): which ones and
 // where they go. Only logic, no THREE: the tests can check it and the drawing (three/kit3d.js, actors.js) follows it.
 // One of each kind (the first in slot order: the hotbar, then the backpack), at most four tools and the quiver (when you
-// carry arrows). Each kind has its places and takes the first one free; the one you hold leaves its gap (you took the
+// have one: arrows in a pocket do not show). Each kind has its places and takes the first one free; the one you hold leaves its gap (you took the
 // pickaxe off your back, so your back has no pickaxe) and nothing moves when you switch slots: the places are shared
 // out with everything you carry, the one in hand too, and only change when you pick up, drop or move tools around, or
 // put the backpack on or off.
 import { ITEMS } from './items.js';
+import { apagada } from './opciones.js';
 
 // The places: two diagonals across the back (A and B, crossed), the left and right hip, the quiver on the right shoulder
 // blade and, with a backpack, its side (for the watering can)
@@ -49,9 +50,10 @@ export function kitOf(inv) {
     seen.add(k);
     out.push(ITEMS[s.id].empty || s.id);   // (the full shovel is shown empty: a heap of earth on the back makes no sense)
   }
-  const n = inv.count(ARROWS);
-  if (n > 0) out.push(n >= MANY_ARROWS ? `${ARROWS}:6` : ARROWS);
-  else if (inv.quiverCap?.() > 0) out.push(NO_ARROWS);   // (the leather quiver, carry.js; an older game draws it with arrows)
+  // (only with a leather quiver, worn or in the hotbar: carry.js. Arrows alone drew one that no slot had, so it could not be taken off.
+  // With ?cuero=0 there are no quivers, and the arrows show as they did)
+  const n = inv.count(ARROWS), has = !inv.quiverCap || apagada('cuero') ? n > 0 : inv.quiverCap() > 0;
+  if (has) out.push(n >= MANY_ARROWS ? `${ARROWS}:6` : n > 0 ? ARROWS : NO_ARROWS);
   return out;
 }
 export const kitKey = ids => ids.join(',');

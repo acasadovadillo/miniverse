@@ -3539,6 +3539,9 @@ async function soloTests(game) {
     const free = shownOf(placed, 'pan'), held = shownOf(placed, 'pico_hierro');
     check(free === placed, 'with bread in hand something hides');
     check(!spot(held, 'pico_hierro') && spot(held, 'guadana_hierro') === spot(free, 'guadana_hierro'), `the scythe moves when the pickaxe is in hand: ${spot(held, 'guadana_hierro')} / ${spot(free, 'guadana_hierro')}`);
+    // (someone's own inventory, carry.js: arrows with no quiver draw none, and one worn or in the hotbar shows, empty too)
+    const quiver = (n, cap) => { const J = make(n ? ['flecha'] : [null]); if (n) J.slots[0].n = n; J.quiverCap = () => cap; return kitKey(kitOf(J)); };
+    check(quiver(60, 0) === '' && quiver(60, 30) === 'flecha:6' && quiver(3, 30) === 'flecha' && quiver(0, 30) === 'flecha:0', `the quiver: ${[quiver(60, 0), quiver(60, 30), quiver(3, 30), quiver(0, 30)].join(' / ')}`);
     const many = placeKit(kitOf(make(['hacha_hierro', 'pico_hierro', 'guadana_hierro', 'azada_hierro', 'pala_hierro', 'cana', 'red', 'espada', 'flecha'])));
     check(many.filter(s => s.kind !== 'flecha').length <= 4 && many.some(s => s.spot === 'quiver'), `${many.length} shown: ${many.map(s => s.spot + ':' + s.id).join()}`);
     check(new Set(many.map(s => s.spot)).size === many.length, 'two in the same place');
