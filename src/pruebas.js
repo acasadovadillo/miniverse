@@ -1,11 +1,11 @@
-// Pruebas automáticas del juego. Las lanza probar.py en un Chrome invisible con ?modo=pruebas: el juego arranca con
-// una cuenta de prueba (sin contraseña ni GitHub: nada se guarda fuera de este navegador) y una partida nueva, y va
-// haciendo lo básico (recolectar, pisotear la tierra labrada, el hambre, el pueblo seguro, los primeros pasos, fabricar, colocar, cofres, puertas, comandos, mapas, cocos, la noria, las
-// casas de los animales, las vallas, guardar y cargar) comprobando que pasa lo que tiene que pasar. Cada prueba se cuenta a probar.py (POST /pruebas) y sale
-// también en la consola. Con &parte=dos&relay=ws://…, dos juegos (quien=a, el anfitrión, y quien=b, el invitado)
-// comparten un mundo por el relay de pruebas y comprueban que cada uno ve lo que pone el otro.
-// Con &only=<expresión>, solo las pruebas cuyo nombre la cumple (y la de carga): para probar a mano lo que se ha tocado
-// sin pasar la batería entera (p. ej. &only=cuevas|fallos|ganchos). Al acabar, el resumen también va en document.title.
+// Automatic tests of the game. probar.py launches them in an invisible Chrome with ?modo=pruebas: the game starts with
+// a test account (no password or GitHub: nothing is saved outside this browser) and a new game, and goes on
+// doing the basics (gathering, trampling tilled earth, hunger, the safe village, the first steps, crafting, placing, chests, doors, commands, maps, coconuts, the waterwheel, the
+// animal houses, the fences, saving and loading) checking that what should happen happens. Each test is reported to probar.py (POST /pruebas) and also shows
+// in the console. With &parte=dos&relay=ws://…, two games (quien=a, the host, and quien=b, the guest)
+// share a world through the test relay and check that each one sees what the other puts.
+// With &only=<expression>, only the tests whose name matches it (and the loading one): to test by hand what was touched
+// without running the whole battery (e.g. &only=cuevas|fallos|ganchos). At the end, the summary also goes in document.title.
 import * as THREE from 'three';
 import { Profile } from './accounts.js';
 import { RealPerson } from './three/realperson.js';
@@ -218,19 +218,19 @@ import { collide as collideP } from './physics.js';
 import { KICK_COLOR } from './three/fx.js';
 import { DOOR, PLAZA, distToPath, doorOf, familyHouse, PUMP, pumpBay } from './world/village.js';
 
-const GATE_X = 20;   // (el hueco de la valla del jardín, en el camino)
-const q = new URLSearchParams(location.search), WHO = q.get('quien') || 'a', RELAY = q.get('relay'), PART = q.get('parte') || 'solo';   // parte: 'solo' (un jugador), 'dos' o 'mirar' (sin pruebas: el juego con la cuenta de prueba, para verlo)
-const ONLY = q.get('only') ? new RegExp(q.get('only'), 'i') : null;   // (solo esas pruebas: ver arriba)
+const GATE_X = 20;   // (the gap in the garden fence, on the path)
+const q = new URLSearchParams(location.search), WHO = q.get('quien') || 'a', RELAY = q.get('relay'), PART = q.get('parte') || 'solo';   // parte: 'solo' (one player), 'dos' or 'mirar' (no tests: the game with the test account, to look at it)
+const ONLY = q.get('only') ? new RegExp(q.get('only'), 'i') : null;   // (only those tests: see above)
 const LOOK = { sex: 'chica', hairStyle: 'trenzas', hair: '#2a1e1e', skin: '#c98a5a', outfit: 'delantal', cloth: '#b84a8a', pants: '#4a3a2a', eyes: '#3a2a1e' };
 const TEST_TIMEOUT = 60000, LOAD_TIMEOUT = 90000;
 const results = [];
 let errors = [];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// El bucle lo llevan las pruebas, no el navegador: en el Chrome invisible el dibujo va por software y los fotogramas
-// no se pueden fiar. frames(n) hace avanzar la simulación n pasos (de 60 por segundo) y dibuja de vez en cuando;
-// entre medias deja pasar los mensajes (del hilo del suelo, del relay)
-const STEP = 1 / 60, DRAW_EVERY = 120;   // (un dibujo cada dos segundos de juego: por software, cada uno cuesta)
+// The tests run the loop, not the browser: in the invisible Chrome the drawing is done in software and the frames
+// cannot be trusted. frames(n) advances the simulation n steps (of 60 per second) and draws now and then;
+// in between it lets the messages through (from the ground thread, from the relay)
+const STEP = 1 / 60, DRAW_EVERY = 120;   // (one drawing every two seconds of game time: in software, each one costs)
 let step = () => {}, draw = () => {}, stepped = 0;
 async function frames(n) {
   for (let i = 0; i < n; i++) { step(STEP); if (++stepped % DRAW_EVERY === 0) draw(); }
@@ -242,16 +242,16 @@ async function until(fn, ms = 10000, what = 'algo') {
   while (performance.now() - t0 < ms) { const v = fn(); if (v) return v; await frames(3); if (performance.now() - said > 5000) { said = performance.now(); console.log(`… esperando ${what} (${Math.round((said - t0) / 1000)} s)`); } }
   throw new Error(`Esperando ${what}: ${ms} ms y nada`);
 }
-// Dibujar hasta que el suelo de alrededor de la cámara esté hecho (lo calcula el hilo aparte)
+// Draw until the ground around the camera is made (the separate thread works it out)
 async function readyGround(game, ms = 8000) {
   const t0 = performance.now(), T = game.view3d.terrain, p = game.player;
   while (performance.now() - t0 < ms) { draw(); await sleep(20); if (T.ready(p.x, p.y)) return true; }
   return false;
 }
-// El estado del dibujo y del suelo (para contarlo si algo falla)
+// The state of the drawing and the ground (to report it if something fails)
 function health(game) {
   const T = game.view3d.terrain;
-  const f = faults.last;   // (los fallos de cada sistema no llegan a updateError: van aislados, ver faults.js)
+  const f = faults.last;   // (each system's faults do not reach updateError: they are isolated, see faults.js)
   return `${game.updateError ? `FALLO al avanzar: ${game.updateError}; ` : ''}${game.renderError ? `FALLO al dibujar: ${game.renderError}; ` : ''}${f ? `último fallo: ${f.where}: ${f.message}${f.place}; ` : ''}modo ${game.mode}${game.busy ? ' (ocupado)' : ''}; suelo: ${T.blocks.size} bloques, ${T.pending.size} pedidos, ${T.jobs.size} trabajos, ${T.workers.length} hilos`;
 }
 const check = (cond, what) => { if (!cond) throw new Error(what); };
@@ -264,17 +264,17 @@ function tell(name, ok, detail = '') {
 async function test(name, fn) {
   if (ONLY && !ONLY.test(name) && !/^carga/.test(name)) return;
   const before = errors.length;
-  resetFaults();   // (un fallo que ya salió en otra prueba se vuelve a decir entero en la consola, y cuenta en esta)
-  console.log(`▶ ${name}`);   // (con probar.py --ver se ve por dónde va cada juego)
+  resetFaults();   // (a fault that already came out in another test is told whole again in the console, and counts in this one)
+  console.log(`▶ ${name}`);   // (with probar.py --ver one sees where each game is)
   try {
-    const limit = /carga|^dos:/.test(name) ? LOAD_TIMEOUT : TEST_TIMEOUT;   // (lo que espera a otro juego o al primer dibujo, más)
+    const limit = /carga|^dos:/.test(name) ? LOAD_TIMEOUT : TEST_TIMEOUT;   // (what waits for another game or for the first drawing, longer)
     await Promise.race([fn(), sleep(limit).then(() => { throw new Error(`más de ${limit / 1000} s`); })]);
     const errs = errors.slice(before);
     tell(name, !errs.length, errs.length ? `fallos: ${errs.join(' | ')}` : '');
   } catch (e) { tell(name, false, e.message); }
 }
 
-// Una cuenta de prueba, sin GitHub: la clave del mundo es fija (los dos juegos de las pruebas comparten mundo)
+// A test account, without GitHub: the world's key is fixed (the two test games share a world)
 async function mockProfile(game) {
   const key = await crypto.subtle.importKey('raw', new Uint8Array(32).fill(7), 'AES-GCM', false, ['encrypt', 'decrypt']);
   const admin = WHO === 'a';
@@ -286,8 +286,8 @@ async function mockProfile(game) {
 }
 const fresh = () => ({ player: { name: WHO === 'a' ? 'Ana' : 'Bea', x: 21, y: 26, look: { ...LOOK } } });
 
-// ---------- ayudas con el mundo ----------
-// Lo más cercano de una clase (árbol, roca, arbusto…) alrededor de un punto, mirando trozo a trozo
+// ---------- helpers with the world ----------
+// The nearest thing of a kind (tree, rock, bush…) around a point, looking chunk by chunk
 function findKind(game, kinds, x, y, rings = 12) {
   const w = game.world, cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
   for (let r = 0; r <= rings; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -303,7 +303,7 @@ function selectTool(game, tool) {
   check(i >= 0, `no llevo ${tool}`);
   game.inv.select(i);
 }
-// Golpear lo que hay en (x, y) con la herramienta hasta que desaparezca
+// Hit what is at (x, y) with the tool until it disappears
 async function harvest(game, o, tool) {
   const p = game.player, w = game.world;
   selectTool(game, tool);
@@ -314,8 +314,8 @@ async function harvest(game, o, tool) {
   check(!alive(), `${o.kind} sigue ahí`);
   await collectDrops(game);
 }
-// Recoger lo que ha caído (vuela hasta el jugador si está cerca; con el ordenador lento tarda, y lo que cae lejos no
-// vendría: se va a por ello)
+// Pick up what has dropped (it flies to the player if they are near; with a slow computer it takes a while, and what
+// falls far would not come: one goes for it)
 async function collectDrops(game, what = 'a recoger lo que ha caído') {
   await until(() => { const d = game.gather.drops[0]; if (d) { game.player.x = d.x; game.player.y = d.y; } return !game.gather.drops.length; }, 30000, what);
 }
@@ -361,13 +361,13 @@ function holdItem(I, id) {
   I.select(i);
 }
 
-// ---------- las pruebas de un jugador ----------
+// ---------- the single-player tests ----------
 const W_place = (game, x, y, id) => game.world.place(x, y, id);
 async function soloTests(game) {
   const p = () => game.player, inv = () => game.inv, w = () => game.world;
   await test('carga: el juego arranca y el suelo está hecho', async () => {
     check(game.mode === 'play' && p(), 'no hay partida');
-    const ok = await readyGround(game, 60000);   // (el primer dibujo por software compila todos los materiales: tarda)
+    const ok = await readyGround(game, 60000);   // (the first software drawing compiles all the materials: it takes a while)
     check(ok, `el suelo de alrededor no está hecho (${health(game)})`);
     const home = game.view3d.terrain.blocks.get(`${Math.floor(p().x / 64)},${Math.floor(p().y / 64)}`);
     check(home?.waterMesh, 'el estanque del pueblo no tiene agua (malla de agua del bloque)');
@@ -483,7 +483,8 @@ async function soloTests(game) {
     eq(getLang(), 'es', 'language after the account checks');
   });
   await test('relieve: lo guardado da lo mismo que calcularlo, y sin costuras entre bloques', async () => {
-    // (lo hecho alrededor, venga de lo guardado o del hilo aparte, frente a lo recién calculado aquí: bit a bit)
+    // (what is made around, whether from what was saved or from the separate thread, against what was just computed
+    // here: bit by bit)
     const T = game.view3d.terrain, g = new WorldGen(w().gen.seed);
     check(groundTag(new WorldGen(g.seed + 1)) !== groundTag(g), 'la huella del relieve no cambia con la semilla');
     let borders = 0;
@@ -492,7 +493,7 @@ async function soloTests(game) {
       check(d.heights.every((h, v) => h === b.raw[v]) && d.edge.every((h, v) => h === b.edge[v]), `el bloque ${b.bx},${b.bz} no tiene las alturas de siempre (guardado: ${T.stats.hits}, calculado: ${T.stats.calc})`);
       const nor = b.mesh.geometry.attributes.normal.array, flat = b.heights.some((h, v) => h !== b.raw[v]);
       if (!flat) check(nor.every((x, v) => Math.abs(x - d.normals[v]) < 1e-6), `las normales del bloque ${b.bx},${b.bz} no son las del relieve`);
-      // (el vértice que comparte con el de la derecha y el de abajo: la misma altura y la misma normal)
+      // (the vertex it shares with the one to the right and the one below: the same height and the same normal)
       for (const [dx, dz] of [[1, 0], [0, 1]]) {
         const o = T.blocks.get(`${b.bx + dx},${b.bz + dz}`), n = b.n;
         if (!o) continue;
@@ -504,11 +505,11 @@ async function soloTests(game) {
         }
         borders++;
       }
-      // (el suelo de antes de tener el bloque, para poner cosas, es el mismo que el de la malla)
+      // (the ground before having the block, to place things, is the same as the mesh's)
       for (let i = 0; i < 20; i++) { const x = b.x0 + ((i * 37.31) % 64), z = b.z0 + ((i * 17.77) % 64); check(Math.abs(groundSmooth(g, x, z, T.world) - T.heightAt(x, z)) < 1e-4, `el suelo de reserva no casa con la malla en ${x.toFixed(1)},${z.toFixed(1)}`); }
     }
     check(borders >= 12, `pocas fronteras entre bloques hechos (${borders})`);
-    // (la orilla del agua: la tiene cada bloque con agua, y el borde da lo mismo desde los dos bloques: la espuma no se corta)
+    // (the water's shore: every block with water has it, and the edge gives the same from both blocks: the foam is not cut)
     for (const b of T.blocks.values()) {
       const sa = b.waterMesh?.geometry.attributes.shore, n = b.n;
       if (!b.waterMesh) continue;
@@ -1548,7 +1549,7 @@ async function soloTests(game) {
   await test('hambre: trabajar la gasta, comer la quita y dormir la recupera', async () => {
     const c = game.combat; check(game.gamemode === 'survival' && game.difficulty === 'normal', `modo ${game.gamemode}, dificultad ${game.difficulty}`);
     c.hunger = 20; c.exhaust = 0; c.paint();
-    for (let i = 0; i < 8; i++) game.gather.spend('hacha');   // (ocho hachazos: 8 de cansancio, un muslo)
+    for (let i = 0; i < 8; i++) game.gather.spend('hacha');   // (eight axe blows: 8 of tiredness, one drumstick)
     check(c.hunger === 18, `tras 8 hachazos el hambre está a ${c.hunger} (esperaba 18)`);
     const said = []; const say = (t, k) => said.push(`${k}: ${t}`);
     c.hunger = 4; c.paint(); inv().add('manzana', 1); const slot = inv().slots.findIndex(s => s?.id === 'manzana'); check(slot >= 0, 'no hay manzana');
@@ -1589,13 +1590,13 @@ async function soloTests(game) {
       cows.forEach((a, i) => { a.x = a.tx = hx + i - 1.5; a.y = a.ty = hy + 1 + i * 0.5; a.inside = false; });
       await frames(5);
       check(cows.every(a => !a.inside) && cows.every(a => R.entities(w()).includes(a)), 'de día no están fuera');
-      // Cerrar: entran todas y dejan de estar en el mapa
+      // Close: they all go in and are no longer on the map
       want = 'Cerrar la puerta'; await R.houseMenu(house);
       check(w().placedObjectAt(...house.tile)?.model === 'establo:shut', 'la puerta no se ve cerrada');
       await until(() => cows.every(a => a.inside), 20000, 'a que entren');
       check(!cows.some(a => R.entities(w()).includes(a)), 'siguen en el mapa con la puerta cerrada');
       const at = cows.map(a => [a.x, a.y]); await frames(20); check(cows.every((a, i) => a.x === at[i][0] && a.y === at[i][1]), 'dentro siguen moviéndose');
-      // Abrir: salen. De noche, no
+      // Open: they come out. At night, no
       noon.hour = 22; want = 'Abrir la puerta'; await R.houseMenu(w().placedObjectAt(...house.tile));
       await frames(5); check(cows.every(a => a.inside), 'salen de noche');
       noon.hour = 12; await until(() => cows.every(a => !a.inside), 8000, 'a que salgan');
@@ -1618,7 +1619,8 @@ async function soloTests(game) {
     check(game.craft.stationsNear().banco, 'el banco no está cerca');
     const o = w().placedNear(p().x, p().y, 3).find(o => o.placed === 'banco'); check(o, 'no se encuentra el banco colocado');
     check(game.pickUp(o), 'no se recoge'); check(BUILDABLE.banco.cost.every(([m], k) => inv().count(m) === had[k]), 'sus materiales no han vuelto a la mochila');
-    // Tirado al suelo, lo que se coloca se ve como el modelo en miniatura (no como icono hecho pieza) y vuelve solo a la mochila
+    // Dropped on the ground, what is placed looks like the miniature model (not like an icon made into a piece) and goes back to
+    // the backpack by itself
     await collectDrops(game); const n0 = inv().count('lampara'); game.gather.throwOut('lampara', 1); check(inv().count('lampara') === n0 && game.gather.drops.length === 1, 'no se ha tirado');
     draw(); const fx = game.view3d.fx, shown = fx.drops.get(game.gather.drops[0]); check(shown?.s?.isGroup, 'en el suelo no está el modelo en miniatura');
     await collectDrops(game, 'a recoger la lámpara'); check(inv().count('lampara') === n0 + 1, 'la lámpara tirada no ha vuelto'); inv().remove('lampara', 1);
@@ -1639,12 +1641,12 @@ async function soloTests(game) {
       aimAt(21.5, 1.1, 16.5); check(/puerta/i.test(game.nearest()?.text || ''), `en la puerta dice: ${game.nearest()?.text}`);
       draw(); check(game.highlight?.kind === 'door', `resalta: ${game.highlight?.kind}`);
       check(document.getElementById('prompt').classList.contains('follow'), 'la opción no sale junto al cursor');
-      // Sin apuntarla no hay nada, aunque esté al lado; ni con el ratón fuera del juego
+      // Without aiming at it there is nothing, even if it is right beside; nor with the mouse outside the game
       game.mouse = { x: 3, y: 3, in: true }; check(!game.nearest(), `sin apuntar dice: ${game.nearest()?.text}`); draw(); check(!game.highlight, 'resalta sin apuntar');
       aimAt(21.5, 1.1, 16.5); game.mouse.in = false; check(!game.nearest(), 'con el ratón fuera sigue la opción');
-      // Más lejos de 2 casillas, tampoco
+      // Further than 2 tiles, neither
       await shot(21.5, 19.6); aimAt(21.5, 1.1, 16.5); check(!game.nearest(), `de lejos dice: ${game.nearest()?.text}`);
-      // La cama, una valla del jardín, Nilo y el tablón
+      // The bed, a garden fence, Nilo and the board
       const H = game.houseRect(), bed = w().placedNear((H.x0 + H.x1) / 2, (H.y0 + H.y1) / 2, 16).find(o => o.placed === 'cama'); check(bed, 'no hay cama');
       await shot(bed.x + 1.2, bed.y + 1.2); aimAt(bed.x, 0.45, bed.y); let act = game.nearest(); check(act?.text === 'Usar la cama' && (act.alt || act.inB), `en la cama dice: ${act?.text}, alt ${!!act?.alt}, inB ${!!act?.inB}`);   // (built: taken down only in B since 2026-11-26.4, game.js inB)
       const nilo = w().nilo; await shot(nilo.x + 1, nilo.y + 1); aimAt(nilo.x, 0.8, nilo.y); check(game.nearest()?.text === 'Hablar con Nilo', `con Nilo dice: ${game.nearest()?.text}`);
@@ -1655,11 +1657,11 @@ async function soloTests(game) {
     const was = game.mouse, R = game.ranch, g = game.gather, inv = game.inv, p = game.player, X = 62, Y = 44;
     const aimAt = (x, h, y) => { const v = new THREE.Vector3(x, game.view3d.groundY(game.world, x, y) + h, y).project(game.view3d.camera); game.mouse = { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, in: true }; };
     const count = id => inv.count(id);
-    const kept = inv.slots.slice(), sel = inv.selected;   // (con la barra llena no cabría lo que suelten)
+    const kept = inv.slots.slice(), sel = inv.selected;   // (with the bar full what they drop would not fit)
     inv.slots.fill(null); inv.add('espada', 1); inv.select(inv.slots.findIndex(s => s?.id === 'espada'));
     try {
       await goTo(game, X, Y); draw(); draw();
-      // Una vaca mirando a +x: su caja es la de su cuerpo, larga y girada con ella, y se apunta hasta el hocico
+      // A cow facing +x: its box is its body's, long and turned with it, and it is aimed at up to the muzzle
       const a = R.summon('vaca', X + 1.4, Y); a.dir = [1, 0]; a.wait = 9999;
       const b = bodyBox(a); check(Math.abs(b.hy - 0.86) < 0.01 && Math.abs(b.hx - 0.34) < 0.01 && Math.abs(b.y1 - 1.26) < 0.01 && Math.abs(b.vx - 1) < 0.01, `caja: ${JSON.stringify(b)}`);
       const put = () => { a.x = a.tx = X + 1.4; a.y = a.ty = Y; a.panic = 0; a.dir = [1, 0]; a.wait = 9999; };
@@ -1667,7 +1669,7 @@ async function soloTests(game) {
       g.target = g.pickTarget(); draw(); check(document.querySelector('#prompt .chip.mouse.l') && document.getElementById('prompt').textContent.includes(t('prompt.attack')), `la opción dice: ${document.getElementById('prompt').textContent}`);
       draw(); check(game.highlight?.e === a, 'sin borde');
       game.mouse = { x: 3, y: 3, in: true }; g.target = g.pickTarget(); check(!g.target?.prey, 'pega sin apuntarle');
-      // A espadazos: parpadea y huye, y al morir se va y suelta su carne, su piel y su hueso
+      // With sword blows: it blinks and flees, and on dying it goes away and drops its meat, its hide and its bone
       const before = ['carne_vaca', 'piel', 'hueso'].map(count); let hits = 0;
       for (; R.animals.includes(a) && hits < 14; hits++) {
         put(); aimAt(a.x, 0.9, a.y); g.cooldown = 0; g.target = g.pickTarget(); check(g.target?.prey === a, `no le apunto: ${g.target?.label}`);
@@ -1679,18 +1681,18 @@ async function soloTests(game) {
       await collectDrops(game);
       check(count('carne_vaca') >= before[0] + 2 && count('piel') >= before[1] + 1 && count('hueso') >= before[2] + 1, 'la vaca no suelta lo suyo');
       await goTo(game, X, Y);
-      // La cría, solo un trozo de carne
+      // The calf, only a piece of meat
       const lana = count('lana'), meat = count('carne_cordero'), c = R.summon('oveja', X + 1.4, Y); c.born = R.today; c.young = true; c.wait = 9999;
       for (let i = 0; i < 9 && R.animals.includes(c); i++) { game.hunt.hit(c, ITEMS.espada); game.gather.flushStrike(); }
       check(!R.animals.includes(c), 'la cría sigue viva'); await collectDrops(game);
       check(count('carne_cordero') === meat + 1 && count('lana') === lana, 'la cría suelta de más');
       await goTo(game, X, Y); draw();
-      // Lo de otra persona no se ataca (ni, si no apuntas, nada)
+      // What is someone else's is not attacked (nor, if you do not aim, anything)
       const o = R.summon('gallina', X + 1.4, Y); o.wait = 9999; o.owner = 'otra-persona';
       aimAt(o.x, 0.3, o.y); g.target = g.pickTarget(); check(game.aimed()?.e === o && !g.target?.prey, 'se ataca lo de otro');
       R.remove(o); R.gone.delete(o.id);
       check(!PREY.perro && !PREY.gato && !PREY.caballo, 'las mascotas y el caballo se pueden matar');
-      // Con comida en la mano, el clic es para comer
+      // With food in hand, the click is for eating
       inv.add('pan', 1); inv.select(inv.slots.findIndex(s => s?.id === 'pan'));
       const e = R.summon('gallina', X + 1.4, Y); e.wait = 9999; aimAt(e.x, 0.3, e.y); g.target = g.pickTarget(); check(!g.target?.prey, 'con pan en la mano, pega'); R.remove(e); R.gone.delete(e.id); inv.remove('pan', 1);
       // El salvaje huye de quien va de pie; de quien va agachado, solo muy de cerca (at noon: in the dark of the real clock a
@@ -1706,11 +1708,11 @@ async function soloTests(game) {
       for (let i = 0; i < 9 && W.list.includes(d); i++) { game.hunt.hit(d, ITEMS.espada); game.gather.flushStrike(); check(i || d.scared > game.time, 'no se asusta'); }
       check(!W.list.includes(d), 'el ciervo sigue vivo'); check(!game.carry.bigNow || openBig(game, d.x, d.y), 'the deer left no carcass');
       await collectDrops(game); check(count('carne_venado') >= v + 1, 'el ciervo no suelta carne');   // (finished off with blows: one star, quality.js)
-      // Todo lo que sueltan existe y vale algo, y la carne se asa en la cocina y alimenta más
+      // Everything they drop exists and is worth something, and the meat is roasted in the kitchen and feeds more
       for (const [t, def] of Object.entries(PREY)) for (const [id] of def.drops) { check(ITEMS[id], `${t} suelta ${id}`); check(priceOf(id) > 0, `${id} no vale nada`); }
       for (const id of Object.keys(ITEMS).filter(k => k.startsWith('carne_'))) { const r = RECIPES.find(r => r.station === 'cocina' && r.ins[0][0] === id); check(r && ITEMS[r.out].food > ITEMS[id].food, `${id} no se asa`); check(itemIcon(id) && itemIcon(r.out), `sin icono: ${id}`); }
       check(RECIPES.some(r => r.out === 'cuero' && r.ins[0][0] === 'piel') && RECIPES.some(r => r.ins.some(([i]) => i === 'cuero')), 'la piel no sirve de nada');
-      check(priceOf('vela') === 29, `la vela vale ${priceOf('vela')}`);   // (las recetas nuevas no cambian lo que ya valía)
+      check(priceOf('vela') === 29, `la vela vale ${priceOf('vela')}`);   // (the new recipes do not change what things were already worth)
     } finally { delete game.days.hourAt; game.mouse = was; game.highlight = null; p.crouch = false; inv.slots.splice(0, inv.slots.length, ...kept); inv.select(sel); }
   });
   await test('establo: abierto se entra y se ve a los de dentro; cerrado, no', async () => {
@@ -1727,7 +1729,7 @@ async function soloTests(game) {
     try {
       check(!R.add('vaca', 'Lola'), 'no se trae la vaca');
       const cow = R.animals.at(-1); cow.inside = true;
-      // Por el hueco de la puerta se pasa, hasta el fondo; por las paredes, no
+      // Through the door's opening one gets in, to the far end; through the walls, no
       const [vx, vy] = dirOf(house.yaw), free = (x, y) => { const q = { x, y }; collideNow(q, w().collidersNear(x, y), 0.25); return Math.hypot(q.x - x, q.y - y) < 0.01; };
       for (const d of [2.2, 1.5, 1, 0, -1]) check(free(house.x + vx * d, house.y + vy * d), `no se pasa a ${d} del centro`);
       check(!free(house.x + vx * 1.45 + Math.cos(house.yaw) * 1.5, house.y + vy * 1.45 - Math.sin(house.yaw) * 1.5), 'se atraviesa la pared');
@@ -1738,7 +1740,7 @@ async function soloTests(game) {
       const s = R.stall(cow); check(s && distTo(house.obb, s[0], s[1]) === 0, 'la vaca no tiene sitio dentro');
       check(R.entities(w()).includes(cow) && Math.hypot(cow.x - s[0], cow.y - s[1]) < 0.01, 'no se ve a la vaca dentro');
       check(game.aimTargets(p0, w()).some(c => c.kind === 'animal' && c.e === cow), 'no se puede apuntar a la vaca de dentro');
-      // Cerrar con alguien dentro: sale fuera y dejan de verse
+      // Closing with someone inside: they come out and are no longer seen
       await R.houseMenu(house); await frames(5);
       house = w().placedObjectAt(...house.tile); check(house.model === 'establo:shut', 'no se cierra');
       check(distTo(house.obb, p0.x, p0.y) > 0.1, 'se queda dentro al cerrar');
@@ -1773,14 +1775,14 @@ async function soloTests(game) {
     const press = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
     const yaw = CAM.yaw, look = CAM.look;
     try {
-      // En tercera persona las flechas mueven la cámara; en primera, andan
+      // In third person the arrows move the camera; in first, they walk
       CAM.first = false; press('ArrowLeft'); check(CAM.turn === 1 && !keys.left, 'en tercera las flechas no giran'); press('ArrowLeft', 'keyup');
       CAM.first = true; press('ArrowLeft'); check(CAM.turn === 0 && keys.left, 'en primera las flechas giran'); press('ArrowLeft', 'keyup'); clearKeys();
-      // El ratón: a la derecha gira a la derecha, y hacia arriba mira arriba
+      // The mouse: to the right it turns right, and up it looks up
       CAM.yaw = 0; CAM.look = 0;
       const [rx, ry] = [Math.cos(0), -Math.sin(0)]; lookBy(100, 0); const fwd = [-Math.sin(CAM.yaw), -Math.cos(CAM.yaw)]; check(fwd[0] * rx + fwd[1] * ry > 0, 'gira al revés');
       lookBy(0, -100); check(CAM.look > 0, 'mira al revés');
-      // Cruceta y a quién se pega
+      // Crosshair and whom it hits
       await goTo(game, 62, 46); CAM.yaw = 0; CAM.look = -0.45; p().crouch = false;
       const P = p(), m = M.summon('esqueleto', P.x, P.y - 1.3), keep = [...M.list];
       draw(); draw(); center();
@@ -1788,11 +1790,11 @@ async function soloTests(game) {
       check(game.aimed()?.e === m, `en la cruceta: ${game.aimed()?.kind}`);
       const t = g.pickTarget(); check(t?.use && t.label.includes('esqueleto'), `objetivo: ${t?.label}`);
       const hp = m.hp; g.cooldown = 0; g.target = t; g.use(); g.flushStrike(); check(m.hp < hp, 'no le pega');
-      // Sin apuntarle, no (aunque esté delante)
+      // Without aiming at it, no (even if it is in front)
       CAM.yaw = 0.9; draw(); draw(); center(); check(game.aimed()?.e !== m, 'sigue en la cruceta sin mirarle');
       inv().add('espada', 1);
       M.list = keep.filter(x => x !== m);
-      // Un árbol: el de la cruceta, no el de delante
+      // A tree: the one under the crosshair, not the one in front
       const oak = w().harvestablesNear(P.x, P.y).find(o => HARVEST[o.kind]?.tool === 'hacha');
       if (oak) {
         P.x = oak.x; P.y = oak.y + 1.1; CAM.yaw = 0; CAM.look = 0; P.face = { x: 0, y: -1 }; draw(); draw(); center(); selectTool(game, 'hacha');
@@ -1806,7 +1808,7 @@ async function soloTests(game) {
     const A = game.archery, I = inv(), P = p(), kept = I.slots.slice(), sel = I.selected, was = game.mouse;
     I.slots.fill(null); I.add('arco', 1); I.add('flecha', 10); I.select(I.slots.findIndex(s => s?.id === 'arco'));
     game.mouse = null; CAM.first = false;
-    const shoot = async (held) => {   // tensa held segundos (de juego) y suelta
+    const shoot = async (held) => {   // draws for held seconds (of game time) and releases
       keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike();
       const steps = Math.round(held * 60); for (let i = 0; i < steps; i += 5) await frames(5);
       keys.use = false; await frames(1);
@@ -1814,23 +1816,23 @@ async function soloTests(game) {
     try {
       await goTo(game, 62, 50); P.face = { x: 1, y: 0 };
       check(!game.gather.pickTarget()?.use && game.gather.pickTarget()?.label.includes('tensar'), `dice: ${game.gather.pickTarget()?.label}`);
-      // Tensar: se anda despacio; soltar casi sin tensar, no gasta
+      // Drawing: one walks slowly; releasing almost without drawing does not spend
       keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); await frames(2); check(A.drawT !== null && A.walk < 1 && P.drawing, `no se tensa: ${A.drawT} ${A.walk} ${P.drawing} ${game.busy} ${hud.dialogOpen} ${game.mode}`); keys.use = false; await frames(1);
       check(!A.list.length && I.count('flecha') === 10, 'sin tensar sale una flecha');
-      // A toda fuerza: sube y baja, y cae lejos
+      // At full strength: it goes up and down, and falls far
       await shoot(1.2); check(A.list.length === 1 && I.count('flecha') === 9, 'no sale ni se gasta');
       const a = A.list[0], x0 = a.x, h0 = a.h; let top = h0, climbs = 0, falls = 0, last = h0;
       check(a.mine && a.dmg === 6, `daño: ${a.dmg}`);
       for (let i = 0; i < 400 && !a.stuck; i++) { await frames(1); if (a.stuck) break; if (a.h > last) climbs++; else if (a.h < last) falls++; top = Math.max(top, a.h); last = a.h; }
       check(a.stuck, 'no se clava'); check(climbs > 3 && falls > 3 && top > h0, `no es una parábola: sube ${climbs}, baja ${falls}`);
       const far = Math.hypot(a.x - x0, a.y - P.y); check(far > 6, `llega a ${far}`);
-      // Tensar menos: llega menos
+      // Drawing less: it reaches less
       await shoot(0.35); const b = A.list.at(-1); check(b !== a && b.dmg < 6, 'tensar poco no daña menos');
       await until(() => b.stuck, 8000, 'la flecha corta'); const near = Math.hypot(b.x - x0, b.y - P.y); check(near < far, `poco tensa llega a ${near} y tensa a ${far}`);
-      // Se recoge con solo pasar por encima
+      // It is picked up just by walking over it
       const n = I.count('flecha'); P.x = a.x + 2; P.y = a.y; await frames(2); check(A.list.includes(a), 'se recoge de lejos');
       P.x = a.x + 0.3; await frames(30); check(!A.list.includes(a) && I.count('flecha') === n + 1, 'no se recoge al pisarla');
-      // A un animal: le daña y se pierde; un muro la para
+      // At an animal: it hurts it and is lost; a wall stops it
       await goTo(game, 62, 50); P.face = { x: 1, y: 0 };
       const R = game.ranch, cow = R.summon('vaca', P.x + 4, P.y); cow.wait = 9999;
       const before = I.count('flecha'), left = A.list.length; await shoot(1.2); const c = A.list.at(-1);
@@ -1838,7 +1840,7 @@ async function soloTests(game) {
       await until(() => !A.list.includes(c) || c.stuck, 6000, 'que dé');
       check(!A.list.includes(c) && cow.hp === 12 - 6 && I.count('flecha') === before - 1, `a la vaca: vida ${cow.hp}`);
       R.remove(cow); R.gone.delete(cow.id);
-      // Sin flechas, no; y tensar y cambiar de objeto cancela
+      // Without arrows, no; and drawing and switching item cancels
       I.remove('flecha', I.count('flecha')); keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); check(A.drawT === null, 'tensa sin flechas'); keys.use = false;
       I.add('flecha', 1); keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); await frames(3); I.select(I.slots.findIndex(s => s?.id === 'arco') + 1); await frames(2); check(A.drawT === null, 'sigue tensando sin el arco'); keys.use = false;
       draw(); check(!!game.view3d.arrows.group.children.length, 'no se dibujan');
@@ -4031,51 +4033,53 @@ async function soloTests(game) {
       check(getComputedStyle(el('s-inv')).display === 'block', 'no se ve');
       check(!el('rail'), 'the icon column is still there');
       press('KeyI'); check(!W.isOpen('s-inv'), 'I no la cierra'); press('KeyI'); check(W.isOpen('s-inv'), 'I no la abre');
-      // Se sigue andando con ella abierta
+      // One keeps walking with it open
       await goTo(game, 62, 50); const x0 = P.x, y0 = P.y; keys.up = true; await frames(30); keys.up = false;
       check(Math.hypot(P.x - x0, P.y - y0) > 0.5, 'no se anda con la ventana abierta');
-      // Varias a la vez: la última, encima; Esc cierra de una en una antes que la pausa
+      // Several at once: the last one on top; Esc closes them one by one before the pause
       press('KeyC'); check(W.isOpen('s-craft') && W.isOpen('s-inv'), 'no se abren varias');
       check(+el('s-craft').style.zIndex > +el('s-inv').style.zIndex, 'la última no queda encima');
       el('s-inv').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); check(+el('s-inv').style.zIndex > +el('s-craft').style.zIndex, 'tocarla no la sube');
       press('Escape'); check(!W.isOpen('s-inv') && W.isOpen('s-craft') && game.mode === 'play', 'Esc no cierra la de encima');
       press('Escape'); check(!game.windowsOpen && game.mode === 'play', 'quedan abiertas'); 
       press('Escape'); check(game.pauseHub.isOpen && game.mode !== 'play', 'sin ventanas, Esc no pausa'); press('Escape'); check(game.mode === 'play', 'no vuelve de la pausa');
-      // Se arrastra por el título, se queda dentro de la pantalla y lo recuerda
-      const realMM = window.matchMedia; window.matchMedia = () => ({ matches: false });   // (aquí la pantalla es pequeña: como en un ordenador)
+      // It is dragged by the title, stays inside the screen and remembers it
+      const realMM = window.matchMedia; window.matchMedia = () => ({ matches: false });   // (here the screen is small: as on a computer)
       W.open('s-craft'); const head = el('s-craft').querySelector('h2'), r0 = el('s-craft').getBoundingClientRect(), ev = (t, x, y) => head.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 1 }));
       ev('pointerdown', r0.left + 40, r0.top + 10); ev('pointermove', r0.left + 10, r0.top + 60); ev('pointerup', r0.left + 10, r0.top + 60);
       const r1 = el('s-craft').getBoundingClientRect(); check(Math.abs(r1.top - r0.top - 50) < 2, `no se mueve: ${r0.top} → ${r1.top}`);
       check(JSON.parse(localStorage.getItem('pueblo-brotes:ventanas'))['s-craft'].y === Math.round(r1.top), 'no recuerda su sitio');
       ev('pointerdown', r1.left + 40, r1.top + 10); ev('pointermove', r1.left + 40, 99999); ev('pointerup', r1.left + 40, 99999); check(el('s-craft').getBoundingClientRect().top < innerHeight - 20, 'se sale de la pantalla');
       W.close('s-craft'); window.matchMedia = realMM;
-      // La chincheta: sin fijar se recoge al salir el cursor y vuelve al entrar
+      // The pin: unpinned it folds away when the cursor leaves and comes back when it enters
       W.open('s-craft'); const pin = el('s-craft').querySelector('.win-pin'); check(pin.classList.contains('on'), 'no empieza fijada'); pin.click();
       el('s-craft').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); await sleep(500); check(el('s-craft').classList.contains('collapsed'), 'no se recoge'); check(getComputedStyle(el('cf-tabs')).display === 'none' && getComputedStyle(el('s-craft').querySelector('.cf-body')).display === 'none', 'se recoge, pero se sigue viendo');
       el('s-craft').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); check(!el('s-craft').classList.contains('collapsed'), 'no vuelve');
       pin.click(); el('s-craft').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); await sleep(500); check(!el('s-craft').classList.contains('collapsed'), 'fijada se recoge'); W.close('s-craft');
-      // Hablando se apartan; un cofre se cierra al alejarse
+      // Talking, they move aside; a chest closes on walking away
       W.open('s-inv'); game.busy = true; draw(); check(getComputedStyle(el('s-inv')).visibility === 'hidden', 'se ven hablando'); game.busy = false; draw(); check(getComputedStyle(el('s-inv')).visibility === 'visible', 'no vuelven');
       game.onChest(Array(18).fill(null), null); check(W.isOpen('s-chest'), 'no se abre el cofre'); draw(); check(W.isOpen('s-chest'), 'se cierra sola'); P.x += 6; draw(); check(!W.isOpen('s-chest'), 'sigue abierto de lejos');
-      // La ventana del cofre va sobre el cofre de verdad: lo que cambie otro se ve, y si lo quitan se cierra y no se pierde ni se duplica nada
+      // The chest's window goes over the real chest: what someone else changes is seen, and if it is removed it closes and nothing is lost or
+      // duplicated
       await goTo(game, 62, 50);
       const [cx, cy] = freeTile(game, [[62, 47], [63, 47], [61, 47], [62, 46]]), I = inv(); W_place(game, cx, cy, 'cofre'); const box = game.world.chestAt(cx, cy);
       box[0] = { id: 'madera', n: 10 }; box[1] = { id: 'piedra', n: 7 }; game.world.chestTouched(cx, cy);
       game.onChest(box, [cx, cy]); check(W.isOpen('s-chest'), 'no se abre');
       const cells = () => document.querySelectorAll('#ch-grid .slot'), click = el => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };   // (a click acts on release: a press may start a drag)
       const wood = I.count('madera'); click(cells()[0]); check(I.count('madera') === wood + 10 && !game.world.chestAt(cx, cy)[0], 'no saca');
-      // Llega un cambio de otro jugador (el array del trozo es otro): se sigue leyendo el de verdad
+      // A change from another player arrives (the chunk's array is a different one): the real one keeps being read
       const d = game.world.delta(Math.floor(cx / CHUNK), Math.floor(cy / CHUNK)); d.chest[`${cx},${cy}`] = [null, { id: 'piedra', n: 7 }, ...Array(16).fill(null)];
       const stone = I.count('piedra'); for (let i = 0; i < 8; i++) draw(); click(cells()[1]); check(I.count('piedra') === stone + 7 && !d.chest[`${cx},${cy}`][1], `el segundo montón no sale del de verdad: ${I.count('piedra') - stone}`);
-      // Se recoge el mueble con la ventana abierta: se cierra y lo guardado no se va a un array huérfano
+      // The piece of furniture is picked up with the window open: it closes and what is stored does not go to an orphan
+      // array
       check(game.pickUp(game.world.placedObjectAt(cx, cy)), 'no se recoge el cofre vacío'); const keepWood = I.count('madera'); for (let i = 0; i < 8; i++) draw(); check(!W.isOpen('s-chest'), 'sigue abierta sin cofre');
       I.remove('cofre', 1); check(I.count('madera') === keepWood, 'cambia lo que llevas');
-      // Las alforjas: todos los movimientos de una apertura se quedan
+      // The saddlebags: all the moves of one opening stay
       const horse = { bags: [{ id: 'cuerda', n: 2 }, { id: 'fibra', n: 3 }, ...Array(10).fill(null)] }; game.onChest(() => horse.bags, null, () => game.saddlebags.changed(horse), { title: () => t('gui.chest.saddlebags_kg', { kg: 0 }) });   // (12 stacks since Plan F; the 4th argument: the title)
       check([...cells()].filter(c => !c.hidden).length === 12, `alforjas: ${[...cells()].filter(c => !c.hidden).length} cells`);
       const rope = I.count('cuerda'), fib = I.count('fibra'); click(cells()[0]); click(cells()[1]); check(I.count('cuerda') === rope + 2 && I.count('fibra') === fib + 3 && !horse.bags.some(Boolean), `alforjas: ${JSON.stringify(horse.bags.slice(0, 2))}`);
       W.close('s-chest'); I.remove('cuerda', 2); I.remove('fibra', 3); I.remove('madera', 10); I.remove('piedra', 7);
-      // En primera persona, con una ventana, el puntero queda libre
+      // In first person, with a window, the pointer is left free
       CAM.first = true; draw(); check(!document.body.classList.contains('aiming'), 'sigue la cruceta con una ventana abierta'); W.closeAll(); draw(); check(document.body.classList.contains('aiming'), 'no vuelve la cruceta');
     } finally { CAM.first = false; game.busy = false; clearKeys(); W.closeAll(); document.body.classList.toggle('playing', wasPlaying); try { localStorage.removeItem('pueblo-brotes:ventanas'); } catch {} draw(); }
   });
@@ -4090,7 +4094,7 @@ async function soloTests(game) {
         const q = { x: fence[0] + 0.5, y: fence[1] + 0.5 }; collideNow(q, W.collidersNear(q.x, q.y), 0.25); check(Math.hypot(q.x - fence[0] - 0.5, q.y - fence[1] - 0.5) > 0.01, 'se atraviesa la valla');
         for (const t of own.splice(0)) W.setTile(...t, 'air');
       }
-      // Lo que sí estorba sigue estorbando: el tronco o el buzón de la casilla de al lado, de cerca
+      // What does get in the way still does: the trunk or the mailbox of the next tile, up close
       check(!W.canPlace(22, 20, 'valla', null), 'la valla se mete en el buzón');
     } finally { for (const t of own) W.setTile(...t, 'air'); }
   });
@@ -4103,7 +4107,7 @@ async function soloTests(game) {
     const mouse = game.mouse; game.mouse = null;
     try {
       B.toggle(true); B.select('quitar');
-      // El muro de una vecina, con su material de vuelta
+      // A neighbour's wall, with its material back
       const wallId = parsePlaced(W.at('placed', ...wallT))[0], before = W.collidersNear(wallT[0] + 0.5, wallT[1] + 0.5).filter(c => c.wall).length;
       check(PIECES[wallId], `en ${wallT} hay ${wallId}`); check(!W.ownAt('placed', ...wallT), 'ya era tuyo');
       check(B.check(wallT).ok, `no deja: ${B.check(wallT).why}`);
@@ -4113,26 +4117,27 @@ async function soloTests(game) {
       check(salvage(PIECES[wallId].cost).every(([m]) => I.count(m) > 0), 'no devuelve lo que se aprovecha');
       const after = W.collidersNear(wallT[0] + 0.5, wallT[1] + 0.5).filter(c => c.wall).length; check(after < before, `sigue chocando: ${before} → ${after}`);
       draw();
-      // Sigue quitado después de guardar y al volver a pedir el trozo
+      // It stays removed after saving and on asking for the chunk again
       const saved = JSON.parse(JSON.stringify(d(wallT).gone)); check(saved[k(wallT)] && saved[`roof:${k(wallT)}`], 'no se guardaría');
       W.merged.delete(`${Math.floor(wallT[0] / CHUNK)},${Math.floor(wallT[1] / CHUNK)}`);
       check(!W.contentFor(Math.floor(wallT[0] / CHUNK), Math.floor(wallT[1] / CHUNK)).objects.some(o => o.tile?.[0] === wallT[0] && o.tile?.[1] === wallT[1] && (o.layer === 'placed' || o.layer === 'roof')), 'vuelve a salir');
-      // Y se puede poner otra cosa ahí: es de quien lo pone, y al quitarlo no vuelve lo de antes
+      // And something else can be put there: it belongs to whoever puts it, and on removing it what was there before
+      // does not come back
       B.stationFor = () => true;   // (the stone wall wants the mason's table near: not what is tested)
       B.select('muro_piedra'); I.add('piedra', 9); P.x = wallT[0] + 2.5; P.y = wallT[1] + 2.5; check(W.canPlace(...wallT, 'muro_piedra', P), 'no se puede poner otro muro');
       B.place(wallT); check(W.ownAt('placed', ...wallT) === 'muro_piedra', 'no se pone');
       B.select('quitar'); dismantle(game, wallT); check(!W.at('placed', ...wallT), 'vuelve el muro de antes');
-      // Tejado y suelo de dentro, y un mueble
+      // Roof and floor inside, and a piece of furniture
       P.x = roofT[0] + 0.5; P.y = roofT[1] + 3.5; dismantle(game, roofT); check(!W.at('roof', ...roofT), 'tejado de dentro');
       dismantle(game, floorT); dismantle(game, floorT); check(!W.at('floor', ...floorT), `suelo: ${W.at('roof', ...floorT)}, ${W.at('floor', ...floorT)}`);
       const thing = W.placedNear(h.x0 + 4, h.y0 + 2, 6).find(o => o.fixed && ITEMS[o.placed] && o.layer === 'placed' && !PIECES[o.placed]); check(thing, 'sin mueble');
       P.x = thing.x; P.y = thing.y + 2; while (B.removable(thing.tile) === 'roof') dismantle(game, thing.tile);
       const back = BUILDABLE[thing.placed]?.cost || [[thing.placed, 1]], has = back.map(([m]) => I.count(m)); dismantle(game, thing.tile); check(back.every(([m, n], k) => I.count(m) === has[k] + n), `${thing.placed} no vuelve a la mochila (o sus materiales)`);
-      // Lo mismo con /fill air: toda una esquina, de una vez, y sigue la casa de al lado
+      // The same with /fill air: a whole corner, at once, and the house next door stays
       const c = [h.x1 - 2, h.y0 + 1]; W.setTile(...c, 'air'); check(!W.at('roof', ...c) && !W.at('floor', ...c), '/fill air no quita lo que venía puesto');
-      // En la taberna y en una aldea, igual
+      // In the tavern and in a hamlet, the same
       const bar = [3, 34]; P.x = 3.5; P.y = 36.5; while (B.removable(bar) === 'roof') dismantle(game, bar); check(W.at('placed', ...bar) === 'barra', 'no está la barra'); dismantle(game, bar); check(!W.at('placed', ...bar), 'la barra no se quita');
-      // Con el ratón, lo que se ve bajo el cursor
+      // With the mouse, what is seen under the cursor
       draw(); draw();
       const pick = (x, H, y) => { const v = new THREE.Vector3(x, game.view3d.groundY(W, x, y) + H, y).project(game.view3d.camera); game.mouse = { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, in: true }; return B.pick(); };
       await goTo(game, h.x0 + 8.5, h.y1 + 2.5); draw(); draw();
@@ -4142,7 +4147,7 @@ async function soloTests(game) {
   });
   await test('casas: en las aldeas se quita de todo, y dentro se apunta a lo que se ve', async () => {
     const B = game.build, W = w(), P = p(), E = game.places, I = inv(), kept = I.slots.slice(), mouse = game.mouse;
-    // (una aldea de las de antes de R7-3, que es la que se deja quitar: en las de ahora se vive)
+    // (a hamlet of those from before R7-3, which is the kind that can be removed: in the current ones people live)
     const was = E.places1; E.setPlaces(null);
     const v = E.nearest(CENTER.x, CENTER.y, ['aldea'], 4000);
     check(v, 'no hay aldeas cerca'); E.setPlaces({ v: 2, k: { ...(was?.k || {}), [v.key]: 'aldea' } });
@@ -4156,16 +4161,16 @@ async function soloTests(game) {
       dismantle(game, [wx, wy]); check(!W.at('roof', wx, wy), 'el tejado de la aldea no se quita'); dismantle(game, [wx, wy]); check(!W.at('placed', wx, wy), 'el muro de la aldea no se quita');
       check(W.canPlace(wx, wy, 'muro_piedra', null), 'en su hueco no se puede construir');
       W.setTile(wx + 1, wy, 'air'); check(!W.at('placed', wx + 1, wy) && !W.at('roof', wx + 1, wy), '/fill air no vacía la aldea');
-      // Una pieza sobre lo que venía puesto: al quitarla no vuelve lo de antes
+      // A piece over what came placed: on removing it what was there before does not come back
       const [ox, oy] = walls[0]; W.setTile(ox, oy, 'muro_piedra'); P.x = ox + 0.5; P.y = oy + 3; B.select('quitar'); W.setTile(ox, oy, 'air'); check(!W.at('placed', ox, oy), 'vuelve lo de antes');
-      // Dentro de una casa, con la cámara por defecto: no se apunta a la pared oculta sino a lo que hay detrás
+      // Inside a house, with the default camera: it does not aim at the hidden wall but at what is behind it
       const h = HOUSES.bruno, T = [h.x0 + 1, h.y1 - 2];
       await goTo(game, h.x0 + 5.5, h.y0 + 5.5); game.underRoof = true; CAM.first = false; for (let i = 0; i < 80; i++) { game.view3d.world.updateFade(game, W, 0.1); draw(); }
       const aim = (x, H, y) => { const v3 = new THREE.Vector3(x, game.view3d.groundY(W, x, y) + H, y).project(game.view3d.camera); game.mouse = { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight, in: true }; return B.pick(); };
       const got = aim(T[0] + 0.5, 0.03, T[1] + 0.5);
       check(got && got.tile[0] === T[0] && got.tile[1] === T[1] && PIECES[got.o.placed]?.kind !== 'wall', `junto a la pared oculta: ${got?.o.placed} en ${got?.tile} (tenía que ser ${T})`);
       game.mouse = null;
-      // Una alfombra grande se apunta en cualquiera de sus casillas, y no se quita el suelo de debajo
+      // A big rug is aimed at on any of its tiles, and the floor underneath is not removed
       const R = [h.x0 + 4, h.y0 + 4]; W.setTile(...R, 'air'); W.setTile(...R, 'suelo_madera'); W.place(R[0], R[1], 'alfombra', 2); W.setTile(R[0] + 1, R[1], 'air'); W.setTile(R[0], R[1] + 1, 'air'); draw();
       check(B.removableAt([R[0] + 1, R[1]])?.layer === 'rug' || B.removableAt([R[0], R[1] + 1])?.layer === 'rug', `fuera del ancla: ${JSON.stringify(B.removableAt([R[0] + 1, R[1]]))}`);
     } finally { game.mouse = mouse; game.underRoof = false; B.select(PIECE_IDS[0]); B.toggle(false); I.slots.splice(0, I.slots.length, ...kept); I.changed(); E.setPlaces(was); }
@@ -4186,7 +4191,7 @@ async function soloTests(game) {
     const stone = boxes.filter(b => b.key === 'stone'); check(stone.length, 'sin zócalo');
     check(Math.min(...stone.map(b => b.x0)) <= 5 && Math.max(...stone.map(b => b.x1)) >= 6, `zócalo de ${Math.min(...stone.map(b => b.x0))} a ${Math.max(...stone.map(b => b.x1))}`);
     const covered = stone.filter(b => b.z0 < 5.5 && b.x1 - b.x0 > 0.95); check(covered.length, `el zócalo de fuera se corta: ${JSON.stringify(stone)}`);
-    // Sin suelo bajo el tabique, pero con tejado: sigue siendo de la casa
+    // With no floor under the partition, but with a roof: it still belongs to the house
     const noFloor = { ...scene, at: () => null, roofAt: (x, y) => y >= 5 };
     const seen = new Set(); wallTile(noFloor, 5, 5, 'muro_entramado', (k, side) => { seen.add(side); return new Proxy({}, { get: () => () => {} }); }, {});
     check(seen.has('n') && !seen.has('free'), `lados: ${[...seen]}`);
@@ -4199,10 +4204,10 @@ async function soloTests(game) {
     P.setBelly(0); check(!P.belly.visible, 'la barriga no se va');
     const K = new RealPerson(LOOK, { kid: true });
     check(K.height < P.height * 0.75 && K.height > 1, `el niño mide ${K.height} (la adulta, ${P.height})`);
-    P.dispose(); K.dispose();   // (sueltan su prototipo: ver persona.js release)
+    P.dispose(); K.dispose();   // (they let go of their prototype: see persona.js release)
   });
   await test('puerta: se cierra y se abre', async () => {
-    const door = [21, 16];   // (la de tu casa)
+    const door = [21, 16];   // (your house's)
     check(w().pieceAt(...door)?.kind === 'door', 'no hay puerta en la casa');
     const was = w().doorClosed(...door); w().toggleDoor(...door); check(w().doorClosed(...door) !== was, 'no cambia'); w().toggleDoor(...door); check(w().doorClosed(...door) === was, 'no vuelve');
   });
@@ -4229,13 +4234,13 @@ async function soloTests(game) {
   });
   await test('saltos lejos: a oscuras, con la pausa delante, sin destapar dos veces; con la pausa o el mapa no se dibuja', async () => {
     const v = game.view3d, fade = document.getElementById('fade'), [hx, hy] = [p().x, p().y];
-    // (hasta que acabe el salto, dibujando como el bucle del juego: whenReady espera a fotogramas pintados)
+    // (until the jump ends, drawing like the game loop: whenReady waits for painted frames)
     const settle = async (ms = 20000) => { const t0 = performance.now(); while ((game.jumping || v.prep) && performance.now() - t0 < ms) { draw(); await frames(1); await sleep(15); } };
     try {
       game.teleport(hx + 200, hy, true);
       check(game.jumping && fade.classList.contains('on'), 'un /tp lejos no funde a negro');
-      // (con la pausa abierta a medias, como si la hubiera abierto antes de llegar el /tp de un op, la vista se sigue
-      // preparando detrás: antes se quedaba a oscuras unos 13 s)
+      // (with the pause half open, as if it had been opened before an op's /tp arrived, the view keeps getting
+      // ready behind: before, it stayed dark for about 13 s)
       game.mode = 'pause';
       const t0 = performance.now();
       await settle();
@@ -4244,7 +4249,7 @@ async function soloTests(game) {
       await sleep(350);
       check(!fade.classList.contains('on'), 'el salto no destapa');
       check(await readyGround(game, 8000), 'el suelo de allí no se hace');
-      // (sin nada que preparar, con la pausa o el mapa delante no se dibuja el mundo)
+      // (with nothing to prepare, with the pause or the map in front the world is not drawn)
       for (const mode of ['pause', 'map']) {
         game.mode = mode; v.redraw = false;
         const n = v.drawn;
@@ -4252,7 +4257,7 @@ async function soloTests(game) {
         check(v.drawn === n, `con ${mode === 'map' ? 'el mapa' : 'la pausa'} se sigue dibujando el mundo`);
       }
       game.mode = 'play';
-      // (si otro tapa a medias, al morir o al salir, el salto no destapa: lo hace quien tapó después)
+      // (if another covers halfway, on dying or on leaving, the jump does not uncover: whoever covered last does)
       game.teleport(hx, hy, true);
       game.covers++;
       await settle();
@@ -4272,7 +4277,7 @@ async function soloTests(game) {
     await goTo(game, o.x + 0.9, o.y + 0.9);
     p().x = o.x + 0.9; p().y = o.y + 0.9; await frames(2);
     const n = inv().count('coco'), near = game.nearest(); check(near?.text === 'Coger cocos', `E dice: ${near?.text}`); near.run();
-    await until(() => { const d = game.gather.drops[0]; if (d) { p().x = d.x; p().y = d.y; } return !game.gather.drops.length; }, 8000, 'a recoger los cocos');   // (se va a por cada coco: a veces caen lejos)
+    await until(() => { const d = game.gather.drops[0]; if (d) { p().x = d.x; p().y = d.y; } return !game.gather.drops.length; }, 8000, 'a recoger los cocos');   // (it goes for each coconut: sometimes they fall far)
     check(inv().count('coco') > n, 'no han caído cocos');
     const live = w().harvestablesNear(o.x, o.y).find(k => k.key === o.key); check(live?.bare, 'la palmera no se queda sin cocos');
     const m = inv().count('madera'); await harvest(game, live, 'hacha'); if (openBig(game, live.x, live.y)) await collectDrops(game);
@@ -4369,7 +4374,8 @@ async function soloTests(game) {
       check(!R.add('gallina', 'Pepa'), 'no se puede comprar'); const pepa = R.animals.at(-1);
       check(pepa.home[0] === ax && pepa.home[1] === ay && pepa.owner, 'la gallina no está en la primera casa, o sin dueño');
       const pato = R.summon('pato', 60, 36), ajeno = R.summon('gallina', 60, 36), vaca = R.summon('vaca', 60, 36); ajeno.owner = 'otra-persona';
-      // (el pato, sin casa, primero; ni la vaca ni el animal de otro salen en el menú; y la gallina se puede mudar)
+      // (the duck, with no house, first; neither the cow nor someone else's animal shows in the menu; and the hen can
+      // move house)
       const who = R.assignable('gallinero', B);
       check(who[0] === pato && who.includes(pepa) && !who.includes(ajeno) && !who.includes(vaca), `lista: ${who.map(a => a.name).join(', ')}`);
       check(R.objectAction(houseB).text.includes('vacío'), `aviso: ${R.objectAction(houseB).text}`);
@@ -4378,12 +4384,12 @@ async function soloTests(game) {
       check(Math.hypot(pato.x - (bx + 0.5), pato.y - (by + 1.5)) < 3, `el pato no ha ido a su casa: ${pato.x}, ${pato.y}`);
       picks = ['Asignar', 'Pepa']; await R.houseMenu(houseB); await sleep(0);
       check(R.livingIn(B).length === 2 && !R.livingIn(A).length, 'Pepa no se ha mudado');
-      // (llena, no se ofrece; la puerta sigue funcionando desde el menú)
+      // (full, it is not offered; the door still works from the menu)
       for (const n of ['a', 'b']) Object.assign(R.summon('gallina', 60, 36), { name: n, home: [bx, by] });
       picks = ['Cerrar']; await R.houseMenu(houseB); await sleep(0);
       check(!seen.at(-1).includes('Asignar un animal'), 'en una casa llena se ofrece asignar');
       check(!R.doorOpen(pato), 'la puerta no se ha cerrado');
-      // (al perder su casa, queda sin casa y se le puede dar otra)
+      // (on losing its house, it is left without one and can be given another)
       game.pickUp(houseB);
       check(R.assignable('gallinero', A)[0] && !R.homeOf(pato), 'sin casa no se le puede asignar otra');
       R.assign(pato, A); check(R.homeOf(pato)?.tile[0] === ax, 'no se le ha podido dar otra casa');
@@ -4428,7 +4434,7 @@ async function soloTests(game) {
       if (j < N - 1) inside = Math.max(inside, Math.abs(at(A, i, j, c) - at(A, i, j + 1, c)));
     }
     for (let j = 0; j < N; j++) for (let c = 0; c < 3; c++) seam = Math.max(seam, Math.abs(at(A, N - 1, j, c) - at(C, 0, j, c)));
-    check(inside < 40, `salto de color dentro del trozo: ${inside}`);   // (de roca a pradera sin mezclar son más de 50)
+    check(inside < 40, `salto de color dentro del trozo: ${inside}`);   // (from rock to meadow without blending it is over 50)
     check(seam < 40, `salto de color entre dos trozos: ${seam}`);
   });
   await test('pueblo seguro: de noche ahí no aparecen, no entran ni persiguen', async () => {
@@ -4442,12 +4448,12 @@ async function soloTests(game) {
     let out = false; for (let x = BOUNDS.x0 - 14; x < BOUNDS.x0 - 2 && !out; x++) out = M.canSpawn(x, Math.floor(y));
     check(out, 'fuera del pueblo tampoco aparecen (¿es de noche?)');
     const X0 = BOUNDS.x0, hp = game.combat.hp;
-    // (desde dentro: se queda fuera y no persigue)
+    // (from inside: it stays outside and does not chase)
     p().x = X0 + 1.5; p().y = y; p().vx = p().vy = 0; await frames(2);
     const limo = M.summon('limo', X0 - 0.5, y);
     await frames(180);
     check(M.list.includes(limo) && limo.x <= X0, `ha entrado en el pueblo: ${limo.x}, ${limo.y}`);
-    // (desde fuera: sí persigue)
+    // (from outside: it does chase)
     M.remove(limo); p().x = X0 - 2; p().y = y; await frames(2);
     const otro = M.summon('limo', X0 - 7, y), d0 = Math.hypot(otro.x - p().x, otro.y - p().y);
     await frames(60);
@@ -4465,13 +4471,13 @@ async function soloTests(game) {
     check(M.labels.includes('Tú') && M.labels.includes('Casa de Rosa'), `nombres: ${M.labels.join(', ')}`);
     M.zoom = 5; M.recenter(); M.scroll(0, -M.tile * 2); M.drawBig(gen, game.explored, HOUSE.x0 + 6, HOUSE.y0 + 5, 0); check(M.labels.includes('Tu casa'), `sin tu casa: ${M.labels.join(', ')}`);
     M.recenter(); M.zoom = 3;
-    // (lo que hay bajo el ratón se queda bajo el ratón al acercar)
+    // (what is under the mouse stays under the mouse when zooming in)
     const sx = innerWidth / 2 + 90, sy = innerHeight / 2 - 40, cx = p().x + M.pan.x, cy = p().y + M.pan.y, wx = cx + (sx - innerWidth / 2) / M.tile, wy = cy + (sy - innerHeight / 2) / M.tile;
     M.zoomAt(1, sx, sy); M.endZoom();
     const nx = p().x + M.pan.x + (sx - innerWidth / 2) / M.tile, ny = p().y + M.pan.y + (sy - innerHeight / 2) / M.tile;
     check(M.zoom === 4 && Math.abs(nx - wx) < 0.01 && Math.abs(ny - wy) < 0.01, `se ha movido: ${wx},${wy} → ${nx},${ny}`);
     M.zoom = 99; check(M.zoom === 5 && M.tile === 16, 'el zoom se pasa'); check(!M.zoomAt(1), 'y sigue'); M.zoom = -3; check(M.zoom === 0 && M.tile === 0.5, 'el zoom se pasa por abajo');
-    // (arrastrar 40 píxeles a la derecha mueve la vista lo mismo, con el zoom que sea)
+    // (dragging 40 pixels to the right moves the view the same, whatever the zoom)
     M.recenter(); M.zoom = 3; M.scroll(40, 0); check(Math.abs(M.pan.x - 40 / M.tile) < 0.01 && M.pan.y === 0, 'el arrastre no sigue al ratón');
     const legend = document.getElementById('map-legend').textContent; check(legend.includes('Tu casa') && legend.includes('Pradera'), `leyenda: ${legend}`);
     M.recenter(); M.zoom = was; M.people = [];
@@ -5071,7 +5077,7 @@ async function soloTests(game) {
     const total = STEPS.reduce((n, s) => n + (s.skip?.(game) ? 0 : s.money || 0), 0);
     for (let guard = 0; !S.over && guard < STEPS.length + 2; guard++) {
       const before = S.i, step = S.step;
-      S.check(); if (S.i !== before) continue;   // (ya estaba hecho, como hablar con Nilo: ya no se pide)
+      S.check(); if (S.i !== before) continue;   // (it was already done, like talking to Nilo: it is no longer asked)
       if (step.stat) { const p = S.progress(); st.add(step.stat, p[1] - 1); S.check(); check(S.i === before, `${step.id} se da por hecho sin terminarlo`); st.add(step.stat, 1); }
       else if (step.id === 'taller') { p().x = TAVERN.x0 + 3; p().y = TAVERN.y0 + 3; }
       else doing[step.id]?.();
@@ -5942,7 +5948,7 @@ async function soloTests(game) {
     const count = id => owed.filter(o => o[0] === id).reduce((n, o) => n + o[1], 0); check(count('amatista') === 12 && count('tablas') === 18 && count('lingote_hierro') === 6, `devuelve: ${JSON.stringify(owed)}`);
   });
   await test('herramientas: solo las de hierro, desde el principio', async () => {
-    // (la pala llena es la misma pala con tierra: no cuenta como otra herramienta)
+    // (the full shovel is the same shovel with earth: it does not count as another tool)
     const tools = Object.entries(ITEMS).filter(([, d]) => ['hacha', 'pico', 'guadana', 'azada', 'pala'].includes(d.tool) && !d.empty);
     check(tools.length === 5 && tools.every(([id, d]) => id.endsWith('_hierro') && d.name.endsWith('de hierro')), `hay: ${tools.map(t => t[0]).join(', ')}`);
     for (const t of ['hacha', 'pico', 'guadana', 'azada', 'pala']) {
@@ -5978,7 +5984,7 @@ async function soloTests(game) {
     const key = () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'F3', key: 'F3', bubbles: true, cancelable: true }));
     const el = document.getElementById('debug');
     key(); await frames(2); check(el && !el.hidden, 'no se abre');
-    // (el bucle lo llevan las pruebas: el panel no tiene fotogramas que contar, y lo dice)
+    // (the tests run the loop: the panel has no frames to count, and says so)
     check(/fps|fotogramas/.test(el.textContent) && /bioma/.test(el.textContent) && /trozos/.test(el.textContent), `no dice lo suyo: ${el.textContent.slice(0, 120)}`);
     key(); await frames(2); check(el.hidden, 'no se cierra');
   });
@@ -5996,20 +6002,20 @@ async function soloTests(game) {
   await test('dibujo: el jugador no se pinta a ciegas, las luces apagadas no se calculan, el cielo va al final y la lista de objetos pinta al verse', async () => {
     const v = game.view3d;
     await goTo(game, CENTER.x, CENTER.y + 3); draw();
-    // El jugador: en la primera pasada (sin color ni fondo) se salta; con color, se pinta
-    const hand = v.actors.player.hand, held = o => { for (let q = o; q; q = q.parent) if (q === hand) return true; return false; };   // (lo que lleva en la mano va aparte)
+    // The player: in the first pass (no colour nor depth) it is skipped; with colour, it is painted
+    const hand = v.actors.player.hand, held = o => { for (let q = o; q; q = q.parent) if (q === hand) return true; return false; };   // (what they hold goes apart)
     const meshes = [];
     v.actors.player.person.root.traverse(o => { if (o.isMesh && !held(o)) meshes.push(o); });
     const pm = meshes[0], geo = pm.geometry;
     pm.onBeforeRender(null, null, null, geo, { colorWrite: false, depthWrite: false }); const blind = geo.drawRange.count; pm.onAfterRender(null, null, null, geo);
     pm.onBeforeRender(null, null, null, geo, { colorWrite: true, depthWrite: true }); const seen = geo.drawRange.count; pm.onAfterRender(null, null, null, geo);
     check(blind < 0 && seen === Infinity && geo.drawRange.count === Infinity, `el jugador: ${blind} a ciegas, ${seen} con color`);
-    // Las luces de cerca se saltan donde no dan luz, y el cielo se pinta después de lo opaco
+    // The nearby lights are skipped where they give no light, and the sky is painted after what is opaque
     check(THREE.ShaderChunk.lights_fragment_begin.includes('if ( directLight.visible ) RE_Direct'), 'las luces de cerca se calculan aunque no den luz');
     let later = 0;
     v.scene.traverse(o => { if (o !== v.sky && o.isMesh && !o.material.transparent) later = Math.max(later, o.renderOrder); });
     check(!v.sky.material.transparent && v.sky.renderOrder > later, `el cielo va en el orden ${v.sky.renderOrder} y hay opaco en el ${later}`);
-    // La lista de todos los objetos (modo creativo): al abrirla se pintan los que se ven, no todos
+    // The list of all the objects (creative mode): on opening it the ones seen are painted, not all
     const W = game.windows, said = [];
     runCommand(game, '/gamemode creative', t => said.push(t));
     try {
@@ -6021,11 +6027,11 @@ async function soloTests(game) {
     } finally { W.closeAll(); runCommand(game, '/gamemode survival', () => {}); }
   });
   await test('resolución automática: baja mientras sirve y no se queda donde no gana nada', async () => {
-    // (como un MacBook Air con pantalla Retina: a ×2 va a 12 fps y por debajo de ×1 ya no mejora)
+    // (like a MacBook Air with a Retina screen: at ×2 it goes at 12 fps and below ×1 it no longer improves)
     const FPS = { 2: 12, 1.75: 15, 1.5: 18, 1.25: 22, 1: 26, 0.75: 27 }, fake = { pixelRatio: 2, setScale(x) { this.pixelRatio = x; } };
     for (let i = 0; i < 200; i++) View3D.prototype.autoScale.call(fake, FPS[fake.pixelRatio] ?? 30, 0.5);
     check(fake.pixelRatio === 1 && fake.scaling.floor === 1, `se queda en ×${fake.pixelRatio}`);
-    // (y con una gráfica que sí gana al bajar, baja hasta el final)
+    // (and with a graphics card that does gain when lowering, it goes down to the end)
     const G = { 2: 10, 1.75: 14, 1.5: 18, 1.25: 24, 1: 30, 0.75: 36 }, g = { pixelRatio: 2, setScale(x) { this.pixelRatio = x; } };
     for (let i = 0; i < 200; i++) View3D.prototype.autoScale.call(g, G[g.pixelRatio], 0.5);
     check(g.pixelRatio === 0.75, `con gráfica lenta se queda en ×${g.pixelRatio}`);
@@ -6786,12 +6792,13 @@ async function soloTests(game) {
     await goTo(game, tw.x + 8, tw.y); for (let i = 0; i < 100 && !game.view3d.world.chunks.has(tw.key); i++) await frames(1); LM.at = -9; LM.update(game, w(), game.time); check(!LM.list.some(q => q.key === tw.key), 'the tower that is drawn has a far shape too'); game.teleport(CENTER.x, CENTER.y + 3);
   });
   await test('cuevas: se entra, se baja, se sube y se sale; del templo también, y el faro es aparte', async () => {
-    // (hasta 2026-11-11 el del faro se llamaba igual que el de las escaleras y lo tapaba: ni se bajaba ni se salía)
+    // (until 2026-11-11 the lighthouse's was named the same as the stairs' and hid it: one could neither go down nor
+    // get out)
     const ex = game.places, v = game.view3d, wr = v.whenReady, say = hud.say;
-    v.whenReady = () => sleep(50); hud.say = () => Promise.resolve();   // (sin esperar a la gráfica ni al diálogo del faro)
+    v.whenReady = () => sleep(50); hud.say = () => Promise.resolve();   // (without waiting for the graphics card or the lighthouse's dialogue)
     try {
       const near = kind => ex.nearest(CENTER.x, CENTER.y, [kind], 900);
-      // (aim: como con el ratón, lo que dice la escalera apuntada, que es como se juega en el ordenador; si no, con E)
+      // (aim: as with the mouse, what the aimed ladder says, which is how one plays on the computer; if not, with E)
       // (R7-5: natural caves go out by their mouth and down by a pit or a slope; the ladders are in the mines. dir: 'up', 'down' or
       // 'mouth'; the player stands beside it, on its floor)
       const ladder = async (dir, want, aim = false) => {
@@ -6829,7 +6836,8 @@ async function soloTests(game) {
         check(game.scene === w(), 'no se sale de la mina');
       }
       check(game.stats.get('faros') === faros && ![...game.explored].some(k => k.includes('NaN')), 'las escaleras suben a un faro');
-      // (el templo y el faro, si hay alguno cerca del pueblo; si no, se dice, para que no pase por probado)
+      // (the temple and the lighthouse, if there is one near the village; if not, it says so, so it does not pass as
+      // tested)
       const tem = near('templo');
       if (!tem) console.log('cuevas: no hay templo cerca del pueblo (no se prueba)');
       else { await ex.enterDungeon(tem); await frames(2); check(game.scene.style === 'temple', 'no se entra en el templo'); await ladder('up', 'Salir'); check(game.scene === w(), 'no se sale del templo'); }
@@ -7039,14 +7047,14 @@ async function soloTests(game) {
       check(dot && !dot.hidden && /Broken\.update/.test(dot.textContent), 'no sale el punto rojo con el error');
       dot.click();
       check(dot.hidden, 'el punto no se esconde con un clic');
-    } finally { game.systems.splice(game.systems.indexOf(broken), 2); errors.length = before; }   // (el fallo era a propósito: no cuenta)
+    } finally { game.systems.splice(game.systems.indexOf(broken), 2); errors.length = before; }   // (the fault was on purpose: it does not count)
   });
   await test('ganchos: ningún sistema tapa un gancho con otra cosa', async () => {
-    const HOOKS = { target: 3, interact: 2, entities: 1, onDay: 1 };   // (los ganchos con parámetros: un método con ese nombre y otro uso los taparía)
+    const HOOKS = { target: 3, interact: 2, entities: 1, onDay: 1 };   // (the hooks with parameters: a method with that name and another use would hide them)
     for (const s of game.systems) for (const [h, n] of Object.entries(HOOKS)) if (typeof s[h] === 'function' && s[h].length < n) throw new Error(`${s.constructor.name}.${h} tiene ${s[h].length} parámetros y el gancho pide ${n}`);
   });
   await test('red: animales y granja elemento a elemento (cría y caricia a la vez, heno a la vez, otro anfitrión, foto entera, embarazos)', async () => {
-    // Dos juegos de mentira (cada colección, un mapa id → objeto) repartiendo como en live.js, sin relay: H lleva el mundo, I es invitado
+    // Two fake games (each collection, a map id → object) sharing out as in live.js, with no relay: H runs the world, I is a guest
     const fake = () => {
       const st = { animals: new Map(), family: new Map([['@', {}]]), farm: new Map([['@', { hay: 50 }]]), law: new Map() };
       const io = name => [() => new Map([...st[name]].map(([k, v]) => [k, structuredClone(v)])), ops => {
@@ -7067,31 +7075,33 @@ async function soloTests(game) {
     const toI = m => si[m.n].apply(I, m.ops, true, m.ack, { full: !!m.full });
     const json = (g, n) => JSON.stringify([...g.st[n]].sort());
     const same = () => NETS.every(n => json(H, n) === json(I, n));
-    // Nace una cría en H mientras I acaricia la vaca: lo de I llega cuando H ya ha mandado la cría
+    // A calf is born in H while I pets the cow: I's change arrives when H has already sent the calf
     H.st.animals.set('cria', { type: 'vaca', named: false }); I.st.animals.get('vaca').love = 6;
     const m1 = fromI('animals'), h1 = fromH('animals');
     toI(h1); check(I.st.animals.get('vaca').love === 6, 'lo de H, de antes de saber lo de I, deshace la caricia');
     toH(m1); toI(fromH('animals'));
     check(H.st.animals.has('cria') && I.st.animals.has('cria') && H.st.animals.get('vaca').love === 6 && same(), `cría o caricia perdidas: ${json(H, 'animals')} / ${json(I, 'animals')}`);
-    // Heno a la vez: H saca 20 e I saca 5
+    // Hay at once: H takes 20 and I takes 5
     H.st.farm.get('@').hay = 30; I.st.farm.get('@').hay = 45;
     const m2 = fromI('farm'); toI(fromH('farm'));
     check(I.st.farm.get('@').hay === 45, 'lo de I se deshace antes de llegar');
     toH(m2); toI(fromH('farm'));
     check(H.st.farm.get('@').hay === 25 && same(), `heno: ${H.st.farm.get('@').hay}/${I.st.farm.get('@').hay}`);
-    // I compra una gallina y quien lo llevaba se va sin aplicarlo: al nuevo (aquí, H otra vez) se le vuelve a mandar
-    I.st.animals.set('gal', { type: 'gallina', love: 1 }); fromI('animals');   // (se pierde)
+    // I buys a hen and whoever was running it leaves without applying it: it is sent again to the new one (here, H
+    // again)
+    I.st.animals.set('gal', { type: 'gallina', love: 1 }); fromI('animals');   // (it is lost)
     for (const k in si) si[k].unsend();
     toH(fromI('animals')); toI(fromH('animals'));
     check(H.st.animals.has('gal') && same(), 'la gallina comprada se pierde al cambiar quien lleva el mundo');
-    // H quita la vaca y no llega (se pierde); I compra otra gallina, aún sin aplicar: la foto entera quita la vaca y no la gallina
+    // H removes the cow and it does not arrive (it is lost); I buys another hen, not applied yet: the whole snapshot removes the
+    // cow and not the hen
     H.st.animals.delete('vaca'); fromH('animals');
     I.st.animals.set('gal2', { type: 'gallina' }); const m3 = fromI('animals');
     toI({ n: 'animals', ops: sh.animals.full(H), ack: acked, full: 1 });
     check(!I.st.animals.has('vaca') && I.st.animals.has('gal2'), `foto entera: ${json(I, 'animals')}`);
     toH(m3); toI(fromH('animals'));
     check(same(), `distintos al final: ${json(H, 'animals')} / ${json(I, 'animals')}`);
-    // El segundo embarazo: el primero ya se quitó, y uno nuevo tiene otro id (que no esté en lo quitado)
+    // The second pregnancy: the first was already removed, and a new one has another id (one not among the removed)
     const F = game.family, k1 = [...F.netItems({ kids: [], expecting: { since: 3, mother: 'x' } }).keys()].find(k => k.startsWith('exp:'));
     const k2 = [...F.netItems({ kids: [], expecting: { since: 12, mother: 'x' } }).keys()].find(k => k.startsWith('exp:'));
     check(k1 && k2 && k1 !== k2, `los embarazos tienen el mismo id: ${k1} ${k2}`);
@@ -17961,15 +17971,15 @@ async function soloTests(game) {
   }
 }
 
-// ---------- dos jugadores por el relay ----------
-const CHEST = [19, 13], CHAIR = [20, 13];   // (dentro de la casa del pueblo)
-// Lo que se oye por el chat (desde el principio, para no perder ningún aviso)
+// ---------- two players through the relay ----------
+const CHEST = [19, 13], CHAIR = [20, 13];   // (inside the village house)
+// What is heard in the chat (from the start, so as not to miss any notice)
 function listen(l) {
   const seen = [], old = l.say;
   l.say = (t, k) => { seen.push(t); old?.(t, k); };
   return { heard: w => seen.find(t => t.includes(w)) };
 }
-// Un sitio con agua alrededor, cerca de un río
+// A spot with water around, near a river
 function riverSpot(game) {
   const w = game.world;
   for (let r = 60; r < 400; r += 4) for (let a = 0; a < 64; a++) {
@@ -18071,7 +18081,7 @@ async function hostTests(game) {
     check(F.furniture('cuna').length && !F.why(), `no se puede: ${F.why()}`);
     me.x = o.x; me.y = o.y + 2; game.rest.lie(o); check(me.pose?.kind === 'lie' && game.rest.twin, 'no se tumba en un lado');
     l.chat(`CAMA ${o.x.toFixed(2)} ${o.y.toFixed(2)}`);
-    // Con alguien del mismo sexo al otro lado no sale el corazón
+    // With someone of the same sex on the other side the heart does not show
     await until(() => heard('TUMBADA-ELLA'), 70000, 'a que se tumbe la otra');
     await until(() => guest()?.entity?.pose?.kind === 'lie', 20000, 'verla tumbada');
     await frames(10); check(!F.pair && document.getElementById('love').hidden, 'sale el corazón con alguien del mismo sexo');
@@ -18108,7 +18118,7 @@ async function hostTests(game) {
       draw(); check(F.bellyOf(me) === 0 && !P().belly.visible, 'sigue la barriga después de nacer');
     } finally { hud.askText = ask; }
     l.chat('NACIDO');
-    await until(() => heard('NACIDO-VISTO'), 70000, 'a que él lo vea');   // (si no se sigue jugando, no le llega)
+    await until(() => heard('NACIDO-VISTO'), 70000, 'a que él lo vea');   // (if play does not go on, it does not reach them)
   });
   await test('dos: el invitado mata a un animal y lo suelta para él', async () => {
     const R = game.ranch, X = 62, Y = 46;
@@ -18187,7 +18197,7 @@ async function guestTests(game) {
     await l.connect(RELAY); await until(() => l.status === 'on', 15000, 'el relay');
     await until(() => l.host?.playing, 60000, 'a que el anfitrión juegue');
     const solo = { save: game.snapshot(), deltas: new Map() };
-    // (con dos Chromes por software el anfitrión puede estar compilando materiales: se pide el mundo hasta tres veces)
+    // (with two software Chromes the host may be compiling materials: the world is asked for up to three times)
     let world = null; for (let i = 0; i < 3 && !world; i++) { try { world = await l.requestWorld(); } catch (e) { if (i === 2) throw e; } }
     const { save, deltas } = l.enter(solo, world);
     game.end(); game.start(save, deltas); l.join(solo, 'guest');
@@ -18236,7 +18246,7 @@ async function guestTests(game) {
     const made = W.n, d = await until(() => W.list.find(w => w.id === id), 30000, 'ver el ciervo');
     await frames(60);
     check(Math.hypot(d.netTo[0] - +x, d.netTo[1] - +y) < 12, `lejos de donde está: ${d.netTo}`);
-    check(W.n === made, 'aquí también aparecen');   // (los que hubiera solo, antes de entrar, no cuentan)
+    check(W.n === made, 'aquí también aparecen');   // (those there were alone, before entering, do not count)
     game.player.crouch = true;
     const before = inv.count('carne_venado'); let last = 0;
     await until(() => {
@@ -18288,7 +18298,7 @@ async function guestTests(game) {
     await until(() => heard('SIN-CORAZON'), 70000, 'el aviso');
     check(!game.family.pair, 'sale el corazón con alguien del mismo sexo');
     game.rest.stand();
-    me.look = { ...me.look, sex: 'chico' };   // (ahora, de chico)
+    me.look = { ...me.look, sex: 'chico' };   // (now, as a boy)
     await frames(10);
     me.x = x; me.y = y + 2; game.rest.lie(o); check(me.pose?.kind === 'lie', 'no se tumba otra vez');
   });
@@ -18319,9 +18329,9 @@ async function guestTests(game) {
     const find = type => R.animals.find(a => a.type === type && Math.hypot(a.x - x, a.y - y) < 4);
     const a = await until(() => find('oveja'), 30000, 'ver la oveja'), mine = await until(() => find('gallina'), 30000, 'ver la gallina');
     check(!H.canHit(mine), 'deja pegar a lo de otro');
-    l.net.send({ t: 'hita', id: mine.id, dmg: 10, x: game.player.x, y: game.player.y }, l.hostConn);   // (y si se pide igual, se niega)
+    l.net.send({ t: 'hita', id: mine.id, dmg: 10, x: game.player.x, y: game.player.y }, l.hostConn);   // (and if it is asked for anyway, it is refused)
     const before = inv.count('carne_cordero');
-    // (huye con cada golpe y lo decide el anfitrión, que con dos Chromes por software tarda en contestar: se la persigue y se espera)
+    // (it flees with each blow and the host decides, which with two software Chromes is slow to answer: it is chased and waited for)
     let last = 0;
     await until(() => {
       if (!R.animals.includes(a)) return true;
@@ -18413,13 +18423,13 @@ export async function runTests(game) {
   ['s-login', 's-menu', 's-creator'].forEach(id => document.getElementById(id)?.classList.remove('show'));
   document.body.classList.add('playing');
   document.getElementById('fade')?.classList.remove('on');
-  if (PART !== 'mirar') hud.ask = (who, text, options) => Promise.resolve(0);   // (las preguntas, siempre la primera opción: que nada se quede esperando)
+  if (PART !== 'mirar') hud.ask = (who, text, options) => Promise.resolve(0);   // (the questions, always the first option: so nothing is left waiting)
   game.visiting = true;
   if (PART === 'mirar') { game.start(fresh()); game.onSave = null; return; }
   Settings.v.mapFlat = true;   // (the big map, flat but in the tests of the 3D one: what is under a point of the screen does not depend on the relief coming)
-  // (en el Chrome invisible el dibujo va por software: lo más barato posible, sin sombras ni resolución)
+  // (in the invisible Chrome the drawing is done in software: as cheap as possible, without shadows or resolution)
   const r = game.view3d.renderer; if (r) { r.shadowMap.enabled = false; r.setPixelRatio(0.5); game.view3d.auto = false; game.view3d.resize(); }
-  // (el bucle del navegador no avanza ni dibuja nada: lo hacen las pruebas con frames())
+  // (the browser's loop neither advances nor draws anything: the tests do it with frames())
   step = game.update.bind(game); draw = game.render.bind(game);
   game.update = () => {}; game.render = () => {};
   // (a talk goes through hud.ask and hud.say, as the questions do, with no time passing: the tests answer them. The ones of the
@@ -18429,10 +18439,10 @@ export async function runTests(game) {
   game.start(fresh());
   game.chatter.off = true;   // (the neighbours among themselves: only in its own tests)
   game.plans.on = false;   // (building at once, as with ?obra=0: what most tests need. The ones of plan and hammer turn it on)
-  game.inv.equip.espalda = { id: 'mochila', color: ITEMS.mochila.dye }; game.inv.changed();   // (con mochila: que quepa lo que se recoge)
+  game.inv.equip.espalda = { id: 'mochila', color: ITEMS.mochila.dye }; game.inv.changed();   // (with a backpack: so what is gathered fits)
   game.onSave = null;
   if (game.mouse) game.mouse.in = false;
-  await readyGround(game, 90000);   // (el primer dibujo por software compila todos los materiales: que no cuente)
+  await readyGround(game, 90000);   // (the first software drawing compiles all the materials: so it does not count)
   try {
     if (PART === 'dos') await (WHO === 'b' ? guestTests(game) : hostTests(game));
     else await soloTests(game);
