@@ -7,8 +7,9 @@ import { t } from '../i18n.js';
 import { nearX } from '../world/planet.js';
 
 const M = 40, TOP = 60, BOTTOM = 110;   // (px: how far from the sides, the top and the bottom the mark is held)
-// (a phone's right side: the column of buttons, mobile.js #tcol, 10 px from the safe edge and 90 wide, and room for the mark's text)
-const PHONE_R = 10 + 90 + 34;
+// (a phone's right side: the column of buttons, mobile.js #tcol, 10 px from the safe edge and as wide as the minimap, and room
+// for the mark's text)
+const PHONE_R = 10 + 34;
 // (and from a phone's safe areas, the notch and the home bar: read with a probe once per resize, never in a frame)
 const SAFE = { l: 0, r: 0, b: 0, phone: false, ok: false };
 export function safeEdges() {
@@ -29,7 +30,7 @@ if (typeof addEventListener !== 'undefined') addEventListener('resize', () => { 
 // distance text. Returns the distance in tiles.
 export function markAt(el, at, p, view, scene, cache, v3) {
   const dx = nearX(at.x, p.x) - p.x, dist = Math.hypot(dx, at.y - p.y);
-  const W = innerWidth, H = innerHeight, E = safeEdges(), ML = M + E.l, MR = (E.phone ? PHONE_R : M) + E.r, MB = BOTTOM + E.b;
+  const W = innerWidth, H = innerHeight, E = safeEdges(), ML = M + E.l, MR = (E.phone ? PHONE_R + (view.game?.minimap?.S || 104) : M) + E.r, MB = BOTTOM + E.b;
   // (behind the camera is told from where the point is before the camera's depth range: a point ahead of you farther than the
   // camera sees, a far home or pin, also comes out past its far plane, and taken for behind it was held on the wrong edge of the
   // screen, at the bottom, and seemed to go as you turned to face it. Far off, its ground is not looked up: it is not loaded)

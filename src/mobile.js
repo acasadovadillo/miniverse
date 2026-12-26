@@ -151,7 +151,7 @@ const TAP = new Set(['KeyT']);
 const MAIN = [
   ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], ['Space', '⤒', 'touch.jump'],
 ];
-const TK_W = 90, TK_H = 40;   // (TK_W: routemark.js PHONE_R keeps the route's mark clear of it)
+const TK_H = 40;   // (the width: the minimap's, --mm, the user 2026-12-26: «as wide as the minimap»; routemark.js keeps the route's mark clear of it)
 // the bottom row, ROW_X px right of the safe left edge (past the joystick), ROW_STEP apart (the old pause button last),
 // and the drawer behind ⋯
 const ROW_X = 158, ROW_STEP = 52;
@@ -173,12 +173,12 @@ function initKeys(box) {
   #touch .tr, body.mobile #touch [data-k='pause'] { position: fixed; right: auto; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; padding: 0; margin: 0 0 env(safe-area-inset-bottom, 0px); }
   body.mobile #touch [data-k='pause'] { left: calc(${ROW_X + ROW.length * ROW_STEP}px + env(safe-area-inset-left, 0px)); }
   /* (the column: from under the minimap to the bottom, filled from the bottom up; the full interface's time goes left of it, index.html) */
-  #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: ${TK_W}px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; pointer-events: none; }
+  #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: var(--mm, 104px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; pointer-events: none; }
   #touch #tcol > * { position: static !important; margin: 0 !important; pointer-events: auto; }
-  #touch #tcol .tk { flex: 0 1 ${TK_H}px; width: ${TK_W}px; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; font-size: 16px; box-sizing: border-box; }
+  #touch #tcol .tk { flex: 0 1 ${TK_H}px; width: 100%; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; font-size: 16px; box-sizing: border-box; }
   #touch #tcol .tk > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol .tk small { margin: 0; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #touch #tcol [data-k='use'] { flex: 0 1 ${TK_H}px; width: ${TK_W}px; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 16px; line-height: 1; }
+  #touch #tcol [data-k='use'] { flex: 0 1 ${TK_H}px; width: 100%; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 16px; line-height: 1; }
   #touch #tcol [data-k='use'] > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol [data-k='use'] small { margin: 0; font: 600 10.5px var(--font-ui, sans-serif); opacity: .85; white-space: nowrap; }
   /* (the drawer behind the dots: six columns of 54 x 50 over the row, scrolled if a short window cannot hold it) */
