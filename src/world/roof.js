@@ -5,6 +5,9 @@
 // Hipped: the height comes from the distance (maximum metric) to the edge of the region, with the hips at 45°.
 // A rectangular region of at least 2 × 2 is gabled: the ridge along the long
 // side, and on the short sides, gables.
+// How it is built, m: the top of the walls over the house's floor; how much it rises per level; how thick it is and how far it
+// goes out over the walls' tiles (the gabled ones of stone slabs, their own). The drawing's (three/build3d.js) and what is climbed (src/climb.js)
+export const WALL_TOP = 2.8, ROOF_LOOK = { level: 0.62, cap: 6, thick: 0.14, over: 0.32, slabThick: 0.2, slabOver: 0.4 };
 export const ROOF_CAP = 6;   // at most, 6 levels: further in, the roof is flat
 
 // Distance from a point to the edge of the region (the sides with no roof on the other side, like [x0, y0, x1, y1])

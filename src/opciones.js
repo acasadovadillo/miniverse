@@ -125,6 +125,7 @@ if (RAW.get('optionsplus') !== '0' && RAW.get('opcionesmenu') !== '0' && typeof 
 // ?dashboard=0, the driving dashboard is never shown. Local only
 // And vault (src/speedvault.js): ?vault=0, a jump over a fence is the plain jump of before, never the speed vault (yours: the others
 // see what each one's game plans)
+// And climb (src/climb.js): ?climb=0, Space in front of a car, a table, a wall or a low roof is the plain jump of before, and nothing of it is stood on
 // Realistic building, part 1 (docs/planes/PLAN-construccion-realista.md §1.1): fases (?fases=0: a piece half built is the
 // finished one cut at the height it has got to, all redrawn on each blow, as before; with it, footing and frame first, then
 // boards or courses, and a roof covered from the eave). Drawing only: what is sent and saved is the same. And §1.2: gestos
@@ -155,7 +156,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
-  cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
+  cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null, climb: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
   jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
   romper: null, tuberias: null, planta2: null,

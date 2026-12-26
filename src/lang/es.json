@@ -1117,7 +1117,7 @@
  "controls.use.keys": "Clic izquierdo",
  "controls.use": "Usar lo que llevas: talar, picar, regar, sembrar, pescar, atacar, comer, colocar… Mantén para seguir.",
  "controls.jump.keys": "<kbd>Espacio</kbd>",
- "controls.jump": "Saltar (en un diálogo: seguir). Nadando, mantenlo para subir; en la superficie junto a la orilla, sal de un salto",
+ "controls.jump": "Saltar (en un diálogo: seguir). De cara a un coche, una mesa, un muro o un tejado bajo, pegado a él: te subes encima. Nadando, mantenlo para subir; en la superficie junto a la orilla, sal de un salto",
  "controls.interact.keys": "<kbd>E</kbd> o <kbd>Enter</kbd>",
  "controls.interact": "Interactuar con lo que tu personaje tiene cerca y de frente (en primera persona, lo que hay bajo la cruceta): hablar, puertas (algo lejos, te acercas andando y la empujas con la mano; moverte lo para), cofres, estaciones, dormir, cosechar, animales. Lo que hace cada tecla sale junto a la cosa; si lleva un anillo, hay que mantenerla",
  "controls.pick.keys": "<kbd>X</kbd>",

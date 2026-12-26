@@ -13,6 +13,7 @@ import { BARROW, WHEEL_AHEAD, pushedAhead, CART } from './carry-items.js';
 import { apagada } from './opciones.js';
 import { gaitOf } from './input.js';
 import { planVault, assistVault, VAULT } from './speedvault.js';
+import { CLIMB_ON, CLIMB as UP, climbables, groundOf, standAt, ownerOf, inTheWay, planClimb, climbAt, climbPoint, climbU } from './climb.js';
 import { makeRide, startRide, rideStep, slopeStep, braking, probeAhead, dodging, jumpK, CLEAR_V, GT, STUMBLE_V, SLIP_V, ROCK_TOP, cartStep, clampToCart, cartFollow } from './horseride.js';
 import { waterY } from './world/rivers.js';
 
@@ -239,13 +240,16 @@ export class Player extends Person {
     // st.vt); vaultAsk: a jump on foot just asked, planned at the next step, with the colliders. rightBusy: set by game.js
     // each step, something in the right hand)
     this.vault = null; this.vaultSeq = 0; this.vaultAsk = false; this.rightBusy = false;
+    // (climbing onto things, climb.js: climb while it lasts, climbSeq its count for the network (live.js st.cl); perch: what one
+    // is up on, or fell from until the ground: 'thing', 'wall' or 'roof'; tops: what there is to stand on round here, for a moment)
+    this.climb = null; this.climbSeq = 0; this.perch = null; this.tops = null; this.slipOut = false;   // (slipOut: just down beside it, being eased out of its collider)
   }
   get airborne() { return this.z > this.floor + 0.01; }
   // The head under water (needs.js drains air; the view goes under): only swimming, and never with ?buceo=0
   get headUnder() { return diving && this.swim && this.sink + this.dive > HEAD_UNDER; }
   // Jumping (from the ground; not in a boat)
   jump() {
-    if (this.boat || this.aboard || this.airborne || this.pushing || this.driving || this.down) return;   // (pushing the wheelbarrow, no jumping; nor with a cart behind)
+    if (this.boat || this.aboard || this.airborne || this.pushing || this.driving || this.down || this.climb) return;   // (pushing the wheelbarrow, no jumping; nor with a cart behind)
     // Swimming, space rises (update checks it); next to the bank, it jumps onto it: it leaves the water from where it
     // floats
     if (this.swim) {
@@ -274,6 +278,7 @@ export class Player extends Person {
   }
   // Movement with the keys, which follow the screen: up is where the camera looks
   update(dt, keys, scene) {
+    if (this.climb && this.climbStep(dt, scene)) return;
     if (this.mount || this.boat || this.pushing) this.crouch = false;   // (crouching one does not ride or row; nor pushing the wheelbarrow)
     // (getting up from a seat, a bed or the floor: still for a moment, rest.js stand)
     // (riseCut, rest.js stand: its last third, running (the second or third W) lets them off; the way drawn catches up)
@@ -337,14 +342,16 @@ export class Player extends Person {
       // (they hop nothing), crouched, pushing, wading deep or in the water)
       if (ask && !this.mount && !this.swim && !this.carrying && !this.pushing && !this.crouch && !(this.depth > 0.3) && this.vz > 0) {
         const hop = HOP - (this.z - this.floor);
-        let V = planVault(this.x, this.y, this.vx, this.vy, this.vz, GRAVITY, hop, RADIUS, near, this.rightBusy);
+        let V = this.perch ? null : planVault(this.x, this.y, this.vx, this.vy, this.vz, GRAVITY, hop, RADIUS, near, this.rightBusy);
         // (too slow to clear it, or standing at it: carried over, the way the keys point or, with none, the way it faces)
-        if (!V) {
+        if (!V && !this.perch) {
           const F = l > 0 ? { x: dx / l, y: dy / l } : this.face, fl = Math.hypot(F.x, F.y) || 1;
           V = assistVault(this.x, this.y, F.x / fl, F.y / fl, Math.hypot(this.vx, this.vy), !(l > 0), this.vz, GRAVITY, hop, RADIUS, near, this.rightBusy);
           if (V) { this.vx = V.go.x * V.v; this.vy = V.go.y * V.v; p.x = this.x + this.vx * dt; p.y = this.y + this.vy * dt; }
         }
         if (V) { V.seq = ++this.vaultSeq; this.vault = V; }
+        // (no fence: something ahead to climb onto, climb.js. From there on it is the climb that moves the body)
+        else if (this.climbUp(scene, l > 0 ? dx / l : 0, l > 0 ? dy / l : 0)) return;
       }
       const high = this.mount ? this.z - this.floor > 0.2 && (!R || R.clears) : this.z - this.floor > HOP;
       // (with something in the arms no fence is hopped: through the gate; riding, the big thing goes behind the saddle and the
@@ -362,12 +369,15 @@ export class Player extends Person {
         if (was?.includes(M) && this.airborne && !this.matSlip?.includes(M)) (this.matSlip ||= []).push(M);
         return !!this.matSlip?.includes(M);
       };
+      // (up on something, or jumping onto it: what the feet are over does not stop one, only what sticks up out of it; climb.js)
+      if (this.aloft(scene)) { near = near.filter(c => !this.clears(c, scene)); this.slipBy(p, dt); }
       // (the inn's upper floor, world/inn.js: its walls and furniture, for the player up there only)
       collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && offMat(c))), RADIUS);   // (zmax: what only stops one low down; zmin: up there only; mattress: a bed jumped onto, on foot)
       if (this.matSlip) for (const M of this.matSlip) this.slipOff(M, p, dt);
       if (!this.mount) for (const c of near) if (c.mattress && c.mattress.over > c.mattress.h) this.keepIn(c.mattress, p);
       if (dug) collide(p, scene.digWalls(p.x, p.y, feet, this.airborne ? 0.05 : STEP_UP), RADIUS);   // (in the air, without the step: one climbs what the jump gives)
     }
+    if (near && this.aloft(scene)) this.stepAcross(p, scene);
     // (the horse hit something: head on at speed, a stumble)
     if (R) this.hit(R, dt, p);
     // In a boat, not going ashore; on horseback, not entering what covers the horse; on foot one swims (in the world:
@@ -439,6 +449,7 @@ export class Player extends Person {
     // water does not move them again, see inWater)
     const pit = dug && (scene.digH(Math.floor(this.x), Math.floor(this.y)) !== null || scene.digH(Math.floor(p.x), Math.floor(p.y)) !== null);
     if (pit && (Math.floor(p.x) !== Math.floor(this.x) || Math.floor(p.y) !== Math.floor(this.y))) this.z = feet - scene.surfaceAt(p.x, p.y);
+    else if (this.perch && !this.mount && !this.swim && world) this.z += groundOf(scene, this.x, this.y) - groundOf(scene, p.x, p.y);   // (up on something, the ground under it does not lift one)
     this.x = p.x; this.y = p.y;
     if (CV) cartFollow(CV, this.x, this.y);   // (and the cart comes after it)
     if (R) { this.byHole = dug; this.rideNear = near; this.rideScene = scene; }
@@ -465,6 +476,7 @@ export class Player extends Person {
     // goes down with it; if not, one falls
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
     if (!this.mount && !this.swim) { const f = scene?.upperFloor?.(this.x, this.y, this.z); if (f != null) this.floor = Math.max(this.floor, f); }   // (an upper floor one built: world/storey.js)
+    if (near) this.onTop(scene);   // (what one has climbed onto: climb.js)
     if (this.ice > this.floor) this.floor = this.ice;   // (a dell's pond frozen over: on its ice, at the water's level; inWater)
     // (half way up a builder's ladder: climbing, three/actors.js draws it)
     this.climbing = !!near && !this.mount && this.floor > 0.15 && this.floor < SCAFF_H - 0.08 && near.some(c => c.stair?.ladder && stairHeight(c.stair, this.x, this.y) !== null);
@@ -498,6 +510,84 @@ export class Player extends Person {
     this.step = moved < 0.002 ? 0 : this.step + moved * 2 / stepLen(dt > 0 ? moved / dt : 0);
     if ((!this.airborne || (this.vault && this.vault.cut === undefined && this.vault.t >= this.vault.D)) && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if ((this.wading && this.depth > 0.12) || this.pond > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
+  // ---------- up on things (climb.js) ----------
+  // What there is to stand on round here: looked up again every metre and every half second; only while high or climbing
+  topsNear(scene) {
+    const T = this.tops, now = performance.now();
+    if (T && T.scene === scene && now - T.at < 500 && Math.abs(T.x - this.x) + Math.abs(T.y - this.y) < 1 && !(T.cars && T.list.some(C => C.vehicle !== undefined && !scene.vehicleTops(this.x, this.y).some(V => V.id === C.vehicle && Math.abs(V.x - C.x) + Math.abs(V.y - C.y) + Math.abs(V.h - C.base) < 0.02)))) return T.list;   // (nor has a car of them been driven off)
+    this.tops = { scene, x: this.x, y: this.y, at: now, list: climbables(scene, this.x, this.y) };
+    this.tops.cars = this.tops.list.some(C => C.vehicle !== undefined);
+    return this.tops.list;
+  }
+  // High enough for what is climbed to matter: up on something, falling from it, or in a jump
+  aloft(scene) { return CLIMB_ON && !!scene.contentFor && !this.mount && !this.pushing && !this.swim && !this.ghost && (!!this.perch || this.slipOut || this.z > UP.step); }
+  // Space: up onto what is ahead, or false (kx, ky: where the keys point, or 0, 0: where it faces)
+  climbUp(scene, kx, ky) {
+    if (!CLIMB_ON || !scene.contentFor || scene.upstairs?.(this.x, this.y, this.z)) return false;
+    const F = kx || ky ? { x: kx, y: ky } : this.face, n = Math.hypot(F.x, F.y) || 1;
+    this.tops = null;
+    const g = groundOf(scene, this.x, this.y), z = this.floor, C = planClimb(scene, this.topsNear(scene), this.x, this.y, g + z, F.x / n, F.y / n, Math.hypot(this.vx, this.vy));
+    if (!C) return false;
+    C.seq = ++this.climbSeq; this.climb = C; this.vault = null; this.vz = 0; this.vx = this.vy = 0; this.z = z;
+    return this.climbStep(0, scene);
+  }
+  // A step of the climb under way: along its way whatever the keys say. False: it is over, or cut short (one falls)
+  climbStep(dt, scene) {
+    const C = this.climb, V = C.vehicle !== undefined ? scene.vehicleTops?.(this.x, this.y)?.find(v => v.id === C.vehicle) : null;
+    if (this.mount || this.boat || this.aboard || this.pose || this.down || this.ghost || this.swim || (C.at && Math.abs(this.x - C.at[0]) + Math.abs(this.y - C.at[1]) > 0.5) || (C.vehicle !== undefined && !(V && Math.hypot(V.x - C.vx, V.y - C.vy) < 0.12))) { this.climb = null; this.perch = 'thing'; this.floor = 0; return false; }
+    C.t += dt;
+    const S = climbAt(C), Q = climbPoint(C, S.root[0], S.q, Math.max(S.root[1], -C.h)), was = C.was;
+    this.vx = this.vy = 0; this.vz = 0; this.gait = 0; this.sprinting = this.jogging = this.fastSwim = false; this.step = 0; this.climbing = false; this.crouch = false; this.faceLock = this.lunge = null;
+    this.x = Q[0]; this.y = Q[1]; C.at = [Q[0], Q[1]];   // (moved by anything else meanwhile, a teleport: the climb is over)
+    this.z = this.floor = Math.max(0, Q[2] - groundOf(scene, Q[0], Q[1]));   // (its floor goes with it: it is not a jump, nor a fall)
+    this.face = { x: C.fx, y: C.fy }; this.dir = [C.fx, C.fy]; this.perch = 'thing';
+    // (the hands taking hold and the feet up there sound as steps)
+    const u = climbU(C), hit = k => was < k && u >= k;
+    if (C.kind && hit(C.kind === 1 ? 0.2 : 0.24)) Audio.swish();
+    if (hit(C.kind ? 0.66 : 0.42) || hit(0.92)) Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof));
+    C.was = u;
+    if (C.t < C.T) return true;
+    this.climb = null; this.tops = null;
+    return true;
+  }
+  // Does c, a collider near, not stop one as high as this?
+  clears(c, scene) {
+    if (c.top !== undefined || c.dig || c.pond || c.mattress || c.stair) return false;
+    const list = this.topsNear(scene), feet = groundOf(scene, this.x, this.y) + this.z;
+    if (this.perch === 'roof' && this.z - this.floor < 0.4) return !(c.piece && !c.wall);   // (a roof: only its chimney)
+    if (c.low) return !!this.perch && this.z > 0.95;
+    const C = ownerOf(list, c);
+    // (standing on one thing, another beside it, a table by its chair, does not push one off: stepAcross stops one going into it; falling beside it, slipBy eases one out)
+    return !!C && (((!!this.perch || this.slipOut) && C.kind === 'thing') || feet >= C.base + C.lo - 0.1);
+  }
+  // Falling beside what one was on: out of its collider little by little, not at once on landing
+  slipBy(p, dt) {
+    const falling = this.perch && this.perch !== 'roof' && this.vz < -0.5 && this.z - this.floor >= 0.25;
+    if (!falling && !this.slipOut) return;
+    const list = this.topsNear(this.tops.scene), feet = groundOf(this.tops.scene, p.x, p.y) + this.z;
+    if (standAt(list, p.x, p.y, feet + UP.step)) { this.slipOut = false; return; }
+    const q = { x: p.x, y: p.y };
+    collide(q, this.tops.scene.collidersNear(p.x, p.y).filter(c => !c.wall && ownerOf(list, c)), RADIUS + 0.01);
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), k = d > 1e-6 ? Math.min(1, UP.slip * dt / d) : 0;
+    p.x += dx * k; p.y += dy * k;
+    if (this.slipOut && d < 0.01) this.slipOut = false;
+  }
+  // Up on something, not into what sticks up out of it (a car's cabin, from its bonnet): along it, if that can be done
+  stepAcross(p, scene) {
+    const list = this.topsNear(scene), feet = groundOf(scene, this.x, this.y) + this.z;
+    const bad = (x, y) => { const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy); return d > 1e-6 && inTheWay(list, x, y, dx / d, dy / d, feet); };
+    if (!bad(p.x, p.y)) return;
+    if (!bad(p.x, this.y)) p.y = this.y; else if (!bad(this.x, p.y)) p.x = this.x; else { p.x = this.x; p.y = this.y; }
+  }
+  // What one is up on, as the floor under the feet
+  onTop(scene) {
+    if (!this.aloft(scene)) { this.perch = null; return; }
+    const g = groundOf(scene, this.x, this.y), S = standAt(this.topsNear(scene), this.x, this.y, g + this.z + UP.step);
+    if (S && S.h - g > this.floor) { this.floor = S.h - g; this.perch = S.c.kind; }
+    else if (this.perch && this.z - this.floor < 0.02) { this.perch = null; this.slipOut = true; }   // (down, on the ground or on a rock)
+  }
+  // Up on a roof (or in the air over it): not under it (game.js underRoof)
+  get onRoof() { return this.perch === 'roof'; }
   // Just off a bed or a crib, falling beside it (matSlip): no step further into its wall, and out of it at OFF_V, so one
   // lands clear of it (what is left, little, collide pushes on landing)
   slipOff(M, p, dt) {

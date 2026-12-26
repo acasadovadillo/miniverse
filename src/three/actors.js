@@ -36,6 +36,8 @@ import { smoothstep } from '../util.js';
 import { STRIKES } from '../strikes.js';
 import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
 import { vaultBones, plantedArm } from './vault3d.js';
+import { climbBones, climbHands, climbDip } from './climb3d.js';
+import { standAt } from '../climb.js';
 import { Audio } from '../audio.js';
 import { wearStage } from '../worntool.js';
 import { boatRig, sailTrim } from './boats3d.js';
@@ -945,6 +947,9 @@ export class Actors {
       // (over a fence, the body is drawn as the vault goes, not as high as the jump: speedvault.js vaultZ)
       const V = e.vault && !e.mount && !e.swim && !pz ? e.vault : null;
       const zDraw = V ? vaultZ(V, e.z || 0, e.floor || 0, this.vaultPeak(m, V, P)) : e.z || 0;
+      // (another player's climb keeps its own clock here too: live.js, climb.js. The body is drawn crouched or hanging under its z)
+      if (e.remote && e.climb && ((e.climb.t += dt) > e.climb.T || e.mount || e.swim || e.boat || e.aboard || pz || e.down)) e.climb = null;
+      if (e.climb && e.climb.t >= 0 && !pz) y += climbDip(e.climb);
       if (zDraw) y += zDraw;   // (jumping or on a rock; below 0, climbing a step of dug ground: see entities.js)
       // In the water, on foot (see entities.js): wading, with the feet on the bottom (groundY does not go lower than 30 cm
       // under the water, which is what holds for the rest); swimming, it floats (swimY). From walking to swimming and back
@@ -973,7 +978,7 @@ export class Actors {
       // (what shows in the hand and on the body goes by the pose; on the way into it or out of it, by the end the body is
       // nearer, switched at the gesture's peak (k 0.5) while it moves, not on the key press nor on a body already still)
       const trw = m.tr, showK = m.showK = !trw?.on || trw.veh ? kind : trw.k < 0.5 ? trw.fromK : trw.toK;
-      if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !LYING.has(showK) && (showK !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && showK !== 'bath' && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
+      if (m.hand) m.hand.visible = !m.rag && !e.climb && m.swimK < 0.5 && !LYING.has(showK) && (showK !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && showK !== 'bath' && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
       if (m.hand2) m.hand2.visible = !!m.hand?.visible;   // (the left hand's food, the same)
       if (bath || m.foam) this.foam(m, P, bath ? pz : null);
       // (how they are seen, with the height already set: someone at the top of a tower, looked at up there, has their feet 12 m
@@ -1082,6 +1087,7 @@ export class Actors {
     if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
     ik.look = ik.pedal = 0;
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
+    if (ik.due && e.climb && m.climbHand > 0) climbHands(P, e.climb, m.climbHand);
     if (gun) { this.gunHands(m, P); this.gunPlace(m); }
     if (q) q[0] = q[1] = null;
     if (R) R.w = 0;   // (asked again by the next pose)
@@ -1099,7 +1105,7 @@ export class Actors {
   // ground, climbing, vaulting, with the arms full or a gesture on. q: the arms' requests (armPass). False: not now
   gunPlan(m, e, P, q) {
     const Q = m.gunQ, gun = m.hand?.children[0];
-    if (!gun?.userData.grip || this.fpGun(m) || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || m.rag || (e.emote?.k && e.emote.k !== 'bite') || m.guardK > 0.3 || !P.r?.bones?.handL) return false;
+    if (!gun?.userData.grip || this.fpGun(m) || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || e.climb || m.rag || (e.emote?.k && e.emote.k !== 'bite') || m.guardK > 0.3 || !P.r?.bones?.handL) return false;
     const W = GW, k = Q.aim * (1 - Q.rk), rk = Q.rk, kick = Q.kick, pitch = Q.pitch * k;
     P.root.updateWorldMatrix(true, false);
     const E = P.root.matrixWorld.elements, f = W.f.set(E[8], 0, E[10]).normalize(), l = W.l.set(E[0], 0, E[2]).normalize(), up = W.u.set(0, 1, 0);
@@ -1984,6 +1990,8 @@ export class Actors {
     this.reel(m, e, P, dt, afoot && !busy);
     // (over a fence: the speed vault, over whatever the walk and the gestures left. In first person only the view: engine.js)
     if (e.vault && afoot && !busy && !(CAM.first && m === this.player)) this.vaultPose(m, e, P);
+    // (up onto something: the climb's body, climb3d.js, the hands and the feet on their places in the world)
+    if (e.climb && e.climb.t >= 0 && afoot && !(CAM.first && m === this.player)) this.climbPose(m, e, P); else if (m.climbHand) { m.climbHand = 0; for (const H of [P.r?.bones?.handR, P.r?.bones?.handL]) H?.rotation.set(0, 0, 0); }
     // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
     if (e.mount && !e.driving) {
       // (the feet in the irons and the hands on the reins, seatBones; without irons, astride a broader back as before)
@@ -2033,6 +2041,18 @@ export class Actors {
     if (R.V !== V) { R.V = V; R.gy = this.view.groundY(sc, hx, V.hy); }   // (the ground under the hand: once a vault)
     R.at.set(hx, R.gy + V.rail + VAULT_WRIST, V.hy); R.w = hw;
     (m.ik ||= { arm: [null, null] }).arm[plantedArm(V.s)] = R;
+  }
+  // A climb (climb.js, three/climb3d.js): the trunk and the feet now, the hands asked to armPass. Fading out over its last moment
+  climbPose(m, e, P) {
+    const C = e.climb, sc = m.scene, world = this.me && sc?.kind === 'world';
+    const w = Math.max(0, Math.min(1, Math.min(C.t / 0.08, (C.T - C.t) / 0.12)));
+    climbBones(m, P, C, w, x => (world ? nearX(x, this.me.x) : x), (i, x, y, z, k) => {
+      const R = ((m.climbIk ||= [0, 1].map(j => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0, j })))[i]), s = i === 0 ? -1 : 1;
+      R.at.set(x, y, z); R.w = k;
+      // (the elbows out to the sides and a little back, never into what is climbed)
+      R.pole.set(C.fy * s * 0.9 - C.fx * 0.5, -0.25, -C.fx * s * 0.9 - C.fy * 0.5);
+      (m.ik ||= { arm: [null, null] }).arm[i] = R;
+    });
   }
   // How high the hips go over the ground at the top of a vault (speedvault.js vaultZ): at hipOver over the rail; at least a little
   // up. In first person, a small dip of the view instead (the eyes are the head's: engine.js firstPerson)
@@ -2242,17 +2262,21 @@ export class Actors {
   // leg bent as much as its ground is higher. Read from where the feet were drawn last (a frame before: it does not show)
   footIK(m, e, P, scene, x, z, pz, lying, dt) {
     const B = P.r?.bones;
+    // (up on something, climb.js: what is under the feet is that, a roof's slope or a bonnet's, the soles along it)
+    const up = !!e.perch && !e.remote && e.z - e.floor < 0.03 && !!e.topsNear;
     // (not on the way into a pose or out of it, trFrame: the feet are not planted yet, and its bones start from how they were)
-    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && (!m.tr.veh || m.tr.veh === 'car')) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed && !(m.stW > 0.01);   // (in the guard its own planted feet: stanceLegs)
-    let drop = 0, hl = 0, hr = 0;
+    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && (!m.tr.veh || m.tr.veh === 'car')) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !e.climb && (up || (!(e.z > 0.03) && !(e.floor > 0))) && !e.tower && m.speed < WEIGHT.ikSpeed && !(m.stW > 0.01);   // (in the guard its own planted feet: stanceLegs)
+    let drop = 0, hl = 0, hr = 0, tilt = 0;
     if (on) {
-      const g0 = this.view.groundY(scene, x, z), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
+      const gy = this.view.groundY(scene, x, z), g0 = up ? gy + e.z : gy, list = up ? e.topsNear(scene) : null, ground = up ? (a, b) => standAt(list, a, b, g0 + 0.4)?.h ?? g0 : (a, b) => this.view.groundY(scene, a, b), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
       B.footL.getWorldPosition(IK.a); B.footR.getWorldPosition(IK.b);
-      const dl = cl(this.view.groundY(scene, IK.a.x, IK.a.z) - g0), dr = cl(this.view.groundY(scene, IK.b.x, IK.b.z) - g0);
+      const dl = cl(ground(IK.a.x, IK.a.z) - g0), dr = cl(ground(IK.b.x, IK.b.z) - g0);
+      if (up) { const yaw = P.root.rotation.y + m.root.rotation.y, a = Math.sin(yaw) * 0.12, b = Math.cos(yaw) * 0.12; tilt = Math.atan(cl(ground(x + a, z + b) - ground(x - a, z - b)) / 0.24); }
       drop = Math.min(0, dl, dr); hl = dl - drop; hr = dr - drop;
     }
     const k = Math.min(1, dt * 12);
-    m.ikDrop = (m.ikDrop || 0) + (drop - (m.ikDrop || 0)) * k; m.ikL = (m.ikL || 0) + (hl - (m.ikL || 0)) * k; m.ikR = (m.ikR || 0) + (hr - (m.ikR || 0)) * k;
+    m.ikDrop = (m.ikDrop || 0) + (drop - (m.ikDrop || 0)) * k; m.ikL = (m.ikL || 0) + (hl - (m.ikL || 0)) * k; m.ikR = (m.ikR || 0) + (hr - (m.ikR || 0)) * k; m.ikTilt = (m.ikTilt || 0) + (tilt - (m.ikTilt || 0)) * k;
+    if (Math.abs(m.ikTilt) > 0.01) for (const F of [B?.footL, B?.footR]) if (F) F.rotation.x -= m.ikTilt;
     // (P.legs, P.shins: [right, left]. Not on a way, whose bones start from the drawn ones, IK and all)
     if (!(m.tr?.on && (!m.tr.veh || m.tr.veh === 'car'))) for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
       if (!(h > 0.004)) continue;

@@ -1608,7 +1608,7 @@ export class Game {
     if (p.pose) this.rest.stand();
     if (this.scene !== this.world) { this.scene = this.world; p.inside = false; }
     if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.crew.moor(p.x, p.y, 0);   // (they take you ashore rowing: the boat stays moored where you were)
-    Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, boat: (p.boat || (!!p.aboard && !this.crew.active())) && !!this.world.water(x, y), aboard: null });
+    Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, climb: null, perch: null, boat: (p.boat || (!!p.aboard && !this.crew.active())) && !!this.world.water(x, y), aboard: null });
     if (cover && far) this.coverJump(); else this.view3d.snap();
     this.updatePlace();
     return true;
@@ -2018,7 +2018,7 @@ export class Game {
     // Under a roof: the ambience changes (sound, rain, the place's name) and it is saved, as on going indoors
     const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) || (this.garage.off ? null : this.garage.here(p.x, p.y)) : null;   // (or the garage one stands in: garage.js)
     this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (inside the stable, which has no roof: what is inside is seen)
-    const under = this.scene === this.world && (underRoof(this.world, p.x, p.y, p.z) || !!house);
+    const under = this.scene === this.world && ((!p.onRoof && underRoof(this.world, p.x, p.y, p.z)) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)
     this.room = under && !house && shelterOn() ? (this.roomWatch ||= new RoomWatch()).get(this.world, p.x, p.y, performance.now(), this.wear.raining) : null;
     const glass = under && !house && this.world.glassRoofAt(Math.floor(p.x), Math.floor(p.y));

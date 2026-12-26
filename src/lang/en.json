@@ -1105,7 +1105,7 @@
  "controls.use.keys": "Left click",
  "controls.use": "Use what you're holding: chop, mine, water, sow, fish, attack, eat, place… Hold to keep going.",
  "controls.jump.keys": "<kbd>Space</kbd>",
- "controls.jump": "Jump (in a dialogue: continue). While swimming, hold it to come up; at the surface next to the shore, climb out",
+ "controls.jump": "Jump (in a dialogue: continue). Facing a car, a table, a wall or a low roof, right up against it: climb onto it. While swimming, hold it to come up; at the surface next to the shore, climb out",
  "controls.interact.keys": "<kbd>E</kbd> or <kbd>Enter</kbd>",
  "controls.interact": "Interact with what your character has near and in front (in first person, what is under the crosshair): talk, doors (a little away, you walk up and push it by hand; moving stops it), chests, stations, sleep, harvest, animals. What each key does shows at the thing; a key with a ring has to be held",
  "controls.pick.keys": "<kbd>X</kbd>",

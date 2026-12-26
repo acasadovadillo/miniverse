@@ -1100,6 +1100,18 @@ export class Vehicles {
       out.push({ ...bounds(B), obb: B, vehicle: id });
     }
     w.vehicleColliders = out;
+    w.vehicleTops = (x, y) => this.tops(x, y);
+  }
+  // The ones near (x, y) that can be climbed onto (climb.js), as they stand: not one going, nor one up on a lift over one's head
+  tops(x, y) {
+    const out = [];
+    for (const { id, rec } of this.list) {
+      if (Math.hypot(dxOf(rec.x, x), rec.y - y) > 12 && !this.shown.has(id)) continue;
+      const P = this.poseOf(id);
+      if (!P || Math.hypot(dxOf(P.x, x), P.y - y) > 8 || Math.abs(P.v || 0) > 0.4 || this.game.workshop?.overHead(id)) continue;
+      out.push({ id, k: rec.k, x: nearX(P.x, x), y: P.y, h: P.h, yaw: P.yaw, pitch: P.pitch || 0, roll: P.roll || 0 });
+    }
+    return out;
   }
 
   // Is (x, y) within the footprint of vehicle id where it is now (m metres in)

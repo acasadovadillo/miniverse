@@ -13,7 +13,7 @@ import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, tha
 import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF, pipeSides, PIPE, PIPE_SIDES } from '../pieces.js';
 import { front } from '../art/stations.js';
 import { PAL } from '../arte.js';
-import { roofShape, roofPitch, SLAB, ROOF_CAP } from '../world/roof.js';
+import { roofShape, roofPitch, SLAB, ROOF_CAP, ROOF_LOOK, WALL_TOP } from '../world/roof.js';
 import { injectContact, contactKey } from './contact3d.js';
 import { LOOK, INSIDE } from './wear3d.js';
 import { placeMat, weathered } from './places3d.js';
@@ -34,7 +34,7 @@ const PAINTS = Object.values(PAL.pintura);
 // A house's paint (by its region: always the same), as a material key: paint0 … paint4
 export function paintKey(region) { let h = 7; for (const ch of String(region || '')) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return 'paint' + ((h >>> 0) % PAINTS.length); }
 
-export const WALL_H = 2.8;
+export const WALL_H = WALL_TOP;
 export const T = 0.12;
 export const PLINTH = 0.42;
 const WIN = { half: 0.3, y0: 1.0, y1: 1.95 };
@@ -45,7 +45,7 @@ export const DOOR = { half: 0.42, y1: 2.05 };
 // and, at 1.95 rad, its hinge edge swings back over the jamb, which a deeper one would cut into
 export const JAMB = { w: 0.07, out: 0.08, bare: 0.05 };
 const BEAM = { post: 0.04, rail: 0.034, brace: 0.028 };
-export const ROOF = { level: 0.62, cap: 6, thick: 0.14, over: 0.32 };
+export const ROOF = ROOF_LOOK;   // (world/roof.js: what is climbed goes by it too)
 // Colours from the sober palette: lime, worn stone and wood, clay tile, slate and dark glass (those over
 // a light texture tint it: the material's colour). The roofs, by their id (red is the clay tile)
 export const ROOF_COLORS = { tejado_rojo: '#7a5544', tejado_azul: '#44505c', tejado_gris: '#525558', tejado_verde: '#4c6250' };
@@ -815,7 +815,7 @@ export function gableRoof(scene, tiles, regionKey, S) {
   const M = baseMaterials(), byMat = new Map(), soffit = new Builder(), fascia = new Builder(), walls = new Map(), o = ROOF.over, pure = tiles.every(([x, y]) => GlassRoof.is(scene.at('roof', x, y))), GR = glassRoof(scene, S, pure ? -0.5 * ROOF.level * S.k : 0);
   const X = S.alongX, u0 = X ? S.x0 : S.y0, u1 = X ? S.x1 : S.y1, v0 = X ? S.y0 : S.x0, v1 = X ? S.y1 : S.x1;
   // (of stone slabs: low, thicker, and of stone under the eaves too, with its cornice)
-  const slab = S.k < 1, LV = ROOF.level * S.k, TH = slab ? 0.2 : ROOF.thick, OV = slab ? 0.4 : o;
+  const slab = S.k < 1, LV = ROOF.level * S.k, TH = slab ? ROOF.slabThick : ROOF.thick, OV = slab ? ROOF.slabOver : o;
   const lvl = v => Math.max(0, Math.min(v - v0, v1 - v, ROOF_CAP)), top = v => WALL_H + TH + lvl(v) * LV;
   const P = (u, y, v) => (X ? [u, y, v] : [v, y, u]), N = (nu, nv) => (X ? [nu, 0, nv] : [nv, 0, nu]);
   const V = (u, v) => { const eu = u === u0 ? -OV : u === u1 ? OV : 0, ev = v === v0 ? -OV : v === v1 ? OV : 0; return P(u + eu, top(v) - (ev ? OV * LV : 0), v + ev); };
