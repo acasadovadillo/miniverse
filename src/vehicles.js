@@ -1385,7 +1385,7 @@ export class Vehicles {
   // The door of that side the cursor is on: where the aim's ray meets the car's side (seen at a slant from behind, the rear
   // door's box lies in front of the front one's: the cursor on the front door must not get in behind). No ray: that door
   doorAimed(P, k, door) {
-    const ray = this.game.rayNow?.(), S = specOf(k);
+    const ray = this.game.pointer ? this.game.rayNow?.() : null, S = specOf(k);   // (in third person, the door one stands at)
     if (!ray || !P) return door;
     const side = door % 2 ? -1 : 1, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
     const ox = dxOf(ray.o[0], P.x), oz = ray.o[2] - P.y, dlx = ray.d[0] * c - ray.d[2] * s;

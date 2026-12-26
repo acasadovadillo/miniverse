@@ -96,7 +96,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     building: () => b.on && game.mode === 'play',
     point: (x, y) => b.pointTo(game.tileAtScreen(x, y)),
     hover: (x, y) => { const t = game.tileAtScreen(x, y); if (t) game.gather.pointTo(t); },
-    mouse: (x, y, inside) => { game.mouse = { x, y, in: inside }; },
+    mouse: (x, y, inside) => { game.cursorPos = { x, y, in: inside }; if (game.freeMouse) game.mouse = game.cursorPos; },   // (the cursor: build mode's only, game.js render)
     paint: (x, y, drag) => b.place(game.tileAtScreen(x, y), drag, [x, y]),
     unpaint: (x, y, drag) => b.removeAt(game.tileAtScreen(x, y), drag, [x, y]),
     release: () => b.release(),

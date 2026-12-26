@@ -125,7 +125,7 @@ export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
-  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}),
+  carBack: true, people: 'balanced', voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}),
   ...(PAD ? { padDeadL: 0.22, padDeadR: 0.15, padInvertY: false, padRumble: true } : {}),
   ...(MIX ? { ambience: 1, uiVolume: 1, detail: 'normal', bakedAo: true, contactShadow: true } : {}) });
 export const Settings = {
@@ -204,7 +204,6 @@ export const Settings = {
   apply() {
     const v = this.v;
     CAM.view = v.camera === 'high' ? 'high' : 'shoulder';
-    CAM.mouse = !!v.mouseCam;   // (the mouse camera: camera.js aimCenter)   // (the third person's camera: camera.js)
     const sens = +v.lookSens, voices = +v.voices, amb = +v.ambience, ui = +v.uiVolume;
     CAM.sens = MENU && sens >= 0.1 && sens <= 2 ? sens : 1;
     CAM.invY = MENU && v.invertY === true;

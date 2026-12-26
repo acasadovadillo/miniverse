@@ -224,8 +224,8 @@ export class Traps {
   holding(held) { return held?.id === 'fish_trap'; }
   // Where it would go: the water under the cursor, or (with no mouse) the first ahead; { tx, ty, far }
   spot(p) {
-    const g = this.game, m = g.mouse;
-    if (m?.in && g.view3d?.rayAt) {
+    const g = this.game, m = g.pointer;
+    if (m && g.view3d?.rayAt) {
       const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);
       const at = ray && rayWater(ray, p.x, p.y);
       if (!at) return null;

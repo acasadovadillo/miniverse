@@ -5,8 +5,11 @@
 // Aimed as the bow is (archery.js aim: the crosshair in first person, the cursor in third, ahead with neither), but the shot is a
 // ray, marched a metre at a time with its drop, against the same things an arrow meets: the animals' bodies by their parts (an
 // arrow's damage and zone: hunt.js shot), the creatures (combat.js shot), a rabbit (fauna2.js shot), the walls, the roofs, the
-// trunks and the ground (archery.js hit). Never a person nor a child: people are never in the list (brawl.js is the only
-// way to hurt one). Recoil: each shot spreads the next a little, until it settles; moving spreads it, crouching steadies it,
+// trunks and the ground (archery.js hit). And people (the user, 2026-12-26: «a shot in the head kills outright; it must not let
+// you kill the village's neighbours, but pilgrims and the like yes»): the travellers of the roads, an encounter's strangers, an
+// outlaw, the people of the hamlets and the hired hands (peopleTargets). In the head, dead at once; anywhere else it hurts as
+// blows do, much more (PERSON), and one on the ground dies of the next: brawl.js hitNpc, with its law and its witnesses. NEVER
+// a child, a neighbour of the village (Nilo and Ramiro too) nor another player: the shot goes past them. Recoil: each shot spreads the next a little, until it settles; moving spreads it, crouching steadies it,
 // pain and a hurt arm shake it (wounds.js aimShake). A gun not full loads itself, a round after another at the gun's pace, after
 // a few quiet seconds in the hand (TOP_UP_S), or at once when it is empty or the button is pressed with it empty; a press while
 // loading fires what is already in. A guest's hit on an animal counts within 60 m only (hunt.js hitBy, as an arrow's).
@@ -41,6 +44,7 @@ import { CAM, aimCenter, closeView } from './camera.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { waterY } from './world/rivers.js';
+import { aabb } from './world/fit.js';
 import { Crosshair } from './ui/crosshair.js';
 
 export const ARMS_ON = !apagada('armas');
@@ -54,6 +58,10 @@ export const GUNS = {
 };
 const BV = 400, GRAV = 9.8, STEP = 1;            // the bullet's speed (m/s) for the aim, the drop, the march
 const DROP = GRAV * STEP / (BV * BV);           // what the direction bends down each step
+// A person shot: fight points (of 100, brawl.js HP) a whole rifle bullet or one pellet takes, by where; the half width (m) of
+// the head's and the body's boxes
+const PERSON = { rifle: { torso: 75, arm: 45, leg: 45 }, shotgun: { torso: 14, arm: 8, leg: 8 } };
+const HEAD_R = 0.14, HEAD_MID = 0.1, TORSO_R = 0.24, ARM_FROM = 0.17, LEG_TOP = 0.5, LYING = 0.45;
 const MOVE_SPREAD = 0.025, CROUCH_K = 0.6, KICK_BACK = 0.12, KICK_MAX = 0.12, TOP_UP_S = 3, FALL_K = 0.25;
 // (the camera's kick: at most CAM_MAX rad, easing back at CAM_BACK /s; the shoulder pose: AIM_HOLD s after a shot, eased in
 // and out at AIM_EASE /s)
@@ -123,7 +131,7 @@ export class Firearms {
   get walkMul() { return 1 - (1 - AIM_WALK) * this.zoomK; }
   // The shot goes to the middle of the screen: first person and the mouse camera (aimCenter), or no cursor (a phone, the
   // gamepad) in a close view (closeView: first person, the shoulder); from the high camera with no cursor, ahead
-  centerAim() { return aimCenter() || (!this.game.mouse?.in && closeView()); }
+  centerAim() { return aimCenter() || (!this.game.pointer && closeView()); }
   // How wide the next shot goes now, rad (the crosshair's gap: ui/crosshair.js): the rifle's own error or the shotgun's cone,
   // and what moving, the kick, the hip and a hurt arm add
   spread(G = this.gun()) {
@@ -218,7 +226,7 @@ export class Firearms {
     let dx, dy;
     if (this.centerAim()) { dx = -Math.sin(CAM.yaw); dy = -Math.cos(CAM.yaw); }
     else {
-      const at = g.mousePoint?.();
+      const at = g.pointer && g.mousePoint?.();
       if (!at) return;
       dx = at[0] - p.x; dy = at[1] - p.y;
     }
@@ -250,7 +258,7 @@ export class Firearms {
       const cam = g.view3d?.camera;
       if (this.centerAim() && cam) { const e = cam.matrixWorld.elements; pitch = Math.asin(Math.max(-1, Math.min(1, -e[9] / (Math.hypot(e[8], e[9], e[10]) || 1)))); }
       else {
-        const at = g.mousePoint?.();
+        const at = g.pointer && g.mousePoint?.();
         if (at) {
           const gy = g.view3d.groundY?.(g.scene, at[0], at[1]) || 0, h = (g.view3d.groundY?.(g.scene, p.x, p.y) || 0) + (p.crouch ? 1.05 : 1.45) + (p.z || 0);
           pitch = Math.atan2(gy + 0.4 - h, Math.max(0.5, Math.hypot(at[0] - p.x, at[1] - p.y)));
@@ -270,14 +278,14 @@ export class Firearms {
     if (cRay) this.face(p);   // (no cursor, a close view: to the middle of the screen, and the body turns to it)
     const { d, from } = cRay ? { d: cRay.d, from: cRay.o } : A.aim(p, BV), start = this.start;
     // (with no crosshair and no cursor the bow lobs a little upwards: a gun is held level)
-    if (!cRay && !aimCenter() && !g.mouse?.in) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }
+    if (!cRay && !aimCenter() && !g.pointer) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }
     // (from the point of the aiming ray beside the shooter: in first person, the eye; over the shoulder, past the camera, so
     // nothing between the camera and the shooter is hit)
     const ph = (g.view3d.groundY?.(sc, p.x, p.y) || 0) + (p.crouch ? 0.75 : 1.15) + (p.z || 0);
     const s0 = Math.max(0, (p.x - from[0]) * d[0] + (ph - from[1]) * d[1] + (p.y - from[2]) * d[2]);
     for (let i = 0; i < 3; i++) start[i] = from[i] + d[i] * s0;
     const err = this.spread(G) - (G.pellets > 1 ? G.spread : 0);   // (the rifle's own error, the move, the kick, the hip, a hurt arm: spread)
-    const targets = A.targets(), gy = (x, y) => A.ground(x, y), hits = this.hits;
+    const targets = A.targets().concat(this.peopleTargets()), gy = (x, y) => A.ground(x, y), hits = this.hits;
     hits.clear();
     let reach = 0;
     for (let i = 0; i < G.pellets; i++) {
@@ -292,6 +300,11 @@ export class Firearms {
       if (!h.e) { g.gather.chips(h.at[0], h.at[2], h.kind, G.pellets > 1 ? 2 : 6); continue; }
       const k = Math.max(FALL_K, 1 - h.t / G.range * (G.pellets > 1 ? 1 : 0.2));
       const was = hits.get(h.e);
+      if (h.c) {   // (a person: each pellet by where it went in)
+        const z = this.zoneOn(h), n = (PERSON[G.k] || PERSON.rifle)[z] * k || 0;
+        if (was) { was.n += n; if (z === 'head') was.z = z; } else hits.set(h.e, { c: h.c, z, n, d: [D[0], D[1], D[2]], at: h.at });
+        continue;
+      }
       if (was) { was.dmg += G.dmg * k; was.mob += G.mob * k; } else hits.set(h.e, { dmg: G.dmg * k, mob: G.mob * k, at: h.at, d: [D[0], D[1], D[2]] });
     }
     for (const [e, q] of hits) this.strike(e, q);
@@ -318,11 +331,11 @@ export class Firearms {
       let best = null, near = L;
       for (const q of targets) {
         const tt = A.meets(null, q, P, D, near);
-        if (tt !== null && tt <= near) { near = tt; best = q[0]; }
+        if (tt !== null && tt <= near) { near = tt; best = q; }
       }
       const solid = A.hit(sc, P, D, near, gy);
       if (solid !== null && solid < near) return { kind: 'stone', t: s + solid, at: [P[0] + D[0] * solid, P[1] + D[1] * solid, P[2] + D[2] * solid] };
-      if (best) return { e: best, t: s + near, at: [P[0] + D[0] * near, P[1] + D[1] * near, P[2] + D[2] * near] };
+      if (best) return { e: best[0], c: best[3], head: !!best[4], t: s + near, at: [P[0] + D[0] * near, P[1] + D[1] * near, P[2] + D[2] * near] };
       const x = P[0] + D[0] * L, h = P[1] + D[1] * L, y = P[2] + D[2] * L, ground = gy(x, y);
       if (world && h <= waterY(x, y) && sc.water?.(x, y)) return { kind: 'water', t: s + L, at: [x, h, y] };
       if (h <= ground) return { kind: 'dirt', t: s + L, at: [x, ground, y] };
@@ -332,9 +345,37 @@ export class Firearms {
     }
     return null;
   }
+  // The people a shot can hit, each with the box of the body and the head's, over it (where their head is drawn, or by their
+  // height): [e, box, ground, who (social.js candidates), head]. Lying knocked out, the body on the ground
+  peopleTargets() {
+    const g = this.game, B = g.brawl, out = [];
+    if (!B || g.scene !== g.world) return out;
+    for (const c of g.social?.candidates?.() || []) {
+      if (!B.shootable(c)) continue;
+      const e = c.e, V = g.view3d, [x, y] = B.at(e), P = V.actors?.models?.get?.(e)?.person, gy = V.groundY?.(g.world, x, y) || 0, foot = gy + (e.z || 0);
+      const v = P?.head?.parent ? P.head.localToWorld(P.head.position.clone().set(0, HEAD_MID, 0)) : null;
+      const drawn = !!v && Math.hypot(nearX(v.x, x) - x, v.z - y) < 1.5 && v.y > gy - 0.5 && v.y < foot + 2.4;
+      const hx = drawn ? wrapX(v.x) : x, hy = drawn ? v.z : y, top = drawn ? v.y : foot + (V.personHeight?.(e, 1.6) ?? 1.6) - HEAD_R;
+      const box = (cx, cy, r, y0, y1) => ({ ...aabb(cx - r, cy - r, cx + r, cy + r), y0, y1 });
+      out.push([e, box(hx, hy, HEAD_R, top - HEAD_R, top + HEAD_R), 0, c, true]);
+      out.push([e, e.down ? box(x, y, LYING, gy, gy + 0.4) : box(x, y, TORSO_R, foot, Math.max(foot + 0.3, top - HEAD_R)), 0, c, false]);
+    }
+    return out;
+  }
+  // Where on them the shot h went in: head, torso, arm or leg
+  zoneOn(h) {
+    if (h.head) return 'head';
+    if (h.e.down) return 'torso';
+    const g = this.game, up = h.at[1] - (g.view3d.groundY?.(g.world, h.e.x, h.e.y) || 0) - (h.e.z || 0), H = g.view3d.personHeight?.(h.e, 1.6) ?? 1.6;
+    if (up < H * LEG_TOP) return 'leg';
+    const l = Math.hypot(D[0], D[2]) || 1, off = (nearX(h.at[0], h.e.x) - h.e.x) * D[2] / l - (h.at[2] - h.e.y) * D[0] / l;
+    return Math.abs(off) > ARM_FROM ? 'arm' : 'torso';
+  }
   // What was hit, with all of its pellets: an animal by where (its zone, as an arrow's: hunt.js shot), a creature, a rabbit
   strike(e, q) {
-    const g = this.game, dmg = Math.max(1, Math.round(q.dmg));
+    const g = this.game;
+    if (q.c) { g.brawl.shot(q.c, q.n, q.d, q.z); return; }
+    const dmg = Math.max(1, Math.round(q.dmg));
     if (e.small && g.fauna2?.huntable(e)) { g.fauna2.shot(e, dmg); return; }
     if (PREY[e.type]) {
       const gy = g.view3d.groundY?.(g.scene, e.x, e.y) || 0;

@@ -283,8 +283,8 @@ export class Combat {
     if (!this.monsters?.length || def?.lure) return null;   // (the rattle in the hand: the click throws it, missions/strongbox.js)
     // (en primera persona, a la que está en la cruceta)
     // (a knife reaches less: knives.js; one aimed at beyond it is a stab into the air)
-    const g = this.game, k = knifeOf(def && held?.id), aim = aimCenter() && g.mouse ? g.aimed() : null;
-    let m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p, k?.reach);
+    const g = this.game, k = knifeOf(def && held?.id), aim = CAM.first && g.mouse ? g.aimed() : null;
+    let m = CAM.first && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p, k?.reach);
     if (m && k && distOf(m.x, m.y, p.x, p.y) > k.reach + 0.3) m = null;   // (the world's creatures, across the seam too)
     if (!m && !def?.weapon) return null;
     return { tile: null, ok: true, auto: true, label: m ? t('combat.attack_who', { name: m.def.name.toLowerCase() }) : t('combat.attack'), use: () => this.attack(m, def) };

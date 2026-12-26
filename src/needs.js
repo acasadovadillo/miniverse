@@ -64,6 +64,7 @@ const DRINK_RATE = 5;           // half-units of thirst per second while drinkin
 const DRINK_STEP = 5;           // a gulp sound and water chips at each step of this
 const DRINK_OFFER = 0.9;        // the "Drink" target only at or below this share of thirst (else it sits over every pond)
 const DRINK_REACH = 2.2;        // tiles from the player to the aimed water
+const WATER_AHEAD = 1.6;        // (in third person: how far ahead of the body, m)
 const POND_MIN = 0.05;          // m of a dell's pond's water, at least, to drink or fill there (dells.js pondDepth)
 // Breaking a frozen pond's ice (dells.js breakIce): blows of a pick or an axe at one spot, each no longer than CHIP_GAP s
 // after the last one there, until it gives (the pick's point goes through sooner than the axe's edge)
@@ -464,6 +465,16 @@ export class Needs {
     if (!m?.in || !g.view3d?.rayAt) return null;
     if (this.aim?.frame === g.frameNo) return this.aim.hit;
     let hit = null;
+    // (in third person, the water right ahead of the body, the nearest)
+    if (m.front) {
+      const f = p.face;
+      for (let r = p.swim ? 0 : 0.4; r <= WATER_AHEAD && !hit && f; r += 0.3) {
+        const x = p.x + f.x * r, y = p.y + f.y * r, kind = this.waterKind(x, y);
+        if (kind) hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), kind, lv: g.dells?.pondOf(x, y)?.pond.lv ?? waterY(x, y) };
+      }
+      this.aim = { frame: g.frameNo, hit };
+      return hit;
+    }
     const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);   // (the same cast as game.aimed's, this frame)
     // (standing in a dell with a pond, its own level, over WATER_Y: the ray against that plane; dells.js)
     let pd = ray && g.dells?.pondOf(p.x, p.y);
@@ -521,7 +532,7 @@ export class Needs {
   puddleSpot(p) {
     const g = this.game, P = g.puddles;
     if (this.off.sick || !P || P.off || g.indoors || p.swim || p.wading) return null;
-    const m = g.mouse?.in ? g.mousePoint?.() : null;
+    const m = g.pointer ? g.mousePoint?.() : null;
     if (!m && !p.face) return null;
     const x = m ? m[0] : p.x + p.face.x * PUDDLE_AHEAD, y = m ? m[1] : p.y + p.face.y * PUDDLE_AHEAD;
     if (Math.hypot(x - p.x, y - p.y) > DRINK_REACH || P.puddleAt(x, y) < PUDDLE_MIN) return null;

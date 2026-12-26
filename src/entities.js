@@ -12,7 +12,7 @@ import { WATER_Y } from './world/planet.js';
 import { BARROW, WHEEL_AHEAD, pushedAhead, CART } from './carry-items.js';
 import { apagada } from './opciones.js';
 import { gaitOf } from './input.js';
-import { planVault, VAULT } from './speedvault.js';
+import { planVault, assistVault, VAULT } from './speedvault.js';
 import { makeRide, startRide, rideStep, slopeStep, braking, probeAhead, dodging, jumpK, CLEAR_V, GT, STUMBLE_V, SLIP_V, ROCK_TOP, cartStep, clampToCart, cartFollow } from './horseride.js';
 import { waterY } from './world/rivers.js';
 
@@ -319,6 +319,9 @@ export class Player extends Person {
     // kbUntil: the body draws no walk meanwhile, actors.js; the guard's planted feet step back)
     const K = this.kb;
     if (K) { if (K.t < K.T && !R && !this.swim && !this.down && dt > 0) { const a = kbAt(K, K.t), b = kbAt(K, (K.t += dt)), v = (b - a) / dt; this.vx = K.x * v; this.vy = K.y * v; } else { if (!R && !this.down) this.vx = this.vy = 0; this.kb = null; } }
+    // (a vault that carries the body over the fence, speedvault.js assistVault: at its own speed until the far side)
+    const G = this.vault?.go ? this.vault : null;
+    if (G && G.cut === undefined && G.t < G.out && this.airborne && !this.mount) { this.vx = G.go.x * G.v; this.vy = G.go.y * G.v; }
     const p = { x: this.x + this.vx * dt, y: this.y + this.vy * dt };
     let near = null;
     const ask = this.vaultAsk; this.vaultAsk = false;
@@ -331,7 +334,14 @@ export class Player extends Person {
       // (a jump just begun on foot, with a fence ahead it clears: a speed vault, speedvault.js. Not with anything in the arms
       // (they hop nothing), crouched, pushing, wading deep or in the water)
       if (ask && !this.mount && !this.swim && !this.carrying && !this.pushing && !this.crouch && !(this.depth > 0.3) && this.vz > 0) {
-        const V = planVault(this.x, this.y, this.vx, this.vy, this.vz, GRAVITY, HOP - (this.z - this.floor), RADIUS, near, this.rightBusy);
+        const hop = HOP - (this.z - this.floor);
+        let V = planVault(this.x, this.y, this.vx, this.vy, this.vz, GRAVITY, hop, RADIUS, near, this.rightBusy);
+        // (too slow to clear it, or standing at it: carried over, the way the keys point or, with none, the way it faces)
+        if (!V) {
+          const F = l > 0 ? { x: dx / l, y: dy / l } : this.face, fl = Math.hypot(F.x, F.y) || 1;
+          V = assistVault(this.x, this.y, F.x / fl, F.y / fl, Math.hypot(this.vx, this.vy), !(l > 0), this.vz, GRAVITY, hop, RADIUS, near, this.rightBusy);
+          if (V) { this.vx = V.go.x * V.v; this.vy = V.go.y * V.v; p.x = this.x + this.vx * dt; p.y = this.y + this.vy * dt; }
+        }
         if (V) { V.seq = ++this.vaultSeq; this.vault = V; }
       }
       const high = this.mount ? this.z - this.floor > 0.2 && (!R || R.clears) : this.z - this.floor > HOP;
@@ -634,7 +644,7 @@ export class Player extends Person {
     if (up) v = -DIVE_UP * dt;
     else if (keys.dive) v = DIVE_DOWN * dt;
     // (first person, swimming forwards: looking down goes down, looking up comes up)
-    if (!this.forceRise && aimCenter() && keys.up && ahead > 0 && Math.abs(CAM.look) > DIVE_PITCH) v -= Math.sin(CAM.look) * ahead * dt;
+    if (!this.forceRise && CAM.first && keys.up && ahead > 0 && Math.abs(CAM.look) > DIVE_PITCH) v -= Math.sin(CAM.look) * ahead * dt;
     if (v > 0) {
       const s = Math.min(v, Math.max(0, Math.min(SINK, d - 0.55) - this.sink));   // (sink fills first, as it did crouching)
       this.sink += s; this.dive += v - s;

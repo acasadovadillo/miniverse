@@ -18416,6 +18416,7 @@ export async function runTests(game) {
   if (PART !== 'mirar') hud.ask = (who, text, options) => Promise.resolve(0);   // (las preguntas, siempre la primera opción: que nada se quede esperando)
   game.visiting = true;
   if (PART === 'mirar') { game.start(fresh()); game.onSave = null; return; }
+  game.freeMouse = true; CAM.mouse = false;   // (the tests drive a cursor of their own, game.mouse, as build mode's: game.js render)
   Settings.v.mapFlat = true;   // (the big map, flat but in the tests of the 3D one: what is under a point of the screen does not depend on the relief coming)
   // (en el Chrome invisible el dibujo va por software: lo más barato posible, sin sombras ni resolución)
   const r = game.view3d.renderer; if (r) { r.shadowMap.enabled = false; r.setPixelRatio(0.5); game.view3d.auto = false; game.view3d.resize(); }

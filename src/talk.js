@@ -344,8 +344,8 @@ export class Talk {
     if (!T) return;
     if (T.line) { Audio.blip(); this.skip(T); } else if (T.menu) this.pick(T.menu.sel);
   }
-  // The left button on the world: skips the line; with the pointer caught (first person) it picks too
-  click() { const T = this.cur; if (T?.line || (T && aimCenter() && document.pointerLockElement)) this.press(); }
+  // The left button on the world: skips the line; with the pointer caught (no cursor) it picks too
+  click() { const T = this.cur; if (T?.line || (T && document.pointerLockElement)) this.press(); }
   skip(T) { this.game.social.subtitle(''); this.hush(T.e); this.endLine(T); }
   move(d) { const M = this.cur?.menu; if (!M) return; this.hover((M.sel + d + M.rows.length) % M.rows.length); Audio.blip(); }
   hover(i) { const T = this.cur, M = T?.menu; if (M && i !== M.sel && M.rows[i]) { M.sel = i; T.idle = 0; this.ui?.select(i); } }
@@ -488,7 +488,7 @@ export class Talk {
   // Is your bow pointed at them? You face them, or the cursor is on them (it aims at what is under it)
   aimed(e) {
     const g = this.game, p = g.player, [dx, dy] = gap(e, p), d = Math.hypot(dx, dy), fl = Math.hypot(p.face.x, p.face.y) || 1;
-    if (g.mouse?.in && g.view3d?.rayAt && g.social.pick(g.mouse.x, g.mouse.y)?.e === e) return true;
+    if (g.pointer && g.view3d?.rayAt && g.social.pick(g.mouse.x, g.mouse.y)?.e === e) return true;
     return d > 0.05 && (dx * p.face.x + dy * p.face.y) / (d * fl) >= BOW_COS;
   }
   // Standing, they turn to you; seated (or at their place in the tavern), only the head (three/actors.js lookTarget)

@@ -17,7 +17,7 @@
 import { apagada } from './opciones.js';
 import { t } from './i18n.js';
 import { Audio } from './audio.js';
-import { aimCenter } from './camera.js';
+import { CAM } from './camera.js';
 import { dxOf } from './world/planet.js';
 
 export const LASSO = {
@@ -66,7 +66,7 @@ export class Lasso {
     }
     this.at = now;
     const dx = dxOf(a.x, p.x), dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
-    if (!p.moving && !p.pose && !aimCenter()) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx / d, dy / d]; }   // (facing it, as a tool's use: gather.js faceUse)
+    if (!p.moving && !p.pose && !CAM.first) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx / d, dy / d]; }   // (facing it, as a tool's use: gather.js faceUse)
     g.gather.strikeAt(LASSO.ID, () => this.release(a, kind), {}, 'lanzar');
   }
   chance(a, d, kind) {

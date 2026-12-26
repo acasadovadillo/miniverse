@@ -268,8 +268,8 @@ export class Wear {
   // What one sees under the cursor, if it has worn. The roof above, from inside (where it is not drawn), by the tile aimed at
   // under it; and the floor under the furniture that stands on it
   look(p) {
-    const g = this.game, m = g.mouse, w = this.world;
-    if (!m?.in) {
+    const g = this.game, w = this.world;
+    if (!g.pointer) {
       const tx = Math.floor(p.x + p.face.x), ty = Math.floor(p.y + p.face.y);
       // (up on an upper floor: its walls and the roof up there; the floor under the feet is the world's)
       if (UPSTAIRS && w.upstairs?.(p.x, p.y, p.z)) return this.entry('placed', tx, ty, null, true) || (g.indoors ? this.entry('roof', tx, ty, null, true) : null);

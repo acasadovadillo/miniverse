@@ -178,7 +178,7 @@ export class Gathering {
       if (!onTile && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < 2.6 && g.world.grassAt(tx, ty, g.days.dayIndex)) return { tile: [tx, ty], grass: true, ok: true, label: tr('gather.mow') };
     }
     // (en primera persona, lo que está en la cruceta: un tronco alto, una mata baja)
-    const ray = aimCenter() && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
+    const ray = CAM.first && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
     if (ray) {
       let hit = null, near = Infinity;
       for (const o of g.scene.harvestablesNear(p.x, p.y)) {
@@ -207,7 +207,7 @@ export class Gathering {
   // Apuntando a una pared (la de un hoyo o la de un montón), como en Minecraft: se cava el bloque de la pared y la tierra se
   // suelta delante de ella, en la casilla más baja (así un hoyo hondo se rellena apuntando a su pared)
   shovelTarget(def) {
-    const g = this.game, p = g.player, w = g.world, up = !!def.empty, mp = g.mousePoint();
+    const g = this.game, p = g.player, w = g.world, up = !!def.empty, mp = g.groundPoint(DIG_REACH - 0.6);   // (in third person, looking down at the ground close by; else ahead)
     let mt = mp && [Math.floor(mp[0]), Math.floor(mp[1])];
     if (mt && up) {
       const fx = mp[0] - mt[0], fy = mp[1] - mt[1], hy = g.view3d.groundY(w, mp[0], mp[1]);
@@ -499,7 +499,7 @@ export class Gathering {
   // down past its side)
   faceUse(x, y) {
     const p = this.game.player;
-    if (!p || aimCenter() || p.moving || p.mount || p.boat || p.aboard || p.pose || p.pushing) return;
+    if (!p || CAM.first || p.moving || p.mount || p.boat || p.aboard || p.pose || p.pushing) return;
     let dx = dxOf(x, p.x), dy = y - p.y, d = Math.hypot(dx, dy);
     if (!(d > 0.35 && d < 4)) return;
     const a = Math.asin(Math.min(0.5, (HAND_SIDE[ITEMS[this.game.inv.held?.id]?.tool] || 0) / d)), c = Math.cos(a), s = Math.sin(a);

@@ -235,8 +235,8 @@ export class Fishing {
         if (water === 'hielo') { const h = pondHoles(g, g.dells.pondOf(x, y)), k = iceHoleAt(g, x, y); if (h && k >= 0) { x = h[k]; y = h[k + 1]; r = Math.hypot(x - p.x, y - p.y); } }
         if (water) hit = this.canCast(p, x, y, r) ? { x, y, r, water, lv } : r > R ? { far: true, water } : null;
       }
-      this.aim = { frame: g.frameNo, R, hit };
-      return hit;
+      // (in third person, the way the camera looks when its middle is on water within reach; else straight ahead of the body)
+      if (!m.front || (hit && !hit.far)) { this.aim = { frame: g.frameNo, R, hit }; return hit; }
     }
     const f = this.seated(p) ? { x: Math.sin(p.pose.yaw), y: Math.cos(p.pose.yaw) } : p.face;
     let hit = null;

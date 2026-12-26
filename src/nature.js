@@ -462,7 +462,7 @@ export class NatureBook {
   // boxes, up to 30 m, in sight), plants (as columns, up to 12 m: a distance reject first, there are hundreds in a
   // forest) and ripening crops (up to 6 m). → id, with this.hit filled; or null
   pick() {
-    const g = this.game, p = g.player, sc = g.scene, V = g.view3d, ray = g.rayNow?.();
+    const g = this.game, p = g.player, sc = g.scene, V = g.view3d, ray = g.touchCtx && g.mouse?.front ? null : g.rayNow?.();
     if (!ray) return null;
     const h = this.hit;
     h.id = null; h.t = Infinity;

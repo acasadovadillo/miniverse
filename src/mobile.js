@@ -53,6 +53,7 @@ export function waitLandscape() {
 const PHONE_CAM = { pitch0: 0.36, low: -0.4, high: 1.25, far: 1.25 };
 export function phoneCamera() {
   const P = PHONE_CAM;
+  CAM.mouse = false;   // (a finger turns it: nothing to catch, camera.js mouseLook)
   Object.assign(SHOULDER, { pitch0: P.pitch0, pitchMax: P.high, lookMin: (P.pitch0 - P.high) / 0.85, lookMax: (P.pitch0 - P.low) / 0.85, far: P.far });
 }
 

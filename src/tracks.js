@@ -51,6 +51,7 @@ export const BLOOD_KINDS = new Set(['blood', 'bloodLong', 'bloodPool']);
 export const SURFACES = ['none', 'snow', 'mud', 'sand', 'soil', 'grass'];
 // The print kind of each wild species (and the species of each print kind, for the tag and the book)
 export const PRINT_OF = { ciervo: 'deer', jabali: 'boar', lobo: 'dog', zorro: 'dog' };   // (Plan R3-5: a wolf's are a big dog's, a fox's small ones)
+const FRONT_STEP = 0.9, NO_RAY = { o: [0, 0, 0], d: [0, 0, 0] };   // (hoverTick in third person: m ahead of the body, and how near to it)
 const PRINT_K = { lobo: 1.45, zorro: 0.8 };
 export const SPECIES_OF = { deer: 'ciervo', boar: 'jabali' };
 export const CAP = 3200;     // marks kept at most (the oldest go first)
@@ -570,14 +571,16 @@ export class Tracks {
     // (where this frame's ray meets the ground's height at each mark near the player: the same as the ground point under
     // the cursor, without marching the ray over the terrain (engine pointAt, 1.5 ms))
     // (an animal under the cursor hides the marks behind it: the look is at the animal, not at the ground)
-    const ray = this.count && !g.nature?.onAnimal && m?.in && g.mode === 'play' && !g.busy ? g.rayNow?.() : null;
-    if (ray && ray.d[1] < -1e-3) {
-      const { o, d } = ray, X = this.X, Y = this.Y, H = this.H, lk = this.locked;
-      let bd = HOVER_R * HOVER_R;
+    const ray = this.count && !g.nature?.onAnimal && m?.in && !m.front && g.mode === 'play' && !g.busy ? g.rayNow?.() : null;
+    // (in third person, no cursor: the mark nearest to a step ahead of the body)
+    const fx = m?.front && this.count && g.mode === 'play' && !g.busy && !p.mount && p.face ? p.x + p.face.x * FRONT_STEP : NaN, fy = fx === fx ? p.y + p.face.y * FRONT_STEP : NaN;
+    if (fx === fx || (ray && ray.d[1] < -1e-3)) {
+      const { o, d } = ray || NO_RAY, X = this.X, Y = this.Y, H = this.H, lk = this.locked;
+      let bd = ray ? HOVER_R * HOVER_R : FRONT_STEP * FRONT_STEP;
       this.each(p.x, p.y, HOVER_SEE, j => {
-        const tt = (H[j] - o[1]) / d[1];
+        const tt = ray ? (H[j] - o[1]) / d[1] : 1;
         if (!(tt > 0)) return;
-        const dx = dxOf(o[0] + d[0] * tt, X[j]), dy = o[2] + d[2] * tt - Y[j], q = dx * dx + dy * dy;
+        const dx = dxOf(ray ? o[0] + d[0] * tt : fx, X[j]), dy = (ray ? o[2] + d[2] * tt : fy) - Y[j], q = dx * dx + dy * dy;
         if (q > bd) return;
         const rec = this.byId.get(this.TR[j]);
         if (!rec?.type || (rec.src !== lk && this.faint(j) && !(this.readK > 0.5 && distOf(X[j], Y[j], p.x, p.y) <= READ_R))) return;

@@ -20,6 +20,9 @@
 // hired hand: the same rule, without the gossip; their fights are this game's only (as the encounters'), their death is
 // the world's. An encounter's stranger: no law at all.
 //
+// A gun (firearms.js, shot): it hits only who shootable says, never a neighbour of the village, a child or a player. In the head
+// it kills at once; elsewhere it is a great blow, and somebody already on the ground dies of it.
+//
 // Players: a punch that lands on another player counts as it does on a neighbour (the user, 2026-12-02: nobody is challenged
 // and nobody has to accept). It takes their fight health, and at nothing they are knocked out; a blow on a knocked-out
 // player takes their real health (GROUND_HP: combat.js hurt 'beaten'), so they die and come back by the game's own rules.
@@ -430,9 +433,19 @@ export class Brawl {
   }
 
   // ---------- neighbours ----------
+  // Can a shot hit them? The strangers only: the roads' travellers, an encounter's, an outlaw, a hamlet's, a hired hand
+  shootable(c) { return c.kind === 'traveller' && !c.e.kid && !c.e.baby && !own(PEOPLE, keyOf(c)) && this.able(c); }
+  // Your shot hits them (d: the way it flew; n: fight points; z: where, bodyzones.js, or the head: dead at once)
+  shot(c, n, d, z) {
+    if (!this.shootable(c)) return;
+    const l = Math.hypot(d[0], d[2]) || 1;
+    this.grunt(c.e);
+    this.hitNpc(c, Math.max(1, Math.round(n)), [d[0] / l, d[2] / l], null, 'punch', z, z === 'head' ? 2 : 1);
+  }
   // by: the player whose punch it is, told by their game ('hn': this game moves that neighbour); null, yours. k: the strike
   // z: the body zone it lands on (bodyzones.js; null: chosen here, or none with ?zonas=0)
-  hitNpc(c, n, dir, by = null, k = 'punch', z = null) {
+  // gun: 1 a shot, 2 a shot in the head (shot)
+  hitNpc(c, n, dir, by = null, k = 'punch', z = null, gun = 0) {
     const g = this.game, id = keyOf(c), e = c.e;
     // (another game moves them now: it is told, and it counts the punch)
     const R = this.remote.get(id);
@@ -452,13 +465,14 @@ export class Brawl {
       this.take(F);
     }
     if (F.st === 'dead') return;
+    if (gun === 2 || (gun && F.st === 'ko')) { this.crowd(e); this.kill(F, c, dir, by); return; }   // (murdered: the law and who saw it)
     let zone = ZONAS ? zoneIn(z) || zoneOf(k, 0, F.st === 'fight', F.st === 'ko') : null;
     if (F.st === 'ko') { if (zone) this.zoneNpc(F, zone, n, true); this.ground(F, c, dir, by, groundK(n)); return; }
     // (plan B9, B10: who is throwing, or getting ready to, loses that blow; caught after their own, it hurts more; the third
     // within CHAIN does not stun; a fighter not busy with a blow may cover up, by temper)
     const T = g.time, busy = F.wind > 0 || F.landT !== undefined;
     F.recent = (F.recent || []).filter(t0 => T - t0 < CHAIN); F.recent.push(T);
-    const cover = F.st === 'fight' && !busy && F.recent.length >= 2 && Math.random() < (COVER[F.temper] ?? COVER.stranger);
+    const cover = !gun && F.st === 'fight' && !busy && F.recent.length >= 2 && Math.random() < (COVER[F.temper] ?? COVER.stranger);
     if (cover && zone) zone = 'arm';   // (covered up: the forearms take it)
     n = Math.round(n * (F.rec > 0 ? REC_HIT : 1) * (cover ? COVER_HIT : 1) * (zone === 'head' ? HEAD_K : 1));
     F.hp -= n; F.hitAt = T; F.calm = 0;

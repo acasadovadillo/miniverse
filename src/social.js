@@ -226,8 +226,8 @@ export class Social {
     const g = this.game;
     if (!this.can()) return src !== 'mouse' ? true : false;
     if (this.hold || this.push) return true;
-    const m = g.mouse, cursor = src === 'mouse' ? [x, y] : m?.in && !g.windowsOpen ? [m.x, m.y] : [null, null];
-    const target = this.pick(cursor[0], cursor[1], src !== 'mouse', !m && g.touchCtx ? GREET_R : FRONT_R);   // (a phone: as far as its Y row is shown)
+    const m = g.pointer, cursor = !m || g.windowsOpen ? [null, null] : src === 'mouse' ? [x, y] : [m.x, m.y];   // (in third person, who is in front: no cursor)
+    const target = this.pick(cursor[0], cursor[1], src !== 'mouse' || !m, m ? FRONT_R : GREET_R);   // (as far as its Y row is shown)
     if (src === 'mouse' && !target) return false;
     if (g.time - this.lastAt < COOLDOWN) { Audio.error(); return true; }
     this.hold = { src, t: 0, target, x: cursor[0], y: cursor[1] };
@@ -271,11 +271,11 @@ export class Social {
     for (const e of this.emoting) if (!e.emote || g.time - e.emote.at > 3) { if (e.emote && g.time - e.emote.at > 3) delete e.emote; this.emoting.delete(e); }
     if ((this.pickT -= dt) <= 0) {
       this.pickT = PICK_EVERY;
-      const m = g.mouse;
-      // (a phone has no cursor: who is in front of you, as far as a greeting carries, GREET_R; the user, 2026-12-26: «greeting,
+      const m = g.pointer;
+      // (in third person, no cursor: who is in front of you, as far as a greeting carries, GREET_R; the user, 2026-12-26: «greeting,
       // talking or provoking out loud reaches farther»)
-      const phone = !m && !!g.touchCtx;
-      this.picked = (m?.in || phone) && !g.windowsOpen && this.can() ? (phone ? this.pick(null, null, true, GREET_R) : this.pick(m.x, m.y)) : null;
+      const front = !m && !!g.mouse?.front;
+      this.picked = (m || front) && !g.windowsOpen && this.can() ? (front ? this.pick(null, null, true, GREET_R) : this.pick(m.x, m.y)) : null;
     }
   }
 

@@ -94,12 +94,12 @@ export class Hunt {
   constructor(game) { this.game = game; }
   // ¿Se le puede pegar? (los de otra persona, no)
   canHit(e, who = me()) { return !!PREY[e.type] && !e.drove && !(e.owner && e.owner !== who); }
-  // A quién se le pegaría ahora: al que está bajo el cursor (o, sin ratón y con un arma, al que está delante)
+  // A quién se le pegaría ahora: al que está bajo el cursor (en tercera persona y con un arma, al que está delante)
   // (a knife reaches less: knives.js; an animal aimed at beyond its reach is not offered)
   prey(p, def, k = null) {
     const g = this.game;
     if (g.scene !== g.world) return null;
-    if (g.mouse) { const aim = g.aimed(); return (aim?.kind === 'animal' || aim?.kind === 'wild') && this.canHit(aim.e) && !(k && distOf(aim.e.x, aim.e.y, p.x, p.y) > k.reach + 0.5) ? aim.e : null; }
+    if (g.pointer) { const aim = g.aimed(); return (aim?.kind === 'animal' || aim?.kind === 'wild') && this.canHit(aim.e) && !(k && distOf(aim.e.x, aim.e.y, p.x, p.y) > k.reach + 0.5) ? aim.e : null; }
     if (!def?.weapon) return null;
     let best = null, bd = k ? k.reach + 0.2 : 1.8;
     for (const e of [...g.ranch.animals, ...g.wildlife.list]) {
