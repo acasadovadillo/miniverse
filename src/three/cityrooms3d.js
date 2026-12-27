@@ -8,6 +8,7 @@ import { getModel, modelMat } from './models.js';
 import { Builder } from './geo.js';
 import { Build } from './city3d.js';
 import { L, FRONT, frontLayer, windowLayer } from '../citylook.js';
+import { grandShell, stained, dayGlass } from './citygrand3d.js';
 import { roomOf, fitOf, doorSpan, windowSpans, yawOf, flatRoom } from '../cityrooms.js';
 
 const NONE = [], T = 0.2, SWING = 1.5, KEPT = 6;   // m: how thick the front is; how far its door opens; how many are kept made, to come back to
@@ -103,38 +104,44 @@ export class RoomsView {
       this.swing(game, o, g);
     }
     while (k < openN.length) openN[k++] = -9;
-    if (!U && (this.n !== list.length || changed)) { this.n = list.length; this.lights = list.filter(o => o.drawn).map(o => this.made.get(o).light); }
+    if (!U && (this.n !== list.length || changed)) { this.n = list.length; this.lights = list.filter(o => o.drawn).flatMap(o => this.made.get(o).lights); }
+    dayGlass(this.view.night || 0);
     for (const [o, g] of this.made) if (g.visible && !list.includes(o)) { g.visible = false; o.drawn = false; changed = true; this.n = -1; }
     if (this.made.size > KEPT) for (const [o, g] of this.made) if (!g.visible) { this.drop(o, g); break; }
     return changed;
   }
   // Its door opens in as one comes up to it, and stays so while one is by it
   swing(game, o, g) {
-    const p = game.player, dx = p.x - g.at[0], dy = p.y - g.at[1], want = dx * dx + dy * dy < (g.open ? 9 : 4.5) ? 1 : 0;
+    const p = game.player, dx = p.x - g.at[0], dy = p.y - g.at[1], want = dx * dx + dy * dy < (g.open ? 9 : 4.5) * (o.own?.axis ? 6 : o.grand ? 2 : 1) ? 1 : 0;   // (the co-cathedral's, of solid wood, from further: the camera behind one goes through it)
     if (want !== g.open) { g.open = want; if (want) game.city.rooms.bell?.(o); }
     if (g.ang === want) return;
     const dt = Math.min(0.1, Math.max(0.001, game.time - (g.t || game.time))); g.t = game.time;
     g.ang += Math.sign(want - g.ang) * Math.min(Math.abs(want - g.ang), dt * 2.2 || 0.03);
     if (Math.abs(g.ang - want) < 1e-3) { g.ang = want; g.t = 0; }
-    g.leaf.rotation.y = SWING * (1 - Math.cos(g.ang * Math.PI)) / 2; g.leaf.updateMatrix(); g.leaf.updateMatrixWorld(true);
+    for (const l of g.leaves) { l.rotation.y = l.userData.sign * SWING * (1 - Math.cos(g.ang * Math.PI)) / 2; l.updateMatrix(); l.updateMatrixWorld(true); }
   }
   make(o, mat) {
-    const S = shell(o), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; to.add(q); return q; };
+    const S = o.grand ? grandShell(o) : shell(o), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; to.add(q); return q; };
     g.position.set(CITY.x + o.x, o.f, CITY.y + o.y); g.rotation.y = yawOf(o); g.updateMatrix(); g.matrixAutoUpdate = false;
-    M(S.main, mat); M(S.glass, modelMat('shopGlass'), g, false); M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
-    const leaf = g.leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.position.set(S.hinge, 0, -T + 0.06); leaf.updateMatrix(); g.add(leaf);
-    M(S.wood, modelMat('dark'), leaf); M(S.pane, modelMat('shopGlass'), leaf, false); M(S.knob, modelMat('brass'), leaf, false);
+    M(S.main, mat); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); if (S.stained) M(S.stained, stained(), g, false); if (S.lamps) M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
+    // (its leaves: one, or a great building's two)
+    g.leaves = (S.leaves || [{ ...S, sign: 1 }]).map(l => {
+      const leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.userData.sign = l.sign; leaf.position.set(l.hinge, 0, -(o.T || T) + (o.grand ? 0.12 : 0.06)); leaf.updateMatrix(); g.add(leaf);
+      M(l.wood, modelMat('dark'), leaf); if (l.pane) M(l.pane, modelMat('shopGlass'), leaf, false); M(l.knob, modelMat('brass'), leaf, false);
+      return leaf;
+    });
     // (the furniture, joined by its material)
     const by = new Map();
     for (const it of roomOf(o).items) {
       const m = getModel(it.id);
       if (!m) continue;
-      for (const [key, B] of m.parts) { let A = by.get(key); if (!A) by.set(key, (A = new Builder())); A.add(B.transformed(it.s, 0, -it.q, it.a)); }
-      for (const e of m.extras) { const c = e.clone(), cs = Math.cos(it.a), sn = Math.sin(it.a), p = e.position; c.position.set(it.s + p.x * cs + p.z * sn, p.y, -it.q - p.x * sn + p.z * cs); c.rotation.y += it.a; g.add(c); }
+      for (const [key, B] of m.parts) { let A = by.get(key); if (!A) by.set(key, (A = new Builder())); A.add(B.transformed(it.s, it.y || 0, -it.q, it.a)); }
+      for (const e of m.extras) { const c = e.clone(), cs = Math.cos(it.a), sn = Math.sin(it.a), p = e.position; c.position.set(it.s + p.x * cs + p.z * sn, p.y + (it.y || 0), -it.q - p.x * sn + p.z * cs); c.rotation.y += it.a; g.add(c); }
     }
     for (const [key, B] of by) if (!B.empty) M(geo(B), modelMat(key));
     const c = Math.cos(yawOf(o)), n = Math.sin(yawOf(o)), x = o.w / 2, z = -o.d * 0.5;
-    g.light = { x: g.position.x + x * c + z * n, y: o.top - 0.45, z: g.position.z - x * n + z * c, color: '#fff0d6', range: Math.max(7, o.d + 2), intensity: 4.4 };
+    if (S.lights) g.lights = S.lights.map(([s, y, q, range, k]) => ({ x: g.position.x + s * c - q * n, y: o.f + y, z: g.position.z - s * n - q * c, color: '#fff0d6', range, intensity: k }));
+    else g.lights = [{ x: g.position.x + x * c + z * n, y: o.top - 0.45, z: g.position.z - x * n + z * c, color: '#fff0d6', range: Math.max(7, o.d + 2), intensity: 4.4 }];
     g.at = [CITY.x + o.x + o.ux * (doorSpan(o)[0] + doorSpan(o)[1]) / 2, CITY.y + o.y + o.uy * (doorSpan(o)[0] + doorSpan(o)[1]) / 2]; g.ang = 0; g.open = 0;
     this.parent.add(g); g.updateMatrixWorld(true);
     return g;

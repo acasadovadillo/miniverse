@@ -111,6 +111,8 @@ export const RECIPES = [
   R('yunque', 'rural_mailbox', 1, [['lingote_hierro', 1], ['tablas', 2]]),
   R('banco', 'awning', 1, [['tela', 4], ['lingote_hierro', 1]]), R('banco', 'parasol', 1, [['tela', 3], ['tablas', 2]]), R('yunque', 'iron_bench', 1, [['lingote_hierro', 2], ['tablas', 3]]),
   R('yunque', 'litter_bin', 1, [['lingote_hierro', 1]]), R('yunque', 'bollard', 1, [['lingote_hierro', 1]]), R('yunque', 'elevator', 1, [['lingote_hierro', 8], ['lingote_cobre', 2], ['glass', 4]]),   // (three/citypieces3d.js)
+  R('cantero', 'stone_column', 1, [['piedra', 10]]), R('cantero', 'altar', 1, [['piedra', 16], ['tela', 1], ['lingote_cobre', 1], ['vela', 2]]), R('yunque', 'candle_stand', 1, [['lingote_hierro', 2], ['vela', 6]]),
+  R('banco', 'theatre_seat', 1, [['tablas', 2], ['tela', 2]]), R('banco', 'stage_deck', 1, [['tablas', 5]]), R('banco', 'stage_curtain', 1, [['tela', 5], ['lingote_cobre', 1]]),
   R('yunque', 'street_lamp', 1, [['lingote_hierro', 3], ['piedra', 2], ['glass', 1]]),
   R('banco', 'market_stall', 1, [['tablas', 16], ['tela', 3], ['cuerda', 1]]),
   R('cantero', 'plaza_fountain', 1, [['piedra', 60], ['lingote_cobre', 2]]),

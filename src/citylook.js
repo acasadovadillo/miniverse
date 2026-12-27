@@ -32,7 +32,7 @@ export function lookOf(h) {
 // ---------- the ground floors ----------
 // The kinds of shop, as SIGNS: 0 clothes, 1 bakery, 2 books, 3 pharmacy, 4 wine, 5 fruit, 6 shoes, 7 optician, 8 watches, 9 hardware,
 // 10 café, 11 flowers, 12 tattooist. Its front (with the door), and the bay beside it (a window)
-export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal'];
+export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre'];   // (from market on, the great buildings: citygrand.js)
 export const PORTAL = 13;   // (not a shop: the hall of a house, in by its street door)
 export const frontLayer = k => (k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.tattoo), windowLayer = k => L.window + k;
 // Where a shop's front has its things, in parts of the bay with the door: its window from A to B, its door from C to D; and, in parts of
@@ -112,10 +112,10 @@ export function doorOf(h, p) {
 // The shops of a house: each { n (its number, from 1), kind, part, wall, b0, bays (1 or 2), at (which of them has the door: 0 or 1), x, y
 // (its left corner on the front, as seen from the street), ux, uy (along the front, to the right), vx, vy (in), w, d, bay (m of each),
 // f (its floor), top (its ceiling: the house's first floor) }. ground(x, y): the street's height. n0: the last number given
-export function shopsOf(h, ground, n0) {
+export function shopsOf(h, ground, n0, grand = null) {
   h.shops = [];
   const K = lookOf(h);
-  if (h.own) return n0;
+  if (h.own) { const o = grand?.(h, ground, n0 + 1); if (o) h.shops.push(o); return o ? n0 + 1 : n0; }
   h.parts.forEach((p, pi) => { const D = doorOf(h, p), o = D && hallOf(h, p, pi, D, ground); if (o) { o.n = ++n0; h.shops.push(o); } });
   if (!K.shop) return n0;
   h.parts.forEach((p, pi) => {

@@ -115,6 +115,8 @@ export class CityFlats {
     g.onSave?.();
   }
   take(U, m) { this.mine[U.id] = { m, ...(m === 'rent' && { d: this.game.days?.dayIndex ?? 0 }) }; this.bought++; U.look = false; this.fit(U); this.refresh(U); this.game.updatePlace?.(); }
+  // (signed for at the town hall, cityhalls.js: fitted the first time one goes up)
+  keep(id, m) { this.mine[id] = { m, new: 1, ...(m === 'rent' && { d: this.game.days?.dayIndex ?? 0 }) }; this.bought++; }
   // Its kitchen and its bath, the first time: things of one's own from then on
   fit(U) {
     const S = this.world.storey(U.n), P = U.P, used = new Set();
@@ -145,7 +147,7 @@ export class CityFlats {
   reset(save) {
     this.up = null; this.back = null; this.mine = {}; this.day = undefined;
     const S = save?.city;
-    if (S?.flats && typeof S.flats === 'object') for (const [id, F] of Object.entries(S.flats)) if (/^\d+\/\d+:\d+$/.test(id) && (F?.m === 'own' || (F?.m === 'rent' && Number.isFinite(F.d)))) this.mine[id] = { m: F.m, ...(F.m === 'rent' && { d: F.d }) };
+    if (S?.flats && typeof S.flats === 'object') for (const [id, F] of Object.entries(S.flats)) if (/^\d+\/\d+:\d+$/.test(id) && (F?.m === 'own' || (F?.m === 'rent' && Number.isFinite(F.d)))) this.mine[id] = { m: F.m, ...(F.m === 'rent' && { d: F.d }), ...(F.new && { new: 1 }) };
     if (typeof S?.in === 'string' && this.mine[S.in]) this.back = S.in;
   }
 }

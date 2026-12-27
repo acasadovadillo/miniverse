@@ -3,6 +3,8 @@
 // bullring. They are drawn with the pictures and the material of the houses (three/city3d.js). Metres from CITY, y up.
 import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
 
+import { CHURCH } from '../citygrand.js';
+
 const TAU = Math.PI * 2;
 // What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks
 export const OWN = {
@@ -156,46 +158,58 @@ export function bellTowerIn(K, x, z, y, door) {
   for (let i = 0; i < 8; i++) { const P = e => { const a = a0 + (i + e) / 8 * TAU; return [x + Math.sin(a) * (T.R - 0.7), z + Math.cos(a) * (T.R - 0.7)]; }, F = K.wall(...P(1), ...P(0)); K.tint(ST); K.pierced(F, 0, F.l, y + T.bells, y + 39.9, [{ c: F.l / 2, w: 1.9, y: y + 31, h: 6.6 }], L.stone); }
 }
 function cathedral(K, h) {
+  const O = h.shops?.[0], w = O?.n ?? -1, inU = p => { const x = p[0] - 73.5, z = p[1] + 8.4, u = x * 0.9934 - z * 0.1147, v = x * 0.1147 + z * 0.9934; return u > -CHURCH.front - 3 && u < 21 && Math.abs(v) < (u > 12 ? 6.5 : 11.4); };   // (w: its nave, citygrand.js; what crosses it is not there while one may walk in)
   const { L } = K, y = h.y, ST = '#e6dabd', ROOF = '#e0d2ba', A = axis(73.5, -8.4, 0.9934, -0.1147), W = (u0, v0, u1, v1) => K.wall(...A(u0, v0), ...A(u1, v1)), B = K.B;
   // its outline, one floor high: the chapels and the sacristy, as they are
   for (const p of h.parts) {
     const T = p.up === 1 ? 8.2 : p.up === 2 ? 0 : 4 + (p.up - 1) * 2.6;
     if (!T) continue;
-    for (const r of p.rings) for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, F = K.wall(r[j], r[j + 1], r[i], r[i + 1]); if (F.l < 0.05) continue; K.tint(ST); K.quad(F, 0, F.l, y - 1.6, y + T, 0, L.stone); K.quad(F, 0, F.l, y + T, y + T + 0.5, 0.12, L.stone); if (F.l > 3.4 && T > 7) for (let k = 0, m = Math.floor(F.l / 4.4) || 1; k < m; k++) K.arch(F, (k + 0.5) * F.l / m, y + 3.2, 0.95, 3.6, { pointed: true, frame: 0.2, out: 0.1 }); }
-    K.tint(p.up === 1 ? '#cdb79a' : ROOF); K.B.flat(p.rings, y + T + 0.02, K.ox, K.oz, p.up === 1 ? L.tile : L.teja);
+    for (const r of p.rings) for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, F = K.wall(r[j], r[j + 1], r[i], r[i + 1]); if (F.l < 0.05) continue; if (inU([(r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2])) K.w = w; K.tint(ST); K.quad(F, 0, F.l, y - 1.6, y + T, 0, L.stone); K.quad(F, 0, F.l, y + T, y + T + 0.5, 0.12, L.stone); if (F.l > 3.4 && T > 7) for (let k = 0, m = Math.floor(F.l / 4.4) || 1; k < m; k++) K.arch(F, (k + 0.5) * F.l / m, y + 3.2, 0.95, 3.6, { pointed: true, frame: 0.2, out: 0.1 }); K.w = -1; }
+    K.tint(p.up === 1 ? '#cdb79a' : ROOF); K.B.flat(p.rings, y + T + 0.02, K.ox, K.oz, p.up === 1 ? L.tile : L.teja, 0, p.up === 1 ? w : 0);
   }
   // a gabled roof over a body: u0..u1 long, w to each side, from the eaves e to the ridge
-  const body = (u0, u1, w, e, rise, across = false) => {
+  const hall = w, body = (u0, u1, w, e, rise, across = false) => {
     const Q = (u, v) => (across ? A(v, u) : A(u, v)), at = (u, v, yy) => { const p = Q(u, v); return [p[0] - K.ox, yy, p[1] - K.oz]; }, wall = (a, b) => K.wall(...a, ...b), s = across ? -1 : 1;
     const S = [s > 0 ? wall(Q(u0, w), Q(u1, w)) : wall(Q(u1, w), Q(u0, w)), s > 0 ? wall(Q(u1, -w), Q(u0, -w)) : wall(Q(u0, -w), Q(u1, -w))];
-    for (const F of S) { K.tint(ST); K.quad(F, 0, F.l, y, y + e, 0, L.stone); K.box(F, 0, F.l, y + e - 0.35, y + e, 0, 0.3, L.stone); const n = Math.max(1, Math.round(F.l / 6)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y + e - 6.2, 1.5, 4.8, { pointed: true, frame: 0.25, out: 0.12 }); for (let i = 0; i <= n; i++) { K.tint(ST); const x = i * F.l / n; K.box(F, x - 0.4, x + 0.4, y, y + e - 1.2, 0, 1, L.stone); K.box(F, x - 0.25, x + 0.25, y + e - 1.2, y + e + 1.4, 0.3, 0.8, L.stone); } }
+    // (the walls up to the aisles' roofs, which are open to them inside; those of the crossing, all of them)
+    const low = across ? 11.6 : 1e9, mid = across ? 6.4 : 0;
+    for (const F of S) { const c = F.l / 2, cut = (a, b, y0, y1, t) => { if (b - a < 0.01) return; K.w = t ? hall : -1; K.quad(F, a, b, y0, y1, 0, L.stone); K.w = -1; }, a0 = Math.max(0, c - low), a1 = Math.min(F.l, c + low); K.tint(ST); cut(0, a0, y, y + e, false); cut(a1, F.l, y, y + e, false); cut(a0, a1, y, y + 11.5, true); cut(a0, c - mid, y + 11.5, y + e, false); cut(c + mid, a1, y + 11.5, y + e, false); if (mid) cut(c - mid, c + mid, y + 11.5, y + e, true); K.box(F, 0, F.l, y + e - 0.35, y + e, 0, 0.3, L.stone); const n = Math.max(1, Math.round(F.l / 6)); for (let i = 0; i < n; i++) { const x = (i + 0.5) * F.l / n; if (across && Math.abs(x - c) < 7) K.w = hall; K.arch(F, x, y + e - 6.2, 1.5, 4.8, { pointed: true, frame: 0.25, out: 0.12 }); K.w = -1; } for (let i = 0; i <= n; i++) { K.tint(ST); const x = i * F.l / n; if (across && Math.abs(x - c) < 7) continue; K.w = !across || Math.abs(x - c) < low ? hall : -1; K.box(F, x - 0.4, x + 0.4, y, y + 11.5, 0, 1, L.stone); K.w = -1; K.box(F, x - 0.4, x + 0.4, y + 11.5, y + e - 1.2, 0, 1, L.stone); K.box(F, x - 0.25, x + 0.25, y + e - 1.2, y + e + 1.4, 0.3, 0.8, L.stone); } }
     const N1 = (a, b) => { const l = Math.hypot(rise, w); return [a[0] * rise / l, w / l, a[2] * rise / l, b]; };
     K.tint(ROOF);
     for (const [F, v] of [[S[0], w], [S[1], -w]]) { const l = F.l, a = F.at(-0.3, y + e, 0.4), b = F.at(l + 0.3, y + e, 0.4), c = F.at(l + 0.3, y + e + rise, -w), d = F.at(-0.3, y + e + rise, -w); B.quad(a, b, c, d, N1(F.n).slice(0, 3), [0, 0, l / 3, Math.hypot(w, rise) / 3], [L.teja, 1, 0, -1]); }
-    for (const u of [u0, u1]) { K.tint(ST); const p = at(u, -w, y + e), q = at(u, w, y + e), t = at(u, 0, y + e + rise), m = Q(u, 0), o = Q((u0 + u1) / 2, 0), nx = m[0] - o[0], nz = m[1] - o[1], nl = Math.hypot(nx, nz), n = [nx / nl, 0, nz / nl], k = B.p.length / 3, lay = [L.stone, 1, 0, -1], f = [at(u, -w, y), at(u, w, y), q, t, p]; for (const [i, c] of f.entries()) B.v(...c, n, [0, w * 2 / 3, w * 2 / 3, w / 3, 0][i], (c[1] - y) / 3, lay); const flip = (u === u0) !== across; for (const [i, j, g] of [[0, 1, 2], [0, 2, 3], [0, 3, 4]]) flip ? B.i.push(k + i, k + j, k + g) : B.i.push(k + i, k + g, k + j); }
+    for (const u of [u0, u1]) { K.tint(ST); const p = at(u, -w, y + e), q = at(u, w, y + e), t = at(u, 0, y + e + rise), m = Q(u, 0), o = Q((u0 + u1) / 2, 0), nx = m[0] - o[0], nz = m[1] - o[1], nl = Math.hypot(nx, nz), n = [nx / nl, 0, nz / nl], k = B.p.length / 3, lay = [L.stone, 1, 0, across ? -1 : hall], f = [at(u, -w, y), at(u, w, y), q, t, p]; for (const [i, c] of f.entries()) B.v(...c, n, [0, w * 2 / 3, w * 2 / 3, w / 3, 0][i], (c[1] - y) / 3, lay); const flip = (u === u0) !== across; for (const [i, j, g] of [[0, 1, 2], [0, 2, 3], [0, 3, 4]]) flip ? B.i.push(k + i, k + j, k + g) : B.i.push(k + i, k + g, k + j); }
   };
   body(-34, 16, 6.4, 17, 3.4); body(-14.5, 14.5, 5.6, 17, 3, true);
   // the aisles
   for (const s of [-1, 1]) { const F = s > 0 ? W(-34, 11.6, 14, 11.6) : W(14, -11.6, -34, -11.6); K.tint(ST); K.quad(F, 0, F.l, y, y + 10.4, 0, L.stone); K.tint(ROOF); const n = F.n; B.quad(F.at(0, y + 10.4, 0.3), F.at(F.l, y + 10.4, 0.3), F.at(F.l, y + 12.2, -5.2), F.at(0, y + 12.2, -5.2), [n[0] * 0.3, 0.95, n[2] * 0.3], [0, 0, F.l / 3, 1.8], [L.teja, 1, 0, -1]); }
   // the apse and the lantern over the crossing
-  { const [x, z] = A(16.5, 0); K.tint(ST); K.prism(x, z, 6.6, 6.6, y, y + 15.4, 10, L.stone); K.tint(ROOF); K.prism(x, z, 7, 0, y + 15.4, y + 18.6, 10, L.teja); for (let i = 0; i < 10; i++) { const F = K.side(x, z, 6.6, 10, i); K.arch(F, F.l / 2, y + 8.6, 1.2, 5, { pointed: true, frame: 0.2, out: 0.12 }); } }
+  { const [x, z] = A(16.5, 0); K.tint(ST); for (let i = 0; i < 10; i++) { const F = K.side(x, z, 6.6, 10, i), p = F.at(F.l / 2, 0, 0); if (inU([p[0] + K.ox, p[2] + K.oz])) K.w = w; K.quad(F, 0, F.l, y, y + 15.4, 0, L.stone); K.w = -1; } K.tint(ROOF); K.prism(x, z, 7, 0, y + 15.4, y + 18.6, 10, L.teja); for (let i = 0; i < 10; i++) { const F = K.side(x, z, 6.6, 10, i); K.arch(F, F.l / 2, y + 8.6, 1.2, 5, { pointed: true, frame: 0.2, out: 0.12 }); } }
   { const [x, z] = A(0, 0); K.tint(ST); K.prism(x, z, 5.4, 5.4, y + 16.5, y + 25.4, 8, L.stone, TAU / 16); K.prism(x, z, 5.4, 5.8, y + 25.4, y + 25.8, 8, L.stone, TAU / 16); for (let i = 0; i < 8; i++) { const F = K.side(x, z, 5.4, 8, i, TAU / 16); K.arch(F, F.l / 2, y + 20.3, 1.5, 4.4, { pointed: true, frame: 0.25, out: 0.12 }); const p = F.at(0, 0, 0.1); K.tint(ST); K.prism(p[0] + K.ox, p[2] + K.oz, 0.4, 0.35, y + 19, y + 26.4, 6, L.stone); K.prism(p[0] + K.ox, p[2] + K.oz, 0.42, 0, y + 26.4, y + 28.2, 6, L.stone); } K.tint(ROOF); K.prism(x, z, 5.8, 0.5, y + 25.8, y + 30.6, 8, L.teja, TAU / 16); K.tint(ST); K.prism(x, z, 0.6, 0.5, y + 30.4, y + 32.4, 6, L.stone); K.prism(x, z, 0.6, 0, y + 32.4, y + 34, 6, L.stone); }
   // the front on the Plaza Mayor: three doors, the rose window, the gable and its pinnacles
-  { const F = W(-35.6, -12.4, -35.6, 12.4), c = F.l / 2; K.tint(ST); K.box(F, 0, F.l, y - 1.6, y + 11, -1.6, 0, L.stone); K.box(F, c - 6.8, c + 6.8, y + 11, y + 17.4, -1.6, 0, L.stone);
+  { const F = W(-35.6, -12.4, -35.6, 12.4), c = F.l / 2; K.tint(ST); holed(K, F, y - 1.6, y + 11, -1.6, 0, O && [c - 1.4, c + 1.4, O.f + O.hole[2]], w, O?.f); K.box(F, c - 6.8, c + 6.8, y + 11, y + 17.4, -1.6, 0, L.stone);
     for (let i = 0; i < 7; i++) K.box(F, c - 6.8 + i * 0.97, c + 6.8 - i * 0.97, y + 17.4 + i * 0.62, y + 18.02 + i * 0.62, -1.3, 0, L.stone);
-    K.arch(F, c, y, 3.6, 8, { pointed: true, lay: L.door1, frame: 0.5, out: 0.7 }); K.arch(F, c, y - 0.1, 5, 9.2, { pointed: true, lay: L.none, frame: 0.45, out: 0.4 });
+    K.arch(F, c, y, 3.6, 8, { pointed: true, lay: L.door1, frame: 0.5, out: 0.7, ...door(h, true) }); K.arch(F, c, y - 0.1, 5, 9.2, { pointed: true, lay: L.none, frame: 0.45, out: 0.4 });
     for (const x of [c - 8.9, c + 8.9]) { K.arch(F, x, y, 2.3, 5.4, { pointed: true, lay: L.door1, frame: 0.45, out: 0.5 }); K.tint('#ffffff'); K.disc(F, x, y + 8, 0.95, 0.05, L.rose); }
     K.tint('#ffffff'); K.disc(F, c, y + 13.4, 2.6, 0.06, L.rose, 28);
     for (const [x, t] of [[0.2, 15], [c - 6.8, 21], [c + 6.8, 21], [F.l - 0.2, 15]]) { K.tint(ST); K.box(F, x - 0.8, x + 0.8, y - 1.6, y + t - 4, 0, 0.9, L.stone); const p = F.at(x, 0, 0.1); K.prism(p[0] + K.ox, p[2] + K.oz, 0.85, 0.75, y + t - 4, y + t, 8, L.stone); K.prism(p[0] + K.ox, p[2] + K.oz, 0.95, 0, y + t, y + t + 3.4, 8, L.stone); }
     K.box(F, 0, F.l, y + 10.6, y + 11, 0, 0.35, L.stone); }
 }
+// A box all along a front, less the door in it (hole: [from, to, its top]; w: the hall it is the door of; f: its floor)
+function holed(K, F, y0, y1, z0, z1, hole, w, f, k = 3) {
+  const { stone } = K.L;
+  if (!hole) { K.box(F, 0, F.l, y0, y1, z0, z1, stone, k); return; }
+  const [a, b, t] = hole;
+  K.box(F, 0, a, y0, y1, z0, z1, stone, k); K.box(F, b, F.l, y0, y1, z0, z1, stone, k); K.box(F, a, b, t, y1, z0, z1, stone, k); K.box(F, a, b, y0, f - 0.01, z0, z1, stone, k);
+  K.w = w; K.quad(F, a, b, f, t, z1, stone, k); K.w = -1;
+}
 function townHall(K, h) {
   const { L } = K, y = h.y, F = K.wall(-14.5, -14.6, -20, 7.3), H = 15.4, n = 5, s = F.l / n, ST = '#eadfc6';
   const f = K.wall(-20, 7.3, -14.5, -14.6), G = f.l && F.n[0] > 0 ? F : f;   // (the plaza is to the east of it)
-  K.tint(ST); K.box(G, 0, G.l, y - 1.6, y + H, -1, 0.35, L.stone, 2.8);
+  const O = h.shops?.[0], hole = O && [O.hole[0] + 0.3, O.hole[1] + 0.3, O.f + O.hole[2]], n0 = O?.n ?? -1;   // (its door: citygrand.js)
+  K.tint(ST); holed(K, G, y - 1.6, y + H, -1, 0.35, hole, n0, O?.f, 2.8);
   for (let i = 0; i < n; i++) {
     const c = (i + 0.5) * s, Q = { ...G, at: (x, yy, z) => G.at(x, yy, z + 0.35) };
-    K.arch(Q, c, y, s - 1.3, 5, { lay: L.dark, stone: '#d9cbaa' });
+    K.arch(Q, c, y, s - 1.3, 5, { lay: L.dark, stone: '#d9cbaa', gate: hole && i === 2 ? [n0, hole[2]] : null });
     for (const [b, k] of [[6, 3.3], [10.8, 2.7]]) { K.tint('#ffffff'); K.quad(Q, c - 0.8, c + 0.8, y + b, y + b + k, 0.03, L.french, 1, [0, 0, 1, 1]); K.tint(ST); K.box(Q, c - 1.2, c + 1.2, y + b + k, y + b + k + 0.3, 0, 0.35, L.stone); K.box(Q, c - 1.1, c + 1.1, y + b - 0.15, y + b, 0, b < 7 ? 0.7 : 0.35, L.stone); K.quad(Q, c - 1.05, c + 1.05, y + b, y + b + 1, b < 7 ? 0.66 : 0.3, L.rail, 1, [0, 0, 1.8, 1]); }
   }
   K.tint(ST);
@@ -224,22 +238,29 @@ export class Sheet {
 // The run of a house's front nearest to a place, long rather than short: a frame on it
 function frontOf(K, h, x, z) { let best = -1, F = null; for (const p of h.parts) for (const w of p.walls) if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]), v = l / (6 + Math.hypot((w[2] + w[4]) / 2 - x, (w[3] + w[5]) / 2 - z)); if (l > 4 && v > best) { best = v; F = K.wall(w[4], w[5], w[2], w[3]); F.up = p.up; } } return F; }
 const sign = (K, F, y, w, k, z = 0.2) => { const c = F.l / 2; K.tint('#ffffff'); K.box(F, c - w / 2, c + w / 2, y, y + w / 7.5, 0, z, K.L.awning, 40); K.quad(F, c - w / 2, c + w / 2, y, y + w / 7.5, z + 0.02, K.L.names, 1, [0, (5 - k) / 6, 1, (6 - k) / 6]); };
-function market(K, h) { const F = frontOf(K, h, -18, 13), G = frontOf(K, h, 10, 66); for (const f of [F, G]) if (f) { sign(K, f, h.y + 3.55, 7, 1); K.tint('#efe6d2'); K.box(f, 0, f.l, h.y + 3.3, h.y + 3.5, 0, 1.6, K.L.wall); } }
+// (the arch that has the door of its hall: what fills it goes away while that is open)
+const door = (h, is) => { const o = is && h.shops?.[0]; return o ? { gate: [o.n, o.f + o.hole[2]] } : {}; };
+function market(K, h) { const F = frontOf(K, h, -18, 13), G = frontOf(K, h, 10, 66); for (const f of [F, G]) if (f) { sign(K, f, h.y + 3.55, 7, 1); K.tint('#efe6d2'); K.box(f, 0, f.l, h.y + 3.3, h.y + 3.5, 0, 1.6, K.L.wall); }
+  // (and over the door one goes in by, its name and its canopy on two brackets)
+  const o = h.shops?.[0]; if (!o) return;
+  const c = (o.hole[0] + o.hole[1]) / 2, P = s => [o.x + o.ux * s, o.y + o.uy * s], D = K.wall(...P(c - 3.6), ...P(c + 3.6)), y = o.f + o.hole[2];
+  sign(K, D, y + 0.62, 6, 1); K.tint('#2f4f46'); K.box(D, 0.6, D.l - 0.6, y + 0.36, y + 0.5, 0, 1.7, K.L.wall); for (const x of [1, D.l - 1]) K.box(D, x - 0.05, x + 0.05, y + 0.1, y + 0.36, 0, 1.2, K.L.wall);
+}
 function casino(K, h) {
   const { L } = K, y = h.y, F = frontOf(K, h, -128, 159), t = h.parts.find(p => p.up === 6), r = t.rings[0];
-  if (F) { const n = Math.max(1, Math.round(F.l / 3.4)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, F.l / n - 1, 3.6, { stone: '#efe2c4', out: 0.2 }); sign(K, F, y + 13.4, Math.min(6, F.l - 0.5), 2); }
+  if (F) { const n = Math.max(1, Math.round(F.l / 3.4)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, F.l / n - 1, 3.6, { stone: '#efe2c4', out: 0.2, ...door(h, i === 1) }); sign(K, F, y + 13.4, Math.min(6, F.l - 0.5), 2); }
   let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] / (r.length / 2); z += r[i + 1] / (r.length / 2); }
   const T = y + 4 + 5 * 3.05; K.tint('#efe2c4'); K.prism(x, z, 2.5, 2.4, T, T + 3.6, 8, L.wall); for (let i = 0; i < 8; i++) { const S = K.side(x, z, 2.45, 8, i); K.arch(S, S.l / 2, T + 0.6, 0.95, 2.5, { frame: 0.15, out: 0.1, stone: '#fbf3df', lay: L.dark }); } K.tint('#efe2c4'); K.prism(x, z, 2.4, 2.9, T + 3.6, T + 3.9, 8, L.wall); K.tint('#4f7f86'); K.prism(x, z, 2.8, 1.8, T + 3.9, T + 5.5, 12, L.wall); K.prism(x, z, 1.8, 0.2, T + 5.5, T + 6.8, 12, L.wall); K.tint('#2b2620'); K.prism(x, z, 0.07, 0.03, T + 6.8, T + 9, 5, L.wall);
 }
 function post(K, h) {
   const { L } = K, y = h.y, F = frontOf(K, h, -206, -118) || frontOf(K, h, -200, -140);
   for (const p of h.parts) if (p.up === 4) { const r = p.rings[0]; let x = 0, z = 0, m = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] / (r.length / 2); z += r[i + 1] / (r.length / 2); } for (let i = 0; i < r.length; i += 2) m = Math.max(m, Math.hypot(r[i] - x, r[i + 1] - z)); const a = Math.atan2(r[0] - x, r[1] - z), T = y + 4 + 3 * 3.05; K.tint('#e8dcc2'); K.prism(x, z, m, m + 0.4, T + 0.9, T + 1.2, 4, L.stone, a); K.tint('#d8c8a8'); K.prism(x, z, m + 0.3, 0, T + 1.2, T + 3.6, 4, L.teja, a); }
-  if (F) { sign(K, F, y + 4.1, Math.min(5.4, F.l - 0.4), 3); const n = Math.max(1, Math.round(F.l / 3)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, Math.min(2, F.l / n - 0.8), 3.4, { lay: i === (n >> 1) ? L.door1 : L.glassy }); }
+  if (F) { sign(K, F, y + 4.1, Math.min(5.4, F.l - 0.4), 3); const n = Math.max(1, Math.round(F.l / 3)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, Math.min(2, F.l / n - 0.8), 3.4, { lay: i === (n >> 1) ? L.door1 : L.glassy, ...door(h, i === (n >> 1)) }); }
 }
 function theatre(K, h) {
   const { L } = K, y = h.y, F = frontOf(K, h, -38, 276); if (!F) return;
   const c = F.l / 2, T = y + 4 + ((F.up || 3) - 1) * 3.05, n = 3, w = Math.min(F.l, 13), s = w / n;
-  for (let i = 0; i < n; i++) K.arch(F, c - w / 2 + (i + 0.5) * s, y, s - 1, 3.8, { lay: L.door1, stone: '#f3ead2' });
+  for (let i = 0; i < n; i++) K.arch(F, c - w / 2 + (i + 0.5) * s, y, s - 1, 3.8, { lay: L.door1, stone: '#f3ead2', ...door(h, i === 1) });
   for (let i = 0; i <= n; i++) { K.tint('#f3ead2'); const x = c - w / 2 + i * s; K.box(F, x - 0.3, x + 0.3, y + 4.2, T, 0, 0.3, L.stone); }
   K.tint('#f3ead2'); for (let i = 0; i < 6; i++) K.box(F, c - w / 2 + i * w / 13, c + w / 2 - i * w / 13, T + 0.9 + i * 0.4, T + 1.3 + i * 0.4, -0.4, 0.3, L.stone);
   sign(K, F, T - 0.4, Math.min(8, w), 4, 0.35);

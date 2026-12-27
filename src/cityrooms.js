@@ -5,6 +5,7 @@
 import { CITY } from './world/city.js';
 import { solidsOf, hull, placeBoxes, bounds, obb } from './world/fit.js';
 import { KINDS, FRONT, PORTAL } from './citylook.js';
+import { grandRoom, grandWalls } from './citygrand.js';
 
 // By kind: along the side walls, at the back, the counter (as many as fit, up to n), in the window, and in the middle where there is room
 const FIT = {
@@ -28,13 +29,14 @@ const LOW = 2.3;   // m: what is on a floor stops nobody of the one over it
 const DIR = { out: 0, right: Math.PI / 2, left: -Math.PI / 2 }, PIER = 0.2;   // (which way it faces, in the shop's own turn: to the street, or across it)
 export const boxOf = id => { const h = hull(solidsOf(id)); return isFinite(h[0]) ? h : [-0.45, 0, -0.45, 0.45, 0.5, 0.45]; };
 const HUNG = id => id.startsWith('cuadro_');
-export const doorSpan = o => { const g = o.gate || FRONT; return [(o.at + g.C) * o.bay, (o.at + g.D) * o.bay]; };
-export const windowSpans = o => { if (o.gate) return []; const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; if (o.bays > 1) l.push([(1 - o.at + 8 / 128) * o.bay, (1 - o.at + 120 / 128) * o.bay]); return l; };
+export const doorSpan = o => { if (o.hole) return o.hole; const g = o.gate || FRONT; return [(o.at + g.C) * o.bay, (o.at + g.D) * o.bay]; };
+export const windowSpans = o => { if (o.gate || o.grand) return []; const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; if (o.bays > 1) l.push([(1 - o.at + 8 / 128) * o.bay, (1 - o.at + 120 / 128) * o.bay]); return l; };
 export const yawOf = o => Math.atan2(-o.vx, -o.vy);   // (as furniture is turned: its front to the street)
 export const at = (o, s, q) => [CITY.x + o.x + o.ux * s + o.vx * q, CITY.y + o.y + o.uy * s + o.vy * q];
 // Its things: { items: [{ id, s, q (its own origin), a (its turn in the shop's) }], seats, post: [s, q] (who serves), counter: [s, q, half width] }
 export function roomOf(o) {
   if (o.room) return o.room;
+  if (o.grand) return (o.room = grandRoom(o));
   if (o.kind === PORTAL) return (o.room = hallRoom(o));
   const F = fitOf(o), W = o.w, D = o.d, items = [], seats = [], [d0, d1] = doorSpan(o), doorRight = d0 > W / 2;
   // (put by the middle of what it takes up, from s, q)
@@ -73,6 +75,7 @@ export function roomOf(o) {
 // What one runs into there: its walls (the party ones, thin), what is on the floor and the front beside the window and the door
 export function roomWalls(o) {
   if (o.cols) return o.cols;
+  if (o.grand) return (o.cols = grandWalls(o, roomOf(o)));
   const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top, zmax: LOW }); };
   wall(-0.1, 0.1, 0, o.d); wall(o.w - 0.1, o.w + 0.1, 0, o.d); wall(-0.1, o.w + 0.1, o.d - 0.05, o.d + 0.15);
   if (d0 > 0.02) wall(-0.05, d0, 0, PIER);

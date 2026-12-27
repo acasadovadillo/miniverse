@@ -274,7 +274,7 @@ const ROOF_MAX_LEVEL = 4;     // the highest a roof goes, in levels
 // From its centre to its back, in what has a back: if there is a wall behind, it moves up against it
 // (from the tile to the back of each piece of furniture, measured on its model: with a wall behind, it sticks to it)
 const BACK = {
-  awning: 0.55, elevator: 0.72, iron_bench: 0.3,
+  awning: 0.55, elevator: 0.72, altar: 0.38, candle_stand: 0.28, theatre_seat: 0.28, stage_curtain: 0.09, iron_bench: 0.3,
   legend_stag_mount: 0.06, legend_boar_mount: 0.06,   // (the legends' heads on their shields: three/models.js MOUNT_BACK)
   cama: BED_BACK, cama_doble: BED_BACK, sofa: 0.42, pew: 0.36, display_shelf: 0.24, shop_counter: 0.34, desk: 0.36, cama_nino: 0.42, banera: 0.43, estanteria: 0.2, alacena: 0.28, ice_box: 0.28, encimera: 0.28, fregadero: 0.32, lavabo: 0.42, inodoro: 0.34, chimenea: HEARTH_BACK, lampara: 0.18,
   cocina: 0.38, horno: 0.44, bread_oven: 0.44, bread_shelf: 0.22, jar_shelf: 0.22, banco: 0.32, cantero: 0.36, yunque: 0.3, telar: 0.3, quesera: 0.24, cofre: 0.28, armario: 0.33, mueble_bano: 0.24, mesita: 0.22, comoda: 0.26, sillon: 0.42, cuadro_valle: 0.05, hunting_horn: 0.1, cuadro_mar: 0.05, cuadro_flores: 0.05, cuadro_noche: 0.05, vitrina: 0.32, cuna: 0.3, mesa: 0.42, incubadora: 0.26, maceta: 0.28, silla: 0.22,
@@ -419,6 +419,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
   else if (id === 'awning') { /* (over one's head: nothing to bump into) */ }
   else if (id === 'parasol') colliders.push({ x, y, r: 0.22, free: true });   // (its foot)
+  else if (id === 'stage_curtain') { /* (cloth: one goes through it) */ }
   else if (id === 'bollard') colliders.push({ x, y, r: 0.12, free: true, rail: 0.85 });
   else if (id === 'plaza_fountain') colliders.push({ x, y, r: FOUNT_R, free: true });
   else if (id === 'windmill') colliders.push({ x, y, r: MILL_R, free: true });   // (its round tower: the sails go over one's head)

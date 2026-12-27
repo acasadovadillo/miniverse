@@ -8,6 +8,8 @@ import { dxOf, nearX } from './world/planet.js';
 import { bounds, obb } from './world/fit.js';
 import { KINDS, PORTAL } from './citylook.js';
 import { CityFlats } from './cityflats.js';
+import { CityHalls } from './cityhalls.js';
+import { inRects } from './citygrand.js';
 import { at, yawOf, doorSpan, roomOf } from './cityrooms.js';
 import { SHOPS } from './economy.js';
 import { BUYS } from './bizrules.js';
@@ -19,7 +21,7 @@ import { t, tList } from './i18n.js';
 
 // ---------- what they sell ----------
 const ids = (...l) => l.map(e => (typeof e === 'string' ? { id: e } : e)), of = (shop, but = []) => (SHOPS[shop]?.stock || []).filter(e => e.id && !but.includes(e.id));
-const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]] }, USUAL = [[9, 14], [17, 20.5]];
+const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]] }, USUAL = [[9, 14], [17, 20.5]];
 const FEET = new Set(['botas', 'lined_boots', 'trainers', 'calcetines', 'wool_socks']);
 const STOCK = {
   clothes: () => of('clothier').filter(e => !FEET.has(e.id)),
@@ -34,14 +36,21 @@ const STOCK = {
   hardware: () => ids('hammer', 'wrench', { id: 'hacha_hierro', price: 400 }, { id: 'pico_hierro', price: 400 }, 'pala_hierro', 'cuerda', 'glass', 'ladder', 'brick', 'oil_lamp', { id: 'lamp_oil', price: 22 }, { id: 'antorcha', price: 15 }, 'tinderbox', { id: 'regadera', price: 200 }),
   cafe: () => ids('chamomile_tea', 'mint_tea', { id: 'apple_juice', price: 35 }, { id: 'cerveza', price: 50 }, { id: 'sidra', price: 40 }, { id: 'tostada_miel', price: 60 }, { id: 'sponge_cake', price: 140 }, { id: 'bread_roll', price: 18 }, 'tortilla', 'potato_omelette'),
   flowers: () => ids({ id: 'maceta', price: 90 }, 'flor_pelo', 'corona_flores', 'margarita', 'diente_leon', { id: 'abono', price: 25 }, 'semilla_fresa', 'semilla_tomate', { id: 'regadera', price: 200 }),
+  fish: () => ids('trucha', 'sea_bream', 'mackerel', 'squid', 'crayfish', 'mussel', 'seaweed', 'salt', { id: 'pescado_asado', price: 80 }),
+  meat: () => ids('carne_ave', 'carne_conejo', 'carne_cerdo', 'carne_cordero', 'carne_vaca', 'manteca', { id: 'pollo_asado', price: 75 }),
+  cheese: () => ids('leche', 'leche_cabra', 'queso', 'queso_cabra', 'mantequilla', 'nata', 'huevo', 'miel'),
+  spices: () => ids('salt', 'garlic', { id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, 'pinones', 'bellota', 'harina', 'miel', 'apple_juice'),
+  post: () => ids({ id: 'paper_map', price: 60 }, 'cuerda', 'frasco', 'tela', { id: 'phone', price: 350 }, 'rural_mailbox'),
   tattoo: () => ids('tattoo_kit', 'tattoo_ink', { id: 'soap', price: 25 }),
 };
-const TAKES = { clothes: ['cloth', 'wear'], bakery: ['dairy'], cellar: ['drink'], fruit: ['fruit', 'crop'], shoes: ['cloth'], watches: ['gem'], hardware: ['tool', 'ore'], cafe: ['dish', 'drink'], flowers: ['flower'] };
+const TAKES = { clothes: ['cloth', 'wear'], bakery: ['dairy'], cellar: ['drink'], fruit: ['fruit', 'crop'], shoes: ['cloth'], watches: ['gem'], hardware: ['tool', 'ore'], cafe: ['dish', 'drink'], flowers: ['flower'], fish: ['fish', 'bait'], meat: ['meat'], cheese: ['dairy'] };
 export const shopId = kind => `city_${KINDS[kind]}`;
 export const hoursOf = kind => HOURS[KINDS[kind]] || USUAL;
+// Its name, and who attends in it: { s, q, fs, fq (where they look), shop (what they sell) or act, c: its counter }
+export const titleOf = o => (o.grand ? t(`city.place.${KINDS[o.kind]}`) : SHOPS[shopId(o.kind)].title);
+const postsOf = o => { const R = roomOf(o); return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : undefined, c: [...R.counter] }]); };
 export const opensNow = (kind, h) => hoursOf(kind).some(([a, b]) => h >= a && h < b);
-for (const [i, k] of KINDS.entries()) {
-  if (i === PORTAL) continue;
+for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...['fish', 'meat', 'cheese', 'spices', 'post'].map(k => [KINDS.indexOf(k === 'post' ? 'post' : 'market'), k])]) {
   const id = `city_${k}`; let S = null;
   // (its stock is looked up when it is first asked for: the other shops' lists it takes from are finished by then)
   SHOPS[id] = { get title() { return t(`shop.title.${id}`); }, hours: [hoursOf(i)[0][0], hoursOf(i).at(-1)[1]], get stock() { return (S ||= STOCK[k]()); } };
@@ -50,11 +59,11 @@ for (const [i, k] of KINDS.entries()) {
 const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 
 // ---------- which ones are open to the player ----------
-const NEAR = 8.5, KEEP = 11, LOOK = 0.2, FOLK = 6;   // m from its door a shop is made real, and is kept so; s between looks; how many different people serve
+const NEAR = 8.5, KEEP = 11, FAR = 16, LOOK = 0.2, FOLK = 6;   // m from its door a shop is made real, and is kept so (and a great building, further); s between looks; how many different people serve
 const NAMES = { chica: ['Carme', 'Empar', 'Lledó', 'Amparo', 'Neus', 'Rosana'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste'] };
 const SKIN = ['#f0c8a8', '#e8b07a', '#f6c9a0', '#c98a5a'], HAIR = ['#2a1e1e', '#5a3a24', '#8a8480', '#a8442a'], CLOTH = ['#3a5ab8', '#2e8a8a', '#7a3a4a', '#4a4a5a', '#5c6b48', '#8a5a34'];
 export class CityShops {
-  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); }
+  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); }
   get game() { return this.city.game; }
   // A shop's floor, by the chunks it is in
   put(o) {
@@ -64,12 +73,12 @@ export class CityShops {
   // The shop whose floor (x, y) is on, or null (m: that much in from its walls)
   shopAt(x, y, m = 0) {
     const L = this.floors.get(this.city.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)));
-    if (L) for (const o of L) { const u = x - CITY.x - o.x, v = y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy; if (s >= m && s <= o.w - m && q >= m && q <= o.d - m) return o; }
+    if (L) for (const o of L) { const u = x - CITY.x - o.x, v = y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy; if (s >= m && s <= o.w - m && q >= m && q <= o.d - m && (!o.rects || inRects(o, s, q, m))) return o; }
     return null;
   }
   // (their ceilings, for the camera: three/engine.js camHits)
-  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.map(o => (o.over ||= (() => { const [x, y] = at(o, o.w / 2, o.d / 2), b = obb(x, y, o.w / 2, o.d / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.top }; })())) : null; }
-  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); return o ? o.kind === PORTAL ? this.flats.address(o) : SHOPS[shopId(o.kind)].title : null; }
+  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= (o.wells?.length ? [] : o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
+  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); return o ? o.kind === PORTAL ? this.flats.address(o) : titleOf(o) : null; }
   // The height of the floor at (x, y), over the sea: a shop's, a hall's, or the house's whose flat one is in; null: none
   floorAt(x, y) { const U = this.flats.up; return U && this.flats.holds(U, x, y, 0.9) ? U.P.h.y : this.shopAt(x, y)?.f ?? null; }
   // What is over tile (tx, ty) on storey n, as a roof: the floor of the flat one is in, or a ceiling
@@ -78,7 +87,7 @@ export class CityShops {
   doorOf(o) { const [a, b] = doorSpan(o); return at(o, (a + b) / 2, 0); }
   // The walls that take the place of its front (city.js wall's, put out of the way: 'lid')
   lid(o, on) { for (const c of o.lid || []) { if (!on && !c.was) { c.was = [c.x0, c.x1, c.obb.x]; c.x0 = c.x1 = c.obb.x = 1e9; } else if (on && c.was) { [c.x0, c.x1, c.obb.x] = c.was; c.was = null; } } }
-  shut(o) { o.on = false; this.lid(o, true); const w = this.folk.get(o.n % FOLK); if (w?.shop === o) w.shop = null; }
+  shut(o) { o.on = false; this.lid(o, true); for (const w of this.folk.values()) if (w.shop === o) { w.post.who = w.post = null; w.shop = null; } }
   clear() { for (const o of this.open) this.shut(o); this.open.length = 0; this.people.length = 0; }
   // How many at once: each is some fifteen draws (three/cityrooms3d.js)
   get most() { return this.game.view3d?.low ? 2 : 4; }
@@ -94,7 +103,7 @@ export class CityShops {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of this.city.doors.get(this.city.key(cx + i, cy + j)) || []) {
       if (o === this.here) { L.push([-1, o]); continue; }
       const [x, y] = this.doorOf(o), d = Math.hypot(dxOf(x, p.x), y - p.y);
-      if (d < (o.on ? KEEP : NEAR) && !this.here && this.isOpen(o)) L.push([d - (o.on ? 1.5 : 0), o]);
+      if (d < (o.on ? KEEP : NEAR) + (o.grand ? FAR - NEAR : 0) && !this.here && this.isOpen(o)) L.push([d - (o.on ? 1.5 : 0), o]);
     }
     // (in one of them, that one alone, and those that were open while they are not in the way)
     L.sort((a, b) => a[0] - b[0]);
@@ -110,21 +119,33 @@ export class CityShops {
   // Who serves: a few people, always the same, that go from one shop to the next (making a person anew costs a tenth of a second)
   staff(p) {
     this.people.length = 0;
+    // (the posts one may see somebody at, the nearest first: no more than there are people for)
+    const L = [];
     for (const o of this.open) {
       if (o.kind === PORTAL) continue;
       const [x, y] = this.doorOf(o);
-      if (!(o === this.here || (Math.hypot(dxOf(x, p.x), y - p.y) < 6 && this.people.length < 2))) continue;
-      const k = o.n % FOLK; let w = this.folk.get(k);
-      if (!w) {
-        const sex = k % 2 ? 'chico' : 'chica';
-        w = new Person({ x, y, look: { sex, skin: SKIN[k % SKIN.length], hair: HAIR[k * 3 % HAIR.length], eyes: '#3a2a1e', cloth: CLOTH[k], pants: '#33373f', hairStyle: sex === 'chico' ? 'corto' : k % 4 ? 'mono' : 'largo', outfit: 'larga' } });
-        Object.assign(w, { resident: true, here: true, trade: 'clothier', said: 0 }); this.folk.set(k, w);
-      }
-      if (w.shop && w.shop !== o && w.shop.on && w.shop !== this.here && this.people.includes(w)) continue;
-      if (w.shop !== o) { const [a, b] = at(o, ...roomOf(o).post), sex = w.look.sex; w.shop = o; w.x = a; w.y = b; w.faceTo(-o.vx, -o.vy); w.name = NAMES[sex][Math.floor(ihash(o.n, 3, 41) * NAMES[sex].length)]; }
+      if (o !== this.here && !(Math.hypot(dxOf(x, p.x), y - p.y) < 6)) continue;
+      for (const [i, P] of postsOf(o).entries()) { const [a, b] = at(o, P.s, P.q), d = Math.hypot(dxOf(a, p.x), b - p.y); if (d < 24) L.push({ o, P, i, x: a, y: b, d: d - (P.who ? 1.5 : 0) }); }
+    }
+    L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, this.here ? (this.game.view3d?.low ? 3 : 5) : 2);
+    const used = new Set(L.map(l => l.P.who).filter(Boolean));
+    for (const l of L) {
+      let w = l.P.who;
+      for (let j = 0; !w && j < FOLK; j++) { const k = (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
+      if (!w) continue;
+      used.add(w);
+      if (w.post !== l.P) { const o = l.o, P = l.P, N = NAMES[w.look.sex]; if (w.post) w.post.who = null; w.post = P; P.who = w; w.shop = o; w.x = l.x; w.y = l.y; this.face(w); w.name = N[Math.floor(ihash(o.n, 3 + l.i, 41) * N.length)]; }
       this.people.push(w);
     }
   }
+  hire(k, x, y) {
+    const sex = k % 2 ? 'chico' : 'chica';
+    const w = new Person({ x, y, look: { sex, skin: SKIN[k % SKIN.length], hair: HAIR[k * 3 % HAIR.length], eyes: '#3a2a1e', cloth: CLOTH[k], pants: '#33373f', hairStyle: sex === 'chico' ? 'corto' : k % 4 ? 'mono' : 'largo', outfit: 'larga' } });
+    Object.assign(w, { resident: true, here: true, trade: 'clothier', said: 0 }); this.folk.set(k, w);
+    return w;
+  }
+  // (back to looking over their counter)
+  face(w) { const { shop: o, post: P } = w; w.faceTo(o.ux * P.fs + o.vx * P.fq, o.uy * P.fs + o.vy * P.fq); }
   entities(scene) { return this.people.length && scene === this.game.world ? this.people : null; }
   // What is aimed at: who serves and their counter, the seats, and from the street the door of what is shut
   aimables(p, sc, box) {
@@ -133,23 +154,29 @@ export class CityShops {
     if (F) return F;
     const out = [], o = this.here;
     if (o?.on) {
-      const R = roomOf(o), w = this.people.find(q => q.shop === o), yaw = yawOf(o), B = (s, q, hs, hq, y0, y1) => { const [x, y] = at(o, s, q); return { ...obb(nearX(x, p.x), y, hs, hq, yaw), y0, y1 }; };
-      if (w) out.push({ kind: 'sys', e: w, box: box(nearX(w.x, p.x), w.y, 0.35, 0.35, 0, 1.75), act: () => this.serve(o, w) });
-      out.push({ kind: 'sys', o, box: B(R.counter[0], R.counter[1], R.counter[2], R.counter[3], 0, 1.2), act: () => this.serve(o, w) });
-      for (const s of R.seats) out.push({ kind: 'sys', o: s, box: B(s.s, s.q, 0.3, 0.3, 0, 0.9), act: () => this.seat(o, s) });
+      const R = roomOf(o), yaw = yawOf(o), near = (s, q, m = 5) => { const [x, y] = at(o, s, q); return Math.hypot(dxOf(x, p.x), y - p.y) < m; }, B = (s, q, hs, hq, y0, y1) => { const [x, y] = at(o, s, q); return { ...obb(nearX(x, p.x), y, hs, hq, yaw), y0, y1 }; };
+      for (const P of postsOf(o)) {
+        const w = P.who;
+        if (!w || !near(P.s, P.q)) continue;
+        out.push({ kind: 'sys', e: w, box: box(nearX(w.x, p.x), w.y, 0.35, 0.35, 0, 1.75), act: () => this.serve(o, P, w) });
+        out.push({ kind: 'sys', o: P, box: B(...P.c, 0, 1.2), act: () => this.serve(o, P, w) });
+      }
+      for (const S of R.spots || []) if (near(S.s, S.q, 3)) out.push({ kind: 'sys', o: S, box: B(S.s, S.q, S.hs, S.hq, 0, S.y1), act: () => this.halls.spot(o, S) });
+      for (const s of R.seats) if (near(s.s, s.q, 3)) out.push({ kind: 'sys', o: s, box: B(s.s, s.q, 0.3, 0.3, 0, 0.9), act: () => this.seat(o, s) });
       return out;
     }
     for (const q of this.city.doors.get(this.city.key(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) || []) {
       if (q.on || this.isOpen(q)) continue;
       const [x, y] = this.doorOf(q);
-      if (Math.hypot(dxOf(x, p.x), y - p.y) < 2.5) out.push({ kind: 'sys', o: q, box: { ...obb(nearX(x, p.x), y, 0.5, 0.12, yawOf(q)), y0: 0, y1: 2.05 }, act: () => ({ text: t('city.shop.shut', { shop: SHOPS[shopId(q.kind)].title }), run: () => this.tellHours(q) }) });
+      if (Math.hypot(dxOf(x, p.x), y - p.y) < 2.5) out.push({ kind: 'sys', o: q, box: { ...obb(nearX(x, p.x), y, 0.5, 0.12, yawOf(q)), y0: 0, y1: 2.05 }, act: () => ({ text: t('city.shop.shut', { shop: titleOf(q) }), run: () => this.tellHours(q) }) });
     }
     return out.length ? out : null;
   }
   tellHours(o) { hud.toast(t('city.shop.hours', { hours: hoursOf(o.kind).map(([a, b]) => `${clock(a)}–${clock(b)}`).join(', ') })); Audio.click?.(); }
-  serve(o, w) {
-    if (!w) return null;
-    const tattoo = KINDS[o.kind] === 'tattoo';
+  serve(o, P, w) {
+    if (!w || w.post !== P) return null;
+    if (P.act && P.act !== 'tattoo') return this.halls.serve(o, P, w);
+    const tattoo = P.act === 'tattoo';
     return { text: t(tattoo ? 'city.shop.tattoo' : 'city.shop.talk', { name: w.name }), run: () => { this.buy(o, w, tattoo); }, alt: tattoo ? { text: t('city.shop.things', { name: w.name }), run: () => { this.buy(o, w, false); } } : undefined };
   }
   async buy(o, w, tattoo) {
@@ -160,9 +187,9 @@ export class CityShops {
     if (tattoo) { if (g.onMirror?.('tattoo') === false || !g.onMirror) hud.toast(t('city.shop.no_tattoo', { name: w.name })); else this.sold++; return; }
     const L = tList('city.shop.hello');
     g.busy = true;
-    try { await hud.say(w.name, [L[w.said++ % (L.length || 1)] || ''], { e: w }); } finally { g.busy = false; w.faceTo(-o.vx, -o.vy); }
-    if (this.here !== o) return;
-    this.sold++; g.onShop?.(shopId(o.kind));
+    try { await hud.say(w.name, [L[w.said++ % (L.length || 1)] || ''], { e: w }); } finally { g.busy = false; if (w.shop) this.face(w); }
+    if (this.here !== o || !w.post?.shop) return;
+    this.sold++; g.onShop?.(w.post.shop);
   }
   seat(o, s) {
     const g = this.game, [x, y] = at(o, s.s, s.q);

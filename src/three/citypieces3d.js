@@ -38,6 +38,7 @@ export const CITY_MATS = {
   // (a shop's plate glass, seen through from both sides; the greenhouse's shows mostly the sky)
   shopGlass: () => new THREE.MeshStandardMaterial({ color: '#a9bfc2', roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
   awningCloth: () => mat({ map: awning('#7e2b33', '#ece5d6'), side: THREE.DoubleSide, roughness: 0.95 }),
+  velvet: () => mat({ color: '#74202a', roughness: 0.95 }),
   brickFace: () => mat({ map: bricks('#94523f'), roughness: 0.93 }),
 };
 export const tilesMaterial = () => mat({ map: tilesTex(), roughness: 0.42 });   // (a floor's: build3d.js gives it the contact shadow)
@@ -199,6 +200,38 @@ export const CITY_THINGS = {
   },
   // A bollard: no car goes past it
   bollard(m) { m.cyl('iron', 0, 0, 0, 0.13, 0.11, 0.1, 12).cyl('iron', 0, 0.1, 0, 0.07, 0.06, 0.62, 12).cyl('iron', 0, 0.72, 0, 0.085, 0.085, 0.05, 12).ball('iron', 0, 0.8, 0, 0.075); },
+  // ---------- what is in its great buildings (citygrand.js) ----------
+  // A stone column, from the floor to the ceiling of a storey: its base, its shaft and its capital
+  stone_column(m) {
+    m.box('temple', -0.26, 0, -0.26, 0.26, 0.12, 0.26).cyl('temple', 0, 0.12, 0, 0.24, 0.21, 0.1, 16).cyl('temple', 0, 0.22, 0, 0.19, 0.165, 2.26, 16).cyl('temple', 0, 2.48, 0, 0.17, 0.25, 0.2, 16).box('temple', -0.27, 2.68, -0.27, 0.27, 2.8, 0.27);
+  },
+  // An altar: a marble table on its two feet, its cloth, a cross and two candles
+  altar(m) {
+    for (const x of [-0.62, 0.62]) m.box('marble', x - 0.17, 0, -0.26, x + 0.17, 0.86, 0.26);
+    m.box('marble', -0.9, 0, -0.32, 0.9, 0.08, 0.32).box('marble', -0.95, 0.86, -0.38, 0.95, 0.96, 0.38).box('white', -0.5, 0.962, -0.385, 0.5, 0.968, 0.385).box('white', -0.5, 0.55, 0.381, 0.5, 0.966, 0.388);
+    m.box('brass', -0.09, 0.968, -0.2, 0.09, 0.995, -0.08).box('brass', -0.014, 0.995, -0.155, 0.014, 1.44, -0.125).box('brass', -0.12, 1.27, -0.155, 0.12, 1.3, -0.125);
+    for (const x of [-0.7, 0.7]) m.cyl('brass', x, 0.96, -0.1, 0.07, 0.03, 0.05, 10).cyl('brass', x, 1.01, -0.1, 0.018, 0.018, 0.12, 8).cyl('candle', x, 1.13, -0.1, 0.022, 0.022, 0.26, 8);
+  },
+  // A theatre's seat, of red velvet with its arms (sat on: rest.js); side by side they make a row
+  theatre_seat(m) {
+    for (const x of [-0.27, 0.27]) m.box('dark', x - 0.02, 0, -0.2, x + 0.02, 0.6, 0.18).box('wood', x - 0.03, 0.6, -0.2, x + 0.03, 0.635, 0.2);
+    m.box('velvet', -0.24, 0.32, -0.17, 0.24, 0.45, 0.24).box('velvet', -0.24, 0.42, -0.27, 0.24, 0.98, -0.16).box('wood', -0.25, 0.98, -0.28, 0.25, 1.02, -0.15).box('dark', -0.24, 0.27, -0.17, 0.24, 0.32, 0.2);
+  },
+  // A piece of stage, a metre square and as high as one can climb: side by side they make one
+  stage_deck(m) {
+    m.box('dark', -0.48, 0, -0.48, 0.48, 0.56, 0.48); for (let i = 0; i < 5; i++) m.box('wood', -0.5 + i * 0.2 + 0.004, 0.56, -0.5, -0.3 + i * 0.2 - 0.004, 0.61, 0.5);
+    for (const z of [-0.5, 0.48]) m.box('wood', -0.5, 0.48, z, 0.5, 0.56, z + 0.02); for (const x of [-0.5, 0.48]) m.box('wood', x, 0.48, -0.48, x + 0.02, 0.56, 0.48);
+  },
+  // A theatre's curtain, a metre of it, in its folds, hung from its rail
+  stage_curtain(m) {
+    m.cyl('brass', -0.5, 2.8, 0, 0.022, 0.022, 1, 8, [0, 0, -Math.PI / 2]).box('velvet', -0.5, 2.56, -0.07, 0.5, 2.79, 0.09).box('brass', -0.5, 2.53, 0.075, 0.5, 2.57, 0.095);
+    for (let i = 0; i < 8; i++) m.cyl('velvet', -0.4375 + i * 0.125, 0.02, 0, 0.076, 0.062, 2.7, 8); m.box('brass', -0.5, 0.05, 0.062, 0.5, 0.1, 0.08);
+  },
+  // A stand of candles, in three tiers, for whoever wants to light one
+  candle_stand(m) {
+    m.box('iron', -0.5, 0, -0.24, -0.46, 0.7, 0.24).box('iron', 0.46, 0, -0.24, 0.5, 0.7, 0.24).box('iron', -0.5, 0, -0.28, -0.46, 1.1, -0.24).box('iron', 0.46, 0, -0.28, 0.5, 1.1, -0.24);
+    for (let k = 0; k < 3; k++) { const y = 0.7 + k * 0.17, z = 0.14 - k * 0.18; m.box('iron', -0.52, y, z - 0.09, 0.52, y + 0.02, z + 0.09); for (let i = 0; i < 7; i++) { const x = -0.42 + i * 0.14; m.cyl('red', x, y + 0.02, z, 0.032, 0.038, 0.07, 8).cyl('candle', x, y + 0.03, z, 0.026, 0.026, 0.055, 8); if ((i + k) % 3) m.ball('shade', x, y + 0.115, z, 0.011, 0.02, 0.011, 6); } }
+  },
   // The lift: a cabin of glass and dark steel in its frame, its doors of brushed steel to the front (+z), the button beside
   // them and the arrow over them
   elevator(m) {

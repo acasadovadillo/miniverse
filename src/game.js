@@ -260,7 +260,7 @@ const TAVERN_SEATS = new Set(['silla', 'taburete', 'barber_chair']);   // (in th
 const NO_KEYS = Object.freeze({ up: false, down: false, left: false, right: false, run: false, sprint: false, use: false, space: false, dive: false, mapFast: false });
 // The beds and the seats of anybody's house, a neighbour's or a hamlet's, are used as one's own (the user's list, 2026-11-29: «any
 // bed can be used»), and their wells (wellSpec, in aimTargets); the rest of what is fixed there is not touched
-const REST_ANY = new Set(['cama', 'cama_nino', 'cama_doble', 'silla', 'taburete', 'sofa', 'sillon', 'pew', 'stone_bench', 'iron_bench']);
+const REST_ANY = new Set(['cama', 'cama_nino', 'cama_doble', 'silla', 'taburete', 'sofa', 'sillon', 'pew', 'stone_bench', 'iron_bench', 'theatre_seat']);
 const AIM_REACH = 2;   // what the mouse points at is used if it is this close at most (tiles)
 const LIGHTS = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'post_lantern', 'street_lamp']);
 const BEDS = new Set(['cama', 'cama_nino', 'cama_doble']);   // what is placed that is turned off and on with E
@@ -1164,7 +1164,7 @@ export class Game {
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
     if (o.placed === 'tattoo_chair') return { text: this.carry.dropFirst() || t(canTattoo(this) && hasKit(this) ? 'tattoo.act.self' : 'act.sit'), run: () => openOwnChair(this, o), alt: o.fixed ? null : pick };   // (your own, with a kit and ink: tattooist.js)
-    if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench' || o.placed === 'iron_bench') return { text: this.carry.dropFirst() || t('act.sit'), run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
+    if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench' || o.placed === 'iron_bench' || o.placed === 'theatre_seat') return { text: this.carry.dropFirst() || t('act.sit'), run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
     if (o.placed === 'banera' && o.fixed && this.inn?.inBath(o.x, o.y)) return { text: this.carry.dropFirst() || (this.inn.lodger ? t('body.bath') : t('inn.bath', { n: 3 })), run: () => this.inn.bath(o), alt: pick };   // (the inn's bath house: inn.js)

@@ -144,10 +144,10 @@ export class Build {
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   // A flat roof over an outline with its holes ([[x, y…]…]), at height T
-  flat(rings, T, ox, oz, roof, id = 0) {
+  flat(rings, T, ox, oz, roof, id = 0, shop = 0) {
     const ring = r => { const o = []; for (let k = 0; k < r.length; k += 2) o.push(new THREE.Vector2(r[k], r[k + 1])); return o; }, out = ring(rings[0]), holes = rings.slice(1).map(ring), all = out.concat(...holes), k0 = this.p.length / 3, z = roof === L.gravel ? 5 : 3;
     let F = []; try { F = THREE.ShapeUtils.triangulateShape(out, holes); } catch { F = []; }
-    for (const q of all) this.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, 0]);
+    for (const q of all) this.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, shop]);
     for (const [r, s, t] of F) { const A = all[r], C = all[s], E = all[t], up = (C.x - A.x) * (E.y - A.y) - (C.y - A.y) * (E.x - A.x) < 0; if (up) this.i.push(k0 + r, k0 + s, k0 + t); else this.i.push(k0 + r, k0 + t, k0 + s); }
   }
   geometry() {
@@ -196,7 +196,7 @@ function shell(cell, ox, oz) {
         for (let q = 0; q < nb;) {
           const o = shops.find(o => o.b0 === q);
           if (o) {
-            for (let e = 0; e < o.bays; e++) bit((q + e) / nb, (q + e + 1) / nb, o.f, Y + GROUND, [0, 0, 1, 1], [o.layer ?? (e === o.at ? frontLayer(o.kind) : windowLayer(o.kind)), 1, id, o.n]);
+            for (let e = 0; e < o.bays; e++) bit((q + e) / nb, (q + e + 1) / nb, o.f, Y + GROUND, o.layer === L.wall ? [0, 0, 0.8, 0.75] : [0, 0, 1, 1], [o.layer ?? (e === o.at ? frontLayer(o.kind) : windowLayer(o.kind)), 1, id, o.n]);
             foot(q / nb, (q + o.bays) / nb, o.f); q += o.bays; continue;
           }
           let e = q + 1; if (q !== door) while (e < nb && e !== door && !shops.some(o => o.b0 === e)) e++;   // (as many alike as there are)
@@ -234,7 +234,7 @@ function relief(cell, ox, oz) {
         if (K.st !== 'glass') box(-0.04, l + 0.04, T - 0.28, T, 0, K.roof === L.teja ? 0.5 : 0.26, L.wall);   // (the eaves)
         const nb = Math.max(1, Math.round(l / K.bay)), s = l / nb, rail = (x0, x1, y, z0, z1) => { const q = [L.rail, 1, id, 0]; B.quad(at(x0, y, z1), at(x1, y, z1), at(x1, y + 1, z1), at(x0, y + 1, z1), n, [0, 0, (x1 - x0) / 1.2, 1], q); B.quad(at(x0, y, z0), at(x0, y, z1), at(x0, y + 1, z1), at(x0, y + 1, z0), left, [0, 0, (z1 - z0) / 1.2, 1], q); B.quad(at(x1, y, z1), at(x1, y, z0), at(x1, y + 1, z0), at(x1, y + 1, z1), right, [0, 0, (z1 - z0) / 1.2, 1], q); };
         // (the shops' awnings, from the foot of their sign)
-        for (const o of h.shops || []) if (o.part === h.parts.indexOf(p) && p.walls[o.wall][2] === ax && p.walls[o.wall][3] === ay && o.kind !== PORTAL && ihash(id, o.n, 21) < 0.3) { const x0 = o.b0 * s + 0.12, x1 = (o.b0 + o.bays) * s - 0.12, y = o.f + (Y + GROUND - o.f) * 0.74, r = (x1 - x0) / 2; B.tint(AWN[Math.floor(ihash(id, o.n, 22) * AWN.length)]); B.quad(at(x0, y - 0.45, 1.15), at(x1, y - 0.45, 1.15), at(x1, y, 0.03), at(x0, y, 0.03), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, r, 1], [L.awning, 1, id, 0]); B.quad(at(x0, y - 0.64, 1.15), at(x1, y - 0.64, 1.15), at(x1, y - 0.45, 1.15), at(x0, y - 0.45, 1.15), n, [0, 0, r, 0.2], [L.awning, 1, id, 0]); }
+        for (const o of h.shops || []) if (o.part === h.parts.indexOf(p) && p.walls[o.wall][2] === ax && p.walls[o.wall][3] === ay && o.kind < PORTAL && ihash(id, o.n, 21) < 0.3) { const x0 = o.b0 * s + 0.12, x1 = (o.b0 + o.bays) * s - 0.12, y = o.f + (Y + GROUND - o.f) * 0.74, r = (x1 - x0) / 2; B.tint(AWN[Math.floor(ihash(id, o.n, 22) * AWN.length)]); B.quad(at(x0, y - 0.45, 1.15), at(x1, y - 0.45, 1.15), at(x1, y, 0.03), at(x0, y, 0.03), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, r, 1], [L.awning, 1, id, 0]); B.quad(at(x0, y - 0.64, 1.15), at(x1, y - 0.64, 1.15), at(x1, y - 0.45, 1.15), at(x0, y - 0.45, 1.15), n, [0, 0, r, 0.2], [L.awning, 1, id, 0]); }
         for (let f = 1; f < p.up; f++) {
           const y = Y + GROUND + (f - 1) * FLOOR;
           if (K.st === 'old' || K.st === 'modern') for (let b = 0; b < nb; b++) { const c = (b + 0.5) * s; B.tint('#d9d0bd'); box(c - 0.95, c + 0.95, y - 0.02, y + 0.12, 0, 0.55, L.wall); rail(c - 0.92, c + 0.92, y + 0.1, 0.02, 0.52); }
