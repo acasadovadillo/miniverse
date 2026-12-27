@@ -27,6 +27,7 @@
 // and nobody has to accept). It takes their fight health, and at nothing they are knocked out; a blow on a knocked-out
 // player takes their real health (GROUND_HP: combat.js hurt 'beaten'), so they die and come back by the game's own rules.
 // No crime, no reputation. Each game counts what it takes ('bw' hp, from the one who punched).
+import { ITEMS } from './items.js';
 import { kickLoose } from './dropphysics.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { RAMIRO, OFFICE } from './law.js';
@@ -197,7 +198,7 @@ export class Brawl {
   use() {
     const g = this.game, p = this.p, S = g.social;
     if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.() || g.gamemode === 'spectator' || g.scene !== g.world || this.noFist()) return false;
-    const m = g.mouse, c = (m?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null);
+    const c = this.foe();
     if (!c) return this.whiff();
     if (this.busy('use')) return true;
     return this.strikeAt(c);
@@ -210,7 +211,7 @@ export class Brawl {
     if (this.busy('kick')) return true;
     if (g.combat?.survival && g.combat.wounds?.brokenLeg?.()) { this.gapT = g.time + 0.6; this.early = 0; g.gather?.float?.(t('zones.no_kick'), '#ffd27a'); return true; }
     p.crouch = false;
-    const c = g.scene === g.world ? (g.mouse?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null) : null;
+    const c = this.foe(true);
     if (c) return this.strikeAt(c, true);
     const K = STRIKES.kick, T = landS('kick'), m = g.combat?.monsters?.length ? g.combat.inFront(p, KICK_MOB) : null;
     if (m) { const dx = nearX(m.x, p.x) - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; }
@@ -371,6 +372,28 @@ export class Brawl {
     const a = g.aimed?.();
     if (a && a.t < bt && !(a.e && list.some(c => c.e === a.e))) return null;
     return this.target(best);
+  }
+  // Whoever a blow would go to now, or null: who is aimed at; with the guard up, the one you are fighting; on a phone, where
+  // nothing is aimed at (no cursor), whoever stands in front of you in reach (inFront)
+  foe(kick = false) {
+    const g = this.game;
+    if (g.scene !== g.world) return null;
+    return (g.mouse?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null) || (g.touchCtx ? this.inFront(kick) : null);
+  }
+  // (a phone) The nearest one in front of you that a blow reaches: with the hands empty, a weapon or a tool in them, and nothing
+  // else there that they would take (the crop, the bush, the soil or the lamp comes first); a kick, whatever they hold
+  inFront(kick = false) {
+    const g = this.game, p = this.p, held = g.inv?.held, T = g.gather?.target, fx = p.face?.x ?? 0, fy = p.face?.y ?? 1;
+    const def = held && ITEMS[held.id], takes = !!(T?.obj || T?.use || (held && T?.ok));
+    if (!kick && !def?.weapon && ((held && !def?.tool) || takes)) return null;
+    let best = null, bd = Infinity;
+    for (const c of this.people()) {
+      if (!this.target(c)) continue;
+      const [ex, ey] = this.at(c.e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy);
+      if (d >= bd || (d > 0.4 && (dx * fx + dy * fy) / d < FRONT)) continue;
+      bd = d; best = c;
+    }
+    return best;
   }
   // With the guard up and nobody under the cursor: the one you are fighting, in front of you and in reach. Standing first
   // (a neighbour fighting you, then one fleeing or getting up, or the player you are trading blows with), a body knocked out

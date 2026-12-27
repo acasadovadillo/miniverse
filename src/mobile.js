@@ -90,23 +90,35 @@ function idleFade() {
 }
 
 // The joystick: knob within the ring; past DEAD of the radius it moves, past RUN it jogs. The way is the camera's, as W A S D
-const DEAD = 0.25, RUN = 0.85, SLANT = 0.38;
+const DEAD = 0.25, RUN = 0.85, SLANT = 0.38, FAR = 1.45, FAR_IN = 1.2;   // (radii: FAR, the finger that far out sprints, until it comes back within FAR_IN)
 // enabled(): the game is being played; seated(): in a vehicle (its cameras tilt with CAM.look, vehicles3d.js)
-export function initJoystick(enabled, seated = () => false) {
+// acts: what the two rings' buttons open, { gestures, carmenu } (no key opens them for a finger: they are held on a keyboard)
+export function initJoystick(enabled, seated = () => false, acts = {}) {
   const box = document.getElementById('touch');
   if (!box || document.getElementById('joy')) return;
-  initKeys(box);
+  initKeys(box, acts);
   idleFade();
+  const css = document.createElement('style');
+  css.textContent = `#joy::before { content: '︽ ' attr(data-fast); position: absolute; left: 50%; top: -46px; transform: translateX(-50%); font: 600 11px var(--font-ui, sans-serif); color: #fff; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); opacity: 0; transition: opacity .15s; pointer-events: none; }
+  #joy.run::before { opacity: .75; } #joy.fast::before { opacity: 1; color: var(--accent, #ff4f9a); } #joy.fast { border-color: var(--accent, #ff4f9a) !important; }`;
+  document.head.append(css);
   const ring = document.createElement('div'); ring.id = 'joy';
   const knob = document.createElement('i'); ring.append(knob); box.append(ring);
-  let id = null;
+  ring.dataset.fast = label('touch.sprint');
+  let id = null, fast = false, blown = false;
   const set = (dx, dy) => {
     const r = ring.clientWidth / 2 || 75, m = Math.min(1, Math.hypot(dx, dy) / r), a = Math.atan2(dy, dx);
     const kx = Math.cos(a) * m * r, ky = Math.sin(a) * m * r;
     knob.style.transform = `translate(${kx}px, ${ky}px)`;
     const on = m > DEAD && enabled(), ux = Math.cos(a), uy = Math.sin(a);
     keys.up = on && uy < -SLANT; keys.down = on && uy > SLANT; keys.left = on && ux < -SLANT; keys.right = on && ux > SLANT;
-    keys.run = on && m > RUN; keys.sprint = false;
+    keys.run = on && m > RUN;
+    // (the finger past the ring: a sprint, or a gallop; out of breath, game.js drops it, and it takes coming back in to ask again)
+    const far = Math.hypot(dx, dy) / r;
+    if (fast && !keys.sprint) blown = true;
+    if (far < FAR_IN) blown = false;
+    fast = keys.sprint = on && !blown && far > (fast ? FAR_IN : FAR);
+    ring.classList.toggle('run', keys.run); ring.classList.toggle('fast', fast);
   };
   const center = () => { const b = ring.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
   ring.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { ring.setPointerCapture?.(id); } catch { /* (a pointer that is not live any more) */ } const [cx, cy] = center(); set(e.clientX - cx, e.clientY - cy); });
@@ -153,6 +165,9 @@ const TAP = new Set(['KeyT']);
 // ones (seated, building, a talk) take no room
 const MAIN = [
   ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], 'use', ['ShiftLeft', '⤓', 'touch.shift'], ['Space', '⤒', 'touch.jump'],
+  // (only as they apply: touchneeds.js)
+  ['KeyK', '🦵', 'touch.kick'], ['KeyR', '⟳', 'touch.r'], ['KeyQ', '⤵', 'touch.q'], ['KeyG', '✋', 'touch.g'], ['KeyV', '⤢', 'touch.v'],
+  ['carmenu', '☰', 'touch.carmenu'], ['KeyH', '📣', 'touch.horn'], ['KeyL', '💡', 'touch.lights'],
 ];
 const TK_H = 40;   // (the width: the minimap's, --mm, the user 2026-12-26: «as wide as the minimap»; routemark.js keeps the route's mark clear of it)
 // the bottom row, in the middle of the screen, ROW_STEP apart, with the tool wheel (Tab) right in its middle (the user,
@@ -164,31 +179,41 @@ const rowLeft = i => `calc(50% + ${(i - (ROW.length - 1) / 2) * ROW_STEP - 22}px
 const DRAWER = [
   ['KeyB', '🔨', 'touch.b'], ['KeyJ', '📖', 'touch.j'], ['KeyO', '❤', 'touch.o'], ['KeyV', '👁', 'touch.z'],
   ['KeyQ', '⤵', 'touch.q'], ['KeyR', '⟳', 'touch.r'], ['KeyF', '🐎', 'touch.ride'], ['KeyN', '♪', 'touch.n'], ['KeyG', '✋', 'touch.g'],
-  ['KeyH', '⤴', 'touch.h'], ['KeyZ', '👥', 'touch.tab'], ['KeyU', '📐', 'touch.u'], ['KeyK', '🦵', 'touch.kick'], ['KeyY', '✋', 'touch.y'],
+  ['KeyH', '⤴', 'touch.h'], ['KeyZ', '👥', 'touch.tab'], ['KeyU', '📐', 'touch.u'], ['KeyK', '🦵', 'touch.kick'], ['KeyY', '👋', 'touch.y'],
+  ['KeyL', '💡', 'touch.lights'], ['gestures', '🙌', 'touch.gestures'],
 ];
+const HOLD_MS = 280;   // ms: a button of the drawer held longer is its key held (Q throws, R keeps turning, Z shows who plays) until let go
 const label = k => { const v = t(k); return v === k ? '' : v; };
 // What the column shows (the user, 2026-12-26: «jump, crouch and the tool wheel always; action, remove and use only as what
 // I come near to, and what I hold, lets me»; and then: «over the thing, as in GTA VI», so E and X are mostly rows over it,
 // the prompt's): game.js render says, each frame, whether E, X and the use button are needed in the column here. One that does shows at once; one that stops doing it goes CTX_LINGER ms later (a glance away does not take it from
 // under the finger), and never while it is pressed
-const CTX_LINGER = 900, ctxUntil = { E: 0, X: 0, use: 0 };
+const CTX_LINGER = 900, ctxUntil = {};
 let ctxEls = null;
-export function touchContext(e, x, use) {
+const CTX = { E: 'KeyE', X: 'KeyX', K: 'KeyK', R: 'KeyR', Q: 'KeyQ', G: 'KeyG', V: 'KeyV', menu: 'carmenu', H: 'KeyH', L: 'KeyL' }, SAYS = new Map();
+// (a button's word, written only when it changes)
+const say = (b, s) => { if (b && s && SAYS.get(b) !== s) { SAYS.set(b, s); const q = b.querySelector('small'); if (q) q.textContent = s; b.setAttribute('aria-label', s); } };
+// use: the click's word or null; need: the rest (touchneeds.js)
+export function touchContext(e, x, use, need = {}) {
   if (!ctxEls) {
     const c = document.getElementById('tcol');
     if (!c) return;
-    ctxEls = { E: c.querySelector("[data-key='KeyE']"), X: c.querySelector("[data-key='KeyX']"), use: c.querySelector("[data-k='use']") };
+    ctxEls = { use: c.querySelector("[data-k='use']"), jump: c.querySelector("[data-key='Space']"), crouch: c.querySelector("[data-key='ShiftLeft']") };
+    for (const k in CTX) ctxEls[k] = c.querySelector(`[data-key='${CTX[k]}']:not(.tradio)`);
   }
+  if (ctxEls.engine !== !!need.engine && ctxEls.K) { ctxEls.engine = !!need.engine; ctxEls.K.querySelector('span').textContent = need.engine ? '🔑' : '🦵'; }
+  say(ctxEls.E, need.E && label(need.E)); say(ctxEls.use, use); say(ctxEls.jump, need.jump && label(need.jump)); say(ctxEls.crouch, need.crouch && label(need.crouch));
+  for (const k of ['K', 'R', 'Q', 'G', 'V']) say(ctxEls[k], need[k]);
   const T = performance.now();
-  for (const [k, on] of [['E', e], ['X', x], ['use', use]]) {
+  for (const [k, on] of [['E', e], ['X', x], ['use', !!use], ['K', need.K], ['R', need.R], ['Q', need.Q], ['G', need.G], ['V', need.V], ['menu', need.car], ['H', need.car === 2], ['L', need.car === 2]]) {
     const b = ctxEls[k];
     if (!b) continue;
     if (on || b.classList.contains('on')) ctxUntil[k] = T + CTX_LINGER;
-    const off = T >= ctxUntil[k];
+    const off = T >= (ctxUntil[k] || 0);
     if (off !== b.classList.contains('ctx-off')) b.classList.toggle('ctx-off', off);
   }
 }
-function initKeys(box) {
+function initKeys(box, acts) {
   // (the old buttons that now are keys go; «use» and the pause stay as they were)
   box.querySelectorAll('[data-k]').forEach(b => { if (b.dataset.k !== 'use' && b.dataset.k !== 'pause') b.remove(); });
   const css = document.createElement('style');
@@ -214,6 +239,7 @@ function initKeys(box) {
   #tdrawer[hidden] { display: none; }
   #tdrawer button { position: static; width: 54px; height: 50px; border-radius: 10px; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; margin: 0; }
   #tdrawer small { font: 600 8.5px var(--font-ui, sans-serif); margin-top: 3px; opacity: .85; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.mobile.prompt-on #clockp { opacity: 0; }   /* (the rows over a person may reach down to the time: they go first) */
   body.building #touch [data-key='KeyE'], body.building #touch [data-key='KeyY'] { display: none; }
   #touch .tradio { display: none; } body.car-radio #touch .tradio { display: flex; }
   /* (seated in a vehicle: crouch, the tools and remove do nothing there, and the dashboard goes where they were. In a talk, or a
@@ -281,15 +307,19 @@ function initKeys(box) {
     e.preventDefault(); e.stopPropagation();
     const code = b.dataset.key;
     if (code === 'more') { drawer.hidden = !drawer.hidden; return; }
-    const tap = TAP.has(code) || !!b.dataset.tap;
-    down.set(e.pointerId, { code, tap, b });
+    if (acts[code]) { down.set(e.pointerId, { code, act: true, b }); return; }
+    const tap = TAP.has(code) || !!b.dataset.tap, d = { code, tap, b };
+    down.set(e.pointerId, d);
     b.classList.add('on');
     if (!tap) send('keydown', code);
+    else if (b.dataset.tap) d.timer = setTimeout(() => { d.tap = false; d.held = true; send('keydown', code); }, HOLD_MS);
   });
   const up = e => {
     const d = down.get(e.pointerId);
     if (!d) return;
-    down.delete(e.pointerId); d.b.classList.remove('on');
+    down.delete(e.pointerId); d.b.classList.remove('on'); clearTimeout(d.timer);
+    if (d.act) { drawer.hidden = true; if (e.type !== 'pointercancel') acts[d.code](); return; }   // (on letting go: the ring takes the next touch)
+    if (d.held) drawer.hidden = true;
     if (d.use) { d.use.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: e.pointerId, pointerType: 'touch' })); return; }
     if (d.tap) {
       if (e.type === 'pointercancel') return;

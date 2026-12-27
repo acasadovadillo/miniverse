@@ -252,11 +252,11 @@ export class Gathering {
     // (a canteen or a jug: the fresh water aimed at fills it (needs.target); anything else, a sip, or that it is empty)
     if (def?.canteen) return this.fills(t) && t.label !== undefined ? t.label : tr(held.sips > 0 ? 'needs.canteen.sip' : 'needs.canteen.empty', { item: itemNoun(held.id) });
     if (t?.free) {
-      const [w, h] = held.id === 'mesa_grande' ? TABLE_SIZES[t.rot] : [], keys = tr(w ? 'gather.keys_size' : 'gather.keys');
+      const [w, h] = held.id === 'mesa_grande' ? TABLE_SIZES[t.rot] : [], keys = g.touchCtx ? '' : tr(w ? 'gather.keys_size' : 'gather.keys');   // (a phone: Turn and Size are buttons)
       const loose = g.player.crouch && held.id === 'encimera';
-      return t.ok ? `${tr(w ? 'gather.place_size' : loose ? 'gather.place_loose' : 'gather.place', { item: itemNoun(held.id), w, h })} (${keys})` : t.far ? tr('why.place.far') : `${t.why || tr('why.place.no_room')} (${keys})`;
+      return t.ok ? `${tr(w ? 'gather.place_size' : loose ? 'gather.place_loose' : 'gather.place', { item: itemNoun(held.id), w, h })}${keys && ` (${keys})`}` : t.far ? tr('why.place.far') : `${t.why || tr('why.place.no_room')}${keys && ` (${keys})`}`;
     }
-    if (def?.place) return t?.ok ? tr('gather.place', { item: itemNoun(held.id) }) + (['fence', 'gate'].includes(PIECES[held.id]?.kind) ? '' : ` (${tr('gather.keys')})`) : t?.far ? tr('why.place.far') : '';
+    if (def?.place) return t?.ok ? tr('gather.place', { item: itemNoun(held.id) }) + (['fence', 'gate'].includes(PIECES[held.id]?.kind) ? '' : g.touchCtx ? '' : ` (${tr('gather.keys')})`) : t?.far ? tr('why.place.far') : '';
     if (t?.label !== undefined) return t.label;
     if (def?.tool === 'azada') return t?.ok ? tr('gather.till') : '';
     if (!t?.obj) return '';
@@ -264,6 +264,14 @@ export class Gathering {
     if (def?.tool === rule.tool) return tr(`gather.verb.${VERB[rule.verb] || 'pick'}`);
     if (!def?.tool && rule.hand) return tr(`gather.verb.${VERB[rule.verb] || 'pick'}`);
     return tr(`gather.need.${rule.tool === 'guadana' || rule.tool === 'hacha' ? rule.tool : 'pico'}`);
+  }
+
+  // Whether what is in front cannot be taken with what is in the hand: the hint then only says which tool it needs (ui/smarthud.js
+  // fades it; on a phone it is no button)
+  negative() {
+    const tg = this.target, o = tg?.obj, rule = o && HARVEST[o.kind], def = ITEMS[this.game.inv.held?.id];
+    if (!rule || tg.label !== undefined || tg.free || def?.food || def?.heal || def?.place || def?.tool === 'azada') return false;
+    return !(def?.tool === rule.tool || (!def?.tool && rule.hand));
   }
 
   // Turning what is placed freely: holding R, it turns without stopping (with Shift, the other way); each tap takes it

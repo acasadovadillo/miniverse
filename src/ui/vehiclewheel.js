@@ -72,7 +72,10 @@ export class VehicleWheel {
         lastX = e.clientX; lastY = e.clientY;
         if (Math.abs(dx) < 300 && Math.abs(dy) < 300) this.move(dx, dy);
       }],
-      ['pointerdown', e => { stop(e); this.swallowUntil = performance.now() + SWALLOW_MS; if (e.button === 0) this.pick(this.sel); else if (e.button === 2) this.cancel(); }],
+      ['pointerdown', e => { stop(e); this.swallowUntil = performance.now() + SWALLOW_MS;
+        // (a finger picks what it lands on; in the middle or off the ring, it closes)
+        if (e.pointerType === 'touch') { const x = e.clientX - innerWidth / 2, y = e.clientY - innerHeight / 2, r = Math.hypot(x, y), n = this.list.length; if (r < R_IN * 0.7 || r > R_OUT + 30 || !n) this.cancel(); else this.pick(Math.round(((Math.atan2(y, x) * 180 / Math.PI + 450) % 360) / (360 / n)) % n); return; }
+        if (e.button === 0) this.pick(this.sel); else if (e.button === 2) this.cancel(); }],
       ['wheel', e => { stop(e); if (e.ctrlKey || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); this.step(e.deltaY > 0 ? 1 : -1); }],
       ...['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'auxclick'].map(type => [type, stop]),
     ];
@@ -155,7 +158,7 @@ export class VehicleWheel {
       slots += `<div class="vs" style="transform: translate(${(Math.cos(q) * r).toFixed(1)}px, ${(Math.sin(q) * r).toFixed(1)}px)"><b>${k + 1}</b>${esc(this.labelOf(e))}</div>`;
     });
     this.el.innerHTML = `<svg viewBox="${-c} ${-c} ${c * 2} ${c * 2}">${n ? paths : `<circle r="${(R_IN + R_OUT) / 2}" fill="none" stroke="var(--hair)" stroke-width="${R_OUT - R_IN}" opacity=".5"/>`}</svg>${slots}` +
-      `<div id="vwheel-mid"><b id="vwheel-title">${esc(t(this.page?.title || 'vehicle.menu'))}</b><span id="vwheel-name"></span><small id="vwheel-help">${esc(t(n ? 'vehicle.menu_help' : 'vehicle.menu_empty'))}</small></div><i id="vwheel-dot"></i>`;
+      `<div id="vwheel-mid"><b id="vwheel-title">${esc(t(this.page?.title || 'vehicle.menu'))}</b><span id="vwheel-name"></span><small id="vwheel-help">${esc(t(document.body.classList.contains('mobile') ? (n ? 'vehicle.menu_tap' : 'vehicle.menu_none') : n ? 'vehicle.menu_help' : 'vehicle.menu_empty'))}</small></div><i id="vwheel-dot"></i>`;
     this.paths = [...this.el.querySelectorAll('path')]; this.slots = [...this.el.querySelectorAll('.vs')];
     this.nameEl = this.el.querySelector('#vwheel-name'); this.dot = this.el.querySelector('#vwheel-dot');
     this.marked = -2; this.mark();

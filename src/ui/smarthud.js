@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { tHtml, t, fmt, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
-import { ITEMS, HARVEST } from '../items.js';
+import { ITEMS } from '../items.js';
 import * as items from '../items.js';   // (items.thirstOf, read when it is there: Track A2)
 import { HP_MAX, HUNGER_MAX } from '../combat.js';
 import { THIRST_MAX, STAMINA_MAX, REST_MAX } from '../needs.js';
@@ -805,11 +805,7 @@ export class SmartHud {
   }
 
   // Is the click hint only "you need the scythe / the axe / the pickaxe" (what you hold cannot take what you point at)?
-  negative(g) {
-    const tg = g.gather.target, o = tg?.obj, rule = o && HARVEST[o.kind], def = ITEMS[g.inv.held?.id];
-    if (!rule || tg.label !== undefined || tg.free || def?.food || def?.heal || def?.place || def?.tool === 'azada') return false;
-    return !(def?.tool === rule.tool || (!def?.tool && rule.hand));
-  }
+  negative(g) { return g.gather.negative(); }
 
   // The tips of tracking and the nature book: each one asked for only while it is true and could show now (no tip in
   // sight, a minute since the last one); one that could not show within FIELD_WAIT (a window open) is dropped

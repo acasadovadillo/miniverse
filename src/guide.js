@@ -92,12 +92,13 @@ export const GUIDE = [
 
 // The keys in the hints: as they are set on the computer; on a phone, its buttons by their names (those of ⋯, with it before)
 const KEYS = { e: 'KeyE', f: 'KeyF', x: 'KeyX', q: 'KeyQ', c: 'KeyC', b: 'KeyB', r: 'KeyR', y: 'KeyY', n: 'KeyN', o: 'KeyO', j: 'KeyJ', m: 'KeyM', i: 'KeyI', k: 'KeyK', l: 'KeyL', v: 'KeyV', w: 'KeyW', tab: 'Tab', space: 'Space', shift: 'ShiftLeft', ctrl: 'ControlLeft' };
-const ON_PHONE = { e: 'touch.e', space: 'touch.jump', shift: 'touch.shift', ctrl: 'touch.shift', tab: 'touch.f', i: 'touch.i', m: 'touch.m', x: 'touch.x', y: 'touch.y', f: 'touch.ride' };
-const IN_MORE = { c: 'touch.c', b: 'touch.b', j: 'touch.j', o: 'touch.o', v: 'touch.z', q: 'touch.q', r: 'touch.r', n: 'touch.n' };
+const ON_PHONE = { space: 'touch.jump', shift: 'touch.shift', ctrl: 'touch.shift', tab: 'touch.f', i: 'touch.i', m: 'touch.m', c: 'touch.c', f: 'touch.ride' };
+const IN_MORE = { b: 'touch.b', j: 'touch.j', o: 'touch.o', v: 'touch.z', q: 'touch.q', r: 'touch.r', n: 'touch.n' };
 export const onPhone = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
 function keys() {
   const phone = onPhone(), out = {};
-  for (const [k, code] of Object.entries(KEYS)) out[k] = phone && ON_PHONE[k] ? t(ON_PHONE[k]) : phone && IN_MORE[k] ? `⋯ › ${t(IN_MORE[k])}` : keyLabel(code);
+  // (E, X and Y are rows over the thing or the person, with that letter: ui/prompts.js)
+  for (const [k, code] of Object.entries(KEYS)) out[k] = phone && (k === 'e' || k === 'x' || k === 'y') ? k.toUpperCase() : phone && ON_PHONE[k] ? t(ON_PHONE[k]) : phone && IN_MORE[k] ? `⋯ › ${t(IN_MORE[k])}` : keyLabel(code);
   return out;
 }
 export const nameOf = c => t(`guide.${c.id}`);

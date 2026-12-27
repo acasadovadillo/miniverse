@@ -193,7 +193,7 @@ function play(login = true) {   // (login: open the sign-in screen)
   }
   addEventListener('blur', () => showPlayers(false));
   game.run();
-  initJoystick(() => document.body.classList.contains('playing'), () => !!game.vehicles?.seat);   // (touch screens only: #touch shows with pointer: coarse)
+  initJoystick(() => document.body.classList.contains('playing'), () => !!game.vehicles?.seat, { gestures: () => gestures.show({ title: 'gestures.title', entries: gestures.entries }), carmenu: () => carMenu.show() });   // (touch screens only: #touch shows with pointer: coarse)
   if (document.body.classList.contains('mobile')) game.touchCtx = touchContext;   // (a phone: E, X and use as they apply, game.js render)
   initGamepad(game);   // (?mando: a controller, src/gamepad.js)
   if (login) menus.boot();

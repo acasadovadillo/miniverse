@@ -136,6 +136,7 @@ export const hud = {
     if (sig !== P.sig) {
       P.sig = sig;
       el.classList.toggle('show', !!rows.length);
+      document.body.classList.toggle('prompt-on', !!rows.length);
       if (rows.length) this.paintPrompt(rows, head);   // (none: the last ones fade where they were)
     }
     if (!rows.length) return;

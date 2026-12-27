@@ -193,6 +193,7 @@ import { groundName } from './world/names.js';
 import { VILLAGE_NAME } from './world/village.js';
 import { landAt, WILD as WILD0 } from './world/city.js';
 import { townNear } from './world/towns.js';
+import { touchNeeds } from './touchneeds.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // What no longer exists in the game and what it cost. On loading a game it is removed from wherever it is (the backpack, the
@@ -2119,9 +2120,12 @@ export class Game {
     if (hk) hint = hk.text;
     // (a phone: what a tap does to the thing in front, a tree to fell, a bush to pick, goes over that thing as a row to tap, as
     // E's do, ui/prompts.js; not when the hint only says what you hold cannot take it)
-    const objHint = this.touchCtx && !hk && hint && !this.build.on && this.gather.target?.obj && hint === this.gather.hint() && !this.smartHud?.negative?.(this) ? hint : '';
-    this.prompts.frame(near, this.highlight, !!prey && this.highlight?.e === prey, social, objHint);   // (at what is aimed at: ui/prompts.js)
-    hud.hint(hint, hk ? hk.key : undefined, hk?.key2, hk?.text2, hk?.key3, hk?.text3);   // (and a second key with its own words: the bait, fishing.js; a third: a passenger's G)
+    const objHint = this.touchCtx && !hk && hint && !this.build.on && this.gather.target?.obj && hint === this.gather.hint() && !this.gather.negative() ? hint : '';
+    // (a phone at the wheel: getting out, the engine, the lights… are the column's buttons, so neither the row nor the hint says them again)
+    const wheel = !!this.touchCtx && !!this.vehicles?.seat;
+    this.prompts.frame(wheel ? null : near, this.highlight, !!prey && this.highlight?.e === prey, social, objHint);   // (at what is aimed at: ui/prompts.js)
+    if (wheel && hk) hud.hint(hk.key === '' ? hint : '', '');
+    else hud.hint(hint, hk ? hk.key : this.touchCtx && !this.build.on && this.gather.negative() ? '' : undefined, hk?.key2, hk?.text2, hk?.key3, hk?.text3);   // (and a second key with its own words: the bait, fishing.js; a third: a passenger's G)
     if (hk?.all) hint = hk.all;
     // (a phone: what E, X, Y… do at a thing or a person is a row over it to tap, ui/prompts.js; the user, 2026-12-26: «the buttons
     // of the context over the thing, as in GTA VI». In the column, E only where those rows leave it out: seated, riding or
@@ -2130,8 +2134,9 @@ export class Game {
     if (this.touchCtx && p) {
       const R = this.prompts.rows, rowKey = k => R.some(r => r.key === k), hkKey = k => !!hk && (hk.key === k || hk.key2 === k || hk.key3 === k);
       const seated = !!(p.aboard || p.mount || this.vehicles?.seat), card = !!this.fishing.card, hidden = !!near0 && !near;
-      const click = !rowKey('mouse:l') && !!hint && (!hk || !hk.key || hkKey('mouse:l')) && !(this.smartHud?.negative?.(this) && hint === this.gather.hint());
-      this.touchCtx(seated || card || hidden || hkKey('E'), card || (hidden && !!near0.alt) || hkKey('X'), click);
+      const click = !rowKey('mouse:l') && !!hint && (!hk || !hk.key || hkKey('mouse:l')) && !(!this.build.on && this.gather.negative() && hint === this.gather.hint());
+      const need = touchNeeds(this, hint, hk, click);
+      this.touchCtx(seated || card || hidden || hkKey('E'), card || (hidden && !!near0.alt) || hkKey('X'), need.use, need);
     }
     try { this.wheel?.frame(); } catch (e) { reportFault(e, 'ToolWheel.frame'); }   // (the tool wheel: src/ui/wheel.js)
     try { this.quick?.frame(); } catch (e) { reportFault(e, 'QuickPlaces.frame'); }   // (the places near: src/ui/quickplaces.js)
