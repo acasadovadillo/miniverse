@@ -99,6 +99,7 @@ export class RoomsView {
       let g = this.made.get(o);
       if (!g) { if (made++ || !mat) continue; const t0 = performance.now(); g = this.make(o, mat); this.made.set(o, g); this.ms = performance.now() - t0; }
       if (!g.visible) { g.visible = true; g.updateMatrixWorld(true); changed = true; }
+      if (g.more?.next().done) { g.more = null; changed = true; }
       o.drawn = true; g.seen = game.time;
       openN[k++] = o.n;
       this.swing(game, o, g);
@@ -130,21 +131,28 @@ export class RoomsView {
       M(l.wood, modelMat('dark'), leaf); if (l.pane) M(l.pane, modelMat('shopGlass'), leaf, false); M(l.knob, modelMat('brass'), leaf, false);
       return leaf;
     });
-    // (the furniture, joined by its material)
-    const by = new Map();
-    for (const it of roomOf(o).items) {
-      const m = getModel(it.id);
-      if (!m) continue;
-      for (const [key, B] of m.parts) { let A = by.get(key); if (!A) by.set(key, (A = new Builder())); A.add(B.transformed(it.s, it.y || 0, -it.q, it.a)); }
-      for (const e of m.extras) { const c = e.clone(), cs = Math.cos(it.a), sn = Math.sin(it.a), p = e.position; c.position.set(it.s + p.x * cs + p.z * sn, p.y + (it.y || 0), -it.q - p.x * sn + p.z * cs); c.rotation.y += it.a; g.add(c); }
-    }
-    for (const [key, B] of by) if (!B.empty) M(geo(B), modelMat(key));
+    // (a great building's furniture is put in little by little, frame by frame: the market's all at once took a tenth of a second)
+    g.more = this.furnish(o, g, M); if (!o.grand) { for (const _ of g.more); g.more = null; }
     const c = Math.cos(yawOf(o)), n = Math.sin(yawOf(o)), x = o.w / 2, z = -o.d * 0.5;
     if (S.lights) g.lights = S.lights.map(([s, y, q, range, k]) => ({ x: g.position.x + s * c - q * n, y: o.f + y, z: g.position.z - s * n - q * c, color: '#fff0d6', range, intensity: k }));
     else g.lights = [{ x: g.position.x + x * c + z * n, y: o.top - 0.45, z: g.position.z - x * n + z * c, color: '#fff0d6', range: Math.max(7, o.d + 2), intensity: 4.4 }];
     g.at = [CITY.x + o.x + o.ux * (doorSpan(o)[0] + doorSpan(o)[1]) / 2, CITY.y + o.y + o.uy * (doorSpan(o)[0] + doorSpan(o)[1]) / 2]; g.ang = 0; g.open = 0;
     this.parent.add(g); g.updateMatrixWorld(true);
     return g;
+  }
+  // The furniture of a room, joined by its material; it stops every few milliseconds
+  *furnish(o, g, M) {
+    const by = new Map(), SLICE = 5;
+    let t0 = performance.now();
+    const late = () => performance.now() - t0 > SLICE;
+    for (const it of roomOf(o).items) {
+      const m = getModel(it.id);
+      if (!m) continue;
+      for (const [key, B] of m.parts) { let A = by.get(key); if (!A) by.set(key, (A = new Builder())); A.add(B.transformed(it.s, it.y || 0, -it.q, it.a)); }
+      for (const e of m.extras) { const c = e.clone(), cs = Math.cos(it.a), sn = Math.sin(it.a), p = e.position; c.position.set(it.s + p.x * cs + p.z * sn, p.y + (it.y || 0), -it.q - p.x * sn + p.z * cs); c.rotation.y += it.a; g.add(c); c.updateMatrixWorld(true); }
+      if (late()) { yield; t0 = performance.now(); }
+    }
+    for (const [key, B] of by) if (!B.empty) { M(geo(B), modelMat(key)).updateMatrixWorld(true); if (late()) { yield; t0 = performance.now(); } }
   }
   makeFlat(U, mat) {
     const P = U.P, S = flatShell(P), g = new THREE.Group(), M = (geometry, m, cast = false) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; g.add(q); };

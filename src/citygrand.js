@@ -81,7 +81,7 @@ const FILL = {
       const m = (a + b) / 2, n = 5, step = (d - c - 2.4) / n;
       for (const e of [-1, 1]) for (let i = 0; i < n; i++) { const s = m + e * 2.2, q = c + 1.2 + (i + 0.5) * step, r = e > 0 ? RIGHT : LEFT; if (Math.abs(s - door) < 1.2 && q < 4) continue; P.put('market_stall', s, q, r); P.put(k % 3 ? 'goods_crate' : 'apple_basket', s, q + 1.45, r); P.post(s, q, r, 0.95, { shop: STALLS[k++ % STALLS.length] }); }
       for (const s of [a, b]) for (let i = 0; i <= 3; i++) P.cols.push([s, c + (d - c) * i / 3, 0.17]);
-      for (let i = 0; i < 2; i++) P.lights.push([m, 5.2, c + (d - c) * (i + 0.5) / 2, 13, 5]);
+      for (let i = 0; i < 2; i++) P.lights.push([m, 5.2, c + (d - c) * (i + 0.5) / 2, 18, 11]);
     }
     // (against the back wall, what is kept; and a bar in a corner)
     P.row('display_shelf', o.w * 0.35, o.d - 0.4, OUT, 9); P.row('barril', o.w * 0.58, o.d - 0.55, OUT, 4, 0.1);
