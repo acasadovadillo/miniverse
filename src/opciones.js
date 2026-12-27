@@ -192,7 +192,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // Day length by season and latitude (ROADMAP FASE 2, src/time.js sunTimes): duraciondia (?duraciondia=0: the old fixed day, sunrise at 6:00 and nightfall at 20:00 everywhere and all year, and no sunrise/sunset in the pause)
 // The moon's phases (ROADMAP FASE 2, src/time.js moonPhase): fasesluna (?fasesluna=0: a full moon every night with the same moonlight, as before, and no phase on the clock). Drawing only
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
-// The night's creatures heard (ROADMAP FASE 2, src/monstersounds.js): sonidosmonstruos (?sonidosmonstruos=0: no skeleton's bones, slime's squelch or bat's wings and squeaks are heard, walking, struck or killed, as before). Sound only, local
+// The night's creatures heard (ROADMAP FASE 2, src/monstersounds.js): sonidosmonstruos (?sonidosmonstruos=0: no skeleton's bones, zombie's moan or bat's wings and squeaks are heard, walking, struck or killed, as before). Sound only, local
 // NPC routines, react to vehicles (ROADMAP Phase 2, src/carreact.js): reaccionvehiculos (?reaccionvehiculos=0: neighbours and children
 // neither step aside from a moving vehicle (a drawn offset only, their routine untouched) nor look at it, nor call out at fast ones). Local only
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for

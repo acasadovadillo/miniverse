@@ -437,3 +437,7 @@ Lo que usa el juego:
 Los colores y las luces del relieve son nuestros.
 
 Condiciones de Natural Earth: https://www.naturalearthdata.com/about/terms-of-use/
+
+## Monstruos (`assets/monsters/`)
+
+Zombis, esqueleto y murciélago, hechos para el juego con `tools/blender/monsters.py`. Los zombis parten de las personas del juego (MakeHuman, CC0; véase arriba); el esqueleto y el murciélago están modelados desde cero.

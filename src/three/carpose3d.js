@@ -19,6 +19,7 @@ const GEAR_S = 0.45;          // s: the right hand to the gear knob and back
 const REVERSE_V = -0.4;       // m/s: slower than this backwards (or in reverse), looking back
 const LOOK_BACK = -1.25;      // rad: the head and chest turned (ik.look: over the right shoulder)
 const PEDAL = 0.38;           // rad: the right foot down at full throttle
+const GRIP = 0.85;            // how closed the hands are on the steering wheel (a fist: 1)
 const SLOW = 5;               // m/s: slower than this with the window down, the elbow on the sill
 const EASE = 5;               // 1/s: how fast each weight eases
 const FREE = new Set(['crank', 'reach']);   // (seated gestures drawn by actors.js emote, its arm let go of here)
@@ -64,7 +65,7 @@ export class CarPose {
     // (an arm in a gesture of its own, or both asleep: let go of, eased; actors.js emote's a.one, else the free arm it picks)
     const em = e.emote && FREE.has(e.emote.k) ? e.emote.one ?? 1 - (am.person.toolArm ?? 0) : -1, kf = Math.min(1, dt * FREE_EASE);
     for (const i of [0, 1]) st.free[i] += ((e.sleeping || i === em ? 1 : 0) - st.free[i]) * kf;
-    const arm = (i, at, pole, w) => { const r = st.r[i]; r.at.copy(at); r.pole.copy(pole); r.w = w * (1 - st.free[i]); ik.arm[i] = r; };
+    const arm = (i, at, pole, w, grip = 0) => { const r = st.r[i]; r.grip = grip; r.at.copy(at); r.pole.copy(pole); r.w = w * (1 - st.free[i]); ik.arm[i] = r; };
     st.w += (1 - st.w) * k;   // (just seated: eased in, from the transition's arms)
     if (m.userData.poseT !== this.t) { m.userData.poseT = this.t; m.updateMatrixWorld(true); }   // (once a frame per vehicle)
     const W = m.matrixWorld;
@@ -89,17 +90,18 @@ export class CarPose {
         return o.getWorldPosition(out);
       };
       // (left hand: the wheel; elbow down and out)
-      if (hand(left, V.a)) arm(1, V.a, V.pole.copy(V.side).multiplyScalar(0.5).addScaledVector(V.up, -1), st.w);
+      if (hand(left, V.a)) arm(1, V.a, V.pole.copy(V.side).multiplyScalar(0.5).addScaledVector(V.up, -1), st.w, 1);
       // (right hand: the wheel, the gear knob for a moment, or over the seat beside reversing)
       if (hand(right, V.b)) {
         const g = st.gt < GEAR_S ? Math.sin(Math.PI * st.gt / GEAR_S) : 0, knob = g > 0 && u.empties.gear_knob?.getWorldPosition(V.c);
         if (knob) { V.c.y += 0.05; V.b.lerp(V.c, g); }
         if (st.back > 0.01 && u.seats[1]) { const sb = u.seats[1]; V.c.set(sb.x * 0.6, sb.y + 0.62, sb.z - 0.18).applyMatrix4(W); V.b.lerp(V.c, st.back); }
-        arm(0, V.b, V.pole.copy(V.side).multiplyScalar(-0.5).addScaledVector(V.up, -1), st.w);
+        arm(0, V.b, V.pole.copy(V.side).multiplyScalar(-0.5).addScaledVector(V.up, -1), st.w, 1 - st.back);
       }
       const awake = e.sleeping ? 0 : 1;
       ik.look = LOOK_BACK * st.back * st.w * awake;
       ik.pedal = PEDAL * Math.max(0, Math.min(1, th)) * st.w * awake;
+      ik.grip = GRIP * st.w * awake * (1 - st.back);   // (the fingers closed round the rim)
       return;
     }
     // (a passenger: the hands on the thighs; by a window down and slow, the elbow on its sill)
@@ -115,6 +117,6 @@ export class CarPose {
       V.a.applyMatrix4(W);
       arm(i, V.a, V.pole.copy(V.side).multiplyScalar(sx * 0.6).addScaledVector(V.up, -0.6), st.w * 0.9);
     }
-    ik.look = ik.pedal = 0;
+    ik.look = ik.pedal = ik.grip = 0;
   }
 }

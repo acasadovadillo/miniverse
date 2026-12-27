@@ -219,7 +219,7 @@ export class Archery {
   targets() {
     const g = this.game, sc = g.scene, out = [], gy = e => g.view3d.groundY?.(sc, e.x, e.y) || 0;
     for (const m of g.combat.monsters || []) {
-      const fly = g.combat.flies(m), tall = m.type === 'esqueleto' ? 1.4 : 0.7;
+      const fly = g.combat.flies(m), tall = 1.6;
       out.push([m, { ...aabb(m.x - 0.4, m.y - 0.4, m.x + 0.4, m.y + 0.4), y0: fly ? 0.9 : 0, y1: fly ? 1.7 : tall }, gy(m)]);
     }
     if (sc === g.world) {

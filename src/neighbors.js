@@ -115,7 +115,7 @@ Object.assign(PEOPLE, {
   anselmo: {
     name: 'Anselmo', temper: 'wry', weather: { likes: ['lluvia'] }, seat: [6.5, 33.45, 0], hours: [10, 26], work: 'taberna', shop: 'anselmo',
     look: { sex: 'chico', skin: '#e8b07a', hair: '#7a4a2a', eyes: '#3a2a1e', cloth: '#efe6d4', pants: '#3a2c22', hairStyle: 'calvo', outfit: 'delantal', beard: 'completa' },
-    loves: ['miel', 'filete', 'manzana_asada'], likes: ['trigo', 'manzana', 'queso'], hates: ['baba', 'calavera'],
+    loves: ['miel', 'filete', 'manzana_asada'], likes: ['trigo', 'manzana', 'queso'], hates: ['calavera'],
     events: {
       3: { gift: [['hidromiel', 2]] },
       6: { gift: [['taburete', 2]] },
@@ -133,7 +133,7 @@ Object.assign(PEOPLE, {
     name: 'Inés', temper: 'shy', weather: { likes: ['sol'], hates: ['niebla'] }, seat: [7.5, 35.5, TO_N], sits: STOOL_H, hours: [12, 22], service: 'tattoo',   // (she draws on skin too: tattooist.js)
     routine: { sat: [[0, '@away'], [10.25, '@browse'], [12, 'seat'], [22, '@away']], sun: [[0, '@away'], [11.5, '@chapel'], [12.75, 'seat'], [22, '@away']] },
     look: { sex: 'chica', skin: '#a86a42', hair: '#2a1e1e', eyes: '#3a2a1e', cloth: '#3a6ab8', pants: '#3a2c22', hairStyle: 'trenza', outfit: 'tunica' },
-    loves: ['amatista', 'mapa_vacio'], likes: ['sidra', 'manzana'], hates: ['baba'],
+    loves: ['amatista', 'mapa_vacio'], likes: ['sidra', 'manzana'], hates: ['calavera'],
     events: { 3: { gift: [['mapa_vacio', 1]] } },
   },
   marta: {
@@ -164,7 +164,7 @@ Object.assign(PEOPLE, {
       sat: [[0, '@home'], [7.5, '@patrol'], [14, '@lunch'], [14.75, '@desk'], [16, '@patrol'], [21, '@dinner'], [22, '@patrol'], [23.5, '@home']],
       sun: [[0, '@home'], [9, '@desk'], [CALL, '@chapel'], [12.75, '@patrol'], [14, '@lunch_long'], [16, '@patrol'], [20.5, '@desk'], [22, '@home']],
     },
-    loves: ['estofado', 'cerveza'], likes: ['pan', 'queso', 'carbon'], hates: ['baba', 'calavera'],
+    loves: ['estofado', 'cerveza'], likes: ['pan', 'queso', 'carbon'], hates: ['calavera'],
     events: { 3: { gift: [['estofado', 2]] } },
   },
 });
@@ -181,7 +181,7 @@ Object.assign(PEOPLE, {
       sat: [[0, '@home'], [9.5, '@surgery'], [13.5, '@lunch'], [15, '@browse'], [17, 'plaza'], [21, '@dinner'], [23.5, '@home']],
       sun: [[0, '@home'], [CALL, '@chapel'], [12.75, 'plaza'], [14, '@lunch_long'], [16, 'pond_w'], [20.5, '@home']],
     },
-    loves: ['pearl', 'trufa', 'hidromiel'], likes: ['sidra', 'queso', 'miel', 'flores'], hates: ['manure', 'baba', 'anguila'],
+    loves: ['pearl', 'trufa', 'hidromiel'], likes: ['sidra', 'queso', 'miel', 'flores'], hates: ['manure', 'anguila'],
     events: { 3: { gift: [['soap', 3]] }, 6: { flag: 'surgeon_discount' } },
   },
 });
@@ -198,7 +198,7 @@ if (!apagada('panaderia')) Object.assign(PEOPLE, {
       sat: [[0, '@home'], [4.5, '@bake'], [7, '@counter'], [14, '@lunch'], [15, '@home'], [17.5, 'plaza'], [20, '@dinner'], [21, '@home']],
       sun: [[0, '@home'], [5.5, '@bake'], [8, '@counter'], [CALL, '@chapel'], [12.75, '@counter'], [14, '@lunch_long'], [16, 'pond_w'], [20, '@home']],
     },
-    loves: ['miel', 'mermelada_fresa', 'harina'], likes: ['huevo', 'leche', 'mantequilla', 'manzana'], hates: ['baba', 'anguila'],
+    loves: ['miel', 'mermelada_fresa', 'harina'], likes: ['huevo', 'leche', 'mantequilla', 'manzana'], hates: ['anguila'],
     events: { 3: { gift: [['sponge_cake', 1]] }, 6: { gift: [['bread_roll', 6]] } },
   },
 });

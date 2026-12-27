@@ -1,9 +1,9 @@
 // Light and monsters outside, as in Minecraft. Each tile has its light, from 0 to 15: the sky's (15 by day, 4 at
 // night; less in a storm, and none under a roof) or that of the lit lights nearby (torches, lamps,
 // candles, hearths, ovens, lit windows, the street lamp), which loses 1 for each tile of distance. Where the light is
-// 7 or less monsters appear (slimes and skeletons) around whoever plays in survival, neither too close nor too
+// 7 or less monsters appear (zombies and skeletons) around whoever plays in survival, neither too close nor too
 // far, never on a floor or under a roof; with torches around, no. They chase whoever is near and bite;
-// in the sun they melt away and, if they are left very far from everyone, they go away. How many there are and how hard
+// in the sun they burn away and, if they are left very far from everyone, they go away. How many there are and how hard
 // they bite depends on the difficulty (/difficulty); in peaceful there are none. The village is the safe place: they do
 // not appear there, those outside do not come in nor chase whoever is inside (those an op puts inside with /summon do
 // move and bite).
@@ -27,12 +27,12 @@ import { wrapX, dxOf, distOf } from './world/planet.js';
 export const DARK = 7;                          // with this light or less monsters appear
 const RING = [14, 26];                          // at what distance from whoever plays they appear
 const AWAY = 12, FAR = 48, AROUND = 40;         // never closer to anyone; further from everyone, they go away; those that count
-const CHASE = 10, BITE = 0.6;                   // at what distance they chase and bite
+const CHASE = 10, BITE = 0.85, ARM = 0.72; // at what distance they chase and bite; and how near they come
 export const LURE_S = 20, LURE_PULL = 22;       // (guards) how long a thrown rattle sounds, and from how far it pulls them
 const RESLEEP = 20;
 const GUARD_SEES = 4;                           // (guards) how near someone crouched must be to be noticed                             // (guards) the calm at their post before they sleep again
 const SPAWN_EVERY = 1, SEND_EVERY = 0.15;
-const NIGHT_TYPES = [['limo', 0.55], ['esqueleto', 0.45]];
+const NIGHT_TYPES = [['zombie', 0.6], ['esqueleto', 0.4]];
 const GM = ['survival', 'creative', 'survival', 'spectator'];   // (the others' mode, by its number)
 const r2 = v => Math.round(v * 100) / 100;
 
@@ -112,7 +112,7 @@ export class Mobs {
     if (on && (this.timers.spawn += dt) >= SPAWN_EVERY) { this.timers.spawn = 0; for (const q of fighters) this.trySpawn(q, players, diff.cap); }
     for (const m of [...this.list]) {
       if (!players.some(q => distOf(q.x, q.y, m.x, m.y) < FAR)) { this.remove(m); continue; }
-      // In the sun, after a while, they melt away
+      // In the sun, after a while, they fall
       if (this.sky(m.x) > 11 && (!this.world.roofAt(Math.floor(m.x), Math.floor(m.y)) || this.world.glassRoofAt?.(Math.floor(m.x), Math.floor(m.y))) && (m.sun += dt) > 1 + (m.id % 7) * 0.6) { this.remove(m, true); continue; }
       this.move(m, fighters, dt, diff);
     }
@@ -153,6 +153,7 @@ export class Mobs {
     else if (t && td > 0.01) { vx = dxOf(t.x, m.x) / td; vy = (t.y - m.y) / td; m.dir = [vx, vy]; }
     else if ((m.wander -= dt) <= 0) { m.wander = 1 + Math.random() * 2; const a = Math.random() * 6.28; m.dir = Math.random() < 0.4 ? [0, 0] : [Math.cos(a) * 0.4, Math.sin(a) * 0.4]; }
     if (!vx && !vy) [vx, vy] = m.dir;
+    if (t && td < ARM) vx = vy = 0;   // (an arm's length is near enough: from there it bites, it does not walk into them)
     if (m.hurt > 0.25 && m.from) { const dx = dxOf(m.x, m.from[0]), dy = m.y - m.from[1], d = Math.hypot(dx, dy) || 1; vx = dx / d * 2.5; vy = dy / d * 2.5; }   // (push on taking a blow)
     const sp = def.speed * dt, p = { x: m.x + vx * sp, y: m.y + vy * sp };
     collide(p, this.world.collidersNear(p.x, p.y), 0.25);
@@ -187,12 +188,12 @@ export class Mobs {
   remove(m, sun = false) {
     const i = this.list.indexOf(m);
     if (i >= 0) this.list.splice(i, 1);
-    if (sun) this.game.gather.chips(m.x, m.y, 'stone', 10);
+    if (sun) { m.burnt = true; this.game.gather.chips(m.x, m.y, 'stone', 6); }   // (it falls: three/monsters3d.js)
   }
   // (guest) Where whoever runs the world has them: [[id, type, x, y, hurt]]
   netList(arr) {
     const old = new Map(this.list.map(m => [m.id, m]));
-    this.list = arr.filter(([, type]) => MONSTERS[type]).map(([id, type, x, y, hurt, sleep]) => {   // (a creature from a newer version, which this game does not know, is not seen)
+    this.list = arr.map(a => (a[1] === 'limo' ? [a[0], 'zombie', ...a.slice(2)] : a)).filter(([, type]) => MONSTERS[type]).map(([id, type, x, y, hurt, sleep]) => {   // (a creature from a newer version, which this game does not know, is not seen)
       const m = old.get(id) || new Mob(type, x, y, id);
       old.delete(id);
       m.netTo = [x, y]; m.sleep = sleep === 1;
@@ -246,7 +247,7 @@ export class Mobs {
     if (MONSTERS[m.type]) this.game.combat.reward(m);
   }
   // /summon and /kill @e (whoever runs the world does them)
-  summon(type, x, y) { const m = new Mob(type, wrapX(x), y, ++this.n); this.list.push(m); return m; }
+  summon(type, x, y) { const m = new Mob(type === 'limo' ? 'zombie' : type, wrapX(x), y, ++this.n); this.list.push(m); return m; }
   clearNear(x, y, r) { const before = this.list.length; this.list = this.list.filter(m => distOf(m.x, m.y, x, y) >= r); return before - this.list.length; }
   entities(scene) { return scene === this.world && this.list.length ? this.list : null; }
 }

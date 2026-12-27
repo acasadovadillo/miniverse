@@ -1,6 +1,6 @@
-// The night's creatures heard (ROADMAP FASE 2 «Sonidos que faltan»: skeletons; slimes and bats). A skeleton walking clacks
-// and rattles its bones; a slime squelches each time it lands from a hop; a bat flutters its wings and squeaks now and then.
-// Struck, each answers (a dry crack of bone, a squish, a shrill squeal) and killed, it falls (the bones in a heap, a pop and
+// The night's creatures heard (ROADMAP FASE 2 «Sonidos que faltan»: skeletons; zombies and bats). A skeleton walking clacks
+// and rattles its bones; a zombie drags its feet and moans; a bat flutters its wings and squeaks now and then.
+// Struck, each answers (a dry crack of bone, a wet thud and a grunt, a shrill squeal) and killed, it falls (the bones in a heap, a pop and
 // a splat, a squeal falling away). Played by audio.js (Audio.monster: synthesized, panned, as loud as near), only for the
 // creatures of the scene you are in (the world's of mobs.js, a cave's of combat.js), within R of you.
 // Cheap: a pass over that short list every SCAN s; each creature its own interval; at most MAX sounds at once (the walk and
@@ -14,12 +14,12 @@ import { apagada } from './opciones.js';
 import { dxOf, distOf } from './world/planet.js';
 
 export const MSOUNDS = { SCAN: 0.05, MAX: 4, HIT_R: 30, MOVING: 0.3, INDOORS: 0.35, DEAD_S: 5 };
-// Per creature: how far its walk or wings are heard (m), how loud at its loudest, the seconds between steps (hops, wing
-// beats) while it moves, what that sound is; fly: always moving (its wings); call: the seconds between its squeaks
+// Per creature: how far its walk or wings are heard (m), how loud at its loudest, the seconds between steps (wing
+// beats) while it moves, what that sound is; fly: always moving (its wings); call: the seconds between its squeaks or moans (callAs)
 export const MVOICE = {
   esqueleto: { R: 20, v: 0.8, every: [0.38, 0.5], move: 'step' },
-  limo: { R: 16, v: 0.75, every: [0.55, 0.8], move: 'hop' },
-  murcielago: { R: 18, v: 0.7, every: [0.32, 0.42], move: 'flutter', fly: true, call: [1.2, 3.5] },
+  zombie: { R: 24, v: 0.8, every: [0.75, 1.05], move: 'step', call: [3.5, 9], callAs: 'moan' },
+  murcielago: { R: 18, v: 0.7, every: [0.32, 0.42], move: 'flutter', fly: true, call: [1.2, 3.5], callAs: 'squeak' },
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -69,7 +69,7 @@ export class MonsterSounds {
       if (struck) this.play(m, 'hit', d, MSOUNDS.HIT_R, true);
       if (d >= V.R || m.sleep) continue;   // (a job's guard asleep: still)
       if ((V.fly || moved > MSOUNDS.MOVING) && now >= s.next) { s.next = now + rnd(V.every[0], V.every[1]); this.play(m, V.move, d, V.R); }
-      if (V.call && now >= s.call) { s.call = now + rnd(V.call[0], V.call[1]); this.play(m, 'squeak', d, V.R); }
+      if (V.call && now >= s.call) { s.call = now + rnd(V.call[0], V.call[1]); this.play(m, V.callAs, d, V.R); }
     }
   }
   // A creature killed (combat.js reward; mobs.js damage and netList): its fall, once, if it was here and near

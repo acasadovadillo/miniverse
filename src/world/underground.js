@@ -191,7 +191,7 @@ export function makeCave(game, caveId, depth, snow) {
     if (t && !taken.has(`${t}`)) sc.items.push({ chest: true, x: t[0] + 0.5, y: t[1] + 0.5, key: 'cofre', tile: t, solid: true, r: 0.35, loot: depth });
   }
   // Criaturas
-  const n = Math.min(12, 2 + depth), types = ['limo', ...(depth >= 2 ? ['murcielago'] : []), ...(depth >= 4 ? ['esqueleto'] : [])];
+  const n = Math.min(12, 2 + depth), types = ['zombie', ...(depth >= 2 ? ['murcielago'] : []), ...(depth >= 4 ? ['esqueleto'] : [])];
   for (let i = 0; i < n; i++) {
     const t = free[Math.floor(free.length * (0.25 + ihash(i, depth, seed + 6) * 0.75))];
     if (t) sc.spawns = (sc.spawns || []).concat([[types[Math.floor(ihash(i, depth, seed + 7) * types.length)], t[0] + 0.5, t[1] + 0.5]]);
@@ -228,7 +228,7 @@ export function makeDungeon(game, dungeonId) {
       sc.items.push({ plate: r, x: px + 0.5, y: py + 0.5, tile: [px, py] });
       sc.blocks = (sc.blocks || []).concat([{ room: r, home: [bx, by], plate: [px, py] }]);
     }
-    if (r > 0) for (let i = 0; i < 1 + r; i++) sc.spawns = (sc.spawns || []).concat([[r === 2 ? 'esqueleto' : 'limo', rx + 2 + i * 2 + 0.5, 1 + RH - 3 + 0.5]]);
+    if (r > 0) for (let i = 0; i < 1 + r; i++) sc.spawns = (sc.spawns || []).concat([[r === 2 ? 'esqueleto' : 'zombie', rx + 2 + i * 2 + 0.5, 1 + RH - 3 + 0.5]]);
   }
   // Treasure room
   const fx = x0(rooms - 1);

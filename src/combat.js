@@ -43,17 +43,17 @@ export const EFFECT_NAMES = Object.defineProperties({}, Object.fromEntries(['rap
 export const DIFF = { peaceful: { cap: 0, dmg: 0, starve: HP_MAX }, easy: { cap: 3, dmg: 0.5, starve: 10 }, normal: { cap: 6, dmg: 1, starve: 1 }, hard: { cap: 10, dmg: 1.5, starve: 0 } };
 
 export const MONSTERS = {
-  limo: { get name() { return t('monster.limo'); }, hp: 3, dmg: 1, speed: 1.1, drops: [['baba', 1, 1, 0.7]] },
+  zombie: { get name() { return t('monster.zombie'); }, hp: 6, dmg: 1.5, speed: 0.95, drops: [['tela', 1, 1, 0.3], ['hueso', 1, 1, 0.35], ['moneda_antigua', 1, 1, 0.1], ['bandage', 1, 1, 0.06]] },
   murcielago: { get name() { return t('monster.murcielago'); }, hp: 2, dmg: 1, speed: 2.4, fly: true, drops: [['fibra', 1, 1, 0.3]] },
   esqueleto: { get name() { return t('monster.esqueleto'); }, hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5], ['treasure_map', 1, 1, 0.04]] },
 };
 
 // The uses a blow takes from each piece of armour worn (hit): by its strength (ARMOR_BLOW points, one use) and what gives it:
-// blades, arrows, teeth and tusks bite into it, a slime hardly marks it. Fists and kicks: brawl.js ARMOR_FIST. ?zonas=0: one, as before
-const ARMOR_BLOW = 2, SHARP = /esqueleto|skeleton|arrow|flecha|jabali|boar|lobo|wolf|zorro|fox|perro|dog|bear|oso/, SOFT = /limo|slime/;
+// blades, arrows, teeth and tusks bite into it. Fists and kicks: brawl.js ARMOR_FIST. ?zonas=0: one, as before
+const ARMOR_BLOW = 2, SHARP = /zombie|esqueleto|skeleton|arrow|flecha|jabali|boar|lobo|wolf|zorro|fox|perro|dog|bear|oso/;
 export function armorWear(from, dmg) {
   if (!ZONAS) return 1;
-  const ty = String(from?.type || from?.kind || from?.def?.id || ''), k = from?.arrow || SHARP.test(ty) ? 1.5 : SOFT.test(ty) ? 0.4 : 1;
+  const ty = String(from?.type || from?.kind || from?.def?.id || ''), k = from?.arrow || SHARP.test(ty) ? 1.5 : 1;
   return Math.max(0.1, Math.min(5, dmg / ARMOR_BLOW * k));
 }
 
@@ -307,7 +307,7 @@ export class Combat {
   }
   // A blow that lands: what it costs and how hard it hits (with an edge, and with the strength potion, more). slot: what was
   // in the hand on the click (null: the empty hand, the wheel's included, wears nothing)
-  // mat: what the blow meets (toolwear.js bodyMat): bone wears an edge more than a slime
+  // mat: what the blow meets (toolwear.js bodyMat): bone wears an edge more than flesh
   blow(def, slot, mat = null) {
     const g = this.game, dmg = (def?.weapon || 1) + (g.skills?.level('combate') >= 5 ? 1 : 0) + (g.buffs.fuerza > g.time ? 2 : 0);
     g.gather.wearOut(slot, mat);   // (the weapon, or the tool one hits with, wears)
@@ -344,7 +344,7 @@ export class Combat {
     const g = this.game;
     g.monsterSounds?.died(m);   // (its fall heard: monstersounds.js)
     g.gather.spawnDrops(m, { drops: m.def.drops });
-    g.gather.chips(m.x, m.y, m.type === 'limo' ? 'leaf' : 'stone', 12);
+    if (m.type === 'esqueleto') g.gather.chips(m.x, m.y, 'stone', 6);
     g.skills?.gain('combate', 4);
     g.stats?.add('criaturas', 1);
     if (XP_MOB[m.type]) g.xp?.add(roll(...XP_MOB[m.type]));

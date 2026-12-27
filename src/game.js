@@ -53,6 +53,7 @@ import { HorseLife } from './horselife.js';
 import { Saddlebags } from './saddlebags.js';
 import { ChestLock } from './chestlock.js';
 import { Freshness } from './freshness.js';
+import { Guide } from './guide.js';
 import { Steps } from './steps.js';
 import { PlayTime } from './playtime.js';
 import { Recap } from './recap.js';
@@ -100,6 +101,7 @@ import { Travellers } from './travellers.js';
 import { Neighbors } from './neighbors.js';
 import { Reputation } from './reputation.js';
 import { Social } from './social.js';
+import { Couple } from './couple.js';
 import { Talk } from './talk.js';
 import { Board } from './board.js';
 import { VillageSites } from './villagesites.js';
@@ -403,10 +405,12 @@ export class Game {
     this.story = this.addSystem(new Story(this));
     this.tale = this.addSystem(new MainStory(this));   // the main story, chapter by chapter (src/mainstory.js; ?historia=0: none)
     this.steps = this.addSystem(new Steps(this));   // the first steps
+    this.guide = this.addSystem(new Guide(this));   // the missions that teach everything else
     this.playTime = this.addSystem(new PlayTime());   // how long this character has been played (src/playtime.js)
     this.recap = this.addSystem(new Recap(this));   // what was done this session, for the loading screen (after the statistics and the time played)
     this.live = this.addSystem(new Live(this));   // playing together live
     this.social = this.addSystem(new Social(this));   // greeting and provoking people (Y or right click on someone)
+    this.couple = this.addSystem(new Couple(this));   // a kiss and a hug for your partner, the pink heart (src/couple.js; after social and live)
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
     this.costumes = this.addSystem(new Costumes(this));   // the neighbours dressed up on a feast's day (src/costumes.js)
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)
@@ -433,7 +437,7 @@ export class Game {
     this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
-    this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, slimes and bats heard near you: src/monstersounds.js)
+    this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, zombies and bats heard near you: src/monstersounds.js)
     this.otherSteps = this.addSystem(new OtherSteps(this));   // (the footsteps of the neighbours and the other players near you: src/othersteps.js; after neighbors, family, travellers, encounters and live)
     this.money = 0;
     this.buffs = {};             // food effects: { rapido: until when, incansable: … }

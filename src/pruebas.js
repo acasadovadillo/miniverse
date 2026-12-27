@@ -55,6 +55,7 @@ import { retireItems } from './game.js';
 import { HOUSE, HOUSES, POND, YARD, BOUNDS, BOARD, CENTER, TAVERN, inBounds } from './world/village.js';
 import { collide as collideNow } from './physics.js';
 import { STEPS } from './steps.js';
+import { GUIDE, WATCH, textOf as guideText, hintOf as guideHint, nameOf as guideName } from './guide.js';
 import { JOURNAL_PAGES, MOVED } from './ui/journal.js';
 import { briefSources } from './ui/brief.js';
 import { progressParts, recordSources, completion, STAT_GROUPS } from './ui/progresspage.js';
@@ -4479,7 +4480,7 @@ async function soloTests(game) {
   await test('pueblo seguro: de noche ahí no aparecen, no entran ni persiguen', async () => {
     const M = game.mobs, say = () => {}, ok = (x, y) => !w().water(x, y) && !w().collidersNear(x, y).some(c => (c.r !== undefined ? Math.hypot(c.x - x, c.y - y) < c.r + 0.5 : x > c.x0 - 0.5 && x < c.x1 + 0.5 && y > c.y0 - 0.5 && y < c.y1 + 0.5));
     runCommand(game, '/time set 23:00', say);
-    for (let ty = BOUNDS.y0 + 1; ty < BOUNDS.y1 - 1; ty++) for (let tx = BOUNDS.x0 + 1; tx < BOUNDS.x1 - 1; tx++) check(!M.canSpawn(tx, ty), `puede aparecer en ${tx},${ty}`);
+    for (let ty = BOUNDS.y0 + 1; ty < BOUNDS.y1 - 1; ty++) for (let tx = BOUNDS.x0 + 1; tx < BOUNDS.x1 - 1; tx++) check(!M.canSpawn(tx, ty) || !inBounds(tx + 0.5, ty + 0.5), `puede aparecer en ${tx},${ty}`);
     let y = null;
     for (let ty = BOUNDS.y0 + 4; ty < BOUNDS.y1 - 4 && y === null; ty++) { let free = true; for (let x = BOUNDS.x0 - 8; x < BOUNDS.x0 + 3 && free; x++) free = ok(x + 0.5, ty + 0.5); if (free) y = ty + 0.5; }
     check(y !== null, 'no hay una tira libre junto al pueblo');
@@ -4489,16 +4490,34 @@ async function soloTests(game) {
     const X0 = BOUNDS.x0, hp = game.combat.hp;
     // (from inside: it stays outside and does not chase)
     p().x = X0 + 1.5; p().y = y; p().vx = p().vy = 0; await frames(2);
-    const limo = M.summon('limo', X0 - 0.5, y);
+    const limo = M.summon('zombie', X0 - 0.5, y);
     await frames(180);
     check(M.list.includes(limo) && limo.x <= X0, `ha entrado en el pueblo: ${limo.x}, ${limo.y}`);
     // (from outside: it does chase)
     M.remove(limo); p().x = X0 - 2; p().y = y; await frames(2);
-    const otro = M.summon('limo', X0 - 7, y), d0 = Math.hypot(otro.x - p().x, otro.y - p().y);
+    const otro = M.summon('zombie', X0 - 7, y), d0 = Math.hypot(otro.x - p().x, otro.y - p().y);
     await frames(60);
     check(Math.hypot(otro.x - p().x, otro.y - p().y) < d0 - 0.5, 'fuera del pueblo no persigue');
     M.remove(otro); M.clearNear(p().x, p().y, 60); game.combat.hp = hp; game.combat.invuln = 0; game.combat.paint();
     runCommand(game, '/time reset', say);
+  });
+  await test('monsters (english): no slimes; the dead and the skeletons drawn, moving and falling; an old slime comes as a zombie', async () => {
+    const M = game.mobs, A = game.view3d.actors, D = await import('./three/monsters3d.js'), hp = game.combat.hp, X = BOUNDS.x0 - 30, Y = p().y, made = [];
+    runCommand(game, '/time set 23:00', () => {}); await goTo(game, X, Y);
+    try {
+      const x = p().x, y = p().y;
+      for (const [type, d] of [['zombie', 4], ['esqueleto', 5], ['murcielago', 6]]) made.push(M.summon(type, x + d, y));
+      await until(() => D.monstersReady(), 9000, 'the creatures to load');
+      const body = m => { let b = null; A.models.get(m)?.root.traverse(o => { if (o.isSkinnedMesh) b = o; }); return b; };
+      await until(() => made.every(body), 6000, 'a body for each');
+      const leg = body(made[1]).skeleton.bones.find(b => b.name === 'legL'), q = leg.quaternion.clone();
+      await until(() => leg.quaternion.angleTo(q) > 0.05, 8000, 'the skeleton to move its leg');
+      // (an old guest's list still says slime: a zombie now)
+      const list = M.list; M.netList([[901, 'limo', x, y, 0]]); const old = M.list[0]?.type; M.list = list; check(old === 'zombie', `an old slime came as ${old}`);
+      // (killed: it stays lying where it was, out of the list)
+      const n = A.dead3.list.length; M.strike(made[0], 99); check(!M.list.includes(made[0]), 'it did not die');
+      await until(() => A.dead3.list.length === n + 1, 3000, 'it to lie where it fell');
+    } finally { for (const m of made) if (M.list.includes(m)) M.remove(m); M.clearNear(p().x, p().y, 30); game.combat.hp = hp; game.combat.invuln = 0; game.combat.paint(); runCommand(game, '/time reset', () => {}); }
   });
   await test('mapa grande: norte arriba, nombres, leyenda, y el zoom hacia el ratón', async () => {
     await goTo(game, CENTER.x, CENTER.y);
@@ -5100,6 +5119,43 @@ async function soloTests(game) {
       // (a graphics card that loses everything: flat, and it can come back)
       const R = await map3dOpen(4); R.drop(); draw(); await mapArrives(() => { draw(); return M.solid; }); check(M.solid && !R.broken, 'it does not come back');
     } finally { M.zoom = was; map3dClose(); draw(); }
+  });
+  await test('guide (english): the missions: every text and signal there; done by doing, paid once, saved, skipped, followed and put away', async () => {
+    const S = game.steps, U = game.guide, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, out0 = {}, seen = U.seen, statsWas = { ...st.v }; U.save(out0);
+    const slots = inv().slots.slice(), money0 = game.money;
+    try {
+      for (const phone of [false, true]) {
+        const had = document.body.classList.contains('mobile'); document.body.classList.toggle('mobile', phone);
+        for (const c of GUIDE) for (const s of c.steps) { const all = guideName(c) + guideText(c, s) + guideHint(c, s); check(!/guide\.|[{}]|undefined/.test(all), `${c.id}.${s.id} (${phone}): ${all}`); }
+        document.body.classList.toggle('mobile', had);
+      }
+      const need = new Set(GUIDE.flatMap(c => c.steps.flatMap(s => s.on || [])));
+      for (const k of need) { const W = WATCH[k], o = W && W[0].split('.').reduce((q, n) => q?.[n], game); check(typeof o?.[W?.[1]] === 'function', `nothing to watch for ${k}`); }
+      check(new Set(GUIDE.map(c => c.id)).size === GUIDE.length, 'two chapters with the same name');
+      S.reset({ steps: { i: 99, v: 2 } }); st.v = {}; U.reset({}); U.update(1);
+      check(U.follow === GUIDE[0].id && U.box(), `it does not start: ${U.follow}`); S.paint(); check(!document.getElementById('quest').hidden && document.getElementById('quest-text').textContent === guideText(GUIDE[0], GUIDE[0].steps[0]), 'it does not show');
+      // (each step of what is counted: not before it is all done; those of how things are, given as done)
+      const m0 = game.money; let paid = 0;
+      for (const c of GUIDE) {
+        U.choose(c.id);
+        for (const s of c.steps) {
+          const i = U.at[c.id] || 0; check(c.steps[i] === s, `${c.id}: it is on ${c.steps[i]?.id}, not ${s.id}`);
+          if (s.done) { U.tick(c, s, true); continue; }
+          U.check(); if ((U.at[c.id] || 0) > i) check(false, `${c.id}.${s.id} done with nothing done`);
+          const give = n => (s.stat ? st.add(s.stat, n) : (U.seen[s.on[0]] = (U.seen[s.on[0]] || 0) + n));
+          if (s.need > 1) { give(s.need - 1); U.check(); check((U.at[c.id] || 0) === i, `${c.id}.${s.id} before its time`); give(1); } else give(1);
+          U.check(); check((U.at[c.id] || 0) === i + 1, `${c.id}.${s.id} is not done`);
+        }
+        paid += c.money; check(U.over(c) && game.money === m0 + paid, `${c.id}: paid ${game.money - m0}, not ${paid}`);
+      }
+      // (a real one: a stone's throw of the systems wrapped)
+      U.choose('build'); game.build.on || null; const n0 = U.seen.pet || 0; game.ranch.petAsBefore && (() => { const f = game.ranch.petAsBefore; game.ranch.petAsBefore = () => {}; try { game.ranch.pet({ def: {} }); } finally { game.ranch.petAsBefore = f; } })(); check(U.seen.pet === n0 + 1, 'a method wrapped is not counted');
+      // (saved and back; skipped; put away; an old game's statistics count)
+      U.reset({}); U.fresh = false; U.choose('garden'); U.check(); st.add('labrados', 2); U.check(); const o = {}; U.save(o); U.reset(JSON.parse(JSON.stringify(o))); check(U.follow === 'garden' && U.progress()?.[0] === 2, `back: ${JSON.stringify(o)}`);
+      U.skip(); check(U.at.garden === 1, 'not skipped'); U.leave(); check(!U.box(), 'put away it still shows'); check(U.journal().includes('data-guide-on'), 'the journal does not list them');
+      const el = document.createElement('div'); el.innerHTML = U.journal(); check(U.clicked(el.querySelector('[data-guide-on="horse"]')) && U.follow === 'horse' && U.box(), 'the journal does not follow it');
+      st.v = { labrados: 9, sembrados: 9 }; U.reset({}); U.update(1); check(U.at.garden === 2, `an old game: ${U.at.garden}`);
+    } finally { U.seen = seen; st.v = statsWas; U.reset(out0); S.reset({ steps: was }); inv().slots.splice(0, inv().slots.length, ...slots); inv().changed(); game.money = money0; }
   });
   await test('primeros pasos: se cumplen de uno en uno, con recompensa, y se guardan', async () => {
     const S = game.steps, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, equip = inv().equip.espalda;
@@ -6923,7 +6979,7 @@ async function soloTests(game) {
         if (sc.shaft) { seen.shaft++; check(L === 1, 'a shaft deeper down'); }
         if (sc.items.some(o => o.chest)) seen.chest++;
         if (down) check(rampAt(down, down.x, down.y) === 0 && sc.floorY(down.x + down.dx * 3, down.y + down.dy * 3) < -1.4, `${where}: the slope does not go down`);
-        check(sc.spawns?.every(([k]) => k === 'murcielago'), `${where}: slimes or skeletons in a natural cave`);
+        check(sc.spawns?.every(([k]) => k === 'murcielago'), `${where}: zombies or skeletons in a natural cave`);
       }
       // (the same twice: every game makes the same cave)
       const a = makeCave2(game, site, 1), b = makeCave2(game, site, 1);
@@ -8213,6 +8269,31 @@ async function soloTests(game) {
       check(N().rest === 10, `a clock from the future: rest ${N().rest}`);
     } finally { needsBase(); }
   });
+  await test('couple (english): the pink heart only by your partner, standing free; a kiss or a hug is asked and answered, face to face, and moving ends it', async () => {
+    const L = game.live, K = game.couple, F = game.family, own = { net: L.net, joined: L.joined, v: F.v, first: CAM.first }, sent = [];
+    const mate = { id: 'id-mate', name: 'Mate', look: LOOK }, say = m => L.receive('m1', m), last = () => sent[sent.length - 1];
+    try {
+      await goTo(game, 14, 44); L.net = { me: 'me', send: (m, c) => { if (m.t === 'hug') sent.push(m); } }; L.joined = true; F.v = { ...F.v, kids: [], expecting: null, weddings: [] };
+      say({ t: 'hi', ...mate, playing: true, v: GAME_VERSION }); say({ t: 'st', sc: 'world', x: p().x + 1.2, y: p().y, z: p().z, yaw: -Math.PI / 2, em: 0, ek: 0 });
+      p().face = { x: 1, y: 0 };
+      check(!K.find(), 'a heart by somebody who is not your partner');
+      F.v.weddings = [{ a: Profile.id, b: 'id-mate', at: 0 }];
+      K.target = K.find(); check(K.target?.conn === 'm1' && K.shown, `no heart by your partner (can ${K.can()})`);
+      p().face = { x: -1, y: 0 }; K.target = null; check(!K.find(), 'a heart with your back to them'); p().face = { x: 1, y: 0 }; K.target = K.find();
+      // Y let go: a kiss, asked; their yes; both to their places, face to face
+      check(game.social.press('key') === true && K.hold && !game.social.hold, 'Y greets instead'); game.social.release('key');
+      const q = last(); check(q?.q === 1 && q.k === 0 && Math.abs(q.ux - 1) < 0.01, `asked ${JSON.stringify(q)}`);
+      say({ t: 'hug', a: 1, k: 0 }); check(K.on?.k === 'kiss', 'their yes starts nothing');
+      for (let i = 0; i < 40; i++) { game.time += 1 / 60; K.update(1 / 60); }
+      check(p().emote?.k === 'kiss' && Math.abs(q.x - p().x - 0.185) < 0.02, `${p().emote?.k}, ${(q.x - p().x).toFixed(3)} from the middle`);
+      keys.up = true; K.update(1 / 60); keys.up = false; check(!K.on && last().x === 1, 'moving does not end it');
+      // They ask: yes by itself standing free, no with something to do; a stranger, never
+      say({ t: 'hug', q: 1, k: 1, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(last().a === 1 && K.on?.k === 'hug' && K.on.ux === 1, `their hug: ${JSON.stringify(last())}`);
+      say({ t: 'hug', x: 1 }); check(!K.on, 'their going does not end it here');
+      p().pose = { kind: 'sit', yaw: 0, h: 0.4 }; say({ t: 'hug', q: 1, k: 1, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(last().a === 0 && !K.on && K.wants > game.time, 'hugged sitting down'); p().pose = null;
+      const n = sent.length; F.v.weddings = []; say({ t: 'hug', q: 1, k: 0, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(sent.length === n && !K.on, 'a stranger kisses you');
+    } finally { keys.up = false; p().pose = null; K.reset(); L.peers.delete('m1'); L.net = own.net; L.joined = own.joined; F.v = own.v; CAM.first = own.first; delete p().emote; }
+  });
   await test('needs (english): thirst drains in survival only', async () => {
     try {
       needsBase(); await goTo(game, 21, 26);
@@ -9024,7 +9105,7 @@ async function soloTests(game) {
       await goTo(game, bed.x + 1.2, bed.y + 1.2);
       // At night: a mob within 8 refuses; without it, rest 100, "well rested", lying, zz, and fed to 14 at least
       runCommand(game, '/time set 23:00', say0);
-      const limo = game.mobs.summon('limo', p().x + 3, p().y);
+      const limo = game.mobs.summon('zombie', p().x + 3, p().y);
       N().rest = 40; check(await N().sleep(bed) === false && spy.out.includes(t('needs.sleep.mobs')) && N().rest === 40, 'a creature nearby does not stop sleeping');
       game.mobs.remove(limo); game.mobs.clearNear(p().x, p().y, 30);
       Cb().hunger = 3;
@@ -13072,9 +13153,9 @@ async function soloTests(game) {
       m.sleep = true; const L = game.live, was = { joined: L.joined, net: L.net }, sent = []; L.joined = true; L.net = { send: o => sent.push(o) }; game.mobs.lastSent = ''; game.mobs.timers.send = 1;
       try { game.mobs.update(0.01); } finally { L.joined = was.joined; L.net = was.net; }
       const row = sent.find(o => o.t === 'mobs')?.m?.find(r => r[0] === m.id); check(row && row[5] === 1, `sent asleep: ${JSON.stringify(row)}`);
-      const keepList = game.mobs.list; game.mobs.netList([[m.id, 'esqueleto', x, y, 0, 1], [999, 'limo', x, y, 0]]); check(game.mobs.list[0].sleep && !game.mobs.list[1].sleep, 'a guest draws it asleep'); game.mobs.list = keepList;
+      const keepList = game.mobs.list; game.mobs.netList([[m.id, 'esqueleto', x, y, 0, 1], [999, 'zombie', x, y, 0]]); check(game.mobs.list[0].sleep && !game.mobs.list[1].sleep, 'a guest draws it asleep'); game.mobs.list = keepList;
       // Perf: 5 guards asleep and two players near
-      for (let i = 1; i < 5; i++) { const q = game.mobs.summon('limo', x + Math.cos(i) * 3, y + Math.sin(i) * 3); Object.assign(q, { guard: 'jl', gi: i, post: [q.x, q.y], sleep: true }); }
+      for (let i = 1; i < 5; i++) { const q = game.mobs.summon('zombie', x + Math.cos(i) * 3, y + Math.sin(i) * 3); Object.assign(q, { guard: 'jl', gi: i, post: [q.x, q.y], sleep: true }); }
       let ms = 0; const ps = [{ conn: 'a', x: x - 10, y, gm: 'survival', e: { x: x - 10, y, gait: 0, crouch: true } }, { conn: 'b', x: x + 11, y, gm: 'survival', e: { x: x + 11, y, gait: 0, crouch: false } }];
       for (let i = 0; i < 600; i++) { game.time += 1 / 60; const t0 = performance.now(); SB.hear(game, j, S, ps, 1 / 60); ms += performance.now() - t0; }
       check(ms / 600 < 0.05, `guards asleep: ${(ms / 600).toFixed(4)} ms a frame`); console.log(`strongbox perf: ${(ms / 600).toFixed(4)} ms a frame with 5 guards asleep and 2 players near`);

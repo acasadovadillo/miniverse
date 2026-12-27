@@ -118,7 +118,7 @@ export const strongbox = {
     const p = pickSite(g, seed, chest.key), tile = p && pickTile(g, p, seed);
     if (!tile) return false;
     const n = 3 + Math.floor(ihash(seed, 1, 6113) * 3), posts = [];
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + ihash(seed, i, 6117), r = 2.6 + ihash(seed, i, 6119) * 1.6; posts.push([r2(wrapX(tile[0] + 0.5 + Math.cos(a) * r)), r2(tile[1] + 0.5 + Math.sin(a) * r), ihash(seed, i, 6121) < 0.5 ? 'limo' : 'esqueleto']); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + ihash(seed, i, 6117), r = 2.6 + ihash(seed, i, 6119) * 1.6; posts.push([r2(wrapX(tile[0] + 0.5 + Math.cos(a) * r)), r2(tile[1] + 0.5 + Math.sin(a) * r), ihash(seed, i, 6121) < 0.5 ? 'zombie' : 'esqueleto']); }
     j.site = { x: tile[0] + 0.5, y: tile[1] + 0.5, poi: p.key, name: g.places.nameOf(p) };
     j.data = { halves: { a: c.by, b: 'chest' }, chest: { key: chest.key, x: r2(chest.x), y: r2(chest.y), name: g.places.nameOf(chest) }, tile, posts, down: [], depth: 0 };
     states.delete(j.id);

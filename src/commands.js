@@ -50,7 +50,7 @@ const BIOME_IDS = { desert: B.DESERT, desierto: B.DESERT, ice: B.ICE, hielo: B.I
 // What can be made to appear with /summon: creatures (whoever runs the world runs them), wild animals (each
 // player's own) and farm animals (the world's)
 export const SUMMON = {
-  slime: ['mob', 'limo'], limo: ['mob', 'limo'], skeleton: ['mob', 'esqueleto'], esqueleto: ['mob', 'esqueleto'], bat: ['mob', 'murcielago'], murcielago: ['mob', 'murcielago'],
+  zombie: ['mob', 'zombie'], zombi: ['mob', 'zombie'], skeleton: ['mob', 'esqueleto'], esqueleto: ['mob', 'esqueleto'], bat: ['mob', 'murcielago'], murcielago: ['mob', 'murcielago'],
   deer: ['wild', 'ciervo'], ciervo: ['wild', 'ciervo'], boar: ['wild', 'jabali'], jabali: ['wild', 'jabali'], swan: ['wild', 'cisne'], cisne: ['wild', 'cisne'],
   cow: ['farm', 'vaca'], vaca: ['farm', 'vaca'], sheep: ['farm', 'oveja'], oveja: ['farm', 'oveja'], pig: ['farm', 'cerdo'], cerdo: ['farm', 'cerdo'], chicken: ['farm', 'gallina'], gallina: ['farm', 'gallina'],
   duck: ['farm', 'pato'], pato: ['farm', 'pato'], rabbit: ['farm', 'conejo'], conejo: ['farm', 'conejo'], goat: ['farm', 'cabra'], cabra: ['farm', 'cabra'],
