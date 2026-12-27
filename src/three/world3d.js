@@ -16,7 +16,7 @@ import { CHUNK, GRASS_REGROW } from '../world/gen.js';
 import { UNDER, underCut } from '../world/undergrowth.js';
 import { bellGable, bellMesh } from './chapel3d.js';
 import * as village from '../world/village.js';
-import { PIECES } from '../pieces.js';
+import { PIECES, isDeck } from '../pieces.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
 import { GFX, viewRings, viewReach2 } from '../settings.js';
 import { Builder } from './geo.js';
@@ -25,7 +25,7 @@ import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from 
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
 import { baseMaterials, wallTile, doorTile, doorLeaf, shutterLeaves, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile, pipeTile } from './build3d.js';
-import { UPPER, UP_H, RAIL_H } from '../world/storey.js';
+import { UP_H, RAIL_H } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
 import { poolGround } from './glow.js';
 import { yawOf } from '../art/stations.js';
@@ -333,7 +333,7 @@ export class World3D {
         WEAR = piece ? worn('placed', tx, ty) : 0;
         if (piece && piece.kind !== 'pipe') { const tk = `${tx},${ty}`; if (struct.get(tk) !== 'full') struct.set(tk, piece.kind === 'fence' || piece.kind === 'gate' || piece.kind === 'post' ? 'post' : 'full'); }
         if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(scene, tx, ty, region), wall: wallPaint(scene, tx, ty), lift: LIFT, windows: c.windows, liveWin: this.liveWin.has(`${tx},${ty}`), swings: [] }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); for (const w of ex.swings) { w.region = region; c.swings.push(w); } }
-        else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [], paintOf: paintOf(scene) }; const d = doorTile(scene, tx, ty, emitFor(region), ex); d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
+        else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [], paintOf: paintOf(scene) }; const d = doorTile(scene, tx, ty, emitFor(region), ex); if (d.open) { WEAR = 0; continue; } d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
         else if (piece?.kind === 'gate') { const d = gateTile(scene, tx, ty, plain); d.lift = LIFT; d.wear = WEAR; c.doors.push(d); }
         else if (piece?.kind === 'post') postTile(scene, tx, ty, o.placed, plain, region ? Math.max(-1.6, this.regionLift(scene, region) - LIFT) : 0);
         else if (piece?.kind === 'fence') fenceTile(scene, tx, ty, o.placed, plain);
@@ -351,7 +351,7 @@ export class World3D {
       else if (o.decor) this.placeModel(o.decor, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);   // (what a place has: explore.js)
       else if (o.poi) this.placeModel(poiModel(o.poi), o.poi.x, o.poi.y, o.poi.yaw || 0, plain, c, group, false, LIFT);
       else if (o.treasure) this.placeModel(`treasure:${o.open ? 1 : 0}`, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);
-      else if (o.roof && o.layer === 'roof') { const r = this.regionAt(scene, o.tile[0], o.tile[1]); if (r) c.regions.add(r); if (o.placed === UPPER) upperTile(o.tile[0], o.tile[1], o.mask, emitFor(r)); }   // (an upper floor: drawn by tiles, world/storey.js)
+      else if (o.roof && o.layer === 'roof') { const r = this.regionAt(scene, o.tile[0], o.tile[1]); if (r) c.regions.add(r); if (isDeck(o.placed)) upperTile(o.tile[0], o.tile[1], o.mask, emitFor(r), o.placed); }   // (an upper floor: drawn by tiles, world/storey.js)
     }
     // (the ground under each pool of light, with its slope, when assembling the chunk: if the ground changes, it is rebuilt with
     // it. See glow.js)
@@ -393,7 +393,7 @@ export class World3D {
     for (const d of c.doors) {
       const k = uKey(d.up, ...d.tile), fk = d.region && d.side !== 'free' ? `${d.region}|${d.up && upsOf(d.region) < d.up ? 'top' : d.side}` : '';
       const M = k0 => { const key = d.wear && wearKind(k0) !== undefined ? k0 + WORN : k0; return fk ? this.fadeMat(fk, key) : this.mat(key); }, paint = trimKey(d.up ? scene.storey(d.up) : scene, d.tile[0], d.tile[1], d.region);
-      const leaf = d.gate ? gateLeaf(d, { fence: this.mat(d.wear ? 'fence' + WORN : 'fence') }) : d.glass ? doorLeaf(d, { pane: this.mat('pane'), iron: this.mat('paneIron'), kerb: baseMaterials().timber }) : doorLeaf(d, { door: M('door'), frame: M('frame'), paint: M(paint), iron: M('iron') });
+      const leaf = d.gate ? gateLeaf(d, { fence: this.mat(d.wear ? 'fence' + WORN : 'fence') }) : d.glass ? doorLeaf(d, { pane: this.mat('pane'), iron: this.mat('paneIron'), kerb: baseMaterials().timber }) : doorLeaf(d, { door: M('door'), frame: M('frame'), paint: M(paint), iron: M('iron'), brass: this.mat('brass') });
       if (d.lift) leaf.position.y += d.lift;   // (at its tile's height)
       leaf.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; } });
       const prev = this.doors.get(k);
@@ -1002,11 +1002,11 @@ export class World3D {
     if (region) c.regions.add(region);
     const E = own ? upEmit(emitFor(region)) : (key => emitFor(region)(key, 'top'));
     setLift(L);
-    if (o.layer === 'roof') { if (o.placed === UPPER && own) upperTile(tx, ty, o.mask, emitFor(own)); return; }   // (its roof: the region's, upperRoof; another upper floor on top, by tiles)
+    if (o.layer === 'roof') { if (isDeck(o.placed) && own) upperTile(tx, ty, o.mask, emitFor(own), o.placed); return; }   // (its roof: the region's, upperRoof; another upper floor on top, by tiles)
     const W = piece && S.wearAt ? LOOK[S.wearAt('placed', tx, ty)] || 0 : 0;
     setWear(W);
     if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(S, tx, ty, region), wall: wallPaint(S, tx, ty), lift: L, windows: c.windows, upper: n, liveWin: this.liveWin.has(uKey(n, tx, ty)), swings: [] }; wallTile(S, tx, ty, o.placed, E, ex); for (const w of ex.swings) { w.region = region; c.swings.push(w); } }
-    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: n, wear: W }); c.doors.push(d); }
+    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: n, wear: W }); if (!d.open) c.doors.push(d); }
     else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
     else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
     else if (piece?.kind === 'pipe') pipeTile(S, tx, ty, E);
@@ -1297,7 +1297,7 @@ function occupied(scene, datas, today = 0) {
 // The key of a tile of the storey n floors up, in regionOf, doors and wins ('u' n times before it), and the storey of a region's key
 const uKey = (n, x, y) => (n ? 'u'.repeat(n) : '') + `${x},${y}`;
 const upsOf = key => { let n = 0; while (key.charCodeAt(n) === 117) n++; return n; };
-const isUpper = (scene, x, y) => scene.at?.('roof', x, y) === UPPER;
+const isUpper = (scene, x, y) => isDeck(scene.at?.('roof', x, y));
 // The scene a roof region is drawn from: while the refit catalogue shows a new roof on some of its tiles (src/refit.js,
 // scene.look.roof), a view of the scene that answers that roof there; else the scene itself (one test: no look, no cost)
 function lookScene(scene, tiles) {

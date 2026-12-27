@@ -38,7 +38,7 @@ export const REFIT_COIN = { wall: 1, trim: 2, roof: 0.5 };
 export const REFIT_MIN = 10;
 const WATCH_MS = 250, AWAY = 3;   // ms between two looks at whether the catalogue must close; tiles walked away that close it
 // (a roof the refit can change: what B swaps, without the switch: a record of before ?pintura=0 still finishes)
-const swapsRoof = id => PIECES[id]?.layer === 'roof' && id !== 'upper_floor' && id !== 'glass_roof';
+const swapsRoof = id => PIECES[id]?.layer === 'roof' && !PIECES[id].deck && id !== 'glass_roof';
 // (the world's own, never the preview: read from the delta)
 const own = (w, f, x, y) => w.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK))?.[f]?.[`${x},${y}`];
 

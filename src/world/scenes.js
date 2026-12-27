@@ -28,7 +28,7 @@ import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-item
 import { Gore } from '../quality.js';
 import { wallRuns, WINDOW_Z, T } from '../art/build.js';
 import { GLASS_ROOF } from '../greenhouse.js';
-import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, pipeSides, pipeMask } from '../pieces.js';
+import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, pipeSides, pipeMask, isDeck } from '../pieces.js';
 import { supportOn, roofWhy, frameOk } from '../structure.js';
 import { Person } from '../entities.js';
 import { Profile } from '../accounts.js';
@@ -216,7 +216,7 @@ function makeUpper(W) {
   up.canPlace = function (tx, ty, id, player, rot = 0) {
     // (a roof, or another upper floor, also over the opening of a stairs)
     if (layerOf(id) === 'roof' ? !W.upperAt(tx, ty) : !W.upperWalk(tx, ty) || extraTiles(id, tx, ty, rot).some(t => !W.upperWalk(...t))) return false;
-    if (layerOf(id) === 'floor' || (id === UPPER && this.isUp >= STOREYS - 1)) return false;
+    if (layerOf(id) === 'floor' || (isDeck(id) && this.isUp >= STOREYS - 1)) return false;
     return G.canPlace.call(this, tx, ty, id, player, rot);
   };
   // (furniture up there: as below, standing on the upper floor's tiles only; what cannot go up a storey, never)
@@ -268,6 +268,7 @@ const ROOF_MAX_LEVEL = 4;     // the highest a roof goes, in levels
 // From its centre to its back, in what has a back: if there is a wall behind, it moves up against it
 // (from the tile to the back of each piece of furniture, measured on its model: with a wall behind, it sticks to it)
 const BACK = {
+  awning: 0.55, elevator: 0.72, iron_bench: 0.3,
   legend_stag_mount: 0.06, legend_boar_mount: 0.06,   // (the legends' heads on their shields: three/models.js MOUNT_BACK)
   cama: BED_BACK, cama_doble: BED_BACK, sofa: 0.42, pew: 0.36, display_shelf: 0.24, shop_counter: 0.34, desk: 0.36, cama_nino: 0.42, banera: 0.43, estanteria: 0.2, alacena: 0.28, ice_box: 0.28, encimera: 0.28, fregadero: 0.32, lavabo: 0.42, inodoro: 0.34, chimenea: HEARTH_BACK, lampara: 0.18,
   cocina: 0.38, horno: 0.44, bread_oven: 0.44, bread_shelf: 0.22, jar_shelf: 0.22, banco: 0.32, cantero: 0.36, yunque: 0.3, telar: 0.3, quesera: 0.24, cofre: 0.28, armario: 0.33, mueble_bano: 0.24, mesita: 0.22, comoda: 0.26, sillon: 0.42, cuadro_valle: 0.05, hunting_horn: 0.1, cuadro_mar: 0.05, cuadro_flores: 0.05, cuadro_noche: 0.05, vitrina: 0.32, cuna: 0.3, mesa: 0.42, incubadora: 0.26, maceta: 0.28, silla: 0.22,
@@ -406,6 +407,9 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   // tile next to it, which can be fenced or tilled right against it)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
+  else if (id === 'awning') { /* (over one's head: nothing to bump into) */ }
+  else if (id === 'parasol') colliders.push({ x, y, r: 0.22, free: true });   // (its foot)
+  else if (id === 'bollard') colliders.push({ x, y, r: 0.12, free: true, rail: 0.85 });
   else if (id === 'plaza_fountain') colliders.push({ x, y, r: FOUNT_R, free: true });
   else if (id === 'windmill') colliders.push({ x, y, r: MILL_R, free: true });   // (its round tower: the sails go over one's head)
   // (the stairs: walked up, world/storey.js)
@@ -1029,7 +1033,7 @@ export class Overworld {
       const c = colliders[i];
       if (c.zmax !== undefined || c.zmin !== undefined || c.stair || c.dig) continue;
       const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2;
-      if (this.at('roof', Math.floor(x), Math.floor(y)) === UPPER) c.zmax = UNDER;
+      if (isDeck(this.at('roof', Math.floor(x), Math.floor(y)))) c.zmax = UNDER;
     }
     for (const layer of this.layers) layer.add(cx, cy, d, out);
     // (the storey over an upper floor: its things, marked upper and keyed apart, drawn by world3d.js one floor up; its colliders
@@ -1074,7 +1078,7 @@ export class Overworld {
   // windows, the glass wall or one that already has a painting)
   wallBehind(tx, ty, rot) {
     const [fx, fy] = front(rot), v = this.at('placed', tx - fx, ty - fy);
-    return !!v && PIECES[parsePlaced(v)[0]]?.kind === 'wall' && !/^(ventana|muro_cuadro|glass_wall)/.test(v);
+    return !!v && PIECES[parsePlaced(v)[0]]?.kind === 'wall' && !/^(ventana|muro_cuadro|glass_wall)/.test(v) && !PIECES[parsePlaced(v)[0]].window;
   }
   // A chair facing a table (or a tile of a big table) is tucked under it
   tuckShift(id, tx, ty, rot) {
@@ -1148,11 +1152,12 @@ export class Overworld {
         o.wall = true; o.window = id.startsWith('ventana') && !((mask & 3) && (mask & 12));   // (in a corner or a T there is no opening: it is a wall)
         for (const [x0, x1, y0, y1] of wallRuns(mask)) colliders.push({ x0: o.x + x0, y0: o.y + y0, x1: o.x + x1, y1: o.y + y1, wall: true });
         if (o.window && !this.doorClosed(tx, ty)) lights.push({ x: o.x, y: o.y, z: WINDOW_Z, r: 34, window: true });   // (shut, no light comes out)
+        else if (piece.window) lights.push({ x: o.x, y: o.y, z: WINDOW_Z, r: 34, window: true });
       } else if (piece?.kind === 'door') {
         const solid = (x, y) => { const p = this.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };   // (a pipe through the doorway does not turn it: pipes.js)
         const alongX = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
-        const closed = this.doorClosed(tx, ty);
-        o.wall = true; o.door = alongX ? 'x' : 'y';
+        const closed = !piece.open && this.doorClosed(tx, ty);
+        o.wall = true; if (piece.open) o.arch = alongX ? 'x' : 'y'; else o.door = alongX ? 'x' : 'y';   // (an arch: nothing to open)
         // (shut: the leaf closed. The contact shadow always sees it as its two jambs: see world/contact.js)
         if (closed) colliders.push(alongX ? { x0: tx, y0: ty + 0.38, x1: tx + 1, y1: ty + 0.62, wall: true, shut: true } : { x0: tx + 0.38, y0: ty, x1: tx + 0.62, y1: ty + 1, wall: true, shut: true });
         else if (alongX) colliders.push({ x0: tx, y0: ty + 0.38, x1: tx + 0.14, y1: ty + 0.62, wall: true }, { x0: tx + 0.86, y0: ty + 0.38, x1: tx + 1, y1: ty + 0.62, wall: true });
@@ -1273,7 +1278,7 @@ export class Overworld {
       o.roof = true;
       if (chimney) o.chimneyTop = [o.x, o.y];
       // (an upper floor: open over a stairs; if not, a railing on its open edges. mask: which, for the drawing: world3d.js)
-      if (id === UPPER) {
+      if (isDeck(id)) {
         const S = this.stairsNear(o.x, o.y);
         if (S.some(q => stairCovers(q, tx, ty))) o.mask = 'h';
         else {
@@ -1690,7 +1695,7 @@ export class Overworld {
     let best = null, bd = r;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
       const dist = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
-      if (dist < bd && ['door', 'gate'].includes(this.pieceAt(tx, ty)?.kind) && (!ok || ok(tx, ty))) { best = [tx, ty]; bd = dist; }
+      if (dist < bd && ['door', 'gate'].includes(this.pieceAt(tx, ty)?.kind) && !this.pieceAt(tx, ty).open && (!ok || ok(tx, ty))) { best = [tx, ty]; bd = dist; }
     }
     return best;
   }
@@ -2034,7 +2039,7 @@ export class Overworld {
     const S = stairOf(p[0], p[1], p[2]);
     for (const s of [0.5, 1.5, 2.5, 3.5]) { const [x, y] = stairAt(S, s); this.touchAround(Math.floor(x), Math.floor(y)); }
   }
-  upperAt(tx, ty) { return this.at('roof', tx, ty) === UPPER; }
+  upperAt(tx, ty) { return isDeck(this.at('roof', tx, ty)); }
   // Can one walk on the upper floor of this tile? (there is one, and no stairs come up through it). S: the stairs near
   upperWalk(tx, ty, S = this.stairsNear(tx + 0.5, ty + 0.5)) { return this.upperAt(tx, ty) && !S.some(q => stairCovers(q, tx, ty)); }
   // The upper floor under the feet at (x, y, z): its height (above the tile's level, as z), or null (none, or one is below it)

@@ -50,7 +50,7 @@ export class Rest {
     if (o.placed === 'sofa' || o.placed === 'pew') { const [sx, sy] = sideOf(yaw); if (Math.hypot(x + sx - p.x, y + sy - p.y) < Math.hypot(x - p.x, y - p.y)) { x += sx; y += sy; } }
     const soft = o.placed === 'sofa' || o.placed === 'sillon';   // (on the sofa and in the armchair, more sunk and a little further forward)
     const barber = o.placed === 'barber_chair' || o.placed === 'tattoo_chair', pew = o.placed === 'pew', fwd = soft ? 0.05 : pew ? 0 : barber ? -0.1 : -0.04;
-    this.take({ kind: 'sit', yaw, h: soft ? SOFA : o.placed === 'taburete' ? STOOL : o.placed === 'stone_bench' ? BENCH : barber ? BARBER : pew ? PEW : SEAT }, x + Math.sin(yaw) * fwd, y + Math.cos(yaw) * fwd);
+    this.take({ kind: 'sit', yaw, h: soft ? SOFA : o.placed === 'taburete' ? STOOL : o.placed === 'stone_bench' || o.placed === 'iron_bench' ? BENCH : barber ? BARBER : pew ? PEW : SEAT }, x + Math.sin(yaw) * fwd, y + Math.cos(yaw) * fwd);
   }
   // On a bed: face up, with the head on the pillow (the headboard's tile). On the double one, on the side
   // that is nearest and free (twin: where the other side is, to know who lies there: see the family)

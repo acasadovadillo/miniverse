@@ -29,7 +29,7 @@
 //   upkeep: { kind, t0, by, nm, rect, paid (month), done (month) }
 // ?cuadrilla=0: no crew, no upkeep and no house plans offered here, and the reforms are at once as before; what there is in the
 // world goes on with whoever decides it.
-import { PIECES, parsePlaced, layerOf } from './pieces.js';
+import { PIECES, parsePlaced, layerOf, isWindow } from './pieces.js';
 import { ITEMS, CHESTS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, nearX, dxOf } from './world/planet.js';
@@ -79,7 +79,7 @@ const KINDS = new Set(['reform', 'crew', 'upkeep', 'refit']);
 const HOUSE_JOB = new Set(['reform', 'refit']);   // (scaffolding round your house, helped with the hammer)
 const sound = s => isMap(s) && KINDS.has(s.kind) && typeof s.by === 'string' && Array.isArray(s.rect) && s.rect.length === 4 && s.rect.every(Number.isFinite);
 const centre = r => [(r[0] + r[2] + 1) / 2, (r[1] + r[3] + 1) / 2];
-const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'stone_column', 'bell_gable', 'limewash_wall']);
+const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'stone_column', 'bell_gable', 'limewash_wall', 'brick_wall', 'rose_window', 'stone_arch', 'shop_window']);
 // What the crew asks for building each piece, in coins
 export function labourOf(id) {
   const p = PIECES[id];
@@ -90,7 +90,7 @@ export function labourOf(id) {
   return STONE_WALL.has(id) ? 8 : 6;
 }
 // The order the crew builds in: floors, posts and walls, doors and windows, roofs
-const rankOf = id => { const p = PIECES[id]; return p.layer === 'floor' ? 0 : p.layer === 'roof' ? 3 : p.kind === 'door' || p.kind === 'gate' || id.startsWith('ventana') ? 2 : 1; };
+const rankOf = id => { const p = PIECES[id]; return p.layer === 'floor' ? 0 : p.layer === 'roof' ? 3 : p.kind === 'door' || p.kind === 'gate' || isWindow(id) ? 2 : 1; };
 // The calendar month of a moment (Madrid)
 export const monthOf = (ms = Date.now()) => { const d = new Date(madridMs(ms)); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 

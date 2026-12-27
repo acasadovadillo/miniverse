@@ -11,7 +11,7 @@
 // and the world server share (family.v.housePlans: { playerId: [ids] }), and the partner's ids count as yours. Plans of your own
 // (Copy) stay yours. ?cuadrilla=0: no Plans tab, no
 // Copy tool and Nilo sells no house plans; what was bought stays in the save.
-import { PIECES, parsePlaced, layerOf } from './pieces.js';
+import { PIECES, parsePlaced, layerOf, isWindow } from './pieces.js';
 import { planned, planKey, PLAN_REACH } from './plans.js';
 import { houseBlueprint, turnBlueprint, pharmacyBlueprint, notaryBlueprint } from './world/blueprints.js';
 import { apagada } from './opciones.js';
@@ -36,7 +36,7 @@ let nextId = 0;
 const idOf = bp => { let n = IDS.get(bp); if (!n) IDS.set(bp, (n = ++nextId)); return n; };
 const K = (x, y) => `${x},${y}`;
 // The order a plan is drawn in: what each piece leans on goes first (a door on its wall, a roof on what holds it)
-const RANK = id => { const p = PIECES[id]; return p.layer === 'floor' ? 0 : p.layer === 'roof' ? 3 : p.kind === 'door' || p.kind === 'gate' || id.startsWith('ventana') ? 2 : 1; };
+const RANK = id => { const p = PIECES[id]; return p.layer === 'floor' ? 0 : p.layer === 'roof' ? 3 : p.kind === 'door' || p.kind === 'gate' || isWindow(id) ? 2 : 1; };
 
 // ---------- the plans Nilo sells ----------
 function box(w, h, { wall, roof, floor, door = [[w >> 1, h - 1]], windows = [] }) {
@@ -105,13 +105,13 @@ export function footprintIcon(bp, size = 56) {
     else if (bp.floor[k]) { g.fillStyle = '#a88a62'; g.fillRect(X, Y, s, s); }
     if (!id) continue;
     const p = PIECES[id];
-    g.fillStyle = p.kind === 'door' || p.kind === 'gate' ? '#e8d8b0' : id.startsWith('ventana') ? '#8ec4f0' : p.kind === 'post' ? '#3a2a1c' : p.kind === 'pipe' ? '#5a6068' : STONE_WALL.has(id) ? '#5a5a58' : '#4a3424';
+    g.fillStyle = p.kind === 'door' || p.kind === 'gate' ? '#e8d8b0' : isWindow(id) ? '#8ec4f0' : p.kind === 'post' ? '#3a2a1c' : p.kind === 'pipe' ? '#5a6068' : STONE_WALL.has(id) ? '#5a5a58' : '#4a3424';
     if (p.kind === 'pipe') g.fillRect(X + s * 0.4, Y + s * 0.4, s * 0.2, s * 0.2);   // (a pipe: a dot, pipes.js)
     else if (p.kind === 'post') g.fillRect(X + s * 0.25, Y + s * 0.25, s * 0.5, s * 0.5); else g.fillRect(X, Y, s, s);
   }
   return c;
 }
-const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'limewash_wall', 'stone_pillar']);
+const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'limewash_wall', 'stone_pillar', 'brick_wall', 'rose_window', 'stone_arch', 'shop_window']);
 
 export class HousePlans {
   constructor(game) {

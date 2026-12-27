@@ -7,9 +7,9 @@
 // In survival, the pieces are drawn first, for free, and the hammer builds them (plans.js): placing one here draws its plan, and
 // pressing on one already drawn hammers it. Furniture and stations, and everything in creative, are placed at once.
 import { STATIONS, aStation } from './recipes.js';
-import { PIECES, parsePlaced, layerOf, PIPES_ON } from './pieces.js';
+import { PIECES, parsePlaced, layerOf, isDeck, PIPES_ON } from './pieces.js';
 import { ITEMS, CHESTS, itemNoun } from './items.js';
-import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite, pipeSprite } from './art/build.js';
+import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite, pipeSprite, citySprite, CITY_ICONS } from './art/build.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { WALL_H, ROOF, outward, paintsAs } from './three/build3d.js';
@@ -24,7 +24,7 @@ import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
 import { planKey, PLAN_REACH, planned, planAt, UPSTAIRS } from './plans.js';
 import { watchtower } from './world/tower.js';
-import { UPPER, UP_H, STOREYS } from './world/storey.js';
+import { UP_H, STOREYS } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, roofSwap, SPAN } from './structure.js';
 import { PAINT_ON, WALL_PAINTS, TRIM_IDS, paintable, trimmable, PAINT_COST } from './paint.js';
 import { inTavern } from './world/village.js';
@@ -46,6 +46,7 @@ export const PIECE_IDS = Object.keys(PIECES).filter(id => (!ITEMS[id] || PIECES[
 export function pieceSprite(id) {
   const p = PIECES[id];
   if (p.layer === 'floor') return floorSprite(id);
+  if (CITY_ICONS.has(id)) return citySprite(id);
   if (p.layer === 'roof') return roofSprite(id, { nw: 0, ne: 0, se: 0, sw: 0, c: 0.5 }, { n: true, e: true, s: true, w: true }, false);
   if (p.bell) return bellSprite();
   if (p.bars) return barsSprite(p.kind === 'door');
@@ -121,7 +122,7 @@ export class BuildMode {
     if (!this.erase && !this.move && !this.tool) this.piece = id;
     // (a floor, a plain wall or a roof chosen: the Room tool's from now on)
     const P = PIECES[id];
-    if (P && planned(id) && (P.layer === 'floor' || (P.layer === 'roof' && id !== UPPER) || (P.layer === 'placed' && P.kind === 'wall' && !frameKind(id)))) this.mats[P.layer] = id;
+    if (P && planned(id) && (P.layer === 'floor' || (P.layer === 'roof' && !isDeck(id)) || (P.layer === 'placed' && P.kind === 'wall' && !frameKind(id)))) this.mats[P.layer] = id;
     if (this.tool === 'room') this.archCam(true);
     this.onChange?.();
   }
@@ -141,7 +142,7 @@ export class BuildMode {
     if (g.scene !== W || !p || !W.storeyAt) return g.scene;
     const S = W.storeyAt(p.x, p.y, p.z), c = this.cursor;
     // (an upper floor: over a tile of the floor one is on, the ceiling of this storey, held by its walls; beside it, more of this floor)
-    return S !== W && this.piece === UPPER && !this.erase && !this.move && !(c && S._below.upperAt(c[0], c[1]) && S.isUp < STOREYS - 1) ? S._below : S;
+    return S !== W && isDeck(this.piece) && !this.erase && !this.move && !(c && S._below.upperAt(c[0], c[1]) && S.isUp < STOREYS - 1) ? S._below : S;
   }
   // How many floors up that is (0: the ground)
   get up() { return this.scene?.isUp || 0; }
@@ -273,7 +274,7 @@ export class BuildMode {
     const g = this.game, sc = this.sceneOf(hit), [x, y] = hit.tile;
     // (an upper floor with something built on it: that goes first. world/storey.js)
     // (… or drawn on it up there: plans.js up_plan)
-    if (!hit.plan && hit.layer === 'roof' && this.inWorld(sc) && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y) || (UPSTAIRS && (planAt(sc._upper, 'placed', x, y) || planAt(sc._upper, 'roof', x, y))))) return true;
+    if (!hit.plan && hit.layer === 'roof' && this.inWorld(sc) && isDeck(sc.at('roof', x, y)) && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y) || (UPSTAIRS && (planAt(sc._upper, 'placed', x, y) || planAt(sc._upper, 'roof', x, y))))) return true;
     if (hit.plan || hit.layer !== 'placed' || g.admin || !this.inWorld(sc) || !supportOn()) return false;
     const raw = sc.at('placed', x, y);
     if (!raw || !isSupport(parsePlaced(raw)[0])) return false;
@@ -563,7 +564,7 @@ export class BuildMode {
     const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, up);
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
     if (up) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc._below.contentFor(cx + dx, cy + dy).objects) {
-      if (o.layer !== 'roof' || o.placed !== UPPER || o.upper || o.fixed || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
+      if (o.layer !== 'roof' || !isDeck(o.placed) || o.upper || o.fixed || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
       const [tx, ty] = o.tile;
       out.push({ tile: o.tile, layer: 'roof', o, ground: true, box: { ...aabb(tx, ty, tx + 1, ty + 1), y0: L - 0.2, y1: L } });
     }

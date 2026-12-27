@@ -2,9 +2,9 @@
 // is in it, up its steps and on to somebody's place up there (a neighbour at home: neighbors.js, routines.js; the tenant of a
 // house one let: rentout.js). Only a way they can really walk: every tile of it inside the house, with nothing in it on that
 // floor, the stairs coming up through the upper floor and no railing or wall across. The same world, the same way in every game.
-import { STAIR, UP_H, UPPER, stairAt } from './storey.js';
+import { STAIR, UP_H, stairAt } from './storey.js';
 import { hitsCircle } from './fit.js';
-import { parsePlaced } from '../pieces.js';
+import { parsePlaced, isDeck } from '../pieces.js';
 
 const ROOM = 0.22;   // m: half of the space somebody takes
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -44,7 +44,7 @@ export function upstairsOf(w, r, from, n = 1) {
   const down = flood(low, r, Math.floor(from[0]), Math.floor(from[1]), (x, y) => !hit(low, x + 0.5, y + 0.5));
   for (const s of S) {
     const foot = stairAt(s, -0.5), land = stairAt(s, STAIR.L + 0.5), fk = key(Math.floor(foot[0]), Math.floor(foot[1]));
-    const holed = [1.5, 2.5].every(q => { const [x, y] = stairAt(s, q); return w.at('roof', Math.floor(x), Math.floor(y)) === UPPER; });
+    const holed = [1.5, 2.5].every(q => { const [x, y] = stairAt(s, q); return isDeck(w.at('roof', Math.floor(x), Math.floor(y))); });
     if (!holed || !down.has(fk)) continue;
     const F = flood(up, r, Math.floor(land[0]), Math.floor(land[1]), (x, y) => w.upperWalk(x, y) && !hit(up, x + 0.5, y + 0.5));
     if (!F.size || hit(up, ...stairAt(s, STAIR.L + 0.1))) continue;

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Builder, mat, sameClamp, grainShift } from './geo.js';
 import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, thatch, artwork } from './textures.js';
-import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF, pipeSides, PIPE, PIPE_SIDES } from '../pieces.js';
+import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF, pipeSides, PIPE, PIPE_SIDES, isWindow } from '../pieces.js';
 import { front } from '../art/stations.js';
 import { PAL } from '../arte.js';
 import { roofShape, roofPitch, SLAB, ROOF_CAP, ROOF_LOOK, WALL_TOP } from '../world/roof.js';
@@ -18,6 +18,7 @@ import { injectContact, contactKey } from './contact3d.js';
 import { LOOK, INSIDE } from './wear3d.js';
 import { placeMat, weathered } from './places3d.js';
 import { barsTile, cellDoorTile, cellDoorLeaf } from './law3d.js';   // (a cycle, read only inside functions)
+import { cityOpening, archTop, balconyTile, panelLeaf, tilesMaterial, TILE_M } from './citypieces3d.js';   // (another)
 import { paneMaterial, ironMaterial, glassWall, glassDoorway, glassLeaf, GlassRoof, isGlass } from './glass3d.js';
 import { UP_H, UP_SLAB, RAIL_H } from '../world/storey.js';
 import { puddleFloor } from './terrain.js';
@@ -37,6 +38,7 @@ export function paintKey(region) { let h = 7; for (const ch of String(region || 
 export const WALL_H = WALL_TOP;
 export const T = 0.12;
 export const PLINTH = 0.42;
+const ARCH = 0.42;   // (half the width of an arch one walks through)
 const WIN = { half: 0.3, y0: 1.0, y1: 1.95 };
 export const DOOR = { half: 0.42, y1: 2.05 };
 // The door frame: 7 cm wide, and standing 8 cm out of a face with a stone plinth, 3 cm beyond it (5 cm). Flush with it, the
@@ -78,8 +80,9 @@ export function baseMaterials() {
   // onBeforeCompile for each one. And with a key of its own, so as not to share it with the materials without it. (if any
   // clips its photo, all three with the clipping: otherwise, the one that clips would have another program; see geo.js,
   // sameClamp)
-  sameClamp([BASE.floor_madera, BASE.floor_piedra, BASE.floor_camino]);
-  for (const key of ['floor_madera', 'floor_piedra', 'floor_camino']) {
+  BASE.floor_tiles = tilesMaterial();
+  sameClamp([BASE.floor_madera, BASE.floor_piedra, BASE.floor_camino, BASE.floor_tiles]);
+  for (const key of ['floor_madera', 'floor_piedra', 'floor_camino', 'floor_tiles']) {
     const m = BASE[key];
     m.onBeforeCompile = (sh, r) => injectContact(sh, r, 'frag');
     m.customProgramCacheKey = () => contactKey('suelo-casa');
@@ -122,8 +125,8 @@ export function outward(scene, tx, ty, X) {
 // Joins with the neighbours: 1 +x, 2 -x, 4 +y, 8 -y
 export const wallMask = (scene, tx, ty) => (isWall(scene.pieceAt(tx + 1, ty)) ? 1 : 0) | (isWall(scene.pieceAt(tx - 1, ty)) ? 2 : 0) | (isWall(scene.pieceAt(tx, ty + 1)) ? 4 : 0) | (isWall(scene.pieceAt(tx, ty - 1)) ? 8 : 0);
 // (dressed stone, ashlar_wall, is stone inside too; a limewashed wall has neither timbers nor quoins)
-const EXTERIOR = { muro_madera: 'siding', muro_piedra: 'wallStone', bell_gable: 'wallStone', ashlar_wall: 'ashlarW', limewash_wall: 'limewash' };   // the others are plaster with timber framing
-const TRIM = { muro_piedra: 'stone', ashlar_wall: 'ashlarV', limewash_wall: 'limewash' }, PLINTHS = { ashlar_wall: 'ashlarD' };   // (the cornice and the quoins; the plinth)
+const EXTERIOR = { muro_madera: 'siding', muro_piedra: 'wallStone', bell_gable: 'wallStone', ashlar_wall: 'ashlarW', limewash_wall: 'limewash', brick_wall: 'brickFace' };   // the others are plaster with timber framing
+const TRIM = { muro_piedra: 'stone', ashlar_wall: 'ashlarV', limewash_wall: 'limewash', brick_wall: 'ashlarV' }, PLINTHS = { ashlar_wall: 'ashlarD' };   // (the cornice and the quoins; the plinth)
 const INNER = { ashlar_wall: 'ashlarW' };   // (the others, plaster)
 const framed = id => !EXTERIOR[id];
 // A wall's outside, painted (extras.wall, a hex: world3d.js from the tile's paint, src/paint.js): plaster and limewash take
@@ -133,6 +136,12 @@ const paintedExt = (ext, extras) => !extras?.wall ? ext : ext === 'plaster' || e
 // (the side of a wall that gives on to the house, worn, shows it less: wear3d.js)
 const inside = (B, yes) => { if (yes && B.wearNow) B.wearNow *= INSIDE; return B; };
 // emit(materialKey, side) → Builder to add that part to
+// The openings of a city's walls (citypieces3d.js cityOpening). joins: another shop window to that side, one long pane of both
+const CITY_HOLES = { shop: { half: 0.5, y0: 0.45, y1: 2.35 }, french: { half: 0.36, y0: 0, y1: 2.2 }, rose: { half: 0.44, y0: 1.02, y1: 1.9 } };
+function cityHole(scene, tx, ty, city, X) {
+  const same = s => city === 'shop' && scene.pieceAt(X ? tx + s : tx, X ? ty : ty + s)?.window === 'shop';
+  return { ...CITY_HOLES[city], city, joins: [same(-1), same(1)] };
+}
 export function wallTile(scene, tx, ty, id, emit, extras) {
   if (PIECES[id]?.bars) return barsTile(scene, tx, ty, emit);   // (law3d.js)
   if (isGlass(id)) return glassWall(emit, tx, ty, wallMask(scene, tx, ty), WALL_H);
@@ -140,13 +149,13 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
   const xArms = [mask & 1 ? 1 : 0, mask & 2 ? -1 : 0].filter(Boolean), zArms = [mask & 4 ? 1 : 0, mask & 8 ? -1 : 0].filter(Boolean);
   // No neighbours: a whole stretch along x. Straight: a whole stretch, with its opening if it is a window
   const straightX = !zArms.length, straightZ = !xArms.length && zArms.length;
-  const window = id.startsWith('ventana') && (straightX || straightZ) ? { half: WIN.half, y0: WIN.y0, y1: WIN.y1, shutters: id === 'ventana_contraventanas', closed: !!scene.doorClosed?.(tx, ty) } : null;
+  const window = id.startsWith('ventana') && (straightX || straightZ) ? { half: WIN.half, y0: WIN.y0, y1: WIN.y1, shutters: id === 'ventana_contraventanas', closed: !!scene.doorClosed?.(tx, ty) } : (straightX || straightZ) && PIECES[id]?.window ? cityHole(scene, tx, ty, PIECES[id].window, !!straightX) : null;
   if (straightX || straightZ) {
     const X = !!straightX, side = outward(scene, tx, ty, X), c = X ? cz : cx, u0 = X ? tx : ty;
     const ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
     // (a window in a plank or stone wall belongs to that wall, not to plaster: the first that is not a window on the
     // sides)
-    const fam = window ? familyOf(scene, tx, ty, X) || id : id;
+    const fam = window ? familyOf(scene, tx, ty, X) || (window.city ? 'limewash_wall' : id) : id;
     run(emit, extras, { id: fam, X, c, side, a: u0, b: u0 + 1, holes: window ? [{ u: u0 + 0.5, ...window }] : [], ends, painting: id === 'muro_cuadro' ? u0 + 0.5 : null, tile: [tx, ty] });
     return;
   }
@@ -219,7 +228,7 @@ function familyOf(scene, tx, ty, X) {
   for (const s of [-1, 1]) for (let i = 1; i <= 4; i++) {
     const v = X ? scene.at('placed', tx + s * i, ty) : scene.at('placed', tx, ty + s * i), k = v && parsePlaced(v)[0];
     if (EXTERIOR[k]) return k;
-    if (!k || !k.startsWith('ventana')) break;
+    if (!k || !isWindow(k)) break;
   }
   return null;
 }
@@ -251,15 +260,15 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     if (h.y0 > 0) slab(h0, h1, 0, h.y0);
     slab(h0, h1, h.y1, WALL_H);
     // The opening's reveal (the plaster inside the wall)
-    box('plaster', h0 - 0.001, h0, h.y0, h.y1, -T, T, 'nx py ny pz nz');
-    box('plaster', h1, h1 + 0.001, h.y0, h.y1, -T, T, 'px py ny pz nz');
+    if (!h.joins?.[0]) box('plaster', h0 - 0.001, h0, h.y0, h.y1, -T, T, 'nx py ny pz nz');
+    if (!h.joins?.[1]) box('plaster', h1, h1 + 0.001, h.y0, h.y1, -T, T, 'px py ny pz nz');
     box('plaster', h0, h1, h.y1 - 0.001, h.y1, -T, T, 'px nx py pz nz');
     if (h.y0 > 0) box('plaster', h0, h1, h.y0, h.y0 + 0.001, -T, T, 'px nx ny pz nz');
     u = h1;
   }
   if (u < b) slab(u, b, 0, WALL_H, u === a && ends[0], ends[1]);
   // Inside: skirting board. Outside: stone plinth and, in the half-timbered ones, posts, beams and braces
-  const doors = holes.filter(h => h.door).map(h => ({ ...h, half: h.half + JAMB.w }));   // (both end at the door frame, not under it)
+  const doors = holes.filter(h => h.door || h.y0 <= 0).map(h => ({ ...h, half: h.half + JAMB.w }));   // (both end at the door frame, not under it)
   for (const s of [1, -1]) {
     const inner = isIn(s);
     const k0 = s * T, dir = s;
@@ -294,6 +303,11 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
   for (const h of holes) {
     if (h.door) continue;
     const h0 = h.u - h.half, h1 = h.u + h.half;
+    if (h.city) {   // (a city's: citypieces3d.js)
+      cityOpening(h, { box, P, emit, side, out: outSign || 1, X });
+      if (outSign && h.city !== 'shop' && extras.windows && tile) extras.windows.push({ p: P(h.u, (h.y0 + h.y1) / 2 + 0.1 + (extras.lift || 0), outSign * (T + 0.02)), n: X ? [0, outSign] : [outSign, 0], tile, side, gy: 0, up: extras.upper || 0 });
+      continue;
+    }
     for (const k of [T, -T]) {
       const o = Math.sign(k);
       house = isIn(o);
@@ -394,9 +408,11 @@ export function doorTile(scene, tx, ty, emit, extras) {
   // (the wall round the doorway, painted as the wall it goes on from: extras.paintOf, world3d.js)
   const wall = ni >= 0 && extras?.paintOf ? extras.paintOf(...sideTiles[ni]) : null;
   if (wall) extras = { ...extras, wall };
-  const id = next.startsWith('ventana') || next === 'muro_cuadro' ? 'muro_entramado' : next;
+  const me = scene.pieceAt(tx, ty), wide = me?.leaf || me?.open;   // (a city's door or arch: citypieces3d.js)
+  // (between shop or French windows, the wall they are in; a plastered one if they are in none)
+  const id = next.startsWith('ventana') || next === 'muro_cuadro' ? 'muro_entramado' : PIECES[next]?.window || (wide && ni < 0) ? familyOf(scene, tx, ty, X) || 'limewash_wall' : next;
   const side = outward(scene, tx, ty, X), cx = tx + 0.5, cz = ty + 0.5, u0 = X ? tx : ty, c = X ? cz : cx;
-  if (isGlass(id)) {
+  if (isGlass(id) && !me?.open) {
     // (in a glass wall: an iron frame, a glazed leaf and a stone step; it opens as it would in any other)
     glassDoorway(emit, X, c, u0, DOOR.half, DOOR.y1, WALL_H);
     const out = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 1, swing = side === 'in' || side === 'free' ? out : -out, B = emit('stone', 'free'), m = u0 + 0.5, k0 = side === 'in' ? -0.14 : Math.min(out * 0.5, -out * 0.14), k1 = side === 'in' ? 0.14 : Math.max(out * 0.5, -out * 0.14);
@@ -404,17 +420,23 @@ export function doorTile(scene, tx, ty, emit, extras) {
     return { tile: [tx, ty], X, outSign: out, swing, side: 'free', glass: true, hinge: X ? [m - DOOR.half + 0.02, 0, c + swing * 0.05] : [c + swing * 0.05, 0, m - DOOR.half + 0.02], width: DOOR.half * 2 - 0.03 };
   }
   const mask = wallMask(scene, tx, ty), ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
+  if (me?.open) {   // (an arch: round at the top, no frame and no leaf)
+    const y1 = 2.5;
+    run(emit, extras, { id, X, c, side, a: u0, b: u0 + 1, holes: [{ u: u0 + 0.5, half: ARCH, y0: 0, y1, door: true }], ends, tile: [tx, ty] });
+    archTop({ emit, side, X, c, u: u0 + 0.5, half: ARCH, y1 });
+    return { open: true };
+  }
   run(emit, extras, { id, X, c, side, a: u0, b: u0 + 1, holes: [{ u: u0 + 0.5, half: DOOR.half, y0: 0, y1: DOOR.y1, door: true }], ends, tile: [tx, ty] });
   // Frame on both sides (sticking out more than the plinth where there is one: JAMB) and a stone step outside
   const outSign = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 1;
   const jamb = o => (side === 'free' || (side !== 'in' && o === outSign) ? JAMB.out : JAMB.bare);   // (how far it stands out on the face o: run() puts the plinth outside, and on both faces of a free wall)
   const box = (key, a0, a1, y0, y1, k0, k1) => { const B = emit(key, side), lo = Math.min(k0, k1), hi = Math.max(k0, k1); if (X) B.box(a0, y0, c + lo, a1, y1, c + hi); else B.box(c + lo, y0, a0, c + hi, y1, a1); };
-  const h0 = u0 + 0.5 - DOOR.half, h1 = u0 + 0.5 + DOOR.half;
+  const h0 = u0 + 0.5 - DOOR.half, h1 = u0 + 0.5 + DOOR.half, FR = me?.leaf === 'glass' ? 'shopDark' : me?.leaf === 'panel' ? 'ashlarV' : 'frame';
   for (const k of [T, -T]) {
     const o = Math.sign(k);
-    box('frame', h0 - JAMB.w, h0, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
-    box('frame', h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
-    box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
+    box(FR, h0 - JAMB.w, h0, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
+    box(FR, h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
+    box(FR, h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
   }
   box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // threshold (a little higher than the floor: at the same height, the two flickered)
   // (the stone step: outside; a free-standing wall's door opens to +, so its step goes on the other face, or the open leaf
@@ -426,7 +448,8 @@ export function doorTile(scene, tx, ty, emit, extras) {
   // on both sides, it comes out with the 8 cm frame, and the open leaf clears the jamb the same)
   const swing = side === 'in' || side === 'free' ? outSign : -outSign, hk = T + jamb(swing) - 0.01;
   const hinge = X ? [h0 + 0.02, 0, c + swing * hk] : [c + swing * hk, 0, h0 + 0.02];
-  return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03 };
+  if (me?.leaf === 'glass') return { tile: [tx, ty], X, outSign, swing, side: 'free', glass: true, hinge, width: DOOR.half * 2 - 0.03 };
+  return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03, panel: me?.leaf === 'panel' };
 }
 // A door's leaf: planks with their braces and the handle. It turns on the hinge: a = 0 closed, 1 open
 // A window's leaves (run, above): its two inner ones and, with shutters, its two outer ones. Each turns on its hinge (hu along
@@ -481,6 +504,12 @@ export function doorLeaf(d, mats) {
   if (d.glass) {
     const g = glassLeaf(d, mats, DOOR.y1 - 0.04), along = d.X ? [1, 0] : [0, 1], out = d.X ? [0, d.swing] : [d.swing, 0], beta = 1.95;
     g.position.set(...d.hinge);
+    g.userData.setAngle = a => { const b = beta * a, dx = along[0] * Math.cos(b) + out[0] * Math.sin(b), dz = along[1] * Math.cos(b) + out[1] * Math.sin(b); g.rotation.y = Math.atan2(-dz, dx); };
+    return g;
+  }
+  if (d.panel && mats.paint) {   // (a street door: citypieces3d.js)
+    const { B, P, I, K } = panelLeaf(lw), g = new THREE.Group(), along = d.X ? [1, 0] : [0, 1], out = d.X ? [0, d.swing] : [d.swing, 0], beta = 1.95;
+    g.position.set(...d.hinge); g.add(B.mesh(mats.paint), P.mesh(mats.paint), I.mesh(mats.iron), K.mesh(mats.brass || mats.iron));
     g.userData.setAngle = a => { const b = beta * a, dx = along[0] * Math.cos(b) + out[0] * Math.sin(b), dz = along[1] * Math.cos(b) + out[1] * Math.sin(b); g.rotation.y = Math.atan2(-dz, dx); };
     return g;
   }
@@ -683,10 +712,10 @@ export function postTile(scene, tx, ty, id, emit, more = 0) {
 export const FLOOR_H = 0.03;   // how much the plank or stone floor rises (the path, less)
 export function floorTile(scene, tx, ty, id, emit) {
   const clip = scene.floorClip?.(tx, ty) || [-0.5, 0.5, -0.5, 0.5], cx = tx + 0.5, cz = ty + 0.5;
-  const key = id === 'suelo_piedra' ? 'floor_piedra' : id === 'camino' ? (PUDDLES && !scene.roofAt?.(tx, ty) ? 'floor_camino_wet' : 'floor_camino') : 'floor_madera', h = id === 'camino' ? 0.02 : FLOOR_H;
+  const key = id === 'tile_floor' ? 'floor_tiles' : id === 'suelo_piedra' ? 'floor_piedra' : id === 'camino' ? (PUDDLES && !scene.roofAt?.(tx, ty) ? 'floor_camino_wet' : 'floor_camino') : 'floor_madera', h = id === 'camino' ? 0.02 : FLOOR_H;
   const B = emit(key, 'floor'), x0 = cx + clip[0], x1 = cx + clip[1], z0 = cz + clip[2], z1 = cz + clip[3];
   // (the plank floor is looked at with its texture at 2 m: twelve rows)
-  const u = id === 'suelo_madera' ? 0.5 : 1;
+  const u = id === 'suelo_madera' ? 0.5 : id === 'tile_floor' ? 1 / TILE_M : 1;
   B.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], [[x0 * u, -z1 * u], [x1 * u, -z1 * u], [x1 * u, -z0 * u], [x0 * u, -z0 * u]]);
   // Edges (in case the border shows)
   const E = emit(key, 'floor');
@@ -696,8 +725,9 @@ export function floorTile(scene, tx, ty, id, emit) {
 // ---------- the upper floor one builds (world/storey.js) ----------
 // One tile of it: its boards at UP_H, their underside (the ceiling of the room below) on a joist, and a railing on its open
 // edges (mask: 1 +x, 2 −x, 4 +y, 8 −y). Over a stairs (mask 'h') nothing: it is open. All of it fades as the roof does
-export function upperTile(tx, ty, mask, emit) {
+export function upperTile(tx, ty, mask, emit, id) {
   if (mask === 'h') return;
+  if (id === 'iron_balcony') return balconyTile(tx, ty, mask, emit);   // (citypieces3d.js)
   const x0 = tx, x1 = tx + 1, z0 = ty, z1 = ty + 1, top = UP_H, bot = UP_H - UP_SLAB;
   emit('floor_madera', 'roof').quad([x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0], [0, 1, 0], [[x0 * 0.5, -z1 * 0.5], [x1 * 0.5, -z1 * 0.5], [x1 * 0.5, -z0 * 0.5], [x0 * 0.5, -z0 * 0.5]]);
   emit('timber', 'roof').box(x0, bot, z0, x1, top - 0.002, z1, { skip: 'py' });

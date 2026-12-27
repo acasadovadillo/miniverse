@@ -618,6 +618,10 @@ defineNames(HARVEST_ITEMS, 'item');
 export const PLAZA_ITEMS = Object.fromEntries(['notice_board', 'rural_mailbox', 'street_lamp', 'market_stall', 'plaza_fountain'].map(id => [id, { place: 'furniture' }]));
 Object.assign(ITEMS, PLAZA_ITEMS);
 defineNames(PLAZA_ITEMS, 'item');
+// (what stands in a city's streets and houses, three/citypieces3d.js: B › City. The lift, lift.js)
+export const CITY_ITEMS = Object.fromEntries(['awning', 'parasol', 'iron_bench', 'litter_bin', 'bollard', 'elevator'].map(id => [id, { place: 'furniture' }]));
+Object.assign(ITEMS, CITY_ITEMS);
+defineNames(CITY_ITEMS, 'item');
 // (the "To let" board one puts up by the door of a house one built, to let it to somebody: rentout.js; B › Outside with
 // ?alquilarnpc on. Known always, so one standing in a save stays where it was)
 const LET_ITEMS = { to_let_sign: { place: 'furniture' } };

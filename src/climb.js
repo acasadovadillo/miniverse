@@ -21,10 +21,10 @@
 // Other players see it by st.cl (live.js), as the vault by st.vt. ?climb=0: never (the plain jump, as before).
 import { apagada } from './opciones.js';
 import { ITEMS } from './items.js';
-import { PIECES } from './pieces.js';
+import { PIECES, isDeck } from './pieces.js';
 import { CHUNK } from './world/gen.js';
 import { roofShape, roofPitch, ROOF_LOOK, WALL_TOP } from './world/roof.js';
-import { UPPER } from './world/storey.js';
+
 
 export const CLIMB_ON = !apagada('climb');
 // Model name → { x0, z0, nx, nz, c, h: Float32Array, lo, top } (its heights over its own ground, 0: nothing to stand on), or null
@@ -84,7 +84,7 @@ function roofOver(scene, tx, ty) {
   while (todo.length && tiles.length < REG_MAX) {
     const [x, y] = todo.pop();
     tiles.push([x, y]);
-    if (scene.at('roof', x, y) === UPPER || scene.glassRoofAt?.(x, y)) bad = true;
+    if (isDeck(scene.at('roof', x, y)) || scene.glassRoofAt?.(x, y)) bad = true;
     for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const k = `${i},${j}`; if (!seen.has(k) && scene.roofAt(i, j)) { seen.add(k); todo.push([i, j]); } }
   }
   let R = null;

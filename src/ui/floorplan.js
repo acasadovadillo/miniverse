@@ -9,15 +9,15 @@
 // What it draws is worked out again only when the world changes (world.touches) or you go into another chunk: nothing per frame
 // but a few comparisons; the drawing itself, when the minimap draws what stands upright (a few times a second at most).
 import { CHUNK } from '../world/gen.js';
-import { UPPER } from '../world/storey.js';
-import { PIECES } from '../pieces.js';
+
+import { PIECES, isDeck, isWindow } from '../pieces.js';
 import { apagada } from '../opciones.js';
 
 export const UP_PLAN = !apagada('planta2');
 const MAX_TILES = 2400;   // (what is looked at, at most: the 3 × 3 chunks round you)
 const COL = { floor: 'rgba(196, 160, 112, .9)', hole: 'rgba(24, 18, 14, .9)', wall: '#2a2018', door: '#8a5a30', window: '#a8d8ee', edge: 'rgba(20, 14, 10, .55)' };
 const BITS = [[1, 1, 0], [2, -1, 0], [4, 0, 1], [8, 0, -1]];
-const isWin = id => id.startsWith('ventana') || id === 'glass_wall';
+const isWin = id => isWindow(id) || id === 'glass_wall';
 
 export class FloorPlan {
   constructor(game) {
@@ -43,7 +43,7 @@ export class FloorPlan {
     // (contentFor of a chunk across the planet's seam gives it where you see it)
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of w.contentFor(cx + i, cy + j).objects) {
       if (!o.tile || n > MAX_TILES) continue;
-      if (o.layer === 'roof' && o.placed === UPPER && (o.upper || 0) === on - 1) { (o.mask === 'h' ? M.holes : M.floors).push([o.tile[0], o.tile[1]]); n++; }
+      if (o.layer === 'roof' && isDeck(o.placed) && (o.upper || 0) === on - 1) { (o.mask === 'h' ? M.holes : M.floors).push([o.tile[0], o.tile[1]]); n++; }
       else if (o.upper === on && o.layer === 'placed' && o.placed) {
         const k = PIECES[o.placed]?.kind;
         if (k === 'wall' || k === 'door') { up.set(`${o.tile[0]},${o.tile[1]}`, [o.tile[0], o.tile[1], k === 'door' ? 'door' : isWin(o.placed) ? 'window' : 'wall']); n++; }

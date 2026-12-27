@@ -148,7 +148,7 @@ export function holdsRoof(scene, tx, ty) {
 // A door, a window or a wall with a picture needs something to hang from: one of these in one of its 4 neighbours; a gate,
 // a fence, a wall, a post or a gate. The rest (plain walls, fences, posts) needs nothing
 const FRAME = new Set(['wall', 'door', 'post', 'hearth']), GATE_FRAME = new Set(['fence', 'gate', 'wall', 'post']);
-const isOpening = id => id === 'ventana' || id === 'ventana_contraventanas' || id === 'muro_cuadro';
+const isOpening = id => id === 'ventana' || id === 'ventana_contraventanas' || id === 'muro_cuadro' || !!PIECES[id]?.window;
 // null, 'door', 'window' or 'gate': what kind of frame this piece asks for
 export const frameKind = id => { const k = PIECES[id]?.kind; return k === 'door' || k === 'gate' ? k : isOpening(id) ? 'window' : null; };
 export function frameOk(scene, tx, ty, id) {
@@ -161,7 +161,7 @@ export function frameOk(scene, tx, ty, id) {
 // Can one go in the place of the other in one go? Walls, windows and doors among themselves (and posts), and fences with gates.
 // And roofs among themselves (§2.2: not the upper floor, which is walked on, nor glass, a greenhouse's), unless ?pintura=0
 const ROOF_SWAP = !apagada('pintura');
-const family = id => { const P = PIECES[id], k = P?.kind; return k === 'wall' || k === 'door' || k === 'post' ? 1 : k === 'fence' || k === 'gate' ? 2 : ROOF_SWAP && P?.layer === 'roof' && id !== 'upper_floor' && id !== 'glass_roof' ? 3 : 0; };
+const family = id => { const P = PIECES[id], k = P?.kind; return k === 'wall' || k === 'door' || k === 'post' ? 1 : k === 'fence' || k === 'gate' ? 2 : ROOF_SWAP && P?.layer === 'roof' && !P.deck && id !== 'glass_roof' ? 3 : 0; };
 // Is this a roof that is swapped for another (family 3)?
 export const roofSwap = id => family(id) === 3;
 export const swappable = id => family(id) > 0;

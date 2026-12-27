@@ -58,6 +58,7 @@ const on = (id, k = id, need = 1, more) => ({ id, on: [].concat(k), need, ...mor
 const now = (id, done, more) => ({ id, done, ...more });
 
 // money and items: the reward at the end. when(g): only with it does the chapter come up by itself
+const upstairs = g => { const p = g.player; return (g.scene === g.world && p && g.world.upstairs?.(p.x, p.y, p.z)) || 0; };   // (how many floors up: world/storey.js)
 export const GUIDE = [
   { id: 'move', money: 40, items: [['pan', 2]], steps: [
     now('sprint', g => g.player.sprinting || (onPhone() && g.player.jogging)), now('jump', g => g.player.vz > 0.5), now('crouch', g => g.player.crouch && !g.player.swim),
@@ -72,6 +73,7 @@ export const GUIDE = [
   { id: 'people', money: 50, items: [['miel', 1]], steps: [on('greet'), on('talk'), on('ask', ['ask', 'askPlace']), stat('gift', 'regalos')] },
   { id: 'workshop', money: 60, items: [['cuerda', 2]], steps: [on('craft', 'craft', 2), stat('cook', 'cocinados'), stat('sell', 'ventas'), stat('station', 'estaciones')] },
   { id: 'build', money: 80, items: [['tablas', 10]], steps: [now('mode', g => !!g.build?.on), stat('plan', 'obra', 8), stat('pieces', 'piezas', 3), now('hammer', g => ITEMS[g.inv.held?.id]?.tool === 'hammer' || ITEMS[g.inv.held?.id]?.tool === 'martillo')] },
+  { id: 'tall', money: 120, items: [['tablas', 20]], steps: [now('up', g => upstairs(g) >= 1), now('second', g => upstairs(g) >= 2), now('lift', g => !!g.lifted)] },
   { id: 'garden', money: 60, items: [['abono', 3]], steps: [stat('till', 'labrados', 4), stat('sow', 'sembrados', 4), on('water', 'water', 4), on('feed'), stat('harvest', 'cosechas'), stat('tree', 'arboles')] },
   { id: 'fishing', money: 60, items: [['cuerda', 2]], steps: [now('seat', g => !!g.fishing?.canUse?.(g.player)), on('bait'), stat('catch', 'peces'), stat('trap', 'nasas')] },
   { id: 'horse', money: 80, items: [['zanahoria', 4]], steps: [now('mount', g => !!g.player.mount), now('gallop', g => !!g.player.mount && g.player.gait === 2), on('whistle'), on('lead'), on('care'), on('bags')] },

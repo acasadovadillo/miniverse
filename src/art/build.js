@@ -39,6 +39,10 @@ const FLOOR = {
       I.quad([-0.46 + i / 2, -0.46 + j / 2, 0], [-0.04 + i / 2, -0.46 + j / 2, 0], [-0.04 + i / 2, -0.04 + j / 2, 0], [-0.46 + i / 2, -0.04 + j / 2, 0], cols[i + j * 2]);
     }
   },
+  tile_floor(I) {
+    I.quad([-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0], '#ded2b8');
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const x = -0.333 + i / 3, y = -0.333 + j / 3, r = 0.11; I.quad([x - r, y, 0], [x, y - r, 0], [x + r, y, 0], [x, y + r, 0], (i + j) % 2 ? '#4d5a63' : '#9c5244'); }
+  },
   camino(I, g) {
     I.quad([-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0], '#b8a888');
     for (let k = 0; k < 14; k++) {
@@ -76,6 +80,7 @@ const WALLS = {
   limewash_wall: { col: '#ece8de', kind: 'plaster' },
   iron_bars: { col: '#4a4644', kind: 'plaster' },
   glass_wall: { col: '#b6d0cc', kind: 'glass' },
+  brick_wall: { col: '#a4604a', kind: 'stone' },
 };
 // The walls are thin partitions (T is half the thickness: the wall is 0.24 tiles) that join the walls,
 // doors and windows beside them, like the fences. mask: 1 continues toward +x, 2 toward -x, 4 toward +y, 8 toward -y.
@@ -483,6 +488,32 @@ export function barsSprite(door = false, q = 0) {
   });
 }
 
+// The city's pieces with an opening (their icons): a piece of wall and, in it, what they have
+export const CITY_ICONS = new Set(['shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony']);
+export function citySprite(id, q = 0) {
+  return cached(`city:${id}:${q}`, () => {
+    const [c, g, I] = canvas(q), st = boxCol('#d6cdba'), wall = boxCol('#ece8de'), iron = boxCol('#3b4144'), H = WALL_H, at = T + 0.001, F = (u0, u1, v0, v1, col) => I.faceL(at, u0, u1, v0, v1, col, 1);
+    const dot = (u, v, r, col) => { const [x, y] = I.P(u, at, v), [x1] = I.P(u + r, at, v), [, y1] = I.P(u, at, v + r * 34); g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.abs(x1 - x), Math.abs(y1 - y), 0.2, 0, 7); g.fill(); };
+    if (id === 'iron_balcony') {
+      I.box(-0.5, -0.5, 0.5, 0.5, 8, 12, st);
+      for (let i = 0; i < 7; i++) { const u = -0.46 + i * 0.153; I.box(u - 0.015, 0.45, u + 0.015, 0.48, 12, 30, iron); I.box(0.45, u - 0.015, 0.48, u + 0.015, 12, 30, iron); }
+      I.box(-0.5, 0.44, 0.5, 0.49, 30, 32, iron); I.box(0.44, -0.5, 0.49, 0.5, 30, 32, iron);
+      I.flush(); return outlined(c);
+    }
+    if (id === 'stone_arch') {
+      I.box(-0.5, -T, -0.3, T, 0, H, st); I.box(0.3, -T, 0.5, T, 0, H, st); I.box(-0.3, -T, 0.3, T, H - 10, H, st);
+      I.box(-0.3, -T, -0.18, T, H - 16, H - 10, st); I.box(0.18, -T, 0.3, T, H - 16, H - 10, st);
+      I.flush(); return outlined(c);
+    }
+    I.box(-0.5, -T, 0.5, T, 0, H, id === 'rose_window' ? st : wall); I.flush();
+    if (id === 'shop_window') { F(-0.5, 0.5, 8, H - 10, '#27302f'); F(-0.45, 0.45, 10, H - 12, '#8fb8c4'); F(-0.35, -0.2, 14, H - 16, '#c8e2ea'); F(-0.5, 0.5, H - 9, H - 2, '#27302f'); F(-0.4, 0.4, H - 6, H - 5, '#c9a457'); }
+    else if (id === 'french_window') { F(-0.34, 0.34, 0, H - 6, '#d6cdba'); F(-0.28, 0.28, 0, H - 9, '#f2efe6'); for (const [a, b] of [[-0.24, -0.03], [0.03, 0.24]]) F(a, b, 12, H - 12, '#7ab8e0'); for (let i = 0; i < 8; i++) F(-0.36 + i * 0.1, -0.34 + i * 0.1, 0, 15, '#2c3234'); F(-0.38, 0.38, 15, 17, '#2c3234'); }
+    else if (id === 'rose_window') { dot(0, H * 0.55, 0.36, '#b3a88f'); dot(0, H * 0.55, 0.3, '#7c2723'); dot(0, H * 0.55, 0.2, '#26407a'); dot(0, H * 0.55, 0.09, '#d8a83a'); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4, p = I.P(Math.cos(a) * 0.3, at, H * 0.55 + Math.sin(a) * 10), s = I.P(-Math.cos(a) * 0.3, at, H * 0.55 - Math.sin(a) * 10); line(g, ...p, ...s, '#d6cdba'); } }
+    else if (id === 'glass_door') { F(-0.3, 0.3, 0, H - 9, '#27302f'); F(-0.24, 0.24, 3, H - 12, '#8fb8c4'); F(-0.18, -0.08, 8, H - 18, '#c8e2ea'); F(0.14, 0.19, 14, 22, '#c9ccce'); }
+    else { F(-0.34, 0.34, 0, H - 7, '#d6cdba'); F(-0.27, 0.27, 0, H - 11, '#3f5a48'); for (const [a, b] of [[-0.21, -0.03], [0.03, 0.21]]) { F(a, b, 4, 15, '#335040'); F(a, b, 18, H - 21, '#335040'); F(a, b, H - 18, H - 13, '#1c2422'); } F(-0.03, 0.03, 16, 18, '#d8a83a'); }
+    return outlined(c);
+  });
+}
 // Icon of a building piece for the palette: what is drawn in the sprite (without the empty canvas),
 // shrunk so it fits whole and centred in 36×36
 export function pieceIcon(img) {

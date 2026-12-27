@@ -18,7 +18,7 @@
 // there only; the crew (works.js) does not build them.
 //
 // Only logic: three/site3d.js draws plans.list (the blueprint, what is half built, the scaffolding).
-import { PIECES, layerOf, pipeSides, PIPE, PIPE_SIDES } from './pieces.js';
+import { PIECES, layerOf, pipeSides, PIPE, PIPE_SIDES, isDeck, isWindow } from './pieces.js';
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, nearX } from './world/planet.js';
@@ -36,7 +36,7 @@ import { Audio } from './audio.js';
 import { reportFault } from './faults.js';
 import { roofWhy, frameOk } from './structure.js';
 import { matText } from './build.js';
-import { UP_H, UPPER, STOREYS, upField, upKey, splitUp } from './world/storey.js';
+import { UP_H, STOREYS, upField, upKey, splitUp } from './world/storey.js';
 import { t } from './i18n.js';
 
 export const HAMMER = 'hammer';
@@ -59,12 +59,13 @@ export const HITS = {
   muro_entramado: 4, ventana: 4, ventana_contraventanas: 4, muro_cuadro: 4, puerta: 4, stone_pillar: 4, limewash_wall: 4,
   iron_bars: 4, cell_door: 4,
   muro_piedra: 5, bell_gable: 5, ashlar_wall: 5, stone_column: 5, slab_roof: 3, glass_wall: 3, glass_roof: 2, upper_floor: 3,
+  brick_wall: 5, shop_window: 4, french_window: 4, rose_window: 5, stone_arch: 5, glass_door: 4, street_door: 4, iron_balcony: 4, tile_floor: 2,
 };
 export const hitsOf = id => HITS[id] || 3;   // (a roof of tiles or thatch: its rafters and battens, half covered, done)
-const STONE = new Set(['suelo_piedra', 'camino', 'valla_piedra', 'muro_piedra', 'stone_pillar', 'bell_gable', 'ashlar_wall', 'limewash_wall', 'stone_column', 'slab_roof']);
-const GLASS = new Set(['glass_wall', 'glass_roof']);
+const STONE = new Set(['suelo_piedra', 'camino', 'valla_piedra', 'muro_piedra', 'stone_pillar', 'bell_gable', 'ashlar_wall', 'limewash_wall', 'stone_column', 'slab_roof', 'brick_wall', 'rose_window', 'stone_arch', 'iron_balcony', 'tile_floor']);
+const GLASS = new Set(['glass_wall', 'glass_roof', 'shop_window', 'glass_door']);
 const TILES = new Set(['tejado_rojo', 'tejado_azul', 'tejado_gris', 'tejado_verde']);
-const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas']);   // (a timber frame, then filled with plaster)
+const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas', 'french_window']);   // (a timber frame, then filled with plaster)
 const GESTOS = !apagada('gestos');
 const CLIMB = !apagada('subir'), UP_TO_ROOF = 1.2;
 // (two at one piece: a blow of one within PAIR_MS of the other's lifts the beam between them, a blow more; §1.5)
@@ -212,7 +213,7 @@ export class Plans {
   // Is the player up on an upper floor? (world/storey.js)
   upHere() { const p = this.game.player, w = this.world; return (p && w?.upstairs?.(p.x, p.y, p.z)) || 0; }
   // Can what is drawn up there (e) be reached from the storey one is on? An upper floor, from on top of it too
-  upReach(e) { const n = this.upHere(); return n === e.up || (e.layer === 'roof' && e.id === UPPER && n === e.up + 1); }
+  upReach(e) { const n = this.upHere(); return n === e.up || (e.layer === 'roof' && isDeck(e.id) && n === e.up + 1); }
 
   // ---------- drawing ----------
   // What drawing a piece in a tile would do: { ok, plan: 'new' | 'replace' | 'hammer', key } or { ok: false, code }. up: in
@@ -352,7 +353,7 @@ export class Plans {
     // (what is drawn up on an upper floor is built from up there: world/storey.js)
     const up = e.up || 0, S = this.sceneOf(up), V = this.viewOf(up);
     if (up && !this.upReach(e)) return t('build.why.go_up');
-    if (CLIMB && !up && e.layer === 'roof' && e.id !== 'upper_floor' && !g.admin && (p.z || 0) < UP_TO_ROOF) return t('build.why.climb');
+    if (CLIMB && !up && e.layer === 'roof' && !isDeck(e.id) && !g.admin && (p.z || 0) < UP_TO_ROOF) return t('build.why.climb');
     // (a roof rests on what is there; the rest may count on what is drawn beside it: a door, on the wall that comes next)
     V.skip = e.key;
     let fits;
@@ -702,7 +703,7 @@ export class Plans {
       const isWall = p => p?.kind === 'wall' || p?.kind === 'door', cx = x + 0.5, cz = z + 0.5, n = (i, j) => V.pieceAt(e.tx + i, e.ty + j);
       if (kind === 'wall') {
         const m = (isWall(n(1, 0)) ? 1 : 0) | (isWall(n(-1, 0)) ? 2 : 0) | (isWall(n(0, 1)) ? 4 : 0) | (isWall(n(0, -1)) ? 8 : 0);
-        const win = e.id.startsWith('ventana') && !((m & 3) && (m & 12)) ? (m & 12 ? 'z' : 'x') : null;
+        const win = isWindow(e.id) && !((m & 3) && (m & 12)) ? (m & 12 ? 'z' : 'x') : null;
         for (const [x0, x1, z0, z1] of wallRuns(m)) {
           P.push([cx + x0, y, cz + z0, cx + x1, y + WALL_H, cz + z1]);
           if (!win) { B.push([cx + x0, y, cz + z0, cx + x1, y + WALL_H, cz + z1]); continue; }

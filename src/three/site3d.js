@@ -11,12 +11,12 @@ import { wallTile, doorTile, gateTile, fenceTile, pipeTile, postTile, floorTile,
 import { apagada } from '../opciones.js';
 import { UP_H, UP_SLAB } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
-import { PIECES } from '../pieces.js';
+import { PIECES, isWindow } from '../pieces.js';
 import { tintOf } from './tints.js';
 
 const BLUE = new THREE.Color('#7fb8ff'), AIMED = new THREE.Color('#e6f4ff'), CHALK = new THREE.Color('#ffffff');
 const FASES = !apagada('fases');   // (by stages: footing and frame, boards or courses, a roof from the eave; PLAN-construccion-realista §1.1)
-const MASONRY = new Set(['muro_piedra', 'ashlar_wall', 'limewash_wall', 'bell_gable']);
+const MASONRY = new Set(['muro_piedra', 'ashlar_wall', 'limewash_wall', 'bell_gable', 'brick_wall', 'rose_window', 'stone_arch', 'shop_window']);
 const BOARD = 0.2, COURSE = 0.3;   // (how much a wall of boards, or of stone, rises at a time)
 const SCAFF_MS = 500;         // ms between two looks at where the scaffolding goes
 const SCAFF_R = 2;            // blocks of 3 × 3 tiles from a wall or a roof still to be built
@@ -373,7 +373,7 @@ export class Site3D {
     // (how far it has got: 0 at the first blow, near 1 at the one before the last)
     const H = e.hits, f = H > 1 ? Math.min(0.95, (w - 1) / (H - 1)) : 0.95, k = Math.min(0.95, w / H);
     if (e.layer === 'floor') { cutX = e.tx + k; floorTile(V, e.tx, e.ty, e.id, emit); close(); }
-    else if (e.id === 'upper_floor') {
+    else if (PIECES[e.id].deck) {
       // (its joists, and then its boards from the west)
       const J = emit('frame'), bot = UP_H - UP_SLAB;
       for (const q of [0.06, 0.5, 0.94]) J.box(e.tx, bot - 0.14, e.ty + q - 0.06, e.tx + 1, bot, e.ty + q + 0.06);
@@ -439,7 +439,7 @@ export class Site3D {
   // The frame of a wall of boards or plaster: a sill on the footing, a post at each end of each arm, the top plate and,
   // in a whole tile without a hole, a brace
   frameOf(e, emit) {
-    const B = emit('timber'), P2 = 0.06, open = e.id.startsWith('ventana') || PIECES[e.id].kind === 'door';
+    const B = emit('timber'), P2 = 0.06, open = isWindow(e.id) || PIECES[e.id].kind === 'door';
     for (const q of e.pick) {
       const x0 = q[0] - e.x + e.tx, x1 = q[3] - e.x + e.tx, z0 = q[2], z1 = q[5], X = x1 - x0 > z1 - z0;
       const c = X ? (z0 + z1) / 2 : (x0 + x1) / 2, a = X ? x0 : z0, b = X ? x1 : z1;
@@ -448,7 +448,7 @@ export class Site3D {
       bx(a, b, WALL_H - 0.12, WALL_H, -0.08, 0.08);                         // (the top plate)
       for (const u of [a + P2, b - P2]) bx(u - P2, u + P2, PLINTH + 0.1, WALL_H - 0.12, -P2, P2);
       const m = (a + b) / 2;
-      if (e.id.startsWith('ventana')) {
+      if (isWindow(e.id)) {
         // (the window's posts, its sill and its lintel)
         if (b - a > 0.9) { for (const u of [m - 0.36, m + 0.36]) bx(u - 0.05, u + 0.05, PLINTH + 0.1, WALL_H - 0.12, -P2, P2); bx(m - 0.41, m + 0.41, 0.92, 1.0, -P2, P2); bx(m - 0.41, m + 0.41, 1.95, 2.07, -P2, P2); }
       } else if (open) bx(a + P2, b - P2, 2.08, 2.2, -P2, P2);                 // (a door's lintel)
@@ -483,7 +483,7 @@ export class Site3D {
   // Over the cut of a wall half built: the top plank, and the uprights of its frame that stand out of it (in stone, the last
   // course, uneven)
   studs(e, cut, emit) {
-    const stone = e.id === 'muro_piedra' || e.id === 'ashlar_wall' || e.id === 'limewash_wall', B = emit(e.id === 'ashlar_wall' ? 'ashlarW' : stone ? 'stone' : 'timber'), h = cut;
+    const stone = e.id === 'muro_piedra' || e.id === 'ashlar_wall' || e.id === 'limewash_wall' || e.id === 'brick_wall' || e.id === 'rose_window', B = emit(e.id === 'ashlar_wall' ? 'ashlarW' : stone ? 'stone' : 'timber'), h = cut;
     for (const q of e.pick) {
       const x0 = q[0] - e.x + e.tx, x1 = q[3] - e.x + e.tx, z0 = q[2], z1 = q[5], X = x1 - x0 > z1 - z0;
       if (stone) B.box(x0, h - 0.02, z0, x1, h, z1, { s: 0.6, skip: 'ny px nx pz nz' });

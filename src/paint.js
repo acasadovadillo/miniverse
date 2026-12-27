@@ -18,10 +18,10 @@ export const TRIMS = { green: P.verdin, ochre: P.ocre, oxblood: P.almagre, indig
 export const TRIM_IDS = Object.keys(TRIMS);
 // The pieces whose outside face takes paint: plaster (with its timber frame), siding, limewash, and the windows in them.
 // Not stone, ashlar, glass nor bars (a window in a stone wall is drawn as stone: build3d.js familyOf, so it stays bare)
-const PAINTABLE = new Set(['muro_entramado', 'muro_madera', 'limewash_wall', 'ventana', 'ventana_contraventanas', 'muro_cuadro']);
+const PAINTABLE = new Set(['muro_entramado', 'muro_madera', 'limewash_wall', 'ventana', 'ventana_contraventanas', 'muro_cuadro', 'shop_window', 'french_window']);
 export const paintable = id => PAINTABLE.has(id);
 // The pieces with a painted leaf: the door and the window with shutters
-const TRIMMABLE = new Set(['puerta', 'ventana_contraventanas']);
+const TRIMMABLE = new Set(['puerta', 'street_door', 'ventana_contraventanas']);
 export const trimmable = id => TRIMMABLE.has(id);
 // What painting one tile costs (lime: stone), shown with build.js matText. Taking the paint off is free, and gives nothing back
 export const PAINT_COST = [['piedra', 1]];

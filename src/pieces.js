@@ -56,14 +56,32 @@ const GLASS_PIECES = {
   glass_roof: { cat: 'Tejados', layer: 'roof', cost: [['glass', 2], ['tablas', 1]], needs: 'cantero' },
 };
 // (the upper floor: laid on the walls as a roof is, and walked on, up the stairs; world/storey.js)
-const STOREY_PIECES = { upper_floor: { cat: 'Tejados', layer: 'roof', cost: [['tablas', 2]], needs: 'banco' } };
+const STOREY_PIECES = { upper_floor: { cat: 'Tejados', layer: 'roof', deck: true, cost: [['tablas', 2]], needs: 'banco' } };
+// (a city's, three/citypieces3d.js: brick, a shop window, a French window with its railing, a rose window, an arch one walks
+// through, a glazed door, a street door, a balcony of stone and iron and a floor of hydraulic tiles. window: what fills the
+// opening, which is not opened or shut; open: a doorway with no leaf; leaf: which it has; deck: walked on, as the upper floor)
+const CITY_PIECES = {
+  tile_floor: { cat: 'Suelos', layer: 'floor', cost: [['clay', 1], ['piedra', 1]], needs: 'horno' },
+  brick_wall: { cat: 'Muros', layer: 'placed', kind: 'wall', cost: [['brick', 4]], needs: 'cantero' },
+  shop_window: { cat: 'Muros', layer: 'placed', kind: 'wall', window: 'shop', cost: [['glass', 3], ['lingote_hierro', 1]], needs: 'cantero' },
+  french_window: { cat: 'Muros', layer: 'placed', kind: 'wall', window: 'french', cost: [['tablas', 2], ['glass', 1], ['lingote_hierro', 1]], needs: 'banco' },
+  rose_window: { cat: 'Muros', layer: 'placed', kind: 'wall', window: 'rose', cost: [['piedra', 4], ['glass', 2]], needs: 'cantero' },
+  stone_arch: { cat: 'Muros', layer: 'placed', kind: 'door', open: true, cost: [['piedra', 4]], needs: 'cantero' },
+  glass_door: { cat: 'Muros', layer: 'placed', kind: 'door', leaf: 'glass', cost: [['glass', 2], ['lingote_hierro', 1]], needs: 'cantero' },
+  street_door: { cat: 'Muros', layer: 'placed', kind: 'door', leaf: 'panel', cost: [['tablas', 4], ['lingote_hierro', 1]], needs: 'banco' },
+  iron_balcony: { cat: 'Tejados', layer: 'roof', deck: true, cost: [['piedra', 2], ['lingote_hierro', 1]], needs: 'cantero' },
+};
 // (a water pipe, PLAN-construccion-realista §3.2: drawn with B and dragged like a fence, laid low along the floor or half buried
 // outside, walked over. A chain of them from beside a well to beside a sink, a basin or a tub gives it running water: pipes.js.
 // It is always known, so what is laid loads; ?tuberias=0 only leaves it out of the palette and keeps every fixture dry)
 const PIPE_PIECES = { pipe: { cat: 'Cocina y baño', layer: 'placed', kind: 'pipe', cost: [['lingote_hierro', 1], ['piedra', 1]] } };
-Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES, PIPE_PIECES);
-defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES, ...PIPE_PIECES }, 'piece');
+Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES, CITY_PIECES, PIPE_PIECES);
+defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES, ...CITY_PIECES, ...PIPE_PIECES }, 'piece');
 defineNames(PIECES, 'piece', ['name']);   // (and the older ones')
+// Is this a floor of the roof layer, walked on (the upper floor, a balcony)? (id: as kept, or undefined)
+export const isDeck = id => !!PIECES[id]?.deck;
+// Is it a wall with an opening of glass: a window, a shop window, a French window, a rose window?
+export const isWindow = id => id.startsWith('ventana') || !!PIECES[id]?.window;
 export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (the hearth, of the house, is crafted at the bench)
 
 // Layer of a placeable thing: the pieces say theirs; the backpack items go in the objects one

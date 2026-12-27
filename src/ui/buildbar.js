@@ -80,7 +80,7 @@ export function initBuildBar(game) {
   function roomTab(box, shown) {
     box.innerHTML = `<div class="bb-note" style="flex:none;white-space:nowrap">${t('build.bar.room', { min: ROOM_MIN, max: ROOM_MAX })}</div>`;
     const all = ALL_CATS.flatMap(shown).filter(id => PIECES[id] && planned(id) || (game.admin && PIECES[id]));
-    const rows = [['floor', id => PIECES[id].layer === 'floor'], ['placed', id => PIECES[id].layer === 'placed' && PIECES[id].kind === 'wall' && !frameKind(id)], ['roof', id => PIECES[id].layer === 'roof' && id !== 'upper_floor']];
+    const rows = [['floor', id => PIECES[id].layer === 'floor'], ['placed', id => PIECES[id].layer === 'placed' && PIECES[id].kind === 'wall' && !frameKind(id)], ['roof', id => PIECES[id].layer === 'roof' && !PIECES[id].deck]];
     for (const [L, ok] of rows) for (const id of all.filter(ok)) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'bb-piece' + (b.mats[L] === id ? ' on' : ''); btn.title = PIECES[id].name;

@@ -17,6 +17,7 @@ import { apagado } from '../arte.js';
 import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
 import { fuelPump, fuelStation, PUMP_MATS } from './pump3d.js';
+import { CITY_MATS, CITY_THINGS } from './citypieces3d.js';
 import { windmill, coachShelter, breadOven, MILL_MATS } from './mill3d.js';
 import { carLift, toolBench, GARAGE_MATS } from './garage3d.js';
 import { carport } from './carport3d.js';
@@ -1568,6 +1569,7 @@ SOLIDS.all = name => {
 const DYN = new Map();
 // (the big things carried in the arms: made the first time one is drawn)
 const OWN = {
+  ...CITY_MATS,
   logBark: () => mat({ map: bark(), roughness: 0.95 }), logEnd: () => mat({ map: ringsTex(), roughness: 0.85 }),
   carcass: () => mat({ vertexColors: true, roughness: 0.85 }),
   // (the wheelbarrow's heap of sacks: the burlap of the tarp over them and of the sacks)
@@ -1686,7 +1688,7 @@ BUILD.strongbox = m => strongboxModel(m, false);
 BUILD.strongbox_open = m => strongboxModel(m, true);
 // (the village's board, mailbox, street lamp, market stall and fountain, for whoever builds one: the same models)
 BUILD.notice_board = m => VILLAGE.board(m); BUILD.rural_mailbox = m => VILLAGE.mailbox(m); BUILD.street_lamp = m => VILLAGE.lamp(m); BUILD.market_stall = m => VILLAGE.stall(m); BUILD.plaza_fountain = m => VILLAGE.fountain(m);
-BUILD.wedding_arch = archModel; BUILD.ring = ringModel;   // (the wedding: wedding3d.js)
+Object.assign(BUILD, CITY_THINGS); BUILD.wedding_arch = archModel; BUILD.ring = ringModel;   // (the wedding: wedding3d.js)
 // Bruno's anvil, by his forge in the village: on an oak stump, its horn to +x, the hammer on its face, the tongs against the
 // stump and the quench bucket beside it
 VILLAGE.anvil = m => {
