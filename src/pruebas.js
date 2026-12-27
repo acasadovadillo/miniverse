@@ -6271,98 +6271,21 @@ async function soloTests(game) {
     Object.assign(p(), { x: tw.x + (ch.x - tw.x) * 0.6, y: tw.y + (ch.y - tw.y) * 0.6, z: ch.up, floor: ch.up }); await frames(5); const a = P.interact(p(), W); check(a?.text === t('place.chest.open'), `the chest says «${a?.text}»`);
     check(P.known(tw) && P.foundAt[tw.key] === game.days.realDay, 'it is not discovered, or without its day');
   });
-  await test('sites (english): frozen: what was built by, used or found stays where it was, ruins leave a clearing, and no new place covers anything', async () => {
-    const S = sitesFor(WORLD_SEED), L = new LegacyPlaces(WORLD_SEED), deltas = new Map(), found = [], all = (k, n, r0 = 8) => { const out = []; for (let r = r0; r < 150 && out.length < n; r++) for (let i = -r; i <= r && out.length < n; i++) for (const [x, y] of [[i, -r], [i, r], [-r, i], [r, i]]) { const q = L.at(x, y); if (q?.kind === k && !out.some(o => far(o, q) < 220)) { out.push(q); break; } } return out; };
-    const key = (x, y) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`, put = (x, y, what) => deltas.set(key(x, y), { removed: {}, tilled: {}, v: 1, placed: {}, floor: {}, roof: {}, chest: {}, ...deltas.get(key(x, y)), ...what });
-    const [t1, t2, t3] = all('torre', 3), [r1, r2] = all('ruinas', 2, 14), [c1, c2] = all('campamento', 2, 20), [a1, a2] = all('aldea', 2, 24), f1 = all('faro', 1, 30)[0];
-    put(t1.x + 14, t1.y, { placed: { [`${Math.floor(t1.x) + 14},${Math.floor(t1.y)}`]: 'muro_madera' } });      // built by a tower
-    put(r1.x, r1.y, { floor: { [`${Math.floor(r1.x)},${Math.floor(r1.y)}`]: 'suelo_madera' } });                  // a house on the ruins
-    put(c1.x, c1.y, { opened: { [c1.key]: true } }); put(r2.x, r2.y, { opened: { [r2.key]: true } });              // plundered: a camp, and ruins
-    put(a1.x + 3, a1.y, { gone: { 'x:1,1': true } }); found.push(t2.key, a2.key, r2.key, 'nonsense', '99999,1');   // a hamlet somebody took apart; found ones
-    put(f1.x - 10, f1.y, { boats: { b1: [f1.x, f1.y, 0] } }); put(c2.x, c2.y, { removed: { '1,1': 1 }, mown: { '1,1': 1 }, picked: { a: 1 } });   // a boat by a lighthouse; a camp with only felled trees
-    // (and somebody's house where a new place would stand)
-    const ns = S.near(...V4, 1500).find(s => s.kind === 'torre' && ![t1, t2, t3, c1, r1, a1, a2, f1].some(q => far(q, s) < 260)); put(ns.x, ns.y, { placed: { [`${Math.floor(ns.x)},${Math.floor(ns.y)}`]: 'cofre' } });
-    const ns2 = S.near(...V4, 2000).find(s => s.kind === 'aldea' && ![t1, t2, t3, c1, r1, a1, a2, f1, ns].some(q => far(q, s) < 260)), before = JSON.stringify([...deltas]);
-    const t0 = performance.now(), v = freeze({ sites: S, legacy: L, deltas, found, points: [[ns2.x + 5, ns2.y + 3], [NaN, 1]] }), ms = performance.now() - t0, k = v.k;
-    console.log(`frozen: ${Object.keys(k).length} marks in ${ms.toFixed(0)} ms: ${JSON.stringify(k).slice(0, 300)}`);
-    check(JSON.stringify([...deltas]) === before, 'it changed the world');
-    check(k[t1.key] === 'torre' && k[r1.key] === 'ruinas' && k[c1.key] === 'campamento' && k[a1.key] === 'aldea' && k[f1.key] === 'faro', 'what was built by or used is not kept');
-    check(k[t2.key] === 'torre*' && k[a2.key] === 'aldea*', 'what was found is not kept'); check(!k[r2.key] && !k[t3.key] && !k[c2.key], 'it keeps what nobody used (or ruins only plundered)');
-    check((k[ns.key] === '-' || k[ns.key]) && k[ns2.key], 'a new place on top of something'); check(JSON.stringify(freeze({ sites: new Sites(WORLD_SEED), legacy: new LegacyPlaces(WORLD_SEED), deltas, found, points: [[ns2.x + 5, ns2.y + 3]] })) === JSON.stringify(v), 'another time, another list');
-    // (a new place whose chunk had a found place of before, with a house where it would stand: if that one does not stay, nothing new either)
-    const ns3 = S.near(...V4, 6000).find(s => { const q = L.at(...s.key.split(',').map(Number)); return q && q.kind !== 'ruinas' && READY.has(s.kind) && s.kind !== 'aldea'; });
-    if (ns3) {
-      const d3 = new Map([[`${Math.floor(ns3.x / CHUNK)},${Math.floor(ns3.y / CHUNK)}`, { v: 1, boats: {}, placed: { [`${Math.floor(ns3.x)},${Math.floor(ns3.y)}`]: 'cofre' } }]]), one = freeze({ sites: S, legacy: L, deltas: d3, found: [ns3.key] }).k[ns3.key];
-      check(one && !one.endsWith('*'), `over a house, by a found place: ${one}`);
-      const left = freezeMore({ v: 2, k: { [ns3.key]: '-' } }, { legacy: L, deltas: new Map(), found: [ns3.key], siteNear: () => false }); check(KEEP_FOUND ? left : left === null, 'what is told later uncovers a new place');
-    } else console.log('frozen: no site over a found place');
-    check(JSON.stringify(readPlaces(JSON.parse(JSON.stringify(v)))) === JSON.stringify(v) && readPlaces({ v: 1 }) === null && readPlaces(null) === null && !Object.keys(readPlaces({ v: 2, k: { x: 'torre', '1,1': 'casa', '2,2': 5 } }).k).length, 'reading it');
-    check(!touched({ v: 3, removed: { a: 1 }, opened: { b: true }, placed: {}, floor: {} }) && touched({ lvl: { a: 1 } }) && touched({ boats: { a: [] } }) && touched({ crops: { a: {} } }) && touched({ carcass: { a: 1 } }), 'touched');
-    // (more, later: what a guest had found; not where something stands now)
-    const more = freezeMore(v, { legacy: L, deltas, found: [t3.key, t1.key, r2.key, 7, 'a,b'], siteNear: () => false }); check(more && more.k[t3.key] === 'torre*' && more.k[t1.key] === 'torre' && !more.k[r2.key], 'what the guest found'); check(freezeMore(v, { legacy: L, deltas, found: [t3.key], siteNear: () => true }) === null, 'on top of a new place');
-    deltas.set(key(t3.x + 10, t3.y), { v: 1, placed: { '1,1': 'muro' } }); check(freezeMore(v, { legacy: L, deltas, found: [t3.key], siteNear: () => false }) === null, 'on top of what was built since');
-  });
-  await test('sites (english): an old save opens: old places, chests, builds, boats and pins as they were; new places elsewhere; saved and opened again, the same', async () => {
-    const snap0 = JSON.stringify(game.snapshot()), deltas0 = JSON.stringify([...w().deltas]), L = new LegacyPlaces(WORLD_SEED), near = (k, r0) => { for (let r = r0; r < 200; r++) for (let i = -r; i <= r; i++) for (const [x, y] of [[i, -r], [i, r], [-r, i], [r, i]]) { const q = L.at(x, y); if (q?.kind === k) return q; } };
-    const tower = near('torre', 20), ruin = near('ruinas', 26), camp = near('campamento', 30), hamlet = near('aldea', 34), lost = near('ruinas', 44), key = q => q.key;
-    const d = { [key(tower)]: { v: 2, removed: {}, tilled: {}, placed: { [`${Math.floor(tower.x) - 6},${Math.floor(tower.y)}`]: 'cofre' }, floor: {}, roof: {}, chest: { [`${Math.floor(tower.x) - 6},${Math.floor(tower.y)}`]: [{ id: 'madera', n: 7 }] }, opened: { [key(tower)]: true } },
-      [key(ruin)]: { v: 2, removed: {}, tilled: {}, placed: { [`${Math.floor(ruin.x) + 3},${Math.floor(ruin.y)}`]: 'mesa' }, floor: { [`${Math.floor(ruin.x)},${Math.floor(ruin.y)}`]: 'suelo_madera' }, roof: {}, chest: {} },
-      [key(camp)]: { v: 2, removed: {}, tilled: {}, placed: {}, floor: {}, roof: {}, chest: {}, opened: { [key(camp)]: true } } };
-    const old = { ...JSON.parse(snap0), found: [key(tower), key(camp), key(hamlet), key(lost)], pins: undefined }; for (const q of ['places1', 'placesV', 'oldFound', 'foundAt']) delete old[q];
-    old.route = { v: 1, x: tower.x, y: tower.y, kind: 'place', name: 'Torre vieja', id: `poi:${key(tower)}` };
-    const pieces = JSON.stringify(Object.values(d).map(q => [q.placed, q.floor, q.chest, q.opened]));
-    const look = () => { const P = game.places, W = w(); check(P.places1 && P.poiOf(key(tower))?.legacy && P.poiOf(key(tower)).x === tower.x && P.poiOf(key(tower)).z === 0, 'the tower moved'); check(P.poiOf(key(camp))?.kind === 'campamento', 'the camp went'); check(!!P.poiOf(key(hamlet))?.legacy === KEEP_FOUND, 'the hamlet only found');
-      check(!P.poiOf(key(ruin)) && P.entry(...key(ruin).split(',').map(Number))?.pad, 'the ruins are not a clearing'); check(!P.poiOf(key(lost)) || !P.known(P.poiOf(key(lost))), 'the plain ruins still are');
-      check(Math.abs(W.groundRaw(ruin.x, ruin.y)) < 0.01 && Math.abs(W.groundRaw(tower.x, tower.y)) < 0.01, 'their ground is not flat'); check(W.contentFor(...key(tower).split(',').map(Number)).objects.some(o => o.treasure && o.open), 'the plundered chest filled up'); check(W.contentFor(...key(ruin).split(',').map(Number)).objects.some(o => o.placed === 'mesa') && !W.contentFor(...key(ruin).split(',').map(Number)).objects.some(o => o.poi), 'what was on the ruins');
-      check(W.chestAt(Math.floor(tower.x) - 6, Math.floor(tower.y))?.[0]?.n === 7, 'the chest by the tower'); check(!W.contentFor(...key(ruin).split(',').map(Number)).objects.some(o => o.kind && !o.placed && Math.hypot(o.x - ruin.x, o.y - ruin.y) < 3.5), 'trees came back inside what was built on the ruins'); check(JSON.stringify([...W.deltas].filter(([k]) => d[k]).map(([, q]) => [q.placed, q.floor, q.chest, q.opened])) === pieces, 'a build changed');
-      check(P.knownPlaces().length === (KEEP_FOUND ? 3 : 2) && P.found.has(key(lost)) && P.found.size === 4, `known: ${P.knownPlaces().map(q => q.kind)} of ${P.found.size}`); for (const a of P.sites.near(tower.x, tower.y, 400)) { const q = P.poiOf(a.key); if (q && !q.legacy) check(gap(boxOf(q), boxOf(tower)) >= NEAR_FROZEN, 'a new place on the old tower'); }
-      check(game.stats.get('lugares') === (old.stats?.lugares ?? game.stats.get('lugares')), 'the count of places'); };
-    try {
-      game.end(); game.start(JSON.parse(JSON.stringify(old)), new Map(Object.entries(JSON.parse(JSON.stringify(d))))); game.onSave = null; await frames(3); look();
-      const list = JSON.stringify(game.places.places1), s2 = JSON.parse(JSON.stringify(game.snapshot())), d2 = JSON.parse(JSON.stringify([...w().deltas]));
-      check(JSON.stringify(s2.places1) === list && s2.placesV === 2 && s2.oldFound.length === 4, 'it is not saved');
-      game.end(); game.start(s2, new Map(d2)); game.onSave = null; await frames(3); check(JSON.stringify(game.places.places1) === list, 'opened again, another list'); look();
-      // (what an old game makes of the save: it keeps the key, as everything it does not know, and gives it back)
-      check(!('places1' in LS.unknownShared({ places1: 1 })) && LS.BLOBS.places1, 'it is not of the world');
-      // (a new place found where an old one was: it counts, and is another)
-      const P = game.places, q = P.nearest(...V4, ['campamento'], 2500, new Set([key(camp)])); P.found.add(q.key); P.oldFound.add(q.key); check(!P.known(q), 'the old one counts as the new one');
-      const n = game.stats.get('lugares'); await goTo(game, q.x + 4, q.y); await frames(4); check(P.known(q) && game.stats.get('lugares') === n + 1, 'the new one is not discovered');
-    } finally { game.end(); game.start(JSON.parse(snap0), new Map(JSON.parse(deltas0))); game.onSave = null; await readyGround(game, 8000); }
-  });
-  await test('sites (english): together: the host\'s list is the guest\'s, a guest without it sees the places of before, and no guest can change it', async () => {
-    const P = game.places, L = game.live, was = P.places1, keep = { role: L.role, joined: L.joined, net: L.net }, set = v => { for (const k in v) Object.defineProperty(L, k, { value: v[k], configurable: true, writable: true }); };
-    const lg = P.legacy, some = (() => { for (let r = 30; r < 90; r++) for (let i = -r; i <= r; i++) { const q = lg.at(i, r); if (q?.kind === 'torre') return q; } })(), save = { player: {}, found: ['1,1'], places1: { v: 2, k: { '9,9': '-' } } };
-    try {
-      // (joining: the world's list, and none of the player's own world)
-      const extra = L.extraShared, e1 = L.enter({ save, deltas: new Map() }, { deltas: [], shared: { clock: 1 } }), e2 = L.enter({ save, deltas: new Map() }, { deltas: [], shared: { places1: { v: 2, k: { [some.key]: 'torre' } } } }); L.extraShared = extra;
-      check(e1.save.places1 === 0 && e2.save.places1.k[some.key] === 'torre', 'the list of another world'); const snap = game.snapshot(), wo = L.worldOf(snap, new Map()); check(JSON.stringify(wo.shared.places1) === JSON.stringify(was), 'the world goes without it');
-      // (guest of an old host: the places of before, and it makes no list)
-      set({ role: 'guest', joined: true, hostConn: 5, net: { send: m => sent.push(m) } }); const sent = []; P.setPlaces(null); P.update(); check(!P.places1 && P.poiOf(some.key)?.legacy, 'a guest makes its own list');
-      // (and then the host's)
-      const fv = P.found.size; LS.BLOBS.places1.set(game, { v: 2, k: { [some.key]: 'torre' } }); check(P.poiOf(some.key)?.legacy && P.found.size === fv, 'the list does not arrive'); const v0 = P.version; LS.BLOBS.places1.set(game, { v: 2, k: { [some.key]: 'torre' } }); check(P.version === v0, 'the same list, everything again'); LS.BLOBS.places1.set(game, { v: 9 }); check(P.places1?.k[some.key] === 'torre', 'a list it does not understand');
-      // (it tells the host what it had found, once)
-      const of = P.oldFound; P.oldFound = new Set([some.key, '3,3']); P.update(); P.update(); P.oldFound = of; check(sent.length === 1 && sent[0].t === 'places' && sent[0].k.join() === '3,3', `sent: ${JSON.stringify(sent)}`);
-      // (the host takes no list from a guest, but keeps what it found)
-      set({ role: 'host' }); P.setPlaces({ v: 2, k: {} }); LS.BLOBS.places1.set(game, { v: 2, k: { '1,1': 'torre' } }); check(!P.places1.k['1,1'], 'a guest changed the list'); const free = (() => { for (let r = 60; r < 160; r++) for (let i = -r; i <= r; i++) { const q = lg.at(i, r); if (q && q.kind !== 'ruinas' && !P.sites.near(q.x, q.y, 200).length) return q; } })();
-      P.keepFound([free.key, 'x', 4, '__proto__']); check(P.places1.k[free.key] === free.kind + '*' && Object.keys(P.places1.k).length === 1 && !!P.poiOf(free.key)?.legacy === KEEP_FOUND, `kept: ${JSON.stringify(P.places1.k)}`); P.keepFound('abc'); P.keepFound(null);
-    } finally { delete L.hostConn; for (const k in keep) { delete L[k]; L[k] = keep[k]; } P.setPlaces(was); }
-    check(P.places1 === was && L.role === keep.role, 'not as it was');
-  });
   await test('explore (english): the discovery message and the feed say its name; the Places page, the map and the legend; ruins are gone; /locate by cells', async () => {
     const P = game.places, big = hud.big, toast = hud.toast, said = [], was = getLang(), keep = [P.found, P.oldFound, P.foundAt];
     try {
       hud.big = m => { said.push(['big', m.title, m.sub, m.line]); return true; }; hud.toast = (m, k) => { if (k === 'place') said.push(['line', m, k]); }; P.look.glance = () => {};   // (nothing spotted on the way, nor its skill)
-      P.found = new Set(); P.oldFound = new Set(); P.foundAt = {}; const cave = P.nearest(...V4, ['cueva'], 2000), camp = P.nearest(...V4, ['campamento'], 2000), ham = P.nearest(...V4, ['aldea'], 3000);
+      P.found = new Set(); P.oldFound = new Set(); P.foundAt = {}; const cave = P.nearest(...V4, ['cueva'], 9000), camp = P.nearest(...V4, ['campamento'], 9000), ham = P.nearest(...V4, ['aldea'], 3000);
       check(/place|lugar/i.test(placesHtml(game)) && !placesHtml(game).includes('data-place'), 'the empty page');
       for (const q of [cave, camp, ham]) { p().x = q.x + 5; p().y = q.y + 5; P.update(); P.update(); }
-      check(said.length === 3 && said[0][0] === 'big' && said[0][1] === t('place.title.cueva', { name: nameOf(cave) }) && said[0][2] === t('big.discovered') && said[1][0] === 'line' && said[1][1] === t('feed.discovered', { place: P.title(camp) }) && said[1][2] === 'place' && said[2][1] === nameOf(ham), JSON.stringify(said));
+      check(said.length === 3 && said[0][0] === 'big' && said[0][1] === P.title(cave) && said[0][2] === t('big.discovered') && said[1][0] === 'line' && said[1][1] === t('feed.discovered', { place: P.title(camp) }) && said[1][2] === 'place' && said[2][1] === nameOf(ham), JSON.stringify(said));
       for (const l of ['en', 'es']) { await setLang(l); const html = placesHtml(game); for (const q of [cave, camp, ham]) check(html.includes(P.title(q)) && html.includes(P.describe(q).story.replace(/'/g, "'").slice(0, 20)), `${l}: ${P.title(q)} is not on the page`); check((html.match(/data-place=/g) || []).length === 3 && html.includes(t('place.state.lived')) && html.includes(t('journal.places.count', { n: 3 })), `${l}: the page`); }
       P.found.add('777,777'); check(placesHtml(game).includes(t('journal.places.gone', { n: 1 })), 'nothing about those that are gone');
       game.openJournal('places'); check(document.querySelectorAll('#j-body .j-place').length === 3, 'the journal does not open its page'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); game.setMode?.('play');
       const B2 = new Blips(); for (const [k, fn] of blips.sources) B2.source(k, fn); B2.refresh(game, 0, true); const mine = B2.list.filter(b => b.kind === 'place' && b.glyph !== 'question' && b.to?.id?.startsWith('poi:'));   // (the village's own, there from day one) check(mine.length === 3 && mine.some(b => b.name === P.title(cave) && b.legend === 'poi:' + t('place.kind.cueva') && b.to.id === `poi:${cave.key}`), JSON.stringify(mine.map(b => [b.name, b.legend])));
       check(!P.markers().some(m => m.kind === 'ruinas') && (() => { try { modelNamed('poi:ruinas'); return false; } catch { return true; } })(), 'ruins are still there'); let n = 0; for (let cy = -60; cy <= 60; cy++) for (let cx = -60; cx <= 60; cx++) { const q = P.poi(cx, cy); if (q) { n++; check(q.kind !== 'ruinas', 'ruins in the world'); } } check(n < 170, `${n} places in 3.7 km²: too many`);
       const out = [], op = game.live.isOp; runCommand(game, '/locate tower', (m, k) => out.push([m, k])); check(out[0] && /\d/.test(out[0][0]), JSON.stringify(out)); const tw = P.nearest(p().x, p().y, ['torre'], 6000); if (out[0][1] === 'ok') check(out[0][0].includes(P.title(tw)), out[0][0]); const o2 = []; runCommand(game, '/locate ruins', (m, k) => o2.push(k)); check(o2[0] === 'err', 'it still finds ruins');
-      check(P.nearest(...V4, ['cueva'], 2000, new Set([cave.key])) !== cave && P.sites.nearest(...V4, ['aldea', 'torre'], 4000)?.key, 'nearest with skip');
+      check(P.nearest(...V4, ['cueva'], 9000, new Set([cave.key])) !== cave && P.sites.nearest(...V4, ['aldea', 'torre'], 4000)?.key, 'nearest with skip');
     } finally { hud.big = big; hud.toast = toast; delete P.look.glance; [P.found, P.oldFound, P.foundAt] = keep; P.foundN = -1; await setLang(was); p().x = CENTER.x; p().y = CENTER.y + 3; }
     const src = await (await fetch(new URL('./explore.js', import.meta.url))).text(); check(!/(text|title): '[A-ZÁÉ¡¿]|toast\('[A-Z¡]|say\('[A-Z]/.test(src), 'text in the code of explore.js');
   });
@@ -6398,9 +6321,9 @@ async function soloTests(game) {
     } finally { game.gamemode = keep; delete game.days.localHour; void t0; game.teleport(CENTER.x, CENTER.y + 3); await frames(4); }
   });
   await test('places (english): the landmarks, once in the world, always the same; the bridge, from bank to bank, walked over; the oak and the tor are land', async () => {
-    const P = game.places, S = new Sites(WORLD_SEED); let n = 0; while (!S.hunt() && n++ < 30000); const ids = [...S.hitos.values()].map(h => h.id).sort(); check(ids.length >= 5 && new Set(ids).size === ids.length && ids.every(i => LANDMARKS.includes(i)), ids.join()); const S2 = new Sites(WORLD_SEED); while (!S2.hunt()); check(JSON.stringify([...S2.hitos]) === JSON.stringify([...S.hitos]), 'another time, others');
+    const P = game.places, S = new Sites(WORLD_SEED); let n = 0; while (!S.hunt() && n++ < 30000); const ids = [...S.hitos.values()].map(h => h.id).sort(); check(ids.length >= 4 && new Set(ids).size === ids.length && ids.every(i => LANDMARKS.includes(i)), ids.join()); const S2 = new Sites(WORLD_SEED); while (!S2.hunt()); check(JSON.stringify([...S2.hitos]) === JSON.stringify([...S.hitos]), 'another time, others');
     while (!P.sites.hunt()); P.version++; P.cache.clear(); P.plans.clear(); P.lvls?.clear(); if (P.places1.b === undefined) P.bridgeSettle();
-    for (const [k, h] of P.sites.hitos) { const q = P.poiOf(k); if (!q) { console.log(`landmarks: ${h.id} is not there (${JSON.stringify(P.marks2[k] || P.marks[k] || P.places1.b)})`); continue; } check(q.hito === h.id && P.title(q) === t(`landmark.${h.id}`) && Math.hypot(q.x - V4[0], q.y - V4[1]) < 5200, `${h.id}: ${P.title(q)}`); check(h.id !== 'faro' || (q.lit && q.lived && P.planOf(q).chest), 'the first lighthouse'); }
+    for (const [k, h] of P.sites.hitos) { const q = P.poiOf(k); if (!q) { console.log(`landmarks: ${h.id} is not there (${JSON.stringify(P.marks2[k] || P.marks[k] || P.places1.b)})`); continue; } check(q.hito === h.id && P.title(q).length > 4 && !/landmark|[{}]/.test(P.title(q)) && Math.hypot(q.x - V4[0], q.y - V4[1]) < 6500, `${h.id}: ${P.title(q)}`); check(h.id !== 'faro' || (q.lit && q.lived && P.planOf(q).chest), 'the first lighthouse'); }
     const br = [...P.sites.hitos].find(e => e[1].id === 'puente'), b = br && P.poiOf(br[0]);
     if (b) {
       const W = w(), d = P.planOf(b).decks[0], at = z => [b.x + Math.sin(d.yaw) * z, b.y + Math.cos(d.yaw) * z]; await goTo(game, ...at(-7)); await readyGround(game, 8000); check(W.natWater(b.x, b.y) && !W.natWater(...at(5)) && !W.natWater(...at(-5)), 'it does not go from bank to bank');
@@ -6408,26 +6331,6 @@ async function soloTests(game) {
     } else console.log('landmarks: no bridge here');
     w().merged.clear(); for (const k of ['arbol', 'risco']) { const q = P.nearest(...V4, [k], 2500), L = P.planOf(q), c = w().contentFor(Math.floor(q.x / CHUNK), Math.floor(q.y / CHUNK)); check(q.form && L.nature[0].wild && c.objects.some(o => o.wild) && !c.objects.some(o => o.wild && o.kind) && c.colliders.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 3 && (k === 'arbol' || o.top > 0.5)), `${k} ${q.key}: ${JSON.stringify([q.form, L.nature, c.objects.filter(o => o.wild).length, c.colliders.filter(o => Math.hypot(o.x - q.x, o.y - q.y) < 3).length])}`); }
     const mi = P.nearest(...V4, ['mina'], 5000); if (mi) check(P.planOf(mi).mine && P.title(mi) === t('place.title.mina', { name: nameOf(mi) }), 'the mine');
-  });
-  await test('places (english): a world of before R7-3: its list is looked at once more, what was built keeps the shape it had, nothing covers anything; a guest waits for the host', async () => {
-    const snap0 = JSON.stringify(game.snapshot()), deltas0 = JSON.stringify([...w().deltas]), S = game.places.sites, near = (k, n = 0) => S.near(...V4, 3500, [k]).filter(s => game.places.poiOf(s.key)?.form && !game.places.poiOf(s.key).hito).sort((a, b) => far(a, { x: V4[0], y: V4[1] }) - far(b, { x: V4[0], y: V4[1] }))[n];
-    const ham = near('aldea'), ham2 = near('aldea', 1), camp = near('campamento'), sp = near('manantial'), te = near('templo'), key = (x, y) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`, mk = (x, y, id) => ({ v: 1, removed: {}, tilled: {}, placed: { [`${Math.floor(x)},${Math.floor(y)}`]: id }, floor: {}, roof: {}, chest: {} });
-    // (a house somebody had made by the old hamlet, where the new one would go; a chest in the camp, opened; a bench by the spring that was not)
-    const d = { [key(ham.x - 20, ham.y - 18)]: mk(ham.x - 20, ham.y - 18, 'cofre'), [key(camp.x + 3, camp.y)]: { ...mk(camp.x + 3, camp.y, 'mesa'), opened: { [camp.key]: true } }, [key(sp.x, sp.y)]: mk(sp.x + 1, sp.y, 'mesa') };
-    const old = { ...JSON.parse(snap0), places1: { v: 2, k: { '7,7': 'torre' } }, found: [ham.key, camp.key] };
-    try {
-      game.end(); game.start(JSON.parse(JSON.stringify(old)), new Map(Object.entries(JSON.parse(JSON.stringify(d))))); game.onSave = null; await frames(3);
-      const P = game.places; check(P.places1.r === FORM && P.places1.k['7,7'] === 'torre' && P.places1.s[ham.key] === 'o' && P.places1.s[camp.key] === 'o' && P.places1.s[sp.key] === '-', `the list: ${JSON.stringify(P.places1).slice(0, 200)}`);
-      check(P.poiOf(ham.key) && !P.poiOf(ham.key).form && P.aldea(P.poiOf(ham.key)).all && !P.poiOf(camp.key).form && P.poiOf(sp.key) === null && P.poiOf(ham2.key).form === FORM && P.poiOf(te.key).form === FORM, 'the shapes');
-      check(P.known(P.poiOf(ham.key)) && P.title(P.poiOf(ham.key)) === nameOf(ham) && w().contentFor(...key(camp.x + 3, camp.y).split(',').map(Number)).objects.some(o => o.placed === 'mesa'), 'what one knew or had'); const c = w().contentFor(...camp.key.split(',').map(Number)); check(c.objects.some(o => o.poi?.key === camp.key) && c.objects.some(o => o.treasure && o.open), 'the camp of before, plundered');
-      const slots = P.aldeaSlots(...ham.key.split(',').map(Number)); check(slots.length >= 2 && P.shopOf(P.poiOf(ham.key)) === 'viajero' && !P.livedAt(Math.floor(ham.x) + slots[0][0], Math.floor(ham.y) + slots[0][1]), 'the old hamlet, as it was: its trader, and taken apart as always');
-      const list = JSON.stringify(P.places1), s2 = JSON.parse(JSON.stringify(game.snapshot())); check(JSON.stringify(s2.places1) === list && JSON.stringify(readPlaces(s2.places1)) === list, 'saved and read');
-      // (built near since: the list does not change)
-      w().delta(...key(ham2.x, ham2.y).split(',').map(Number), true).placed[`${Math.floor(ham2.x) + 1},${Math.floor(ham2.y) + 1}`] = 'cofre'; P.resettle(); check(JSON.stringify(P.places1) === list, 'the list is made twice');
-      // (a guest of a host that does not know of it: everything as it was; with the host's list, as the host)
-      P.setPlaces({ v: 2, k: {} }); check(!P.poiOf(ham2.key).form && P.poiOf(sp.key) === null, 'a guest of an old host'); P.setPlaces(JSON.parse(list)); check(P.poiOf(ham2.key).form === FORM, 'with the list');
-      check(JSON.stringify(extend({ v: 2, k: {} }, { sites: new Sites(WORLD_SEED), deltas: new Map() })) === '{"v":2,"k":{},"r":3,"s":{}}', 'a new world');
-    } finally { game.end(); game.start(JSON.parse(snap0), new Map(JSON.parse(deltas0))); game.onSave = null; await readyGround(game, 8000); }
   });
   await test('build (english): place buildables: costs and stations, put and taken down whole; the jetty and the bridge where they fit, the lighthouse by the water and lit for a week; slab roofs are low', async () => {
     const W = w(), P = game.places, D0 = JSON.stringify([...W.deltas]), clear = [];

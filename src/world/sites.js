@@ -525,6 +525,7 @@ export class LegacyPlaces {
   constructor(seed, biome = null) { this.seed = seed | 0; this.biome = biome || ((x, y) => biomeOf(x, y, this.seed)); this.kinds = new Map(); }
   wet(x, y) { return !!BIOMES[this.biome(x, y)].water; }
   at(cx, cy) {
+    if (this.seed === HOME_WORLD) return null;   // (the world of today began clean: none of them was ever on it)
     cx = wrapIndex(cx, CHUNK);
     let kind = this.raw(cx, cy);
     if (kind === 'aldea' ? !this.isHamlet(cx, cy) : kind && AROUND.some(([i, j]) => this.isHamlet(cx + i, cy + j))) kind = null;

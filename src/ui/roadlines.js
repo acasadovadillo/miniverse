@@ -30,7 +30,7 @@ export class RoadLines {
     const R = gen?.roads;
     if (!R || !this.explored.all) return null;
     let F = this.far;
-    if (!F || F.of !== R) { F = this.far = new Roads(R.seed); F.of = R; F.sites = new Sites(R.seed); F.landmarks = R.landmark(); this.asked.clear(); }
+    if (!F || F.of !== R) { F = this.far = new Roads(R.seed); F.of = R; F.sites = new Sites(R.seed); this.asked.clear(); }
     if (F.list !== R.keptList) { F.list = R.keptList; F.setKept(R.keptList); }
     return F;
   }
