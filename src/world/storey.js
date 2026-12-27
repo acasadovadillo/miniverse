@@ -39,6 +39,8 @@ export function liftCollider(c) {
   if (c.stair) o.stair = { ...c.stair, B: (c.stair.B || 0) + UP_H };
   if (c.deck !== undefined) o.deck = c.deck + UP_H;
   if (c.top !== undefined) o.top = c.top + UP_H;
+  if (c.tall !== undefined) o.tall = c.tall + UP_H;
+  if (c.obb?.y1 !== undefined) o.obb = { ...c.obb, y1: c.obb.y1 + UP_H };
   if (c.mattress) o.mattress = { ...c.mattress, h: c.mattress.h + UP_H, over: c.mattress.over + UP_H };
   return o;
 }

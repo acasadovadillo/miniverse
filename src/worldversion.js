@@ -5,6 +5,7 @@
 // anything of it fails, it throws and the old one stays where it is.
 import { WORLD, PLANET } from './world/planet.js';
 import { readyKept, loadKept } from './world/keptland.js';
+import { splitUp } from './world/storey.js';
 
 export const BEFORE = 'miniverse-1';   // the world before the Earth (its generator, frozen: world/oldland.js)
 export const worldOfSave = save => save?.world || BEFORE;
@@ -44,11 +45,12 @@ export async function openShared(world, { keep } = {}) {
 }
 
 // Nothing may be lost on the way: what is built, laid, sown, dug and stored, counted before and after, and what is carried and owned
-const COUNT = ['placed', 'floor', 'roof', 'hang', 'rug', 'chest', 'tilled', 'crops', 'trees', 'dig', 'lvl', 'up_placed', 'up_roof', 'up_up_placed', 'up_up_roof', 'up_up_up_placed', 'up_up_up_roof', 'boats', 'vehicles', 'pushed', 'signs', 'shop', 'lot', 'site', 'traps', 'hive', 'incub', 'machine'];
+const COUNT = ['placed', 'floor', 'roof', 'hang', 'rug', 'chest', 'tilled', 'crops', 'trees', 'dig', 'lvl', 'boats', 'vehicles', 'pushed', 'signs', 'shop', 'lot', 'site', 'traps', 'hive', 'incub', 'machine'];
 const SAME = ['money', 'inventory', 'house', 'family', 'missions', 'jobs', 'tale', 'friends', 'hamletHouses', 'homes', 'xp', 'skills', 'farm', 'law', 'tenants', 'rentOut'];
 export function countOf(deltas) {
   const n = {};
-  for (const [, d] of deltas) for (const f of COUNT) if (d && typeof d[f] === 'object' && d[f]) n[f] = (n[f] || 0) + Object.keys(d[f]).length;
+  // (what is up on an upper floor, up_…, together with the ground's: world/storey.js)
+  for (const [, d] of deltas) for (const k in d || {}) { const f = splitUp(k)[1]; if (COUNT.includes(f) && typeof d[k] === 'object' && d[k]) n[f] = (n[f] || 0) + Object.keys(d[k]).length; }
   return n;
 }
 // (a treasure map that will point again is the one thing of the backpack that changes)

@@ -3,7 +3,7 @@
 // stored by their number within the planet; the ones beyond the seam (to see them and collide with them from the
 // other side) are the same ones, shifted by one turn. Nothing is built off the planet.
 import { INN } from './inn.js';
-import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders, STOREYS, upField as storeyField, upKey, liftCollider } from './storey.js';
+import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders, STOREYS, upField as storeyField, upKey, splitUp, liftCollider } from './storey.js';
 import { clamp, ihash } from '../util.js';
 import { apagada } from '../opciones.js';
 const DOOR_RAIL = !apagada('planta2');   // (a doorway up on an upper floor with nothing outside: a railing across it, world/storey.js)
@@ -104,10 +104,11 @@ const wellIn = (d, k) => { const v = d.placed?.[k]; return !!v && !!wellSpec(v.s
 const FIRE_KEEP = 864e5;
 export function pruneFires(d, now = Date.now()) {
   let gone = false;
-  for (const f of ['fire', 'up_fire']) {
-    const F = d?.[f];
+  for (const f of Object.keys(d || {})) {
+    const [n, base] = splitUp(f), F = d[f];
+    if (base !== 'fire') continue;
     if (!F || typeof F !== 'object') continue;
-    const P = d[f === 'fire' ? 'placed' : 'up_placed'];   // (not an old lamp's: nothing noted there means full, src/lampoil.js)
+    const P = d[storeyField(n, 'placed')];   // (not an old lamp's: nothing noted there means full, src/lampoil.js)
     for (const k in F) if (typeof F[k] === 'number' && F[k] < now - FIRE_KEEP && !(typeof P?.[k] === 'string' && P[k].startsWith('lampara'))) { delete F[k]; gone = true; }
   }
   return gone;
