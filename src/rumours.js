@@ -35,7 +35,7 @@ import { t, tList, has, formatMessage } from './i18n.js';
 // knows none and sends you to HUB, who hears the travellers and knows of any
 export const SPECIALTY = {
   ines: ['templo', 'torre', 'aldea', 'faro'], lia: ['barco', 'faro'], bruno: ['cueva'], paco: ['campamento'], rosa: ['aldea'],
-  eusebio: ['torre', 'risco'], nilo: ['mina', 'torre'], dani: ['templo'], anselmo: null, octavio: ['aldea'],   // (he came through one, from the city)
+  eusebio: ['torre', 'risco'], nilo: ['mina', 'torre'], dani: ['templo', 'cueva', 'risco'], anselmo: null, octavio: ['aldea'],   // (he came through one, from the city)
 };
 const HUB = 'anselmo', MAPS = 'ines', WRECK = { npc: 'lia', kind: 'barco' };
 // A traveller of the roads (travellers.js: the pilgrim) tells of the places talked of on the roads; their rumour keeps their name (e[5])
@@ -44,7 +44,7 @@ const ROAD_KINDS = ['templo', 'torre', 'faro', 'aldea', 'mina', 'cueva'];
 const ANY = Object.keys(TIER_OF);
 export const kindsOf = id => (!Object.prototype.hasOwnProperty.call(SPECIALTY, id) ? [] : SPECIALTY[id] || ANY);
 export const MAX = 12, TOLD_MAX = 8;       // rumours kept; told keys per neighbour
-export const FAR = 3000, WRECK_FAR = 5000; // tiles from the village: how far they know of; how far Lía has rowed
+export const FAR = 9000, WRECK_FAR = 9000; // tiles from the village: how far they know of; how far Lía has rowed
 export const BANDS = [[200, 'near', 24], [600, 'walk', 36], [1500, 'far', 48], [Infinity, 'very_far', 64]];   // [up to, words, the circle's radius]
 export const LOOKUPS = 400;                // cells looked up in a frame, at most
 const IDLE_MS = 1, WAIT_MS = 3;            // ms a frame looking: meanwhile, and with the answer awaited

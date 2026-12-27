@@ -1,6 +1,6 @@
 // Stunt jumps (PENDIENTES.md #7, the other half of races.js): a handful of places by the roads where the land itself makes a
 // ramp: a run-up that ends at an edge with a drop past it (a bank beside a road, a crest, a riverbank). They are found once per
-// world seed, by walking the roads round the village (homeroads.js, worked out beforehand: nothing is traced here) and reading
+// world seed, by walking the roads round the village (world/roadnet.js, worked out beforehand: nothing is traced here) and reading
 // the relief (gen.groundAt, pure: the same list in every game of the world), a few road points a step so no frame pays for it.
 // Each is marked with a pennant (a buildable: buildables.js) and listed on the board beside the time trials (races.js board).
 //   A jump counts when the player leaves the ground at the edge fast enough, going out over it: on foot sprinting, on horseback
@@ -26,7 +26,7 @@ import { t, getLang } from './i18n.js';
 
 const G = 15, JUMP = 5.0;             // (entities.js GRAVITY and JUMP)
 const HOME = [16, 60];                 // (where the roads leave the village: roads.js HOME)
-const REACH = 6500;                    // m from the village: farther road points are not looked at (the first hills are 4 km away)
+const REACH = 24000;                   // m from the village: farther road points are not looked at (the coast is flat: the first hills are far away)
 const MAX_SPOTS = 6, SPACING = 160;    // how many, and how far apart
 const ENDS = 45;                       // m: none this near a road's ends (a hamlet, the village, a landmark)
 const DROP_MIN = 1.8;                  // m the land falls in the 6 m past the edge

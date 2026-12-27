@@ -808,6 +808,7 @@ export class Coach {
     if (g.scene !== this.world || (!T.ending && Math.hypot(dxOf(p.x, c.seatX ?? p.x), p.y - (c.seatY ?? p.y)) > 3)) { this.drop(); return; }
     if (!T.ending && p.pose !== T.pose) { this.finish(T); return; }
     T.t += dt;
+    if ((T.lookT = (T.lookT || 0) - dt) <= 0) { T.lookT = 0.5; g.explore(); g.updatePlace(); }   // (what one goes by is seen, as from a car: vehicles.js)
     if (T.plan && T.t >= PLAN_S) this.plan(T);
     const left = c.path.len - c.s;
     // (what is in its way, every SCAN_S s: scan; the warp, where it may and nothing is near)
@@ -1008,12 +1009,12 @@ export class Coach {
     T.ending = true;
     this.trip = null;
     this.camBack(T.cam);
-    const k = this.coachAt(T.to);
+    const k = this.coachAt(T.to), { x: cx, y: cy, yaw: cyaw } = c;   // (where it is, before the village's goes home)
     if (k !== c) {
       if (c.model) { if (k.model) disposeCoach(k.model); k.model = c.model; k.driver = c.driver; c.model = null; c.driver = null; k.at3 = null; if (k.driver) Object.assign(k.driver, { id: `coach:${k.key}`, eid: `coach:${k.key}` }); }
       this.home(c);
     } else { c.driving = false; c.path = null; }
-    Object.assign(k, { x: c.x, y: c.y, yaw: c.yaw, v: 0, ds: 0, parked: !!T.turned, until: g.time + STAY });
+    Object.assign(k, { x: cx, y: cy, yaw: cyaw, v: 0, ds: 0, parked: !!T.turned, until: g.time + STAY });
     if (p && p.pose === T.pose) { p.pose = null; p.riseUntil = performance.now() + 450; }
     const [x, y, dx, dy] = this.doorOf({ x: k.x, y: k.y, yaw: k.yaw, home: T.to.home });
     if (p) { Object.assign(p, { x: wrapX(x), y, vx: 0, vy: 0, z: 0 }); p.face = { x: dx, y: dy }; p.dir = [dx, dy]; p.faceTo?.(dx, dy); g.updatePlace?.(); }

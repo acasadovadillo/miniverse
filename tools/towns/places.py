@@ -2,7 +2,7 @@
 those of the Nomenclator Geografico Basico de Espana (IGN), their houses the Catastro's, the roads those of links.py; all worked out here.
 And the names of the land round them, with the towers, castles, lighthouses, mines and hermitages where they are: src/world/toponyms.js.
 Run: python tools/towns/places.py <data folder>"""
-import os, sys, glob, pickle, math, time, collections, heapq, random
+import os, sys, glob, pickle, math, time, collections, heapq, random, json
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, to, CITY
 D = sys.argv[1] + '/pueblos'; OUT = os.path.join(HERE, '..', '..', 'src', 'world'); B = 2048; CX, CY = CITY; t0 = time.time(); LIM = 64200
@@ -121,11 +121,18 @@ q = lambda v: round(v * 2)   # (half metres from its middle)
 txt = lambda s: s.replace('\\', '').replace("'", '’').replace('|', ' ').replace(';', ',')
 def named(nm):   # (the article that the register puts behind, in its place: «Barraques, les»)
     if ', ' in nm: a, b = nm.rsplit(', ', 1); nm = b[0].upper() + b[1:] + ('' if b.endswith(("'", '’')) else ' ') + a if len(b) < 5 else nm
+    if '.' in nm and max(map(len, nm.split('.'))) < 2: nm = nm.upper()   # (initials)
     return txt(nm[0].upper() + nm[1:])
 SRC = "Made by tools/towns/places.py: do not edit. Derived work of data of the Instituto Geografico Nacional (Nomenclator\n// Geografico Basico de Espana, Redes de Transporte) and of the Direccion General del Catastro, CC BY 4.0 scne.es: assets/LICENCIAS.md.\n"
+# (arcen.json: a digit for each spot of each town, how far off the roadway it is, as the game has it: 2 * (4 + metres), 0 to 9 (city.js wayAt).
+# Off it, or in a square (7), go first; what is well on it is left for who trades there, the sign and who passes: no bench nor trough stands on the asphalt)
+OFF = json.load(open(D + '/arcen.json')) if os.path.exists(D + '/arcen.json') else None
+def spots8(i, S):
+    if not OFF or len(OFF[i]) != len(S): return S[:8]
+    g = [int(c) for c in OFF[i]]; k = sorted(range(len(S)), key=lambda j: (-min(g[j], 7), j)); return [S[j] for n, j in enumerate(k[:8]) if n < 6 or g[j] >= 7]
 rows = []
-for o in out:
-    S = o['spots'][:8]; rows.append(f"'{o['cx']},{o['cy']}|{o['tx'] - o['cx'] * 16:g},{o['ty'] - o['cy'] * 16:g}|{o['kind']}|{o['n']}|{named(o['name'])}|{round(math.degrees(math.atan2(o['u'][0], o['u'][1])))}|" + ';'.join(f"{q(a - o['x'])},{q(b - o['y'])},{round(c * 10)}" for a, b, c in S) + '|' + ';'.join(','.join(str(q(v)) for v in (a - o['x'], b - o['y'], c - o['x'], d - o['y'])) for a, b, c, d in o['doors']) + "'")
+for i, o in enumerate(out):
+    S = spots8(i, o['spots']); rows.append(f"'{o['cx']},{o['cy']}|{o['tx'] - o['cx'] * 16:g},{o['ty'] - o['cy'] * 16:g}|{o['kind']}|{o['n']}|{named(o['name'])}|{round(math.degrees(math.atan2(o['u'][0], o['u'][1])))}|" + ';'.join(f"{q(a - o['x'])},{q(b - o['y'])},{round(c * 10)}" for a, b, c in S) + '|' + ';'.join(','.join(str(q(v)) for v in (a - o['x'], b - o['y'], c - o['x'], d - o['y'])) for a, b, c, d in o['doors']) + "'")
 open(OUT + '/localities.js', 'w').write("// The towns of the land one can go to, as places (placed.js). " + SRC + "// Each: its chunk | where in it | 0 a municipality's main town, 1 a town, 2 a hamlet, 3 a quarter | how many houses | its name | which way its\n// street goes (degrees, as a yaw) | open spots of the street (half metres from its middle, and where they look, tenths of a radian) | doors of its\n// houses (and the middle of their wall)\nexport const LOCALITIES = [\n" + ',\n'.join(rows) + '\n];\n')
 print('localities.js', os.path.getsize(OUT + '/localities.js'), 'bytes')
 # --- the names of the land, by what they are of
