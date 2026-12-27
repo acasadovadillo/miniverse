@@ -5159,6 +5159,21 @@ async function soloTests(game) {
       const R = await map3dOpen(4); R.drop(); draw(); await mapArrives(() => { draw(); return M.solid; }); check(M.solid && !R.broken, 'it does not come back');
     } finally { M.zoom = was; map3dClose(); draw(); }
   });
+  // ---------- city pieces and the lift (three/citypieces3d.js, lift.js) ----------
+  await test('city (english): its pieces and things are built by anyone: a recipe or a cost, names, a tab; the lift finds its floors', async () => {
+    const { shaftOf, floorName } = await import('./lift.js'), { CITY_ITEMS } = await import('./items.js'), { BUILD_CATS } = await import('./buildables.js');
+    for (const id of Object.keys(CITY_ITEMS)) check(RECIPES.some(r => r.out === id) && BUILD_CATS.City.includes(id) && t(`item.${id}`) !== `item.${id}`, `${id}: recipe, tab or name`);
+    for (const id of ['tile_floor', 'brick_wall', 'shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony']) check(PIECES[id]?.cost?.length, `${id}: no cost`);
+    const W = w(), S1 = W.storey(1), [x, y] = freeTile(game, [[64, 42], [66, 42], [68, 42]]), put = S => S.placeFree('elevator', { anchor: [x, y], ox: x + 0.5, oy: y + 0.5, a: 0 });
+    try {
+      put(W); const o = W.placedNear(x + 0.5, y + 0.5, 1).find(q => q.placed === 'elevator');
+      check(shaftOf(W, o).length === 1, 'one lift, one floor');
+      W.place(x, y, 'upper_floor'); put(S1);
+      check(shaftOf(W, o).map(s => s.n).join() === '0,1', `two lifts: ${shaftOf(W, o).map(s => s.n)}`);
+      check(floorName(0) !== floorName(1), 'the names of the floors');
+    } finally { S1.setTile(x, y, 'air'); W.setTile(x, y, 'air'); }
+  });
+
   await test('guide (english): the missions: every text and signal there; done by doing, paid once, saved, skipped, followed and put away', async () => {
     const S = game.steps, U = game.guide, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, out0 = {}, seen = U.seen, statsWas = { ...st.v }; U.save(out0);
     const slots = inv().slots.slice(), money0 = game.money;
