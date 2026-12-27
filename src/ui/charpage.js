@@ -3,7 +3,6 @@
 // survival), the body, the load, the clothes with their wear, the skills and, in a couple, the partner.
 // Everything is read when the page opens (and on a slow tick while it is in sight, for what the others change): nothing
 // is kept. leave() lets the figure go, with what it holds in the graphics card (three/portrait.js Figure).
-import { VILLAGE_NAME } from '../world/village.js';
 import { t, tHtml, fmt } from '../i18n.js';
 import { ITEMS, WEAR_SLOTS, itemNoun, wearSlotLabel, conditionText } from '../items.js';
 import { HP_MAX, HUNGER_MAX } from '../combat.js';
@@ -18,6 +17,7 @@ import { apagada } from '../opciones.js';
 import { reportFault } from '../faults.js';
 import { ACCENTS } from './skin.js';
 import { esc } from './brief.js';
+import { VILLAGE_NAME } from '../world/village.js';
 
 const $ = id => document.getElementById(id);
 const DAY_MS = 86400000, TURN = 0.012, STEP = 0.4, DPR_MAX = 1.5;

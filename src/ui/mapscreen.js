@@ -5,9 +5,6 @@
 // of what you know, nearest first, which flies there. R puts a mark of your own (src/mapmarks.js).
 // With the keyboard alone: the arrows or WASD move the map under the ring, in the middle, and Enter is the click.
 // Nothing runs by itself: frame() is called once a frame while the map is open (map.drawBig), and writes to the page only what changed.
-import { townNear } from '../world/towns.js';
-import { groundName } from '../world/names.js';
-import { VILLAGE_NAME } from '../world/village.js';
 import { CENTER, inBounds } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES } from '../world/biomes.js';
@@ -25,6 +22,9 @@ import { blips, layerOf, FIXED } from './blips.js';
 import { svg } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { distText } from './compass.js';
+import { townNear } from '../world/towns.js';
+import { groundName } from '../world/names.js';
+import { VILLAGE_NAME } from '../world/village.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined) el.textContent = text; return el; };

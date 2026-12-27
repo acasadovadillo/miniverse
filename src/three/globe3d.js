@@ -16,7 +16,6 @@
 // When the map closes all that it has in the graphics card goes back; the pictures' numbers stay (KEEP of them) while the land is the same.
 // What changes with another planet is in methods (per, lonR, latR, at, pieces...): the real Earth, three/earthglobe.js
 // (?globo=0, or no worker, a cave, a graphics card that cannot: the flat map and no more, ui/map.js canGlobe)
-import { VILLAGE_NAME } from '../world/village.js';
 import * as THREE from 'three';
 import { W, H, NORTH, wrapX } from '../world/planet.js';
 import { CENTER } from '../world/village.js';
@@ -31,6 +30,7 @@ import { opcion, apagada } from '../opciones.js';
 import { reportFault } from '../faults.js';
 import { isMobile } from '../mobile.js';
 import { Map3D } from './map3d.js';
+import { VILLAGE_NAME } from '../world/village.js';
 
 export const GLOBE = SAT && !apagada('globo');
 export const LOW = opcion('q') === 'low' || isMobile();

@@ -1,8 +1,4 @@
 // The game's core: state, the fixed-step loop and interactions. The drawing is in 3D (src/three/engine.js).
-import { groundName } from './world/names.js';
-import { VILLAGE_NAME } from './world/village.js';
-import { landAt, WILD as WILD0 } from './world/city.js';
-import { townNear } from './world/towns.js';
 import { cityStreet } from './world/city.js';
 import { City } from './city.js';
 import { innUp, inInn, INN } from './world/inn.js';
@@ -193,6 +189,10 @@ import { PaperMap } from './papermap.js';
 import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
 import { CityShops } from './cityshops.js';   // (the city's shops, inside)
+import { groundName } from './world/names.js';
+import { VILLAGE_NAME } from './world/village.js';
+import { landAt, WILD as WILD0 } from './world/city.js';
+import { townNear } from './world/towns.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // What no longer exists in the game and what it cost. On loading a game it is removed from wherever it is (the backpack, the

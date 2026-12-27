@@ -7,7 +7,6 @@
 //   The map zooms (ZOOMS px per tile) with its − and + buttons, the mouse wheel over it or a pinch. The tow app (only with
 // ?garaje on: phone.js towList, tow) lists your vehicles kept in a garage and calls the truck for one left away.
 //   batBar: the battery on the phone's slot (the hotbar and the inventory, ui/inventory.js paint), a small bar as a tool's wear.
-import { NC, NS, onMap, UP } from '../heading.js';
 import { t } from '../i18n.js';
 import { CHUNK } from '../world/gen.js';
 import { nearX, wrapIndex } from '../world/planet.js';
@@ -18,6 +17,7 @@ import { known } from './quickplaces.js';
 import { distText } from './compass.js';
 import { Audio } from '../audio.js';
 import { apagada } from '../opciones.js';
+import { NC, NS, onMap, UP } from '../heading.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const APPS = ['map', 'route', 'compass', 'clock', 'contacts', 'tow'];

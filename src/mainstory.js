@@ -51,7 +51,6 @@
 //   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice),
 //   job?: { w, item, n, pay, to?: { x, y, key, kind, name } (the oar's hamlet), given?: true (the oar handed over) } (Tomás's
 //   job taken), jobW?: the real week the last one was paid, trestles?: 1 (his boat on its trestles tried by the jetty) }
-import { titleWith } from './world/names.js';
 import { talkOptions } from './talk.js';
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
@@ -64,6 +63,7 @@ import { t, tHtml, noun } from './i18n.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
 import { PEOPLE } from './neighbors.js';
+import { titleWith } from './world/names.js';
 
 const ON = !apagada('historia'), ON4 = ON && !apagada('tale4');
 export const STEPS = ['anselmo', 'marta', 'bruno', 'hamlet', 'chest', 'ramiro', 'lighthouse'];
