@@ -4,6 +4,7 @@
 // and in the separate thread (genworker.js), which is where they normally go so the game does not stutter when breaking
 // new ground.
 import { CHUNK, RES } from './gen.js';
+import { chunkInCity, streetsIn, cityPaint } from './city.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, riverAt, lookSeason, bareSeason, snowRound, landCode } from './biomes.js';
 import { keptTag } from './keptland.js';
 import * as village from './village.js';
@@ -228,7 +229,7 @@ export function blockNormals(H, edge, n, out = new Float32Array(n * n * 3)) {
 // (2: the deep sea and the big lakes for diving, deepOf; its noise is a constant outside any function text)
 // (4: the rivers, each with the level of its water: rivers.js)
 // (3: the village built from day one, its land with the annexes of its sites: village.js inBounds)
-export const RELIEF_V = 6;
+export const RELIEF_V = 7;
 export function groundTag(gen) {
   let h = 2166136261;
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), mix = v => { h = Math.imul(h ^ v, 16777619); };
@@ -303,6 +304,7 @@ function biomeBlend(gen, cx, cy, f) {
 // with the irregular edge. field: gen.field(cx, cy) (passed in so it can be cached apart)
 export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
   const N = CHUNK * PX, step = RES / PX, S = gen.seed, f = field, near = gen.nearVillage(cx, cy), blend = biomeBlend(gen, cx, cy, f), way = gen.roads?.inChunk(cx, cy) || null, tiles = way && gen.roads.mask(cx, cy);
+  const town = chunkInCity(cx, cy) || !!streetsIn(cx, cy), lanes = town ? streetsIn(cx, cy) : null;   // (the city: city.js)
   const d = new Uint8ClampedArray(N * N * 4), tone = (pal, k) => mix3(mix3(pal[3], pal[0], ss(0.18, 0.42, k)), mix3(pal[1], pal[2], ss(0.6, 0.85, k)), ss(0.45, 0.62, k));
   // (the winter's snow, tile by tile where its edge passes: earth.js)
   const low = bareSeason(year), snow = snowRound(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK), palsOf = season => blend && blend.list.map(b => seasonalPalette(b, BIOMES[b], season)), PA = {};
@@ -358,8 +360,10 @@ export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
     const sh = 1 + (h - 0.5) * 0.08;
     if (near && village.inBounds(gx, gy)) col = villageGround(gx, gy, col, S);
     if (tiles && u < -0.05 && tiles[(j >> 2) * CHUNK + (i >> 2)] && !(near && gy < OUT_Y && village.inBounds(gx, gy))) { const q = gen.roads.nearIn(way, wrapX(gx), gy); if (q) col = roadGround(gx, gy, col, S, q, biome); }
+    let hard = 255;   // (what is laid, for the detail of terrain.js groundMaterial: 235 slabs, 215 tarmac)
+    if (town) { const c = cityPaint(gx, gy, col, lanes); if (c !== col) { col = c; hard = c.tar ? 215 : 235; } }
     const o = (j * N + i) * 4;
-    d[o] = col[0] * sh; d[o + 1] = col[1] * sh; d[o + 2] = col[2] * sh; d[o + 3] = 255;
+    d[o] = col[0] * sh; d[o + 1] = col[1] * sh; d[o + 2] = col[2] * sh; d[o + 3] = hard;
   }
   return d;
 }

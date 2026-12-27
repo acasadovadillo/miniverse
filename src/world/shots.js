@@ -54,6 +54,7 @@ export function shapesOf(scene, data, gy) {
   // of the wall
   for (const c of data.colliders) {
     if (!c.wall && !c.piece) continue;
+    if (c.city) { box({ ...c.obb }, c.tall - 60, c.tall, out); continue; }   // (the city's: turned, as high as the house)
     const L = lv(Math.floor((c.x0 + c.x1) / 2), Math.floor((c.y0 + c.y1) / 2));
     rect(c.x0, c.y0, c.x1, c.y1, L, L + WALL_H, out);
   }

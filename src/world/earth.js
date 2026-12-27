@@ -15,6 +15,7 @@ import { B } from './biomes.js';
 import { GRID, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
 import { terrace, cragAt, CRAG } from './placed.js';
+import { cityGround, inCity, landAt } from './city.js';
 
 // The real height at (x, y), metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
@@ -143,6 +144,7 @@ export function climate(x, y, seed, out = {}) {
   if (isle) out.K = Math.max(out.K, 0.66 + 0.1 * vnoise(x * 0.02, y * 0.02, seed + 1553));
   out.P = 0.5;
   out.f = f;
+  if (inCity(x, y) && landAt(x, y)) { out.K = 0; out.M = out.Ml = 0.42; }   // (the city's land: no rock and no wood of the country)
   return out;
 }
 // The ground's height over the water: the real one, with the invented small shapes in step with it. 0 in the village
@@ -161,7 +163,7 @@ export function reliefOf(c, u, x, y, seed) {
   // (the land comes out of the sea slowly, with the beach's low bank; and it is level at the village, whose streets stand at 0)
   h = Math.max(0, h) * smoothstep(0, 320, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
   h *= smoothstep(0, 0.6, c.f) * smoothstep(40, 420, Math.hypot(x - CENTER.x, y - CENTER.y));
-  return terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y) + cragAt(x, y) * CRAG.h;
+  return cityGround(terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y) + cragAt(x, y) * CRAG.h, x, y);
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));

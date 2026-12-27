@@ -132,7 +132,7 @@ export function climbables(scene, x, y) {
     }
     // (the walls with no roof over them: their top)
     for (const c of data.colliders) {
-      if (!c.wall || c.up || c.zmin !== undefined || c.x0 === undefined || c.x0 > x + REACH || c.x1 < x - REACH || c.y0 > y + REACH || c.y1 < y - REACH) continue;
+      if (!c.wall || c.city || c.up || c.zmin !== undefined || c.x0 === undefined || c.x0 > x + REACH || c.x1 < x - REACH || c.y0 > y + REACH || c.y1 < y - REACH) continue;
       const mx = (c.x0 + c.x1) / 2, my = (c.y0 + c.y1) / 2, tx = Math.floor(mx), ty = Math.floor(my);
       if (scene.roofAt(tx, ty) || Math.min(c.x1 - c.x0, c.y1 - c.y0) < 0.15) continue;
       const base = scene.levelAt(mx, my, true) || 0, h = base + WALL_TOP;

@@ -606,7 +606,7 @@ export const groundDetail = () => (DETAIL ||= { grass: { value: grassDetail() },
 export const GROUND_GAIN = { value: 1.0 };
 function groundMaterial(map) {
   const m = mat({ roughness: 0.96, map }), D = groundDetail();
-  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos' : 'suelo-v3');
+  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos-c' : 'suelo-v3-c');
   m.onBeforeCompile = (sh, r) => {
     // (the contact shadow: it reads the world position the detail already declares, without another varying. Only in
     // the game's renderer; the order with what is below does not matter, each one leaves '#include <common>' before its
@@ -641,6 +641,8 @@ function groundMaterial(map) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, 0.82, rockK);   // (la roca, algo menos mate)')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 base = diffuseColor.rgb;
+        // (what is laid in the city, by the alpha of its paint, ground.js: urb 1 slabs or tarmac, tarK 1 tarmac)
+        float urb = 1.0 - smoothstep(0.93, 0.985, sampledDiffuseColor.a), tarK = 1.0 - smoothstep(0.85, 0.91, sampledDiffuseColor.a);
         // (lo verde: que no sea más rojo que verde ni tan azul)
         float green = smoothstep(-0.035, 0.015, base.g - base.r) * smoothstep(0.01, 0.06, base.g - base.b);
         vec2 P = vGP.xz;
@@ -669,7 +671,12 @@ function groundMaterial(map) {
         float rockK = smoothstep(0.85 - 0.13 * snowy, 0.79 - 0.12 * snowy, ny) * smoothstep(-0.02, 0.12, vGP.y);
         float mid = smoothstep(0.97, 0.86, ny) * (1.0 - rockK);
         float dG = (1.0 + 0.8 * (g1 - 1.0)) * (1.0 + 0.45 * (g2 - 1.0)), dS = (1.0 + 0.75 * (s1 - 1.0)) * (1.0 + 0.3 * (s2 - 1.0));
-        diffuseColor.rgb = base * mix(dS, dG, green * (1.0 - 0.55 * mid)) * uGain;
+        diffuseColor.rgb = base * mix(mix(dS, dG, green * (1.0 - 0.55 * mid)), 1.0 + (0.2 + 0.25 * tarK) * (s1 - 1.0), urb) * uGain;
+        if (urb > 0.5 && tarK < 0.5) {   // (the joints of the slabs, near the camera)
+          vec2 jq = abs(fract((P - floor(cameraPosition.xz / 2048.0) * 2048.0) * 2.0) - 0.5), jw = fwidth(P) * 2.0;
+          float jl = 0.5 - max(jq.x, jq.y);
+          diffuseColor.rgb *= 1.0 - 0.3 * (1.0 - smoothstep(0.012, 0.03 + max(jw.x, jw.y), jl)) * (1.0 - smoothstep(9.0, 26.0, far));
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.93, 0.80) * 0.9, mid * green * 0.5);
 ${lit ? LITTER_GLSL : ''}
 ${PEBBLE_GLSL}
@@ -705,7 +712,7 @@ ${PEBBLE_GLSL}
 // The stones of the gravel (the beds of the rivers, the bare rock's scree: what is grey, without being snow), near the camera: rounded
 // pebbles of some 10 cm and, between them, cobbles of 35, each of its own tone, with the dark of the gaps. Further off, their mean
 const PEBBLE_GLSL = `
-        float gvK = (1.0 - smoothstep(0.065, 0.10, chroma)) * (1.0 - snowy) * (1.0 - rockK) * smoothstep(0.10, 0.16, lum) * (1.0 - smoothstep(22.0, 55.0, far));
+        float gvK = (1.0 - urb) * (1.0 - smoothstep(0.065, 0.10, chroma)) * (1.0 - snowy) * (1.0 - rockK) * smoothstep(0.10, 0.16, lum) * (1.0 - smoothstep(22.0, 55.0, far));
         if (gvK > 0.01) {
           vec2 Q = P - floor(cameraPosition.xz / 2048.0) * 2048.0;
           float st2 = 1.0;

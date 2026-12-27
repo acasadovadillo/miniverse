@@ -115,6 +115,7 @@ export class Explore {
     if (save.places1 !== 0 && !save.sharedWorld) { if (!this.places1) this.settle(); else this.resettle(); }
     if (!this.world.layers.includes(this.layer)) this.world.layers.push(this.layer);
     this.roadside.join(this.world);
+    this.game.city?.join(this.world);   // (the city: city.js)
   }
   save(out) {
     out.found = [...this.found]; out.placesV = 2; out.foundAt = this.foundAt;

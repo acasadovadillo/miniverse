@@ -822,7 +822,7 @@ export class World3D {
       // (and the trees planted there)
       const planted = fm && scene.deltas?.get(`${own},${cy}`);
       if (planted?.trees) for (const o of fm.farTrees(planted, [], off)) if (FAR_KINDS.has(o.kind)) out.push(o);
-      for (const l of scene.layers || []) { const o = l.far?.(own, cy); if (o) out.push(off ? { ...o, x: o.x + off } : o); }   // (a great tree: explore.js)
+      for (const l of scene.layers || []) { const o = l.far?.(own, cy); if (o) for (const q of Array.isArray(o) ? o : [o]) if (removed?.[q.key] === undefined) out.push(off ? { ...q, x: q.x + off } : q); }   // (a great tree: explore.js)
     }
     return out;
   }

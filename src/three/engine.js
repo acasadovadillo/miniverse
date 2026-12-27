@@ -4,6 +4,8 @@
 // (+ −), always with smooth acceleration and braking. It does not go through the ground and, if a house comes between
 // it and the player, it rises just enough to see them over the roof. The sun follows the game's hour (and the moon at
 // night), the sky has clouds, and there is rain, snow, storms and fog as the weather says.
+import { CityView } from './city3d.js';
+import { hitsCircle } from '../world/fit.js';
 import { TOWER_CUT, modelMats } from './models.js';
 import { baseMaterials } from './build3d.js';
 import { tintMats } from './tints.js';
@@ -358,6 +360,7 @@ export class View3D {
     this.trades3d = new TradeView(this);      // (their trades at their posts: the anvil, the counter, the rod, the bar…)
     this.visitors3d = new VisitorsView(this);   // (the birds that come down to the garden: src/visitors.js)
     this.fauna3d = new Fauna3D(this);   // (the wild rabbits and the gulls: src/fauna2.js; nothing while ?fauna2=0, as game.fauna2 is null)
+    this.city3d = new CityView(this);   // (the city's houses: city3d.js)
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
     this.tracks3d = new Tracks3D(this);   // (prints, blood and bent grass on the ground: src/tracks.js, Plan G)
     this.glow = new Glow(this);   // (the halos, the windows and the pools of light at night)
@@ -801,8 +804,9 @@ export class View3D {
   }
   // Is a point at height y, its ground g0 (undefined: looked up), within room m of a collider c of the camera's (to its height)?
   camHits(c, x, y, z, g0, trunk, wall, cave) {
-    if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
+    if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.obb && c.city ? hitsCircle(c.obb, x, z, wall) : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
     const g = cave ? 0 : g0 ?? this.camGround(x, z);
+    if (c.city) return y < c.tall + 0.2;
     const top = c.top !== undefined ? g + c.top : c.mattress ? g + c.mattress.over : c.low ? g + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
     return !(y > top + 0.1 || (c.zmax !== undefined && y > g + c.zmax + 0.1) || (c.zmin !== undefined && y < g + c.zmin));   // (zmin, zmax: a storey's, world/storey.js)
   }
@@ -1317,6 +1321,7 @@ export class View3D {
     this.encounters3d.update(game, scene);
     this.law3d.update(game, scene, sdt);
     this.tables3d.update(game, scene, dt);
+    this.city3d.update(game, scene);
     this.landmarks.update(game, scene, t);   // (before fx: it gives the far beams)
     this.fx.update(game, scene, sdt, t);
     (this.marks ||= new AnimalMarks(this)).update(game, scene);   // (a heart and a fork and knife over the animals: animalmarks.js)

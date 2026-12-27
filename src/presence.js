@@ -3,6 +3,7 @@
 // and carry, the dirt and blood on their body: entities.js, live.js RemotePlayer, body.js). Whoever runs the world keeps
 // everybody's, for the animals (wildlife.js); a guest only keeps their own, for the ring on the minimap
 // (ui/huntoverlay.js). And the loud things that happen somewhere (a tool, an arrow that lands, a door, a bark).
+import { cityPaved } from './world/city.js';
 import { B } from './world/biomes.js';
 import { inBounds } from './world/village.js';
 import { BULKY } from './carry-items.js';
@@ -74,7 +75,7 @@ export class Presence {
     if (held === 'arco' && (r.me ? e.drawing : e.bowPull > 0)) expo += EXPO.draw;
     r.expo = Math.min(1, expo);
     const tx = Math.floor(q.x), ty = Math.floor(q.y), biome = W.gen.biomeAt(tx + 0.5, ty + 0.5), sky = weatherAt(g.days, q.y, q.x);
-    const hard = inBounds(q.x, q.y) || !!W.at('floor', tx, ty) || !!W.gen.roads?.onRoad(tx, ty), wading = !e.boat && !e.aboard && !e.swim && (e.depth || 0) > 0.05;
+    const hard = inBounds(q.x, q.y) || !!W.at('floor', tx, ty) || !!W.gen.roads?.onRoad(tx, ty) || cityPaved(tx, ty), wading = !e.boat && !e.aboard && !e.swim && (e.depth || 0) > 0.05;
     noise *= (e.swim || e.boat || e.aboard ? 1 : groundNoise(sky === 'nieve' && !hard ? B.SNOW : biome, W.gen.here, hard, wading)) * weatherNoise(sky);
     // (the others' tool hits, from their swings, already in their messages; yours, from gather.spend: toolHit)
     if (!r.me) { const s = e.swing || 0; if (r.sw !== undefined && s > r.sw && TOOL_HIT.has(ITEMS[e.swingItem || e.held]?.tool)) { r.hit = EVENT.tool; r.hitAt = now; } r.sw = s; }

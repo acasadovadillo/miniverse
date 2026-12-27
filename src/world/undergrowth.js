@@ -4,6 +4,7 @@
 // out what stands where something is built, tilled, dug or mown. Plants gather where they would: ferns in the shade of the
 // woods, brambles and saplings at their edges and round the bushes, herbs in patches of the open meadow, reeds along the water.
 // No Three here. ?vegetation=0: none of it, and the trees of before
+import { cityOwn } from './city.js';
 import { CHUNK } from './gen.js';
 import { canopyOf } from './treedims.js';
 import * as village from './village.js';
@@ -40,7 +41,7 @@ export function underOf(gen, cx, cy) {
   const near = gen.nearVillage(cx, cy), f = gen.field(cx, cy), res = (f.n - 1) / CHUNK;
   for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) {
     const tx = X0 + x, ty = Y0 + y, q = y * CHUNK + x, sh = SH[q];
-    if (FT[q] || gen.roads?.onRoad(tx, ty)) continue;
+    if (FT[q] || gen.roads?.onRoad(tx, ty) || cityOwn(tx, ty)) continue;
     const b = gen.biomeAt(tx + 0.5, ty + 0.5), green = GREEN.has(b);
     if (!green && b !== B.ROCKY) continue;
     const jx = tx + 0.2 + ihash(tx, ty, S + 301) * 0.6, jy = ty + 0.2 + ihash(tx, ty, S + 302) * 0.6;

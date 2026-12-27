@@ -1,0 +1,106 @@
+// The city's houses, lamps and trees (its plan, its ground and its streets: world/city.js). They come from two files worked out by
+// tools/city (assets/city/castello.bin and street.bin), asked for on coming near and opened a little each frame, so that nothing stops.
+// To the world they are one more layer of content (world/scenes.js layers): walls one cannot go through, lamps that light, trees that
+// may be felled as any. The houses are fixed: nobody builds on the city's land. What is seen of them: three/city3d.js.
+//
+// What is kept, in tenths of a metre from CITY: the corners of every part of every house (C), its rings and its walls in the open air.
+import { CITY, inCity, cityOwn, landAt, streetAt, BUILT } from './world/city.js';
+import { CHUNK } from './world/gen.js';
+import { dxOf } from './world/planet.js';
+import { ihash } from './util.js';
+import { reportFault } from './faults.js';
+
+export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
+const ASK = 900, STEP_MS = 3, THICK = 0.3, PIECE = 14; // m off the city its files are asked for; ms a frame to open them; half a wall's thickness; m of wall a collider at most
+export const GROUND = 4, FLOOR = 3.05;                 // m: how high the ground floor is, and each one over it
+export const heightOf = n => (n > 0 ? GROUND + (n - 1) * FLOOR : 0);
+const TREES = ['oak', 'pine', 'palm'];
+
+export class City {
+  constructor(game) {
+    this.game = game;
+    this.ready = false; this.asked = 0; this.v = 0;
+    this.walls = new Map(); this.trees = new Map(); this.lamps = new Map(); this.parts = new Map();   // by chunk
+    this.cells = new Array(CELLS * CELLS).fill(null);
+    this.layer = {
+      add: (cx, cy, d, out) => this.add(cx, cy, d, out),
+      blocks: (tx, ty) => cityOwn(tx, ty),
+      far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
+    };
+  }
+  get world() { return this.game.world; }
+  join(w) { if (!w.layers.includes(this.layer)) w.layers.push(this.layer); }
+  near(p, m) { return !!p && Math.abs(dxOf(p.x, CITY.x)) < CITY.half + m && Math.abs(p.y - CITY.y) < CITY.half + m; }
+  update() {
+    if (this.ready || !this.near(this.game.player, ASK)) return;
+    if (!this.asked) { this.asked = 1; this.fetch().catch(e => { this.asked = 0; this.retry = performance.now() + 15000; reportFault(e, 'City.fetch'); }); }
+    if (this.job) { const t = performance.now(), fast = this.near(this.game.player, 60) ? 4 : 1; while (performance.now() - t < STEP_MS * fast) if (this.job.next().done) { this.job = null; this.ready = true; this.v++; this.world?.merged?.clear(); if (this.world) this.world.touches++; break; } }
+  }
+  async fetch() {
+    if (this.retry > performance.now()) { this.asked = 0; return; }
+    const get = async n => { const r = await fetch(new URL(`../assets/city/${n}`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); };
+    const [a, b] = await Promise.all([get('castello.bin'), get('street.bin')]);
+    this.job = this.open(a, b);
+  }
+  // The files, cell by cell. A cell: { houses: [{ y (its floor, m over the sea), year, use, seed, parts: [{ up (floors), rings: [Float32Array x, y… (m from CITY)], walls: [[from floor, kind, ax, ay, bx, by]…] }] }], box }
+  *open(a, b) {
+    const H = new DataView(a), at0 = 8 + (CELLS * CELLS + 1) * 4, B = new Uint8Array(a, at0);
+    let k = 0;
+    const vi = () => { let v = 0, s = 0, c; do { c = B[k++]; v |= (c & 127) << s; s += 7; } while (c & 128); return v & 1 ? -((v + 1) >> 1) : v >> 1; };
+    for (let i = 0; i < CELLS * CELLS; i++) {
+      k = H.getUint32(8 + i * 4, true);
+      if (k === H.getUint32(12 + i * 4, true)) continue;
+      const cell = { houses: [], x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, ox = ((i % CELLS) * SIDE - EDGE) * 10, oy = (Math.floor(i / CELLS) * SIDE - EDGE) * 10;
+      for (let n = vi(); n > 0; n--) {
+        const h = { y: vi() / 10, year: 1700 + vi() * 5, use: vi(), seed: (i * 131 + n * 17) | 0, parts: [] };
+        let px = ox, py = oy;
+        for (let m = vi(); m > 0; m--) {
+          const p = { up: vi(), rings: [], walls: [] };
+          for (let r = vi(); r > 0; r--) {
+            const c = vi(), R = new Float32Array(c * 2);
+            for (let q = 0; q < c; q++) { px += vi(); py += vi(); const x = R[q * 2] = px / 10, y = R[q * 2 + 1] = py / 10; if (x < cell.x0) cell.x0 = x; if (x > cell.x1) cell.x1 = x; if (y < cell.y0) cell.y0 = y; if (y > cell.y1) cell.y1 = y; }
+            p.rings.push(R);
+          }
+          for (let w = vi(); w > 0; w--) { const t = vi(), ax = px += vi(), ay = py += vi(), bx = px += vi(), by = py += vi(), W = [t >> 2, t & 3, ax / 10, ay / 10, bx / 10, by / 10]; p.walls.push(W); if (W[0] === 0) this.wall(W, h, p.up); }
+          h.parts.push(p);
+        }
+        cell.houses.push(h);
+      }
+      this.cells[i] = cell;
+      yield;
+    }
+    const S = new DataView(b), nl = S.getUint32(8, true), nt = S.getUint32(12, true), put = (M, x, y, v) => { const q = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = M.get(q); if (L) L.push(v); else M.set(q, [v]); };
+    for (let i = 0; i < nl; i++) { const o = 16 + i * 6, x = CITY.x + S.getInt16(o, true) / 10, y = CITY.y + S.getInt16(o + 2, true) / 10; put(this.lamps, x, y, [x, y, S.getUint8(o + 4) / 256 * Math.PI * 2, S.getUint8(o + 5)]); if (i % 400 === 0) yield; }
+    for (let i = 0; i < nt; i++) {
+      const o = 16 + (nl + i) * 6, x = Math.floor(CITY.x + S.getInt16(o, true) / 10) + 0.5, y = Math.floor(CITY.y + S.getInt16(o + 2, true) / 10) + 0.5, t = S.getUint8(o + 4);
+      // (in most streets, the orange trees of the Plana; in the others and in the parks, planes and hackberries)
+      const s = t === 0 && streetAt(x, y, 14), kind = s && s.s.half < 3.5 && ihash(s.s.name.length, s.s.id >> 3, 5) < 0.6 ? 'fruit' : TREES[t] || 'oak';
+      put(this.trees, x, y, { kind, x, y, key: `${x.toFixed(2)},${y.toFixed(2)}`, col: { x, y, r: 0.3 } });
+      if (i % 300 === 0) yield;
+    }
+  }
+  key(cx, cy) { return cy * 65536 + cx; }
+  // A wall one cannot go through: turned boxes just inside its line, by the chunk each piece is in
+  wall([, , ax, ay, bx, by], h, up) {
+    const l = Math.hypot(bx - ax, by - ay), n = Math.ceil(l / PIECE), ux = (bx - ax) / l, uy = (by - ay) / l, vx = -uy, vy = ux, hx = l / n / 2 + 0.04, hy = THICK;
+    for (let i = 0; i < n; i++) {
+      const t = l * (i + 0.5) / n, x = CITY.x + ax + ux * t + vx * THICK, y = CITY.y + ay + uy * t + vy * THICK, ex = Math.abs(ux) * hx + Math.abs(vx) * hy, ey = Math.abs(uy) * hx + Math.abs(vy) * hy;
+      const c = { x0: x - ex, y0: y - ey, x1: x + ex, y1: y + ey, obb: { x, y, hx, hy, ux, uy, vx, vy }, wall: true, city: true, tall: h.y + heightOf(up) }, k = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = this.walls.get(k);
+      if (L) L.push(c); else this.walls.set(k, [c]);
+    }
+  }
+  add(cx, cy, d, out) {
+    if (!this.ready || !inCity(cx * CHUNK + 8, cy * CHUNK + 8, 100)) return;
+    const k = this.key(cx, cy), W = this.walls.get(k), T = this.trees.get(k), L = this.lamps.get(k);
+    if (W) for (const c of W) out.colliders.push(c);
+    if (T) for (const o of T) if (d?.removed?.[o.key] === undefined) { out.objects.push(o); out.colliders.push(o.col); }
+    if (L) {
+      const placed = {}, pos = {};
+      for (const [x, y, yaw] of L) { const t = `${Math.floor(x)},${Math.floor(y)}`; if (!placed[t]) { placed[t] = 'street_lamp'; pos[`placed:${t}`] = [x, y, yaw]; } }
+      this.world.addBuilt({ placed, pos }, out, true);
+    }
+  }
+  farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
+  // Is (x, y) inside a house? (by the plan's 4 m squares: good enough to keep people and beasts from being born there)
+  inHouse(x, y) { return inCity(x, y) && landAt(x, y) === BUILT; }
+}

@@ -1,4 +1,5 @@
 // The game's core: state, the fixed-step loop and interactions. The drawing is in 3D (src/three/engine.js).
+import { City } from './city.js';
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
@@ -435,6 +436,7 @@ export class Game {
     this.encounters = this.addSystem(new Encounters(this));
     this.bounty = apagada('cazarrecompensas') ? null : this.addSystem(new Bounty(this));   // (bounty hunters after you, and outlaws to bring in: src/bounty.js)
     this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
+    this.city = this.addSystem(new City(this));   // (Castelló, 26 km from the village: src/city.js)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
     this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, zombies and bats heard near you: src/monstersounds.js)

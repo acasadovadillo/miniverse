@@ -5,6 +5,7 @@ import * as village from './village.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, reliefOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
 import { keptLand } from './keptland.js';
+import { inCity, cityOwn } from './city.js';
 
 export const CHUNK = 16;
 // There is only one world, the same for all saved games: this is its seed
@@ -86,7 +87,7 @@ export class WorldGen {
   grassAt(tx, ty) {
     const d = GRASS_DENSITY[this.biomeAt(tx + 0.5, ty + 0.5)];
     if (!d) return 0;
-    if (this.roads?.onRoad(tx, ty)) return 0;
+    if (this.roads?.onRoad(tx, ty) || cityOwn(tx, ty)) return 0;
     const s = seedAt(tx, ty, this.seed), patch = 0.7 + vnoise(tx * 0.13, ty * 0.13, s + 11) * 0.6;
     if (ihash(tx, ty, s + 10) > d * patch * (lookSeason(this.season, tx, ty) === 3 ? 0.45 : 1)) return 0;
     return 0.75 + ihash(tx, ty, s + 40) * 0.55;
@@ -233,11 +234,12 @@ export class WorldGen {
     const objects = [];
     const taken = new Set();   // tiles already occupied ("tx,ty"): the first that arrives keeps it
     // (a road: nothing grows on it, nor anything big by its sides. What would have been there keeps its tile: the rest is as without it)
-    const road = this.roads?.mask(cx, cy) || null;
+    const road = this.roads?.mask(cx, cy) || null, town = inCity(cx * CHUNK + 8, cy * CHUNK + 8, 200);   // (the city's own land has its own trees: src/city.js)
     const add = (kind, tx, ty, r) => {
       const t = `${tx},${ty}`;
       if (taken.has(t)) return;
       taken.add(t);
+      if (town && cityOwn(tx, ty)) return;
       if (road && road[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] & (FLOWER_KINDS.has(kind) ? 1 : 2)) return;
       const x = tx + 0.5, y = ty + 0.5;   // centre of the tile
       const o = { kind, x, y, key: `${x.toFixed(2)},${y.toFixed(2)}` };

@@ -12,6 +12,7 @@
 // never what lies on the sea bed (gen.seabed is not read), nor caves, nor undiscovered places.
 // opts: gone (the keys of what was felled or cut there: not drawn), clear ([[x0, y0, x1, y1]…]: no trees inside), paint (the
 // chunk's paint, already made: it is drawn over)
+import { inCity, landAt, cityPx, BUILT } from './city.js';
 import { CHUNK, RES, patchAt } from './gen.js';
 import { B, BIOMES, lookSeason, bareSeason, snowRound, snowCover, snowLine } from './biomes.js';
 import * as village from './village.js';
@@ -146,6 +147,7 @@ function treesOf(gen, cx, cy) {
 
 export function satPixels(gen, cx, cy, year, { gone = null, clear = null, paint = null } = {}) {
   const N = SAT_N, f = gen.field(cx, cy), season = lookSeason(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK), d = paint || paintPixels(gen, cx, cy, year, f), hill = shadeGrid(gen, cx, cy, year), near = gen.nearVillage(cx, cy), step = RES / SAT_PX;
+  const town = inCity((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK, 8);
   const x0 = cx * CHUNK, y0 = cy * CHUNK, low = bareSeason(year), cover = hill?.snow, round = cover ? snowRound(year, x0 + CHUNK / 2, y0 + CHUNK / 2) : -1;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const o = (j * N + i) * 4, s = Math.min(f.n - 1, Math.round(j * step)) * f.n + Math.min(f.n - 1, Math.round(i * step)), w = f.wet[s];
@@ -160,6 +162,7 @@ export function satPixels(gen, cx, cy, year, { gone = null, clear = null, paint 
       const x = (i + 0.5) / SAT_PX, y = (j + 0.5) / SAT_PX, v = bil(hill.lit, hill.n, x, y), rock = 0.55 * ss(0.5, 0.95, bil(hill.steep, hill.n, x, y));
       for (let c = 0; c < 3; c++) d[o + c] = (d[o + c] * (1 - rock) + ROCK[c] * rock) * v;
     }
+    if (town) { d[o + 3] = 255; const x = x0 + (i + 0.5) / SAT_PX, y = y0 + (j + 0.5) / SAT_PX; if (landAt(x, y) === BUILT) { const c = cityPx(x, y); for (let k = 0; k < 3; k++) d[o + k] = c[k]; } }
     if (near) {
       const gx = x0 + (i + 0.5) / SAT_PX, gy = y0 + (j + 0.5) / SAT_PX;
       if (village.inBounds(gx, gy) && village.pondDist(gx, gy) < 1) { const a = 0.45 + 0.4 * ss(1, 0.4, village.pondDist(gx, gy)); for (let c = 0; c < 3; c++) d[o + c] = d[o + c] * (1 - a) + POND[c] * a; }
@@ -197,7 +200,7 @@ function disc(d, N, x, y, r, fn) {
 }
 
 export function thumbPixels(gen, cx, cy, year) {
-  const N = CHUNK, f = gen.field(cx, cy), hill = shadeGrid(gen, cx, cy, year), near = gen.nearVillage(cx, cy), road = gen.roads?.mask(cx, cy) || null, d = new Uint8ClampedArray(N * N * 4), low = bareSeason(year);
+  const N = CHUNK, f = gen.field(cx, cy), hill = shadeGrid(gen, cx, cy, year), near = gen.nearVillage(cx, cy), road = gen.roads?.mask(cx, cy) || null, town = inCity(cx * CHUNK + 8, cy * CHUNK + 8, 160), d = new Uint8ClampedArray(N * N * 4), low = bareSeason(year);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const s = (j * RES + RES / 2) * f.n + i * RES + RES / 2, b = f.biome[s], k = toneOf(f.patch[s]), wood = WOOD[b] || 0;
     const w = f.wet[s], o = (j * N + i) * 4, x = cx * CHUNK + i + 0.5, y = cy * CHUNK + j + 0.5;
@@ -216,6 +219,7 @@ export function thumbPixels(gen, cx, cy, year) {
       else if (village.distToPath(x, y) < 0.8) col = PATH;
       if (col) [c0, c1, c2] = col;
     }
+    if (town) { const col = cityPx(x, y); if (col) [c0, c1, c2] = col; }
     if (road && road[j * N + i] & 1) { c0 += (PATH[0] - c0) * 0.8; c1 += (PATH[1] - c1) * 0.8; c2 += (PATH[2] - c2) * 0.8; }
     d[o] = c0; d[o + 1] = c1; d[o + 2] = c2; d[o + 3] = 255;
   }
@@ -271,7 +275,7 @@ export function* farPixels(gen, x0, y0, stride, n, year) {
         if (inside) {
           const col = village.inOwnHouse(x, y) || village.inTavern(x, y) || village.inVillageHouse(x, y) ? ROOF : village.pondDist(x, y) < 1 ? POND : village.distToPath(x, y) < 0.8 ? PATH : null;
           if (col) [c0, c1, c2] = col;
-        } else { const v = hillshade((up(q + 1) - up(q - 1)) / (2 * stride) * steep, (up(q + m) - up(q - m)) / (2 * stride) * steep); c0 *= v; c1 *= v; c2 *= v; }
+        } else { const col = cityPx(x, y, stride); if (col) [c0, c1, c2] = col; const v = hillshade((up(q + 1) - up(q - 1)) / (2 * stride) * steep, (up(q + m) - up(q - m)) / (2 * stride) * steep); c0 *= v; c1 *= v; c2 *= v; }
       }
       d[o] = c0; d[o + 1] = c1; d[o + 2] = c2; d[o + 3] = 255;
     }

@@ -4,6 +4,7 @@
 // seen and removed when it is gone. They face where they go, walk and breathe; the player holds
 // the chosen tool in the hand and swings it when hitting. The other players (live) are like them,
 // with their name above.
+import { cityPaved } from '../world/city.js';
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { reflective } from './reflect3d.js';
@@ -186,7 +187,7 @@ const SHAKE_SNORT = 0.45;   // (s into a shake: it blows out through its nose)
 function hardGround(scene, e) {
   if (!scene || scene.kind !== 'world' || e.inside) return true;
   if (scene.levelAt && scene.levelAt(e.x, e.y) !== null) return true;
-  return (inBounds(e.x, e.y) && distToPath(e.x, e.y) < 1.1) || !!scene.gen?.roads?.onRoad(Math.floor(e.x), Math.floor(e.y));
+  return (inBounds(e.x, e.y) && distToPath(e.x, e.y) < 1.1) || !!scene.gen?.roads?.onRoad(Math.floor(e.x), Math.floor(e.y)) || cityPaved(Math.floor(e.x), Math.floor(e.y));
 }
 // What a brushing hand holds (no item: hold() shows brushModel while the 'brush' gesture lasts)
 const BRUSH = '\u0001brush';

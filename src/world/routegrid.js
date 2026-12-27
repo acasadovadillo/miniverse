@@ -5,6 +5,7 @@
 //
 // Units: tiles (1 m). Chunks are CHUNK (16) tiles a side, keyed "cx,cy" like game.explored; cx always through
 // wrapIndex(cx, CHUNK). Costs are stored × 10 in a byte (10 = open meadow); 255 = blocked.
+import { inCity, onTarmac, landAt, cityPaved, streetsIn, BUILT } from './city.js';
 import { CHUNK } from './gen.js';
 import { B, BIOMES, climate, classify, wetness, heightOf, waterY } from './biomes.js';
 import { depthOf } from './ground.js';
@@ -114,6 +115,10 @@ export function chunkRecord(gen, cx, cy) {
   }
   // The roads (roads.js): their tiles that are on dry land, and those of their bridges
   const road = gen.roads?.mask(cx, cy);
+  if (inCity(x0 + 8, y0 + 8, 200)) for (let t = 0; t < 256; t++) {   // (the city: its houses are closed, its streets open)
+    const x = x0 + (t & 15), y = y0 + (t >> 4);
+    if (onTarmac(x + 0.5, y + 0.5, 1)) { flags[t] |= F_ROAD; flags[t] &= ~F_OBST; } else if (landAt(x + 0.5, y + 0.5) === BUILT) flags[t] |= F_OBST; else if (cityPaved(x, y)) base[t] = Math.min(base[t], ROAD + 2);
+  }
   if (road) for (let t = 0; t < 256; t++) if (road[t] & ON && (road[t] & DECK || !(flags[t] & F_WET))) flags[t] |= F_ROAD;
   return { base, flags };
 }
@@ -184,7 +189,7 @@ export function chunkCost(gen, cx, cy, mode = 'walk', costs = null) {
     if (j < 3) sl = Math.max(sl, Math.abs(sh[(j + 1) * 4 + i] - h) / 4);
   }
   const steep = SLOPE_K * Math.max(0, sl - SLOPE_FREE);
-  const out = costs || new Uint8Array(3), road = !!gen.roads?.mask(cx, cy);   // (a chunk with a road: it goes through, whatever there is round it)
+  const out = costs || new Uint8Array(3), road = !!gen.roads?.mask(cx, cy) || !!streetsIn(cx, cy);   // (a chunk with a road: it goes through, whatever there is round it)
   for (let m = 0; m < 3; m++) {
     if (road && m < 2) { out[m] = ROAD_CHUNK; continue; }
     if (blocked[m] >= 12) { out[m] = BLOCK; continue; }

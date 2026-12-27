@@ -28,6 +28,7 @@
 //   - Its parts (carparts.js; ?averias=0: none): the engine's wear (pe: less force and power), the flat tyres (ty: less grip, a
 //     lower rim, a capped speed and a pull to their side) and the broken lamps (lb), from the hits and the wear here (parts:
 //     how many times they changed, for vehicles.js to write the record)
+import { cityPaved } from './world/city.js';
 import { Physics3D } from './physics3d.js';
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
@@ -141,7 +142,7 @@ export function groundOf(w, x, y) {
   const tx = Math.floor(x), ty = Math.floor(y), d = w.delta?.(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
   if (d?.tilled?.[k] !== undefined || (w.digH?.(tx, ty) ?? null) !== null) return 'mud';
   if (w.levelAt && w.levelAt(x, y) !== null) return 'road';
-  if ((inBounds(tx + 0.5, ty + 0.5) && distToPath(tx + 0.5, ty + 0.5) < 1.05) || w.gen?.roads?.onRoad(tx, ty)) return 'road';
+  if ((inBounds(tx + 0.5, ty + 0.5) && distToPath(tx + 0.5, ty + 0.5) < 1.05) || w.gen?.roads?.onRoad(tx, ty) || cityPaved(tx, ty)) return 'road';
   switch (w.gen?.biomeAt?.(tx + 0.5, ty + 0.5)) {
     case B.BEACH: case B.DESERT: case B.OCEAN: case B.SHALLOW: case B.LAKE: return 'sand';
     case B.FOREST: case B.PINES: return 'forest';
