@@ -1,6 +1,8 @@
 // The monuments of the city, by hand over their real plans (src/city.js gives the outline of each; its number there, «cell/house»):
 // the Fadrí, the co-cathedral, the town hall, the Central Market, the old Casino, the post office, the Teatro Principal and the
 // bullring. They are drawn with the pictures and the material of the houses (three/city3d.js). Metres from CITY, y up.
+import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
+
 const TAU = Math.PI * 2;
 // What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks
 export const OWN = {
@@ -8,69 +10,150 @@ export const OWN = {
   '1430/3': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '1485/8': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
   '1590/3': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '1319/5': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '1699/6': { look: { st: 'old', tint: '#ead9b8', shop: false } },
 };
-export const FADRI = { x: 27.2, y: -8.6, r: 5, y0: 28 };
+export const FADRI = { x: 27.2, y: -8.6, r: 5, y0: 28, door: TAU * 3 / 8 };   // (its door, to the north-east)
 
 // ---------- pieces ----------
-class Kit {
-  constructor(B, L, ox, oz) { this.B = B; this.L = L; this.ox = ox; this.oz = oz; }
+// (w: the hall what is being drawn is the front of, city3d.js aL.w: it goes away while one may walk in; -1: always there)
+export class Kit {
+  constructor(B, L, ox = 0, oz = 0) { this.B = B; this.L = L; this.ox = ox; this.oz = oz; this.w = -1; }
   tint(c, k) { this.B.tint(c, k); return this; }
   // A frame on a wall from (ax, ay) to (bx, by), left to right as it is seen from outside: x along it, y up, z out of it
   wall(ax, ay, bx, by) { const l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uz = (by - ay) / l, n = [-uz, 0, ux]; return { l, n, left: [-ux, 0, -uz], right: [ux, 0, uz], at: (x, y, z) => [ax - this.ox + ux * x + n[0] * z, y, ay - this.oz + uz * x + n[2] * z] }; }
-  quad(F, x0, x1, y0, y1, z, lay, k = 3, uv = null) { this.B.quad(F.at(x0, y0, z), F.at(x1, y0, z), F.at(x1, y1, z), F.at(x0, y1, z), F.n, uv || [x0 / k, y0 / k, x1 / k, y1 / k], [lay, 1, 0, -1]); }
+  quad(F, x0, x1, y0, y1, z, lay, k = 3, uv = null) { this.B.quad(F.at(x0, y0, z), F.at(x1, y0, z), F.at(x1, y1, z), F.at(x0, y1, z), F.n, uv || [x0 / k, y0 / k, x1 / k, y1 / k], [lay, 1, 0, this.w]); }
   box(F, x0, x1, y0, y1, z0, z1, lay, k = 3) {
-    const B = this.B, s = [lay, 1, 0, -1], w = (x1 - x0) / k, h = (y1 - y0) / k, d = (z1 - z0) / k;
+    const B = this.B, s = [lay, 1, 0, this.w], w = (x1 - x0) / k, h = (y1 - y0) / k, d = (z1 - z0) / k;
     this.quad(F, x0, x1, y0, y1, z1, lay, k);
     B.quad(F.at(x0, y0, z0), F.at(x0, y0, z1), F.at(x0, y1, z1), F.at(x0, y1, z0), F.left, [0, 0, d, h], s); B.quad(F.at(x1, y0, z1), F.at(x1, y0, z0), F.at(x1, y1, z0), F.at(x1, y1, z1), F.right, [0, 0, d, h], s);
     B.quad(F.at(x0, y1, z1), F.at(x1, y1, z1), F.at(x1, y1, z0), F.at(x0, y1, z0), [0, 1, 0], [0, 0, w, d], s); B.quad(F.at(x0, y0, z0), F.at(x1, y0, z0), F.at(x1, y0, z1), F.at(x0, y0, z1), [0, -1, 0], [0, 0, w, d], s);
   }
   // An opening with its arch (round, or pointed), and its moulding standing out: xc its middle, w wide, h high to the top
-  arch(F, xc, y0, w, h, { pointed = false, lay = this.L.glassy, z = 0.04, frame = 0.35, out = 0.25, tint = '#ffffff', stone = '#d8cbb0' } = {}) {
+  arch(F, xc, y0, w, h, { pointed = false, lay = this.L.glassy, z = 0.04, frame = 0.35, out = 0.25, tint = '#ffffff', stone = '#d8cbb0', gate = null, panel = true } = {}) {   // (gate: [the hall it is the door of, up to what height])
     const N = 10, r = w / 2, rise = pointed ? r * 1.6 : r, sp = y0 + h - rise, P = [], Q = [], B = this.B;
     const pt = (t, g) => { const R = r + g, H = rise + g; if (!pointed) return [Math.cos(Math.PI * (1 - t)) * R, Math.sin(Math.PI * (1 - t)) * H]; const s = t < 0.5 ? t * 2 : (1 - t) * 2; return [(t < 0.5 ? -1 : 1) * R * (1 - s * s * 0.35 - s * 0.65), H * Math.sin(s * Math.PI / 2)]; };
     for (let i = 0; i <= N; i++) { P.push(pt(i / N, 0)); Q.push(pt(i / N, frame)); }
-    this.tint(tint); const s = [lay, 1, 0, -1], k = B.p.length / 3, c = F.at(xc, sp, z);
-    B.v(...c, F.n, 0.5, (sp - y0) / h, s); for (const [x, y] of P) B.v(...F.at(xc + x, sp + y, z), F.n, 0.5 + x / w, (sp + y - y0) / h, s); for (let i = 0; i < N; i++) B.i.push(k, k + i + 2, k + i + 1);
-    if (sp > y0) this.quad(F, xc - r, xc + r, y0, sp, z, lay, 1, [0, 0, 1, (sp - y0) / h]);
+    this.tint(tint); const s = [lay, 1, 0, this.w], k = B.p.length / 3, c = F.at(xc, sp, z);
+    if (panel) { B.v(...c, F.n, 0.5, (sp - y0) / h, s); for (const [x, y] of P) B.v(...F.at(xc + x, sp + y, z), F.n, 0.5 + x / w, (sp + y - y0) / h, s); for (let i = 0; i < N; i++) B.i.push(k, k + i + 2, k + i + 1);
+      const g = gate ? Math.min(sp, gate[1]) : sp;
+      if (gate) this.w = gate[0]; if (g > y0) this.quad(F, xc - r, xc + r, y0, g, z, lay, 1, [0, 0, 1, (g - y0) / h]); this.w = -1; if (sp > g) this.quad(F, xc - r, xc + r, g, sp, z, lay, 1, [0, (g - y0) / h, 1, (sp - y0) / h]); }
     if (!frame) return;
-    this.tint(stone); const st = [this.L.stone, 1, 0, -1];
+    this.tint(stone); const st = [this.L.stone, 1, 0, this.w];
     for (let i = 0; i < N; i++) { const a = P[i], b = P[i + 1], c1 = Q[i], d = Q[i + 1]; B.quad(F.at(xc + a[0], sp + a[1], out), F.at(xc + b[0], sp + b[1], out), F.at(xc + d[0], sp + d[1], out), F.at(xc + c1[0], sp + c1[1], out), F.n, [0, 0, 0.2, 0.15], st); B.quad(F.at(xc + b[0], sp + b[1], out), F.at(xc + a[0], sp + a[1], out), F.at(xc + a[0], sp + a[1], 0), F.at(xc + b[0], sp + b[1], 0), [0, -1, 0], [0, 0, 0.2, 0.1], st); B.quad(F.at(xc + c1[0], sp + c1[1], out), F.at(xc + d[0], sp + d[1], out), F.at(xc + d[0], sp + d[1], 0), F.at(xc + c1[0], sp + c1[1], 0), [0, 1, 0], [0, 0, 0.2, 0.1], st); }
     for (const s1 of [-1, 1]) this.box(F, xc + (s1 < 0 ? -r - frame : r), xc + (s1 < 0 ? -r : r + frame), y0, sp, 0, out, this.L.stone);
   }
-  disc(F, xc, yc, r, z, lay, N = 20) { const B = this.B, k = B.p.length / 3, s = [lay, 1, 0, -1]; B.v(...F.at(xc, yc, z), F.n, 0.5, 0.5, s); for (let i = 0; i <= N; i++) { const a = i / N * TAU; B.v(...F.at(xc + Math.cos(a) * r, yc + Math.sin(a) * r, z), F.n, 0.5 + Math.cos(a) / 2, 0.5 + Math.sin(a) / 2, s); } for (let i = 0; i < N; i++) B.i.push(k, k + i + 1, k + i + 2); }
+  // Any four corners [x, y] on a wall
+  four(F, P, z, lay, k = 3) { const B = this.B, b = B.p.length / 3, s = [lay, 1, 0, this.w]; for (const [x, y] of P) B.v(...F.at(x, y, z), F.n, x / k, y / k, s); B.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  // The outline of the top of an opening h ({ c its middle, w, y its foot, h its height, pointed, flat }), from left to right
+  curve(h, N = 8) {
+    const r = h.w / 2, rise = h.flat ? 0 : h.pointed ? Math.min(h.h * 0.8, r * 1.6) : r, sp = h.y + h.h - rise, P = [];
+    if (h.flat) return { sp, P: [[h.c - r, sp], [h.c + r, sp]] };
+    for (let i = 0; i <= N; i++) { const t = i / N, s = t < 0.5 ? t * 2 : (1 - t) * 2; P.push(h.pointed ? [h.c + (t < 0.5 ? -1 : 1) * r * (1 - s * s * 0.35 - s * 0.65), sp + rise * Math.sin(s * Math.PI / 2)] : [h.c - Math.cos(Math.PI * t) * r, sp + Math.sin(Math.PI * t) * r]); }
+    return { sp, P };
+  }
+  // A wall from x0 to x1 and y0 to y1 with openings in it, from left to right
+  pierced(F, x0, x1, y0, y1, holes, lay, z = 0, k = 3) {
+    let x = x0;
+    for (const h of holes) {
+      const a = h.c - h.w / 2, b = h.c + h.w / 2, { P } = this.curve(h);
+      if (a > x + 1e-3) this.quad(F, x, a, y0, y1, z, lay, k);
+      if (h.y > y0 + 1e-3) this.quad(F, a, b, y0, h.y, z, lay, k);
+      for (let i = 0; i + 1 < P.length; i++) if (P[i][1] < y1 || P[i + 1][1] < y1) this.four(F, [P[i], P[i + 1], [P[i + 1][0], y1], [P[i][0], y1]], z, lay, k);
+      x = b;
+    }
+    if (x1 > x + 1e-3) this.quad(F, x, x1, y0, y1, z, lay, k);
+  }
+  // The inside of an opening, as thick as from z0 to z1 (and its sill)
+  soffit(F, h, z0, z1, lay, sill = false, k = 3) {
+    const B = this.B, s = [lay, 1, 0, this.w], { sp, P } = this.curve(h), a = h.c - h.w / 2, b = h.c + h.w / 2, d = Math.abs(z1 - z0) / k;
+    B.quad(F.at(a, h.y, z1), F.at(a, h.y, z0), F.at(a, sp, z0), F.at(a, sp, z1), F.right, [0, h.y / k, d, sp / k], s); B.quad(F.at(b, h.y, z0), F.at(b, h.y, z1), F.at(b, sp, z1), F.at(b, sp, z0), F.left, [0, h.y / k, d, sp / k], s);
+    for (let i = 0; i + 1 < P.length; i++) { const [p, q] = [P[i], P[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, c = (q[1] - p[1]) / l, e = -(q[0] - p[0]) / l; B.quad(F.at(...p, z1), F.at(...p, z0), F.at(...q, z0), F.at(...q, z1), [F.right[0] * c, e, F.right[2] * c], [0, i * 0.1, d, i * 0.1 + 0.1], s); }
+    if (sill) B.quad(F.at(a, h.y, z1), F.at(b, h.y, z1), F.at(b, h.y, z0), F.at(a, h.y, z0), [0, 1, 0], [0, 0, h.w / k, d], s);
+  }
+  // A floor or a ceiling that goes round (x, z), from r0 to r1, less what cut(angle) says
+  ring(x, z, r0, r1, y, up, lay, { n = 32, cut = null, k = 3, a0 = 0 } = {}) {
+    const B = this.B, s = [lay, 1, 0, this.w], P = (a, r) => [x - this.ox + Math.sin(a) * r, y, z - this.oz + Math.cos(a) * r];
+    for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU; if (cut?.((a + b) / 2)) continue; const Q = up ? [[a, r1], [b, r1], [b, r0], [a, r0]] : [[b, r1], [a, r1], [a, r0], [b, r0]], q = B.p.length / 3; for (const [e, r] of Q) B.v(...P(e, r), [0, up ? 1 : -1, 0], Math.sin(e) * r / k, Math.cos(e) * r / k, s); B.i.push(q, q + 1, q + 2, q, q + 2, q + 3); }
+  }
+  // A round wall seen from inside (or from outside), from the height from(angle) to y1
+  round(x, z, r, y0, y1, out, lay, { n = 40, from = null, k = 3 } = {}) {
+    const B = this.B, s = [lay, 1, 0, this.w], P = (a, y) => [x - this.ox + Math.sin(a) * r, y, z - this.oz + Math.cos(a) * r];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, m = (a + b) / 2, spans = from ? from(m) : [[y0, y1]], [e, f, o] = out ? [a, b, 1] : [b, a, -1]; for (const [p, q] of spans) B.quad(P(e, p), P(f, p), P(f, q), P(e, q), [Math.sin(m) * o, 0, Math.cos(m) * o], [e * r / k, p / k, f * r / k, q / k], s); }
+  }
+  disc(F, xc, yc, r, z, lay, N = 20) { const B = this.B, k = B.p.length / 3, s = [lay, 1, 0, this.w]; B.v(...F.at(xc, yc, z), F.n, 0.5, 0.5, s); for (let i = 0; i <= N; i++) { const a = i / N * TAU; B.v(...F.at(xc + Math.cos(a) * r, yc + Math.sin(a) * r, z), F.n, 0.5 + Math.cos(a) / 2, 0.5 + Math.sin(a) / 2, s); } for (let i = 0; i < N; i++) B.i.push(k, k + i + 1, k + i + 2); }
   // A tower of n sides from a radius to another (r1 0: a spire)
   prism(x, z, r0, r1, y0, y1, n, lay, a0 = 0, k = 3) {
     const slope = (r0 - r1) / Math.max(0.01, y1 - y0);
     for (let i = 0; i < n; i++) {
       const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU, m = (a + b) / 2, P = (q, r, y) => [x - this.ox + Math.sin(q) * r, y, z - this.oz + Math.cos(q) * r], w = 2 * Math.sin(Math.PI / n), N = Math.hypot(1, slope);
-      this.B.quad(P(a, r0, y0), P(b, r0, y0), P(b, r1, y1), P(a, r1, y1), [Math.sin(m) / N, slope / N, Math.cos(m) / N], [i * w * r0 / k, 0, (i + 1) * w * r0 / k, (y1 - y0) / k], [lay, 1, 0, -1]);
+      this.B.quad(P(a, r0, y0), P(b, r0, y0), P(b, r1, y1), P(a, r1, y1), [Math.sin(m) / N, slope / N, Math.cos(m) / N], [i * w * r0 / k, 0, (i + 1) * w * r0 / k, (y1 - y0) / k], [lay, 1, 0, this.w]);
     }
   }
-  top(x, z, r, y, n, lay, a0 = 0) { const B = this.B, k = B.p.length / 3, s = [lay, 1, 0, -1]; B.v(x - this.ox, y, z - this.oz, [0, 1, 0], 0, 0, s); for (let i = 0; i <= n; i++) { const a = a0 + i / n * TAU; B.v(x - this.ox + Math.sin(a) * r, y, z - this.oz + Math.cos(a) * r, [0, 1, 0], Math.sin(a) * r / 3, Math.cos(a) * r / 3, s); } for (let i = 0; i < n; i++) B.i.push(k, k + i + 1, k + i + 2); }
+  top(x, z, r, y, n, lay, a0 = 0) { const B = this.B, k = B.p.length / 3, s = [lay, 1, 0, this.w]; B.v(x - this.ox, y, z - this.oz, [0, 1, 0], 0, 0, s); for (let i = 0; i <= n; i++) { const a = a0 + i / n * TAU; B.v(x - this.ox + Math.sin(a) * r, y, z - this.oz + Math.cos(a) * r, [0, 1, 0], Math.sin(a) * r / 3, Math.cos(a) * r / 3, s); } for (let i = 0; i < n; i++) B.i.push(k, k + i + 1, k + i + 2); }
   // The side s of a tower of n: a frame on it
   side(x, z, r, n, i, a0 = 0) { const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU; return this.wall(x + Math.sin(a) * r, z + Math.cos(a) * r, x + Math.sin(b) * r, z + Math.cos(b) * r); }
 }
 // A frame turned about (x, z): u along the axis, v to its right (seen from above, east and south when it is not turned)
 const axis = (x, z, ux, uz) => (u, v) => [x + ux * u - uz * v, z + uz * u + ux * v];
 
-function fadri(K, y) {
-  const { L } = K, { x, y: z, r } = FADRI, a0 = TAU / 16, ST = '#e2d3b2';
-  K.tint(ST); K.prism(x, z, r + 0.35, r + 0.25, y - 1.5, y + 1.2, 8, L.stone, a0, 2.6); K.prism(x, z, r, r, y + 1, y + 41, 8, L.stone, a0, 2.6);
-  for (const [h, d] of [[9, 0.3], [19, 0.3], [29.4, 0.45], [40.4, 0.7]]) { K.prism(x, z, r, r + d, y + h - 0.3, y + h, 8, L.stone, a0); K.prism(x, z, r + d, r + d, y + h, y + h + 0.45, 8, L.stone, a0); K.top(x, z, r + d, y + h + 0.45, 8, L.stone, a0); }
+// The bell tower, as the Fadrí of Castelló: x, z its middle; y, its foot; door, the angle its door looks to; foot, how far down its base
+// goes. Its measures, world/tower.js BELL
+export function bellTower(K, x, z, y, door, foot = 1.5) {
+  const { L } = K, T = BELL, r = T.R, a0 = door - TAU / 16, ST = '#e2d3b2', SO = '#cdbd9a', DOOR = l => ({ c: l / 2, w: 1.3, y, h: 2.6 }), hexa = door - T.door + T.topDoor - TAU / 12;
+  // (its foot and its body, side by side; the first has the door, and the arches of the bells are open)
   for (let i = 0; i < 8; i++) {
-    const F = K.side(x, z, r, 8, i, a0), m = F.l / 2;
-    K.arch(F, m, y + 31, 1.9, 6.6, { stone: '#cdbd9a', lay: L.dark });
+    const P = K.side(x, z, r + 0.3, 8, i, a0), F = K.side(x, z, r, 8, i, a0), m = F.l / 2, bell = { c: m, w: 1.9, y: y + 31, h: 6.6 }, d = i ? [] : [DOOR(F.l)];
+    K.tint(ST);
+    if (i) K.quad(P, 0, P.l, y - foot, y + 1.2, 0, L.stone, 2.6); else { K.quad(P, 0, P.l, y - foot, y, 0, L.stone, 2.6); K.quad(P, 0, P.l / 2 - 0.65, y, y + 1.2, 0, L.stone, 2.6); K.quad(P, P.l / 2 + 0.65, P.l, y, y + 1.2, 0, L.stone, 2.6); }
+    K.pierced(F, 0, F.l, i ? y + 1 : y, y + 30, d, L.stone, 0, 2.6); K.pierced(F, 0, F.l, y + 30, y + 41, [bell], L.stone, 0, 2.6);
+    K.soffit(F, bell, 0, -0.65, L.stone, true); K.arch(F, m, y + 31, 1.9, 6.6, { stone: SO, panel: false });
+    if (!i) { K.tint(ST); K.soffit(F, d[0], 0.3, -2.45, L.stone); K.arch(F, m, y, 1.3, 2.6, { stone: SO, panel: false, frame: 0.3, out: 0.34 }); }
     if (i % 2 === 0) for (const h of [12.5, 22.5]) { K.tint('#2b2620'); K.quad(F, m - 0.4, m + 0.4, y + h, y + h + 1.6, 0.03, L.dark); }
-    // (a bell in every other arch)
-    if (i % 2 === 1) { const c = F.at(m, y + 33.4, -0.5); K.tint('#8a6d3a'); K.prism(c[0] + K.ox, c[2] + K.oz, 0.75, 0.42, y + 33, y + 34.2, 10, L.wall); K.prism(c[0] + K.ox, c[2] + K.oz, 0.42, 0.1, y + 34.2, y + 34.6, 10, L.wall); }
+    // (a bell in every other arch, from its beam)
+    if (i % 2 === 1) { const c = F.at(m, 0, -0.35); K.tint('#5a4230'); K.box(F, m - 0.95, m + 0.95, y + 34.7, y + 34.95, -0.45, -0.25, L.wall); K.tint('#8a6d3a'); for (const [r0, r1, h0, h1] of [[0.62, 0.42, 33.3, 33.7], [0.42, 0.34, 33.7, 34.4], [0.34, 0.08, 34.4, 34.7]]) K.prism(c[0] + K.ox, c[2] + K.oz, r0, r1, y + h0, y + h1, 12, L.wall); }
     // (the parapet of the terrace, with a ball at each corner)
     const G = K.side(x, z, r + 0.45, 8, i, a0); K.tint(ST); K.box(G, 0, G.l, y + 40.8, y + 41.9, -0.3, 0, L.stone); const p = G.at(0, 0, -0.15); K.prism(p[0] + K.ox, p[2] + K.oz, 0.3, 0.22, y + 41.9, y + 43, 6, L.stone); K.prism(p[0] + K.ox, p[2] + K.oz, 0.3, 0, y + 43, y + 43.6, 6, L.stone);
   }
-  { const F = K.side(x, z, r, 8, 2, a0); K.arch(F, F.l / 2, y, 1.5, 2.9, { lay: L.door1, stone: '#cdbd9a' }); }
-  // (the little temple on top, with its blue and white tiles, and the weathervane)
-  K.tint(ST); K.prism(x, z, 2.5, 2.4, y + 41, y + 48.4, 6, L.stone, 0, 2.6); K.prism(x, z, 2.4, 2.9, y + 48.4, y + 48.8, 6, L.stone); K.top(x, z, 2.9, y + 48.8, 6, L.stone);
-  for (let i = 0; i < 6; i++) K.arch(K.side(x, z, 2.46, 6, i), 1.22, y + 42.3, 1.1, 4.2, { lay: L.dark, frame: 0.18, out: 0.12, stone: '#cdbd9a' });
-  K.tint('#3f6f8c'); K.prism(x, z, 2.6, 1.5, y + 48.8, y + 51.2, 12, L.wall); K.prism(x, z, 1.5, 0.35, y + 51.2, y + 53.4, 12, L.wall); K.tint('#2b2620'); K.prism(x, z, 0.09, 0.05, y + 53.2, y + 58, 5, L.wall);
+  K.tint(ST); K.ring(x, z, r - 0.1, r + 0.35, y + 1.2, true, L.stone, { n: 8, a0 });
+  for (const [h, d] of [[9, 0.3], [19, 0.3], [29.4, 0.45], [40.4, 0.7]]) { K.prism(x, z, r, r + d, y + h - 0.3, y + h, 8, L.stone, a0); K.prism(x, z, r + d, r + d, y + h, y + h + 0.45, 8, L.stone, a0); K.ring(x, z, h > 40 ? T.shaft : r - 0.1, r + d, y + h + 0.45, true, L.stone, { n: 40, a0 }); }
+  // (the little temple on top, where the stairs come out, with its blue and white tiles, and the weathervane)
+  const R6 = 2.9, top = l => ({ c: l / 2, w: 1, y: y + T.H, h: 2.4 });
+  for (let i = 0; i < 6; i++) {
+    const S = K.side(x, z, R6, 6, i, hexa), I = K.wall(...[1, 0].flatMap(e => { const a = hexa + (i + e) / 6 * TAU; return [x + Math.sin(a) * (R6 - 0.25), z + Math.cos(a) * (R6 - 0.25)]; }));
+    K.tint(ST); K.pierced(S, 0, S.l, y + 41 - 0.2, y + 48.4, i ? [] : [top(S.l)], L.stone, 0, 2.6); K.tint('#efe6d2'); K.pierced(I, 0, I.l, y + T.H, y + 46, i ? [] : [top(I.l)], L.wall);
+    if (i) K.arch(S, S.l / 2, y + 42.3, 1.1, 4.2, { lay: L.dark, frame: 0.18, out: 0.12, stone: SO }); else { K.tint(ST); K.soffit(S, top(S.l), 0, -0.22, L.stone); K.arch(S, S.l / 2, y + T.H, 1, 2.4, { panel: false, frame: 0.18, out: 0.12, stone: SO }); }
+  }
+  K.tint(ST); K.prism(x, z, R6, 3.3, y + 48.4, y + 48.8, 6, L.stone, hexa); K.top(x, z, 3.3, y + 48.8, 6, L.stone, hexa); K.tint('#f3ecdc'); K.ring(x, z, 0, R6, y + 46, false, L.wall, { n: 12 });
+  K.tint('#3f6f8c'); K.prism(x, z, 3, 1.7, y + 48.8, y + 51.2, 12, L.wall); K.prism(x, z, 1.7, 0.35, y + 51.2, y + 53.4, 12, L.wall); K.tint('#2b2620'); K.prism(x, z, 0.09, 0.05, y + 53.2, y + 58, 5, L.wall);
   { const F = K.wall(x - 0.9, z, x + 0.9, z), G = K.wall(x + 0.9, z, x - 0.9, z); for (const f of [F, G]) K.quad(f, 0.1, 1.7, y + 55.6, y + 55.75, 0.03, L.wall); K.quad(F, 0.95, 1.7, y + 56.1, y + 56.7, 0.02, L.wall); K.quad(G, 0.1, 0.85, y + 56.1, y + 56.7, 0.02, L.wall); }
+}
+// What is inside it: the shaft with its stairs, open to the way in, to the bells and to the terrace, and the chamber of the bells
+export function bellTowerIn(K, x, z, y, door) {
+  const { L } = K, T = BELL, yaw = door - T.door, a0 = door - TAU / 16, ST = '#ddd0b4', IN = '#e9dfca', B = K.B, ends = [2.95, 2.5, 2.7], top = y + T.H, s = [L.stone, 1, 0, -1];
+  // (the shaft: round but at its openings, each in a flat piece of wall)
+  const spans = (y0, y1) => m => { const S = []; let from = y0; BELL_WAYS.forEach(([c, h, z0], i) => { const d = Math.abs(((m - yaw - c) % TAU + TAU * 2.5) % TAU - Math.PI), lo = z0 > 0 ? y + z0 : y; if (d > h + 0.13) return; if (lo > from) S.push([from, Math.min(lo, y1)]); from = Math.max(from, lo + ends[i]); }); if (from < y1) S.push([from, y1]); return S; };
+  K.tint(IN); K.round(x, z, T.inner, y, top, false, L.stone, { from: spans(y, top), n: 48 });
+  K.tint(ST); K.round(x, z, T.shaft, y + T.bells, y + 39.9, true, L.stone, { from: spans(y + T.bells, y + 39.9), n: 48 });
+  BELL_WAYS.forEach(([c, h, z0], i) => {
+    if (i === 2) return;
+    const a = yaw + c, e = h + 0.17, P = (r, q) => [x + Math.sin(a + q) * r, z + Math.cos(a + q) * r], lo = z0 > 0 ? y + z0 : y, I = K.wall(...P(T.inner, e), ...P(T.inner, -e)), hole = l => (i ? { c: l / 2, w: 0.95, y: lo, h: 2.15 } : { c: l / 2, w: 1.3, y: lo, h: 2.6 });
+    K.tint(IN); K.pierced(I, 0, I.l, lo, lo + ends[i], [hole(I.l)], L.stone);
+    if (i) { const O = K.wall(...P(T.shaft, -e), ...P(T.shaft, e)); K.tint(ST); K.pierced(O, 0, O.l, lo, lo + ends[i], [hole(O.l)], L.stone); K.soffit(O, hole(O.l), 0, -0.26, L.stone); }
+  });
+  { const a = door, F = K.side(x, z, T.R, 8, 0, a0), m = F.l / 2; void a; K.tint('#c9bda4'); B.quad(F.at(m - 0.65, y + 0.02, 0.35), F.at(m + 0.65, y + 0.02, 0.35), F.at(m + 0.65, y + 0.02, -2.6), F.at(m - 0.65, y + 0.02, -2.6), [0, 1, 0], [0, 0, 0.45, 1], [L.slab, 1, 0, -1]); K.ring(x, z, 0, T.inner + 0.1, y + 0.01, true, L.slab); }
+  // (the pillar and the steps)
+  K.tint(IN); K.round(x, z, T.r0, y, y + T.H + 1, true, L.stone, { n: 12 });
+  const da = TAU / T.stepsPerTurn, n = Math.round(T.H / T.pitch * T.stepsPerTurn), ri = T.inner + 0.02, Q = (a, r, h) => [x - K.ox + Math.sin(a) * r, h, z - K.oz + Math.cos(a) * r];
+  for (let k = 0; k < n; k++) {
+    const a = yaw + k * da, b = a + da, h = Math.min(top, y + (k + 0.75) / T.stepsPerTurn * T.pitch), h0 = h - T.pitch / T.stepsPerTurn, m = (a + b) / 2;
+    K.tint(k % 2 ? '#d8ccb2' : '#cfc2a6');
+    B.quad(Q(a, ri, h), Q(b, ri, h), Q(b, T.r0, h), Q(a, T.r0, h), [0, 1, 0], [0, 0, 0.3, 0.7], s); B.quad(Q(a, T.r0, h0), Q(a, ri, h0), Q(a, ri, h), Q(a, T.r0, h), [-Math.cos(a), 0, Math.sin(a)], [0, 0, 0.7, 0.08], s);
+    K.tint('#c4b799'); B.quad(Q(b, ri, h - 0.12), Q(a, ri, h0 - 0.12), Q(a, T.r0, h0 - 0.12), Q(b, T.r0, h - 0.12), [-Math.cos(m) * 0.2, -0.98, Math.sin(m) * 0.2], [0, 0, 0.3, 0.7], s);
+  }
+  // (the terrace round where they come out)
+  const [p, q] = holeOf(T.H, T), cut = a => { const e = ((a - yaw - p) % TAU + TAU) % TAU; return e < q - p; };
+  K.tint('#d9cdb2'); K.ring(x, z, T.r0 - 0.02, T.shaft + 0.05, top, true, L.stone, { n: 48, cut }); K.ring(x, z, T.r0 - 0.02, T.inner + 0.05, top - 0.25, false, L.stone, { n: 48, cut });
+  // (the chamber of the bells)
+  K.tint('#cdbfa2'); K.ring(x, z, T.shaft - 0.1, T.R - 0.4, y + T.bells, true, L.slab, { n: 40 }); K.tint(IN); K.ring(x, z, T.shaft - 0.1, T.R - 0.4, y + 39.9, false, L.wall, { n: 40 });
+  for (let i = 0; i < 8; i++) { const P = e => { const a = a0 + (i + e) / 8 * TAU; return [x + Math.sin(a) * (T.R - 0.7), z + Math.cos(a) * (T.R - 0.7)]; }, F = K.wall(...P(1), ...P(0)); K.tint(ST); K.pierced(F, 0, F.l, y + T.bells, y + 39.9, [{ c: F.l / 2, w: 1.9, y: y + 31, h: 6.6 }], L.stone); }
 }
 function cathedral(K, h) {
   const { L } = K, y = h.y, ST = '#e6dabd', ROOF = '#e0d2ba', A = axis(73.5, -8.4, 0.9934, -0.1147), W = (u0, v0, u1, v1) => K.wall(...A(u0, v0), ...A(u1, v1)), B = K.B;
@@ -158,7 +241,7 @@ function bullring(K, h) {
 const MAKE = { '1486/1': cathedral, '1474/1': bullring, '1430/3': townHall, '1485/8': market, '1590/3': casino, '1319/5': post, '1699/6': theatre };
 // Every monument: [the name, make(B, L, ox, oz), its middle and how far from it it reaches, m]
 export function monuments(houses) {
-  const out = [{ id: 'fadri', x: FADRI.x, y: FADRI.y, r: 8, make: (B, L, ox, oz) => fadri(new Kit(B, L, ox, oz), FADRI.y0) }];
+  const out = [{ id: 'fadri', x: FADRI.x, y: FADRI.y, r: 8, make: (B, L, ox, oz) => bellTower(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }, { id: 'fadri:in', x: FADRI.x, y: FADRI.y, r: 5, far: 14, make: (B, L, ox, oz) => bellTowerIn(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }];
   for (const [id, f] of Object.entries(MAKE)) {
     const h = houses.get(id); if (!h) continue;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of h.parts) for (let i = 0, r = p.rings[0]; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }

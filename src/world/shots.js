@@ -12,7 +12,7 @@
 import { PIECES } from '../pieces.js';
 import { aabb, rayHits, placeBoxes, partsOf } from './fit.js';
 import { broadDims, pineDims, palmDims, treeK, cactusK, torParts, greatR } from './treedims.js';
-import { TOWER, poiModel } from './tower.js';
+import { TOWER, BELL, poiModel } from './tower.js';
 import { CHUNK } from './gen.js';
 import { ihash } from '../util.js';
 import { WALL_H, DOOR } from '../three/build3d.js';
@@ -117,6 +117,7 @@ function wild(o, y, out) {
 // of their model
 const DOOR_TOP = 2.2;   // (the top of the tower's door: see tower.js)
 function tower(t, z, out) {
+  if (t.bell) { for (let a = 0.16; a < Math.PI * 2 - 0.13; a += 0.12) cyl(t.x + Math.sin(a + (t.yaw || 0)) * 4.4, t.y + Math.cos(a + (t.yaw || 0)) * 4.4, 0.34, z, z + BELL.top, out); return; }
   const T = TOWER, rw = T.R - 0.22, H = t.h || T.H, yaw = t.yaw || 0;
   for (let a = 0; a < Math.PI * 2; a += 0.13) cyl(t.x + Math.sin(a + yaw) * rw, t.y + Math.cos(a + yaw) * rw, 0.26, a > T.door[0] && a < T.door[1] ? z + DOOR_TOP : z, z + H + T.parapet, out);
   cyl(t.x, t.y, T.r0, z, z + H, out);

@@ -155,6 +155,15 @@ export class Build {
     F('position', this.p, 3); F('normal', this.n, 3); F('aU', this.u, 2); F('color', this.c, 3); F('aL', this.l, 4); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
+  // Every triangle turned to where its corners say it looks (for what is made without minding their order)
+  wind() {
+    const { p, n, i } = this;
+    for (let k = 0; k < i.length; k += 3) {
+      const [a, b, c] = [i[k] * 3, i[k + 1] * 3, i[k + 2] * 3], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      if ((uy * vz - uz * vy) * n[a] + (uz * vx - ux * vz) * n[a + 1] + (ux * vy - uy * vx) * n[a + 2] < 0) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; }
+    }
+    return this;
+  }
 }
 // The houses of a cell as they are always drawn: fronts, courts, party walls and roofs. x, z from (ox, oz)
 function shell(cell, ox, oz) {
@@ -285,8 +294,8 @@ export class CityView {
     const M = this.monuments ||= monuments(city.monuments), far = Math.min(400, FAR * 2.2 * Math.max(0.6, GFX.viewK));
     for (const m of M) {
       const d = Math.hypot(m.x - x, m.y - y) - m.r;
-      if (d > far) { if (m.mesh) m.mesh.visible = false; continue; }
-      if (!m.mesh) { const B = new Build(), ox = Math.round(m.x), oz = Math.round(m.y); m.make(B, L, ox, oz); m.mesh = new THREE.Mesh(B.geometry(), MAT2); m.mesh.position.set(CITY.x + ox, 0, CITY.y + oz); m.mesh.updateMatrix(); m.mesh.matrixAutoUpdate = false; m.mesh.castShadow = m.mesh.receiveShadow = true; this.group.add(m.mesh); m.mesh.updateMatrixWorld(true); this.view.shadows?.stale?.(false); return; }
+      if (d > (m.far || far)) { if (m.mesh) m.mesh.visible = false; continue; }
+      if (!m.mesh) { const B = new Build(), ox = Math.round(m.x), oz = Math.round(m.y); m.make(B, L, ox, oz); B.wind(); m.mesh = new THREE.Mesh(B.geometry(), m.far ? MAT : MAT2); m.mesh.position.set(CITY.x + ox, 0, CITY.y + oz); m.mesh.updateMatrix(); m.mesh.matrixAutoUpdate = false; m.mesh.castShadow = m.mesh.receiveShadow = true; this.group.add(m.mesh); m.mesh.updateMatrixWorld(true); this.view.shadows?.stale?.(false); return; }
       m.mesh.visible = true;
     }
   }

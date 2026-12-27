@@ -11,6 +11,7 @@ import { ihash } from './util.js';
 import { OWN, FADRI } from './three/monuments3d.js';
 import { heightOf, shopsOf, meet } from './citylook.js';
 import { roomWalls } from './cityrooms.js';
+import { bellColliders, BELL } from './world/tower.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
@@ -31,7 +32,7 @@ export class City {
       blocks: (tx, ty) => cityOwn(tx, ty),
       inner: (tx, ty) => this.ready && !!this.rooms.roofAt(tx, ty, 0),
       baseAt: (layer, tx, ty) => (layer === 'roof' && this.ready ? this.rooms.roofAt(tx, ty, 0) : null),   // (under a roof, in a shop: no rain, no sun)
-      lvlAt: (x, y, tx, ty) => this.rooms.floorAt(x, y) ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
+      lvlAt: (x, y, tx, ty) => this.rooms.floorAt(x, y) ?? this.monumentLvl(x, y) ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
       far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
     };
   }
@@ -89,7 +90,7 @@ export class City {
       this.cells[i] = cell;
       yield;
     }
-    { const c = { x: CITY.x + FADRI.x, y: CITY.y + FADRI.y, r: FADRI.r + 0.3, wall: true, city: true, tall: FADRI.y0 + 42 }; this.walls.get(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)))?.push(c) ?? this.walls.set(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)), [c]); }
+    for (const c of bellColliders(CITY.x + FADRI.x, CITY.y + FADRI.y, { door: FADRI.door, key: 'fadri', foot: FADRI.y0 })) this.putWall(c);
     const S = new DataView(b), nl = S.getUint32(8, true), nt = S.getUint32(12, true), put = (M, x, y, v) => { const q = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = M.get(q); if (L) L.push(v); else M.set(q, [v]); };
     const tower = (x, y) => Math.hypot(x - CITY.x - FADRI.x, y - CITY.y - FADRI.y) < FADRI.r + 2.5;
     for (let i = 0; i < nl; i++) { const o = 16 + i * 6, x = CITY.x + S.getInt16(o, true) / 10, y = CITY.y + S.getInt16(o + 2, true) / 10; if (!tower(x, y)) put(this.lamps, x, y, [x, y, S.getUint8(o + 4) / 256 * Math.PI * 2, S.getUint8(o + 5)]); if (i % 400 === 0) yield; }
@@ -103,6 +104,8 @@ export class City {
     }
   }
   key(cx, cy) { return cy * 65536 + cx; }
+  // A collider, in the chunk of its middle
+  putWall(c) { const k = this.key(Math.floor((c.obb?.x ?? c.x) / CHUNK), Math.floor((c.obb?.y ?? c.y) / CHUNK)), L = this.walls.get(k); if (L) L.push(c); else this.walls.set(k, [c]); }
   // A wall one cannot go through, the front of each of its shops on its own (o.lid: taken away while one may walk in, cityshops.js)
   fence([, , ax, ay, bx, by], h, p, shops) {
     const l = Math.hypot(bx - ax, by - ay);
@@ -144,6 +147,12 @@ export class City {
     const L = this.lamps.get(this.key(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)));
     if (L) for (const l of L) if (Math.floor(l[0]) === tx && Math.floor(l[1]) === ty) return (l[4] ??= this.world.gen.groundAt(l[0], l[1]));
     return null;
+  }
+  // The floor of what is walked into without being a shop: the Fadrí's
+  monumentLvl(x, y) {
+    if (!this.ready) return null;
+    const u = dxOf(x, CITY.x), v = y - CITY.y;
+    return Math.hypot(u - FADRI.x, v - FADRI.y) < BELL.out ? FADRI.y0 : null;
   }
   farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
   // Is (x, y) inside a house, by its plan?

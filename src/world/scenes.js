@@ -34,7 +34,7 @@ import { Person } from '../entities.js';
 import { Profile } from '../accounts.js';
 import { wrapIndex, inPlanet, dxOf, wrapX, HALF, H as PLANET_H, NORTH } from './planet.js';
 import { roofShape, roofPitch } from './roof.js';
-import { watchtower, halfOf, towerColliders, lighthouseColliders, HALF_SIDE, TOWER } from './tower.js';
+import { watchtower, halfOf, towerColliders, lighthouseColliders, bellColliders, HALF_SIDE, MOST_HALF, TOWER } from './tower.js';
 import { deckHeight, deckBox, deckColliders, JETTY_Y, TIMBER_L } from './hamlets.js';
 import { t as tr } from '../i18n.js';   // (as tr: t is a common local name here)
 import { tavernBlueprint, bathhouseBlueprint } from './blueprints.js';
@@ -71,7 +71,7 @@ const wellTiles = n => { const out = []; for (let j = 0; j < n; j++) for (let i 
 // The other tiles of what takes a square: a big well's (its anchor has the lowest x and y) or a watchtower's (its anchor is the
 // middle one). They have its height and nothing else; the rest, none
 const squareTiles = h => { const out = []; for (let j = -h; j <= h; j++) for (let i = -h; i <= h; i++) if (i || j) out.push([i, j]); return out; };
-const TOWER_TILES = { [HALF_SIDE]: squareTiles(HALF_SIDE), 1: squareTiles(1) };
+const TOWER_TILES = { [HALF_SIDE]: squareTiles(HALF_SIDE), 1: squareTiles(1), [MOST_HALF]: squareTiles(MOST_HALF) };
 const wideTiles = id => (watchtower(id) ? TOWER_TILES[halfOf(watchtower(id))] : wellTiles(wellSpec(id)?.n || 1));
 // ---------- the jetty and the stone bridge one builds ----------
 // What one walks on over the water (hamlets.js, deckHeight): how many tiles long; its anchor is the jetty's near end or the bridge's middle.
@@ -828,7 +828,7 @@ export class Overworld {
   // The height id would have if put on the tile (to place it and for the preview)
   levelFor(tx, ty, id) {
     const W = wellSpec(id);
-    if (watchtower(id)) return this.towerGround(tx, ty)[0];
+    if (watchtower(id)) return this.towerGround(tx, ty, halfOf(watchtower(id)))[0];
     // (a big well across the village's edge: its slab above the ground outside too, from its corners below)
     if (inBounds(tx + 0.5, ty + 0.5) && !(W?.n > 1)) return W ? 0 : this.digH(tx, ty) ?? 0;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`, have = d?.lvl?.[k];
@@ -1224,8 +1224,9 @@ export class Overworld {
         // A watchtower one builds: one climbs it as the others (tower.js); for what is put by it, its box
         const W = watchtower(id), S = halfOf(W) + 0.5, [x, y] = src.pos?.[o.key] || [tx + 0.5, ty + 0.5], a = (rot % 4) * Math.PI / 2, h = W.h, L = src.lvl?.[t] || 0;
         const lit = !!W.light && this.litFire(tx, ty);
-        Object.assign(o, { x, y, yaw: a, rot, free: true, tower: { x, y, h, yaw: a, light: W.light, lit }, model: this.towerModel(id, x, y, L, this.towerGround(tx, ty, halfOf(W))[1], lit), obb: aabb(x - S, y - S, x + S, y + S) });
+        Object.assign(o, { x, y, yaw: a, rot, free: true, tower: { x, y, h, yaw: a, light: W.light, lit, bell: W.bell }, model: this.towerModel(id, x, y, L, this.towerGround(tx, ty, halfOf(W))[1], lit), obb: aabb(x - S, y - S, x + S, y + S) });
         if (W.light) { for (const c of lighthouseColliders(x, y, `w:${t}`, a)) colliders.push(Object.assign(c, { free: true })); if (lit) lights.push({ x, y, z: 160, r: 120 }); }
+        else if (W.bell) for (const c of bellColliders(x, y, { door: a, key: `w:${t}`, foot: L })) colliders.push(Object.assign(c, { free: true }));
         else for (const c of towerColliders(x, y, { h, yaw: a, key: `w:${t}` })) colliders.push(Object.assign(c, { free: true }));
         out.solids.push({ ...o.obb, y0: 0, y1: h + TOWER.parapet });
       } else if (deckSpec(id)) {
@@ -1945,7 +1946,7 @@ export class Overworld {
     if (hit && hit.v === d.v && hit.placed === d.placed) return hit.list;
     let list = NO_TILES;
     for (const [t, raw] of Object.entries(d.placed)) {
-      if (typeof raw !== 'string' || (raw[0] !== 'w' && raw[0] !== 'l')) continue;
+      if (typeof raw !== 'string' || (raw[0] !== 'w' && raw[0] !== 'l' && !raw.startsWith('bell_tower'))) continue;
       const [id, rot] = parsePlaced(raw), W = watchtower(id);
       if (!W) continue;
       const [tx, ty] = t.split(',').map(Number), [x, y] = d.pos?.[`placed:${t}`] || [tx + 0.5, ty + 0.5], yaw = ((rot || 0) % 4) * Math.PI / 2;
@@ -1957,7 +1958,7 @@ export class Overworld {
   }
   // The one that takes tile (tx, ty), or null
   towerOf(tx, ty) {
-    for (let cy = Math.floor((ty - HALF_SIDE) / CHUNK); cy <= Math.floor((ty + HALF_SIDE) / CHUNK); cy++) for (let cx = Math.floor((tx - HALF_SIDE) / CHUNK); cx <= Math.floor((tx + HALF_SIDE) / CHUNK); cx++) {
+    for (let cy = Math.floor((ty - MOST_HALF) / CHUNK); cy <= Math.floor((ty + MOST_HALF) / CHUNK); cy++) for (let cx = Math.floor((tx - MOST_HALF) / CHUNK); cx <= Math.floor((tx + MOST_HALF) / CHUNK); cx++) {
       const list = this.towersIn(cx, cy);
       for (let i = 0; i < list.length; i++) if (Math.abs(list[i].tx - tx) <= list[i].half && Math.abs(list[i].ty - ty) <= list[i].half) return list[i];
     }
