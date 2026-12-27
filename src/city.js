@@ -14,6 +14,7 @@ import { grandOf } from './citygrand.js';
 import { roomWalls, at, yawOf } from './cityrooms.js';
 import { obb, bounds } from './world/fit.js';
 import { bellColliders, BELL } from './world/tower.js';
+import { BULL, bullLvl, bullColliders, inBull } from './world/bullring.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
@@ -86,13 +87,14 @@ export class City {
         }
         this.shopN = shopsOf(h, (x, y) => this.world.gen.groundAt(CITY.x + x, CITY.y + y), this.shopN, grandOf);
         for (const o of h.shops) { this.shops.set(o.n, o); this.rooms.put(o); }
-        h.parts.forEach((p, pi) => p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi).sort((a, b) => a.b0 - b.b0)); }));
+        h.parts.forEach((p, pi) => !(h.id === BULL.id && BULL.parts.includes(pi)) && p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi).sort((a, b) => a.b0 - b.b0)); }));
         cell.houses.push(h);
       }
       this.cells[i] = cell;
       yield;
     }
     for (const o of this.shops.values()) if (o.grand) this.openGrand(o);
+    for (const c of bullColliders()) this.putWall(c);
     for (const c of bellColliders(CITY.x + FADRI.x, CITY.y + FADRI.y, { door: FADRI.door, key: 'fadri', foot: FADRI.y0 })) this.putWall(c);
     const S = new DataView(b), nl = S.getUint32(8, true), nt = S.getUint32(12, true), put = (M, x, y, v) => { const q = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = M.get(q); if (L) L.push(v); else M.set(q, [v]); };
     const tower = (x, y) => Math.hypot(x - CITY.x - FADRI.x, y - CITY.y - FADRI.y) < FADRI.r + 2.5;
@@ -167,12 +169,12 @@ export class City {
   monumentLvl(x, y) {
     if (!this.ready) return null;
     const u = dxOf(x, CITY.x), v = y - CITY.y;
-    return Math.hypot(u - FADRI.x, v - FADRI.y) < BELL.out ? FADRI.y0 : null;
+    return Math.hypot(u - FADRI.x, v - FADRI.y) < BELL.out ? FADRI.y0 : bullLvl(x, y);
   }
   farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
   // Is (x, y) inside a house, by its plan?
   inHouse(x, y) {
-    if (!this.ready || !inCity(x, y)) return false;
+    if (!this.ready || !inCity(x, y) || inBull(x, y)) return false;
     const u = dxOf(x, CITY.x), v = y - CITY.y, ci = Math.floor((u + EDGE) / SIDE), cj = Math.floor((v + EDGE) / SIDE);
     for (let j = Math.max(0, cj - 2); j <= Math.min(CELLS - 1, cj + 2); j++) for (let i = Math.max(0, ci - 2); i <= Math.min(CELLS - 1, ci + 2); i++) {
       const c = this.cells[j * CELLS + i];

@@ -5173,6 +5173,34 @@ async function soloTests(game) {
       check(floorName(0) !== floorName(1), 'the names of the floors');
     } finally { S1.setTile(x, y, 'air'); W.setTile(x, y, 'air'); }
   });
+  await test('city (english): all there is in its shops, flats and great buildings can be made; each hall in its house, its doors, its people and what they sell', async () => {
+    const { CITY } = await import('./world/city.js'), { KINDS, PORTAL, flatPlan } = await import('./citylook.js'), { roomOf, flatRoom, at } = await import('./cityrooms.js'), { outOf } = await import('./citygrand.js'), { hoursOf, titleOf } = await import('./cityshops.js');
+    const p = game.player, was = [p.x, p.y], R = game.city.rooms, money0 = game.money, mine0 = R.flats.mine;
+    try {
+      await goTo(game, CITY.x + 10, CITY.y + 2); for (let i = 0; i < 400 && !game.city.ready; i++) { game.city.update(0); await sleep(20); }
+      check(game.city.ready, 'the city does not come');
+      const all = [...game.city.shops.values()], grand = all.filter(o => o.grand), made = id => RECIPES.some(r => r.out === id) || PIECES[id]?.cost?.length, no = new Set(), seen = new Set();
+      check(grand.length === 6, `great buildings: ${grand.length}`);
+      const look = o => { for (const it of roomOf(o).items || []) { seen.add(it.id); if (!made(it.id)) no.add(it.id); } };
+      for (const o of grand) look(o);
+      for (let k = 0; k < PORTAL; k++) for (const o of all.filter(q => q.kind === k).slice(0, 6)) look(o);
+      for (const o of all.filter(q => q.kind === PORTAL).slice(0, 12)) { const P = flatPlan(o.h, o); if (P) for (const it of flatRoom(P).items) { seen.add(it.id); if (!made(it.id)) no.add(it.id); } }
+      check(seen.size > 20 && !no.size, `nobody can make: ${[...no]}`);
+      for (const o of grand) {
+        const k = KINDS[o.kind], M = roomOf(o);
+        check(outOf(o) <= 2 && o.lid.length && hoursOf(o.kind).length && titleOf(o) !== `city.place.${k}`, `${k}: out of its house ${outOf(o)}, lids ${o.lid.length}`);
+        for (const P of M.posts) check(P.act || SHOPS[P.shop]?.stock?.length, `${k}: ${P.shop} sells nothing`);
+        const c = (o.hole[0] + o.hole[1]) / 2; check(R.shopAt(...at(o, c, 3)) === o && !R.shopAt(...at(o, c, -2)), `${k}: where one is inside`);
+      }
+      // (the bullring: open to the sand by its gate, its floor over the ground, no step too high along its passage and its stairs)
+      const { BULL, bullLvl, bullColliders, isStair } = await import('./world/bullring.js'), ring = (i, r) => { const a = BULL.a0 + (i + 0.5) / BULL.n * Math.PI * 2; return [CITY.x + BULL.x + Math.sin(a) * r, CITY.y + BULL.z + Math.cos(a) * r]; };
+      const stair = Array.from({ length: BULL.n }, (_, i) => i).find(isStair), C = bullColliders();
+      for (const [i, r1] of [[BULL.gate, 52], [stair, 44]]) { let last = null; for (let r = 5; r < r1; r += 0.25) { const [x, y] = ring(i, r), l = bullLvl(x, y); check(l >= w().gen.groundAt(x, y) - 0.02 && (last === null || Math.abs(l - last) < 0.35), `the bullring at ${i}, ${r}: ${last} → ${l}`); last = l; check(!C.some(c => Math.hypot(Math.max(0, Math.abs((x - c.obb.x) * c.obb.ux + (y - c.obb.y) * c.obb.uy) - c.obb.hx), Math.max(0, Math.abs((x - c.obb.x) * c.obb.vx + (y - c.obb.y) * c.obb.vy) - c.obb.hy)) < 0.3), `something in the way at ${i}, ${r}`); } }
+      // (a flat signed for at the town hall)
+      const hall = grand.find(o => KINDS[o.kind] === 'town_hall'), L = R.halls.register(hall); check(L.length > 2, `flats in the register: ${L.length}`);
+      R.flats.mine = {}; const id = `${L[0].q.h.id}:${L[0].n}`; R.flats.keep(id, 'own'); const out = {}; R.flats.save(out); check(out.city.flats[id].new && !R.flats.offers(L[0].q).includes(L[0].n), 'what is bought is still for sale');
+    } finally { R.flats.mine = mine0; game.money = money0; await goTo(game, ...was); }
+  });
 
   await test('guide (english): the missions: every text and signal there; done by doing, paid once, saved, skipped, followed and put away', async () => {
     const S = game.steps, U = game.guide, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, out0 = {}, seen = U.seen, statsWas = { ...st.v }; U.save(out0);

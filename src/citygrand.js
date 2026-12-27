@@ -46,7 +46,11 @@ export function grandOf(h, ground, n) {
 const SHAPE = {
   market(o) {
     const wells = [1, 2, 3].map(i => { const r = o.h.parts[i].rings[0], S = [], Q = []; for (let k = 0; k < r.length; k += 2) { const x = r[k] - o.x, y = r[k + 1] - o.y; S.push(x * o.ux + y * o.uy); Q.push(x * o.vx + y * o.vy); } S.sort((a, b) => a - b); Q.sort((a, b) => a - b); return [S[1] + 0.35, S[2] - 0.35, Math.max(3, Q[1] + 0.35), Math.min(o.d - 1.5, Q[2] - 0.35)]; }).sort((a, b) => a[0] - b[0]);
-    return { wells, zones: [[0, o.w, 0, o.d, o.H], ...wells.map(w => [...w, 5.8])] };
+    // (its low ceiling, between the wells and before and behind each: no zone over another, for the camera)
+    const zones = []; let s = 0;
+    for (const [a, b, c, d] of wells) { zones.push([s, a, 0, o.d, o.H], [a, b, 0, c, o.H], [a, b, d, o.d, o.H], [a, b, c, d, 5.8]); s = b; }
+    zones.push([s, o.w, 0, o.d, o.H]);
+    return { wells, zones: zones.filter(([a, b, c, d]) => b - a > 0.05 && d - c > 0.05) };
   },
   // (the foyer behind its front, and across it the house, with the stage at its right)
   theatre: () => ({ rects: [[4.9, 15.1, 0, 7.5], [0, 17.4, 7.5, 14.6]], zones: [[4.9, 15.1, 0, 7.4, 3.5], [0, 17.4, 7.4, 14.6, 8.3]] }),

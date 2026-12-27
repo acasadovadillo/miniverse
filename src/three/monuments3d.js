@@ -4,11 +4,12 @@
 import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
 
 import { CHURCH } from '../citygrand.js';
+import { BULL, RUN, isStair, treadOf, stairAt, wayAt } from '../world/bullring.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, LAST_ROW = BULL.R - 1 - RUN;
 // What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks
 export const OWN = {
-  '1486/1': { all: true }, '1474/1': { parts: [5, 9], look: { st: 'old', tint: '#e2c79a', shop: false } },
+  '1486/1': { all: true }, '1474/1': { parts: BULL.parts, look: { st: 'old', tint: '#e2c79a', shop: false } },
   '1430/3': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '1485/8': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
   '1590/3': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '1319/5': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '1699/6': { look: { st: 'old', tint: '#ead9b8', shop: false } },
 };
@@ -266,15 +267,46 @@ function theatre(K, h) {
   sign(K, F, T - 0.4, Math.min(8, w), 4, 0.35);
 }
 function bullring(K, h) {
-  const { L } = K, y = h.y, x = -668.4, z = 12, R = 45.6, n = 48, H = 11, OCH = '#e6c997', a0 = TAU / 96;
-  K.tint(OCH); K.prism(x, z, R, R, y - 2, y + H, n, L.wall, a0, 4); K.tint('#b5563c'); K.prism(x, z, R + 0.12, R + 0.12, y + 5.1, y + 5.7, n, L.wall, a0); K.prism(x, z, R, R + 0.5, y + H - 0.4, y + H, n, L.wall, a0); K.prism(x, z, R + 0.5, R + 0.5, y + H, y + H + 0.5, n, L.wall, a0); K.prism(x, z, R + 0.12, R + 0.12, y - 2, y + 0.9, n, L.wall, a0);
-  for (let i = 0; i < n; i++) { const F = K.side(x, z, R, n, i, a0), c = F.l / 2; K.arch(F, c, y, 2.7, 4.2, { lay: i % 6 === 0 ? L.door1 : L.dark, stone: '#b5563c', frame: 0.3, out: 0.12 }); K.arch(F, c, y + 6.4, 1.9, 3, { stone: '#b5563c', frame: 0.25, out: 0.1 }); }
-  // (the stands, down to the ring of sand; seen from inside and from the roofs)
-  const rows = 11, r0 = 27.5, y1 = y + 1.6, B = K.B, P = (a, r, yy) => [x - K.ox + Math.sin(a) * r, yy, z - K.oz + Math.cos(a) * r], s = [L.stone, 1, 0, -1];
-  for (let k = 0; k < rows; k++) for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU, m = (a + b) / 2, ra = r0 + (R - 1 - r0) * k / rows, rb = r0 + (R - 1 - r0) * (k + 1) / rows, ya = y1 + (H - 2.6) * k / rows, yb = y1 + (H - 2.6) * (k + 1) / rows; K.tint(i % 8 === 0 ? '#c9b894' : '#e4dac4'); B.quad(P(b, ra, ya), P(a, ra, ya), P(a, ra, yb), P(b, ra, yb), [-Math.sin(m), 0, -Math.cos(m)], [0, 0, 1, 0.3], s); B.quad(P(a, ra, yb), P(a, rb, yb), P(b, rb, yb), P(b, ra, yb), [0, 1, 0], [0, 0, 0.5, 1], s); }
-  for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU, m = (a + b) / 2, N = [-Math.sin(m), 0, -Math.cos(m)], q = [L.wall, 1, 0, -1]; K.tint(OCH); B.quad(P(b, R - 1, y + H - 1), P(a, R - 1, y + H - 1), P(a, R - 1, y + H + 0.5), P(b, R - 1, y + H + 0.5), N, [0, 0, 1, 0.4], q); B.quad(P(a, R - 1, y + H + 0.5), P(a, R + 0.5, y + H + 0.5), P(b, R + 0.5, y + H + 0.5), P(b, R - 1, y + H + 0.5), [0, 1, 0], [0, 0, 0.4, 1], q); K.tint('#a33a2b'); B.quad(P(b, r0, y - 0.5), P(a, r0, y - 0.5), P(a, r0, y1), P(b, r0, y1), N, [0, 0, 1, 0.5], q); B.quad(P(b, r0 - 1.8, y - 0.5), P(a, r0 - 1.8, y - 0.5), P(a, r0 - 1.8, y + 1.5), P(b, r0 - 1.8, y + 1.5), N, [0, 0, 1, 0.5], q); }
-  K.tint('#d9b877'); K.top(x, z, r0, y + 0.12, n, L.wall, a0);
-  { const F = K.side(x, z, R, n, 11, a0); sign(K, { ...F, at: (u, v, w) => F.at(u, v, w + 0.3) }, y + 5, 5.4, 5); }
+  const { L } = K, y = h.y, { x, z, R, n, a0, r0, rows, gate, hole, sand, fence } = BULL, H = BULL.top - y, OCH = '#e6c997', RED = '#b5563c', B = K.B, st = [L.stone, 1, 0, -1], P = (a, r, yy) => [x - K.ox + Math.sin(a) * r, yy, z - K.oz + Math.cos(a) * r], f = wayAt(R), way = c => ({ c, w: hole[0], y: f, h: hole[1] });
+  for (let i = 0; i < n; i++) {
+    const F = K.side(x, z, R, n, i, a0), G = K.side(x, z, R + 0.12, n, i, a0), c = F.l / 2, e = c - hole[0] / 2;
+    K.tint(OCH);
+    if (i === gate) { K.pierced(F, 0, F.l, f, y + H, [way(c)], L.wall, 0, 4); K.quad(F, 0, F.l, y - 2, f, 0, L.wall, 4); K.tint('#d8b98a'); K.soffit(F, way(c), 0, -1, L.stone); K.tint(RED); K.box(G, 0, e - 0.35, y - 2, y + 0.9, -0.1, 0, L.wall); K.box(G, F.l - e + 0.35, F.l, y - 2, y + 0.9, -0.1, 0, L.wall); K.arch(F, c, f, hole[0], hole[1], { panel: false, stone: RED, frame: 0.35, out: 0.2 }); } else {
+      K.quad(F, 0, F.l, y - 2, y + H, 0, L.wall, 4); K.tint(RED); K.quad(G, 0, G.l, y - 2, y + 0.9, 0, L.wall); K.arch(F, c, y, 2.7, 4.2, { lay: i % 6 === 0 ? L.door1 : L.dark, stone: RED, frame: 0.3, out: 0.12 });
+    }
+    K.tint(RED); K.quad(G, 0, G.l, y + 5.1, y + 5.7, 0, L.wall); K.arch(F, c, y + 6.4, 1.9, 3, { stone: RED, frame: 0.25, out: 0.1 });
+  }
+  K.tint(RED); K.prism(x, z, R, R + 0.5, y + H - 0.4, y + H, n, L.wall, a0); K.prism(x, z, R + 0.5, R + 0.5, y + H, y + H + 0.5, n, L.wall, a0);
+  // (within: the stands, down to the ring of sand; their stairs, between them; and the passage from the gate)
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / n * TAU, b = a0 + (i + 1) / n * TAU, m = (a + b) / 2, N = [-Math.sin(m), 0, -Math.cos(m)], q = [L.wall, 1, 0, -1];
+    const rise = (r, y0, y1, s = st) => B.quad(P(b, r, y0), P(a, r, y0), P(a, r, y1), P(b, r, y1), N, [0, 0, 1.4, (y1 - y0) / 2.4], s), flat = (ra, rb, ya, yb, s = st) => B.quad(P(a, ra, ya), P(a, rb, yb), P(b, rb, yb), P(b, ra, ya), [0, 1, 0], [0, 0, (rb - ra) / 2.4, 1.4], s);
+    // (the wall's back, over what stands before it)
+    K.tint(OCH); rise(R - 1, i === gate ? y + H - 3.2 : y + H - 1.1, y + H + 0.5, q); B.quad(P(a, R - 1, y + H + 0.5), P(a, R + 0.5, y + H + 0.5), P(b, R + 0.5, y + H + 0.5), P(b, R - 1, y + H + 0.5), [0, 1, 0], [0, 0, 0.5, 1], q);
+    if (i === gate) {
+      const I = K.wall(x + Math.sin(b) * (R - 1), z + Math.cos(b) * (R - 1), x + Math.sin(a) * (R - 1), z + Math.cos(a) * (R - 1)); K.tint(OCH); K.pierced(I, 0, I.l, f, y + H - 3.2, [way(I.l / 2)], L.wall, 0, 4);
+      K.tint('#d9b877'); const W = BULL.way, D = [...W.slice(0, 3).map(w => w[0]), R - 1]; for (let k = 0; k + 1 < D.length; k++) flat(D[k], D[k + 1], wayAt(D[k]) + 0.01, wayAt(D[k + 1]) + 0.01, q);
+      // (under the arch and out to the street, a ramp as wide as it)
+      { const F = K.side(x, z, R, n, i, a0), c = F.l / 2, w = hole[0] / 2, u = F.l / 2 / Math.tan(Math.PI / n), Q = (s, r) => F.at(c + s, wayAt(r) + 0.02, r - u), end = W.at(-1)[0]; K.tint('#cdbf9f'); B.quad(Q(-w, end), Q(w, end), Q(w, R - 1.1), Q(-w, R - 1.1), [0, 1, 0], [0, 0, 1.2, 2.6], st); for (const e of [-1, 1]) { const T = (r, d) => { const p = Q(e * w, r); return [p[0], p[1] - d, p[2]]; }; B.quad(T(R, 0.8), T(end, 0.8), T(end, 0), T(R, 0), e > 0 ? F.right : F.left, [0, 0, 2, 0.3], st); } }
+      for (const e of [0, 1]) for (let k = 0; k < rows; k++) {
+        const g = e ? b : a, ra = r0 + RUN * k, rb = ra + RUN, V = e ? K.wall(x + Math.sin(g) * rb, z + Math.cos(g) * rb, x + Math.sin(g) * ra, z + Math.cos(g) * ra) : K.wall(x + Math.sin(g) * ra, z + Math.cos(g) * ra, x + Math.sin(g) * rb, z + Math.cos(g) * rb);
+        K.tint('#dccaa4'); K.box(V, 0, V.l, sand - 0.4, treadOf(k) + 0.9, -0.12, 0.12, L.stone); }
+      continue;
+    }
+    if (isStair(i)) {
+      const S = 40, d = (LAST_ROW - r0) / S; K.tint('#cdbd9a');
+      for (let k = 0; k < S; k++) { const r = r0 + d * k, y0 = stairAt(r), y1 = stairAt(r + d); rise(r, y0, y1); flat(r, r + d, y1, y1); }
+      flat(LAST_ROW, R - 1, stairAt(R), stairAt(R));
+      // (the sides of the stands, where they are over the stairs)
+      for (const e of [0, 1]) for (let k = 0; k < rows - 1; k++) { const g = e ? b : a, ra = r0 + RUN * k, rb = ra + RUN, t = e ? [-Math.cos(g), 0, Math.sin(g)] : [Math.cos(g), 0, -Math.sin(g)]; K.tint('#d6c6a2'); B.quad(P(g, ra, stairAt(ra) - 0.3), P(g, rb, stairAt(rb) - 0.3), P(g, rb, treadOf(k)), P(g, ra, treadOf(k)), t, [0, 0, 0.6, 0.6], st); }
+      continue;
+    }
+    for (let k = 0; k < rows; k++) { const ra = r0 + RUN * k; K.tint(k ? '#e4dac4' : '#dccaa4'); rise(ra, k ? treadOf(k - 1) : sand - 0.6, treadOf(k)); K.tint('#e4dac4'); flat(ra, ra + RUN, treadOf(k), treadOf(k)); }
+    // (the wooden ring round the sand, with the step along it)
+    const W = K.side(x, z, fence, n, i, a0); K.tint('#a3342c'); K.box(W, 0, W.l, sand - 0.3, sand + 1.35, -0.05, 0.05, L.planks, 2); K.tint('#f0e6d2'); K.box(W, 0, W.l, sand + 0.42, sand + 0.5, -0.2, 0.2, L.planks, 2);
+  }
+  K.tint('#d9b877'); K.top(x, z, r0, sand, n, L.wall, a0); K.tint('#f4ecdc'); for (const r of [14, 17]) K.ring(x, z, r, r + 0.12, sand + 0.012, true, L.paint, { n: 64 });
+  for (const i of [11, gate]) { const F = K.side(x, z, R, n, i, a0); sign(K, { ...F, at: (u, v, w) => F.at(u, v, w + 0.3) }, y + 5, 5.4, 5); }
 }
 const MAKE = { '1486/1': cathedral, '1474/1': bullring, '1430/3': townHall, '1485/8': market, '1590/3': casino, '1319/5': post, '1699/6': theatre };
 // Every monument: [the name, make(B, L, ox, oz), its middle and how far from it it reaches, m]

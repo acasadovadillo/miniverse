@@ -10,6 +10,7 @@ import { KINDS, PORTAL } from './citylook.js';
 import { CityFlats } from './cityflats.js';
 import { CityHalls } from './cityhalls.js';
 import { inRects } from './citygrand.js';
+import { inBull } from './world/bullring.js';
 import { at, yawOf, doorSpan, roomOf } from './cityrooms.js';
 import { SHOPS } from './economy.js';
 import { BUYS } from './bizrules.js';
@@ -77,8 +78,8 @@ export class CityShops {
     return null;
   }
   // (their ceilings, for the camera: three/engine.js camHits)
-  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= (o.wells?.length ? [] : o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
-  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); return o ? o.kind === PORTAL ? this.flats.address(o) : titleOf(o) : null; }
+  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= (o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
+  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); if (!o && this.city.ready && inBull(x, y, -0.5)) return t('city.place.bullring'); return o ? o.kind === PORTAL ? this.flats.address(o) : titleOf(o) : null; }
   // The height of the floor at (x, y), over the sea: a shop's, a hall's, or the house's whose flat one is in; null: none
   floorAt(x, y) { const U = this.flats.up; return U && this.flats.holds(U, x, y, 0.9) ? U.P.h.y : this.shopAt(x, y)?.f ?? null; }
   // What is over tile (tx, ty) on storey n, as a roof: the floor of the flat one is in, or a ceiling
