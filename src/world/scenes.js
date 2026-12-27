@@ -353,6 +353,10 @@ function joinedWalls(list) {
 // [sx, sy]: how far it moves to sit against a wall. Returns true if it is flat (a rug) and goes on the floor.
 // Does the segment (x0, y0)-(x1, y1) cross box b?
 function crosses(x0, y0, x1, y1, b) {
+  if (b.city && b.obb) {   // (the city's walls, which stand turned any way: in their own axes)
+    const o = b.obb, a0 = (x0 - o.x) * o.ux + (y0 - o.y) * o.uy, a1 = (x1 - o.x) * o.ux + (y1 - o.y) * o.uy, c0 = (x0 - o.x) * o.vx + (y0 - o.y) * o.vy, c1 = (x1 - o.x) * o.vx + (y1 - o.y) * o.vy;
+    return crosses(a0, c0, a1, c1, { x0: -o.hx, x1: o.hx, y0: -o.hy, y1: o.hy });
+  }
   let t0 = 0, t1 = 1;
   for (const [p, d, lo, hi] of [[x0, x1 - x0, b.x0, b.x1], [y0, y1 - y0, b.y0, b.y1]]) {
     if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }

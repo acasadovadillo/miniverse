@@ -6,6 +6,7 @@
 // Each house looks as those of its year and its use do in the city: the old plastered ones with iron balconies, the modernist ones, the
 // blocks of the sixties and seventies with long balconies, brick, and the glass of today. Metres, y up.
 import * as THREE from 'three';
+import { RoomsView } from './cityrooms3d.js';
 import { rng, ihash } from '../util.js';
 import { GFX } from '../settings.js';
 import { CITY } from '../world/city.js';
@@ -75,13 +76,17 @@ function* paintStack() {
     [L.french]: () => { fill('#6b5138'); for (const x of [7, 67]) { glass(x, 6, 54, 84); fill('#5a432e', x, 94, 54, 28); fill('#6b5138', x, 34, 54, 4); fill('#6b5138', x, 62, 54, 4); } },
     [L.rose]: () => { fill('#cbbb98'); glass(4, 4, 120, 120); g.save(); g.translate(64 * U, 64 * U); for (let i = 0; i < 12; i++) { g.fillStyle = `hsla(${[210, 20, 350, 45][i % 4]},55%,45%,.55)`; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 56 * U, i * Math.PI / 6, (i + 1) * Math.PI / 6); g.fill(); } for (const [z, f] of [[g, '#d8cbb0'], [m, '#808080']]) { if (z === m) { m.save(); m.translate(64 * U, 64 * U); } z.strokeStyle = f; z.lineWidth = 4 * U; for (let i = 0; i < 12; i++) { z.beginPath(); z.moveTo(0, 0); z.lineTo(Math.cos(i * Math.PI / 6) * 60 * U, Math.sin(i * Math.PI / 6) * 60 * U); z.stroke(); } for (const r of [14, 38, 60]) { z.beginPath(); z.arc(0, 0, r * U, 0, 7); z.stroke(); } if (z === m) m.restore(); } g.restore(); },
     [L.names]: () => { ['AJUNTAMENT', 'MERCAT CENTRAL', 'CASINO ANTIC', 'CORREUS', 'TEATRE PRINCIPAL', 'PLAÇA DE BOUS'].forEach((s, i) => { const y = i * 128 / 6; fill(['#d9cbaa', '#2c4f58', '#efe2c4', '#d9b13c', '#6d2430', '#a33a2b'][i], 0, y, 128, 128 / 6 + 0.5); g.fillStyle = ['#3a2f20', '#f3ecd8', '#5a4326', '#23303c', '#f3e3b8', '#f6ead0'][i]; g.font = `700 ${11.5 * U}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 64 * U, (y + 11) * U, 120 * U); }); },
+    // (inside the shops: a painted wall, floorboards, and big pale tiles)
+    [L.paint]: () => { fill('#f6f5f1', 0, 0, 128, 128, 1); grain(3000, 0.05); },
+    [L.planks]: () => { fill('#6b4a30'); for (let y = 0; y < 128; y += 16) { const cut = R() * 128; for (const x of [cut - 128, cut]) { const v = R() * 26; fill(`rgb(${188 + v},${152 + v},${112 + v})`, x + 0.5, y + 0.5, 127, 15); for (let k = 0; k < 7; k++) fill('rgba(90,58,30,.13)', x + R() * 90, y + 1 + R() * 13, 20 + R() * 50, 0.7); } } },
+    [L.slab]: () => { fill('#b9b6ae'); for (let y = 0; y < 128; y += 64) for (let x = 0; x < 128; x += 64) { const v = R() * 7; fill(`rgb(${232 + v},${229 + v},${222 + v})`, x + 0.6, y + 0.6, 62.8, 62.8); } grain(5000, 0.06); },
     [L.none]: () => { fill('#000', 0, 0, 128, 128, 0); },
     [L.awning]: () => { for (let x = 0, i = 0; x < 128; x += 16, i++) fill(i % 2 ? '#e9e4d8' : '#ffffff', x, 0, 16, 128, i % 2 ? 0.5 : 1); },
   };
   for (let i = 0; i < L.N; i++) {
     R = rng(77 + i * 13);
     const pair = i >= L.old && i < L.party && (i - L.old) % 2 === 1;
-    if (i >= L.window) shopFront(i - L.window, false); else if (i === L.tattoo) shopFront(12); else if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
+    if (i >= L.window && i < L.paint) shopFront(i - L.window, false); else if (i === L.tattoo) shopFront(12); else if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE && i < L.tattoo) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
     // (row 0 of a layer is its foot)
     const p = g.getImageData(0, 0, S, S).data, q = m.getImageData(0, 0, S, S).data, o0 = i * S * S * 4;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = (y * S + x) * 4, o = o0 + ((S - 1 - y) * S + x) * 4; data[o] = p[a]; data[o + 1] = p[a + 1]; data[o + 2] = p[a + 2]; data[o + 3] = q[a]; }
@@ -114,7 +119,7 @@ function material(side) {
       if (rail && ct.a < 0.3) discard;
       diffuseColor.rgb = ct.rgb * mix(vec3(1.0), diffuseColor.rgb, rail ? 0.0 : smoothstep(0.6, 0.95, ct.a));
       float pane = rail ? 0.0 : 1.0 - smoothstep(0.08, 0.4, ct.a);
-      bool shop = (lay > ${L.shop - 0.5} && lay < ${L.door - 0.5}) || lay > ${MORE - 0.5};
+      bool shop = (lay > ${L.shop - 0.5} && lay < ${L.door - 0.5}) || (lay > ${MORE - 0.5} && lay < ${L.paint - 0.5});
       if (abs(lay - ${L.none}.0) < 0.5) discard;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float on = shop ? cShop : step(1.0 - cLit, fract(ch * 7.31 + vL.z * 0.137));
@@ -124,10 +129,11 @@ function material(side) {
   return m;
 }
 let MAT = null, MAT2 = null;
+export const cityMat = () => MAT;
 
 // ---------- the shapes ----------
 const col = new THREE.Color();
-class Build {
+export class Build {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.l = []; this.i = []; }
   tint(hex, k = 1) { col.set(hex); this.t = [col.r * k, col.g * k, col.b * k]; return this; }
   v(x, y, z, n, u, v, l) { this.p.push(x, y, z); this.n.push(n[0], n[1], n[2]); this.u.push(u, v); this.c.push(...this.t); this.l.push(l[0], l[1], l[2], l[3]); }
@@ -236,6 +242,7 @@ function relief(cell, ox, oz) {
 export class CityView {
   constructor(view) {
     this.view = view; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; view.scene.add(this.group);
+    this.rooms = new RoomsView(view, this.group);   // (the shops one is by, inside: cityrooms3d.js)
     this.cells = new Map(); this.stats = { cells: 0, tris: 0, ms: 0 };
   }
   update(game, scene) {
@@ -269,6 +276,7 @@ export class CityView {
       if (o?.near) o.near.visible = near;
     }
     for (const [k, o] of this.cells) if (!keep.has(k)) { this.drop(o); this.cells.delete(k); }
+    if (this.rooms.update(game, city.rooms, MAT, U.cOpen.value)) this.view.shadows?.stale?.(false);
     if (made) { this.view.shadows?.stale?.(false); this.stats.ms = performance.now() - t0; }
     this.stats.cells = this.cells.size;
   }
@@ -289,5 +297,5 @@ export class CityView {
     return m;
   }
   drop(o) { for (const m of [o.shell, o.near]) if (m) { this.group.remove(m); m.geometry.dispose(); } }
-  clear() { for (const o of this.cells.values()) this.drop(o); this.cells.clear(); for (const m of this.monuments || []) if (m.mesh) { this.group.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh = null; } }
+  clear() { this.rooms.clear(); for (const o of this.cells.values()) this.drop(o); this.cells.clear(); for (const m of this.monuments || []) if (m.mesh) { this.group.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh = null; } }
 }

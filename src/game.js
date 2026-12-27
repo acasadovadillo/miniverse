@@ -189,6 +189,7 @@ import { Phone } from './phone.js';
 import { PaperMap } from './papermap.js';
 import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
+import { CityShops } from './cityshops.js';   // (the city's shops, inside)
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // What no longer exists in the game and what it cost. On loading a game it is removed from wherever it is (the backpack, the
@@ -438,7 +439,7 @@ export class Game {
     this.encounters = this.addSystem(new Encounters(this));
     this.bounty = apagada('cazarrecompensas') ? null : this.addSystem(new Bounty(this));   // (bounty hunters after you, and outlaws to bring in: src/bounty.js)
     this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
-    this.city = this.addSystem(new City(this));   // (Castelló, 26 km from the village: src/city.js)
+    this.city = this.addSystem(new City(this, CityShops));   // (Castelló, 26 km from the village: src/city.js)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
     this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, zombies and bats heard near you: src/monstersounds.js)
@@ -1576,6 +1577,7 @@ export class Game {
     const p = this.player, own = inOwnHouse(p.x, p.y), room = this.roomName(own);
     if (room) return room;
     if (own) return t('place.your_house');
+    { const n = this.city?.rooms.nameAt(p.x, p.y); if (n) return n; }   // (in a shop of the city: cityshops.js)
     for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return t('place.house_of', { name: houseWho(h, t) });
     if (inTavern(p.x, p.y)) return t(innUp(p.x, p.y, p.z) ? 'place.inn_rooms' : 'place.inn');   // (Anselmo's inn: inn.js)
     if (this.inn?.inBath(p.x, p.y)) return t('place.inn_bath');

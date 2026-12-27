@@ -6,7 +6,7 @@ export const GROUND = 3, FLOOR = 3;   // m: how high the ground floor is, and ea
 export const heightOf = n => n * FLOOR;
 
 // The pictures of the fronts, by their layer (city3d.js paints them)
-export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, N: 64 };
+export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, N: 67 };
 // (the shops' fronts, with their door: the first six at shop, the next six at MORE, the tattooist's at tattoo; from window on, the
 // same shops' second bay, all window)
 export const MORE = 44;
@@ -38,7 +38,7 @@ export const frontLayer = k => (k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.t
 // its height, the foot of the window, the lintel and the sign (S0 to S1)
 export const FRONT = { A: 8 / 128, B: 80 / 128, C: 84 / 128, D: 124 / 128, foot: 12 / 128, lintel: 92 / 128, S0: 96 / 128, S1: 114 / 128 };
 const WALL = 0.2, DEEP = 8, LEAST = 3.4, STEP = 0.6;   // m: half a party wall; how deep a shop is at most and at least; the steps it is tried in
-const DROP = 1.25, RISE = 0.6;                         // m its floor may be under the house's, and over it (the street goes up and down)
+const DROP = 1.25, RISE = 0.3, STEP_IN = 0.32;                         // m its floor may be under the house's, and over it (the street goes up and down); and the step at its door, where the ground rises inside
 // Is the rectangle o + u·[0, w] + v·[0, d] all within the outline (rings: the outer one and its courts)?
 function fits(rings, ox, oy, ux, uy, vx, vy, w, d) {
   for (const [a, b] of [[0.05, d], [w - 0.05, d], [w / 2, d / 2]]) { const x = ox + ux * a + vx * b, y = oy + uy * a + vy * b; if (!within(rings, x, y)) return false; }
@@ -98,6 +98,8 @@ export function shopsOf(h, ground, n0) {
         o.f = g;
         for (o.d = DEEP; o.d >= LEAST; o.d -= STEP) if (fits(p.rings, o.x, o.y, ux, uy, vx, vy, o.w, o.d + WALL) && !h.shops.some(z => meet(o, z))) break;
         if (o.d < LEAST) continue;
+        for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03);
+        if (o.f - g > STEP_IN || o.f > h.y + RISE) continue;
         o.n = ++n0; o.kind = ihash(K.seed, i * 64 + b, 9) < 0.025 ? 12 : Math.floor(ihash(K.seed, i * 64 + b, 10) * 12);
         h.shops.push(o);
       }

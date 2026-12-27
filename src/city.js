@@ -10,6 +10,7 @@ import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
 import { OWN, FADRI } from './three/monuments3d.js';
 import { heightOf, shopsOf, meet } from './citylook.js';
+import { roomWalls } from './cityrooms.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
@@ -17,26 +18,32 @@ const ASK = 900, STEP_MS = 3, THICK = 0.3, PIECE = 14; // m off the city its fil
 const TREES = ['oak', 'pine', 'palm'];
 
 export class City {
-  constructor(game) {
+  // Shops: the shops one walks into (cityshops.js CityShops; given by game.js, since it takes in what they sell)
+  constructor(game, Shops) {
     this.game = game;
     this.ready = false; this.asked = 0; this.v = 0;
     this.walls = new Map(); this.trees = new Map(); this.lamps = new Map(); this.parts = new Map();   // by chunk
     this.shops = new Map(); this.shopN = 0; this.doors = new Map();   // (the shops, by their number and by the chunk of their door)
     this.cells = new Array(CELLS * CELLS).fill(null); this.monuments = new Map();   // (the houses that are monuments, by their number)
+    this.rooms = new Shops(this);
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
       blocks: (tx, ty) => cityOwn(tx, ty),
-      lvlAt: (x, y, tx, ty) => this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
+      baseAt: (layer, tx, ty) => (layer === 'roof' && this.ready && this.rooms.shopAt(tx + 0.5, ty + 0.5) ? 'tejado_gris' : null),   // (under a roof, in a shop: no rain, no sun)
+      lvlAt: (x, y, tx, ty) => this.rooms.shopAt(x, y)?.f ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
       far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
     };
   }
   get world() { return this.game.world; }
-  join(w) { if (!w.layers.includes(this.layer)) w.layers.push(this.layer); }
+  join(w) { if (!w.layers.includes(this.layer)) w.layers.push(this.layer); w.ceilings = () => this.rooms.ceilings(); }
+  entities(sc) { return this.rooms.entities(sc); }
+  aimables(p, sc, box) { return this.rooms.aimables(p, sc, box); }
   near(p, m) { return !!p && Math.abs(dxOf(p.x, CITY.x)) < CITY.half + m && Math.abs(p.y - CITY.y) < CITY.half + m; }
-  update() {
-    // (whoever lands inside a house, by a /tp or an old save, is put out on the nearest street: the houses cannot be entered yet)
+  update(dt) {
+    this.rooms.update(dt || 0);
+    // (whoever lands inside a house, by a /tp or an old save, is put out on the nearest street, unless it is in a shop)
     const p = this.game.player;
-    if (this.ready && p && this.game.scene === this.world && (!this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
+    if (this.ready && p && this.game.scene === this.world && (!this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && !this.rooms.shopAt(p.x, p.y) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
     if (this.ready && p) (this.was ||= [0, 0])[0] = p.x, this.was[1] = p.y;
     if (this.ready || !this.near(this.game.player, ASK)) return;
     if (!this.asked) { this.asked = 1; this.fetch().catch(e => { this.asked = 0; this.retry = performance.now() + 15000; reportFault(e, 'City.fetch'); }); }
@@ -72,7 +79,7 @@ export class City {
           h.parts.push(p);
         }
         this.shopN = shopsOf(h, (x, y) => this.world.gen.groundAt(CITY.x + x, CITY.y + y), this.shopN);
-        for (const o of h.shops) this.shops.set(o.n, o);
+        for (const o of h.shops) { this.shops.set(o.n, o); this.rooms.put(o); }
         h.parts.forEach((p, pi) => p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi)); }));
         cell.houses.push(h);
       }
@@ -93,7 +100,7 @@ export class City {
     }
   }
   key(cx, cy) { return cy * 65536 + cx; }
-  // A wall one cannot go through, the front of each of its shops on its own (o.lid: taken away while one may walk in, cityrooms.js)
+  // A wall one cannot go through, the front of each of its shops on its own (o.lid: taken away while one may walk in, cityshops.js)
   fence([, , ax, ay, bx, by], h, p, shops) {
     const l = Math.hypot(bx - ax, by - ay);
     if (l < 0.05) return;
@@ -119,6 +126,7 @@ export class City {
     if (!this.ready || !inCity(cx * CHUNK + 8, cy * CHUNK + 8, 100)) return;
     const k = this.key(cx, cy), W = this.walls.get(k), T = this.trees.get(k), L = this.lamps.get(k);
     if (W) for (const c of W) out.colliders.push(c);
+    for (const o of this.doors.get(k) || []) for (const c of roomWalls(o)) out.colliders.push(c);
     if (T) for (const o of T) if (d?.removed?.[o.key] === undefined) { out.objects.push(o); out.colliders.push(o.col); }
     if (L) {
       const placed = {}, pos = {};

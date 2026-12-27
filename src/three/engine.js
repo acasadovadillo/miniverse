@@ -799,6 +799,7 @@ export class View3D {
       this.shColsT = t; this.shColsX = x; this.shColsZ = z; this.shColsS = scene; this.shColsR = max + 1;
       const R = max + 2.5, all = scene?.collidersNear?.(x, z) || [];
       this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam === c.up && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - x, c.y - z) < c.r + R : c.x0 !== undefined && x > c.x0 - R && x < c.x1 + R && z > c.y0 - R && z < c.y1 + R));
+      const C = scene?.ceilings?.(); if (C) for (const c of C) this.shCols.push(c);   // (the ceilings of the city's rooms: cityrooms.js)
     }
     return this.shCols;
   }
@@ -806,7 +807,7 @@ export class View3D {
   camHits(c, x, y, z, g0, trunk, wall, cave) {
     if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.obb && c.city ? hitsCircle(c.obb, x, z, wall) : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
     const g = cave ? 0 : g0 ?? this.camGround(x, z);
-    if (c.city) return y < c.tall + 0.2;
+    if (c.city) return c.ceil !== undefined ? y > c.ceil - 0.2 && y < c.ceil + 1.5 : y < c.tall + 0.2;
     const top = c.top !== undefined ? g + c.top : c.mattress ? g + c.mattress.over : c.low ? g + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
     return !(y > top + 0.1 || (c.zmax !== undefined && y > g + c.zmax + 0.1) || (c.zmin !== undefined && y < g + c.zmin));   // (zmin, zmax: a storey's, world/storey.js)
   }
@@ -1477,7 +1478,7 @@ export class View3D {
   // and the pools of light (glow.js)
   updateLights(game, scene, target) {
     const src = this.cave ? this.cave.lights() : this.world.lights(), lit = this.litNow ||= new Set();
-    const near = src.concat(this.actors.lights, this.inn3d?.lights || []).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
+    const near = src.concat(this.actors.lights, this.inn3d?.lights || [], this.city3d?.rooms.lights || []).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
     const t = game.time;
     // (on Low, out in the daylight, what is lit inside the houses is not reckoned: it changes a pixel here and there, a beam under the
     // eaves, for a third of the graphics card's work. Eased, for whoever goes in or comes out)
