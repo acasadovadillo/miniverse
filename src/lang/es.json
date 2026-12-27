@@ -10053,5 +10053,13 @@
   "city.flat.owing": "Debes {n} monedas del alquiler del piso",
   "city.flat.lost": "Has perdido el piso de la planta {n}: no se pagó el alquiler",
   "guide.travel.flat": "Sube a ver un piso de la ciudad",
-  "guide.travel.flat.hint": "Entra por el portal de una casa de Castelló y usa el ascensor o la escalera. Puedes comprarlo o alquilarlo, y amueblarlo."
+  "guide.travel.flat.hint": "Entra por el portal de una casa de Castelló y usa el ascensor o la escalera. Puedes comprarlo o alquilarlo, y amueblarlo.",
+  "item.bell_tower": "Campanario",
+  "item.bell_tower.desc": "De ocho lados, de sillería, 58 m hasta la veleta, como el Fadrí de Castelló. Su escalera de caracol sube a las campanas y a la terraza: quédate quieto arriba y la tierra de alrededor se dibuja en tu mapa. Ocupa 11 × 11 casillas de suelo casi llano.",
+  "why.bell_tower.water": "El campanario va en tierra seca",
+  "why.bell_tower.dug": "Ahí no: la tierra está cavada o amontonada",
+  "why.bell_tower.room": "Hacen falta 11 × 11 casillas libres",
+  "why.bell_tower.slope": "Ahí el suelo está demasiado inclinado",
+  "why.bell_tower.you": "Estás tú en medio",
+  "why.bell_tower.move": "El campanario no se mueve: desmóntalo"
 }

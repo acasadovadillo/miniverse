@@ -93,6 +93,8 @@ export const RECIPES = [
   R('cantero', 'watchtower', 1, [['piedra', 140], ['tablas', 24], ['lingote_hierro', 4]]),
   R('cantero', 'watchtower_tall', 1, [['piedra', 190], ['tablas', 30], ['lingote_hierro', 6]]),
   // (what the places of the world have: PLAN-R7 §3.6.1)
+  // (the bell tower, as the Fadrí of Castelló: a village's work of a season)
+  R('cantero', 'bell_tower', 1, [['piedra', 420], ['tablas', 60], ['lingote_hierro', 12], ['lingote_cobre', 16]]),
   ...['lighthouse', 'lighthouse_stone', 'lighthouse_black'].map(id => R('cantero', id, 1, [['piedra', 120], ['tablas', 16], ['lingote_hierro', 6], ['lingote_cobre', 4]])),
   R('mano', 'tent', 1, [['tela', 6], ['tablas', 4], ['cuerda', 2]]),
   R('mano', 'campfire', 1, [['piedra', 6], ['madera', 2]]),

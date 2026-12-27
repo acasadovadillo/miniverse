@@ -1970,10 +1970,10 @@ export class Overworld {
     for (let j = -H; j <= H + 1; j++) for (let i = -H; i <= H + 1; i++) { const h = this.cornerH(tx + i, ty + j); if (h > top) top = h; if (h < low) low = h; }
     return [Math.ceil(top / LV_STEP - 0.05) * LV_STEP, low, top - low];
   }
-  towerModel(id, x, y, L, low, lit = false) { const W = watchtower(id), foot = Math.ceil((Math.max(0, L - low) + TOWER_ROOT) * 2) / 2; return W.light ? `${id}:${W.light}:${lit ? 'lit' : 'dark'}:${foot}` : `${id}:${stoneOf(this.gen.biomeAt(x, y))}:${foot}`; }
+  towerModel(id, x, y, L, low, lit = false) { const W = watchtower(id), foot = Math.ceil((Math.max(0, L - low) + TOWER_ROOT) * 2) / 2; return W.light ? `${id}:${W.light}:${lit ? 'lit' : 'dark'}:${foot}` : `${id}:${W.bell ? 'stone' : stoneOf(this.gen.biomeAt(x, y))}:${foot}`; }
   // Where it would go: the same as fitFree, as the well's (its tile in the middle, its door to one of the four sides)
   fitTower(px, py, a, player, id) {
-    const Q = Math.PI / 2, tx = Math.floor(px), ty = Math.floor(py), x = tx + 0.5, y = ty + 0.5, H = halfOf(watchtower(id)), TS = H * 2 + 1, why1 = watchtower(id).light ? 'lighthouse' : 'watchtower';
+    const Q = Math.PI / 2, tx = Math.floor(px), ty = Math.floor(py), x = tx + 0.5, y = ty + 0.5, H = halfOf(watchtower(id)), TS = H * 2 + 1, why1 = watchtower(id).light ? 'lighthouse' : watchtower(id).bell ? 'bell_tower' : 'watchtower';
     a = ((Math.round(a / Q) % 4) + 4) % 4 * Q;
     const k = `${id},${tx},${ty},${this.touches},${this.groundV}`;
     if (this.towerTry?.k !== k) this.towerTry = { k, ...this.towerFits(id, tx, ty) };   // (only when the tile, or the world, changes: it looks at 49)
@@ -1984,7 +1984,7 @@ export class Overworld {
     return res(null);
   }
   towerFits(id, tx, ty) {
-    const W = watchtower(id), H = halfOf(W), TS = H * 2 + 1, kind = W.light ? 'lighthouse' : 'watchtower', x = tx + 0.5, y = ty + 0.5, [lvl, low, rise] = this.towerGround(tx, ty, H), no = why => ({ lvl, low, why }), WHY = { water: () => tr(`why.${kind}.water`), room: () => tr(`why.${kind}.room`), dug: () => tr(`why.${kind}.dug`), slope: () => tr(`why.${kind}.slope`) };
+    const W = watchtower(id), H = halfOf(W), TS = H * 2 + 1, kind = W.light ? 'lighthouse' : W.bell ? 'bell_tower' : 'watchtower', x = tx + 0.5, y = ty + 0.5, [lvl, low, rise] = this.towerGround(tx, ty, H), no = why => ({ lvl, low, why }), WHY = { water: () => tr(`why.${kind}.water`), room: () => tr(`why.${kind}.room`), dug: () => tr(`why.${kind}.dug`), slope: () => tr(`why.${kind}.slope`) };
     if (!inPlanet(x - H - 1, y - H - 1) || !inPlanet(x + H + 1, y + H + 1)) return no(tr('why.place.seam'));
     const town = inBounds(x, y);
     for (let j = -H; j <= H; j++) for (let i = -H; i <= H; i++) {
@@ -1994,7 +1994,7 @@ export class Overworld {
       if (town && !isGrass(cx, cy) && !this.buildAnywhere) return no(tr('why.place.road'));
       if (!this.buildAnywhere && this.lotGate?.(qx, qy) === 'no') return no(tr('build.why.lot_owned'));   // (somebody else's plot: lots.js)
       if (this.digH(qx, qy) !== null) return no(WHY.dug());
-      if (this.at('placed', qx, qy) || this.at('floor', qx, qy) || this.at('roof', qx, qy) || d?.tilled?.[t] !== undefined || d?.crops?.[t] || d?.trees?.[t]) return no(tr('why.watchtower.room'));
+      if (this.at('placed', qx, qy) || this.at('floor', qx, qy) || this.at('roof', qx, qy) || d?.tilled?.[t] !== undefined || d?.crops?.[t] || d?.trees?.[t]) return no(WHY.room());
       if (d?.lvl?.[t] !== undefined && (this.towerOf(qx, qy) || this.wellOf(qx, qy) || this.deckOf(qx, qy))) return no(WHY.room());
       if (this.layers.some(l => l.blocks?.(qx, qy)) || this.reserved?.has(t)) return no(WHY.room());
     }

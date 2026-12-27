@@ -237,7 +237,7 @@ export class BuildMode {
     if (this.move) {
       const hit = this.eraseTarget(t), raw = hit && this.sceneOf(hit).at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
       if (!hit || !BUILDABLE[id]) return no('move_what');
-      if (watchtower(id)) return { ok: false, why: tr('why.watchtower.move') };
+      if (watchtower(id)) return { ok: false, why: tr(watchtower(id).bell ? 'why.bell_tower.move' : 'why.watchtower.move') };
       if (sc.ownAt && !this.sceneOf(hit).ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
       if (!this.inReach(hit.tile)) return no('far');
       if (this.lotOf(hit.tile)) return no('lot_owned');

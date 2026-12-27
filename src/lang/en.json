@@ -9505,5 +9505,13 @@
   "city.flat.owing": "You owe {n} coins of rent for the flat",
   "city.flat.lost": "You lost the flat on floor {n}: the rent was not paid",
   "guide.travel.flat": "Go up to see a flat in the city",
-  "guide.travel.flat.hint": "In by the street door of a house in Castelló, use the lift or the stairs. You can buy it or rent it, and furnish it."
+  "guide.travel.flat.hint": "In by the street door of a house in Castelló, use the lift or the stairs. You can buy it or rent it, and furnish it.",
+  "item.bell_tower": "Bell tower",
+  "item.bell_tower.desc": "Eight-sided, of dressed stone, 58 m to its weathervane, as the Fadrí of Castelló. Its spiral stairs go up to the bells and to the terrace: stand still up there and the land around is drawn on your map. Takes 11 × 11 almost level tiles.",
+  "why.bell_tower.water": "The bell tower stands on dry land",
+  "why.bell_tower.dug": "Not where the ground has been dug or heaped",
+  "why.bell_tower.room": "It needs 11 × 11 free tiles",
+  "why.bell_tower.slope": "The ground is too steep there",
+  "why.bell_tower.you": "You are in the way",
+  "why.bell_tower.move": "The bell tower cannot be moved: take it apart"
 }

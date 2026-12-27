@@ -52,7 +52,9 @@ import { BULKY } from '../carry-items.js';
 import * as CARRY from '../carry-items.js';   // (BARROW: read as a namespace, so this file loads before the logic has it)
 import { WALL_H, FLOOR_H } from './build3d.js';
 import { SOLIDS, hull } from '../world/fit.js';
-import { TOWER, inHole, GALLERY, WATCHTOWERS, LIGHTHOUSES, SIDE } from '../world/tower.js';
+import { Kit, Sheet, bellTower, bellTowerIn } from './monuments3d.js';
+import { L } from '../citylook.js';
+import { TOWER, inHole, GALLERY, WATCHTOWERS, LIGHTHOUSES, BELLTOWERS, BELL, SIDE } from '../world/tower.js';
 import { STAIR, UP_H, SCAFF_H, LADDER_RUN } from '../world/storey.js';
 import { COACH, coachGeos } from './coachgeo.js';
 
@@ -1234,6 +1236,15 @@ function bigTower(m, h = TOWER.H, rock = 'limestone', foot = 0) {
   }
   m.solids = [[-E, -foot, -E, E, H + T.parapet, E]];
 }
+function buildBells(m, foot) {
+  const S = new Sheet(), K = new Kit(S, L);
+  bellTower(K, 0, 0, 0, 0, foot + 0.1); bellTowerIn(K, 0, 0, 0, 0);
+  // (and the slab it stands on, 11 × 11)
+  S.tint('#d3c6a8'); K.w = -1; for (let i = 0; i < 4; i++) { const F = K.side(0, 0, 5.5 * Math.SQRT2, 4, i, Math.PI / 4); K.quad(F, 0, F.l, -foot, 0.02, 0, L.stone, 2.6); }
+  K.ring(0, 0, BELL.R - 0.2, 5.5 * Math.SQRT2, 0.02, true, L.slab, { n: 4, a0: Math.PI / 4 });
+  S.into(m, { [L.stone]: ['temple'], [L.slab]: ['marble'], [L.wall]: ['white', true], [L.dark]: ['dark0'], 0: ['white', true] });
+  m.solids = [[-5.5, -foot, -5.5, 5.5, BELL.top, 5.5]];
+}
 const BOXG = new THREE.BoxGeometry(1, 1, 1), CIRCLE = new THREE.CircleGeometry(1, 28), RAIL_RING = {};
 let HATCH_RING, CAP;   // (of the lighthouse: made with the first one)
 // The world's places (poi:…): the big tower, the temple and the cave, and the camp, the beached ship, the
@@ -1539,6 +1550,7 @@ export function getModel(name) {
   else if (kind === 'village') { if (a === 'stall2') VILLAGE.stall(m, ['#e0b850', '#f08a2a', '#e83a4a'], 'awningB'); else if (a === 'stall3') VILLAGE.stall(m, ['#9ad0ff', '#c8a870', '#f0e8f0'], 'awningG'); else VILLAGE[a](m); }
   else if (kind === 'poi') PLACES[a](m, b === 'snow', a === 'faro' ? b === 'dark' : b, d);
   else if (WATCHTOWERS[kind]) bigTower(m, WATCHTOWERS[kind].h, a, +b || 0.4);   // (the ones one builds: id:stone:how far down its base goes)
+  else if (BELLTOWERS[kind]) buildBells(m, +b || 1.5);   // (the bell tower, as the Fadrí: its door to +z)
   else if (LIGHTHOUSES[kind]) lighthouse(m, kind === 'lighthouse' ? a || 'red' : LIGHTHOUSES[kind].light, b === 'dark', +d || 0.4);   // (id:how it is painted:dark or lit:how far down its base goes)
   else if (kind === 'signs') ROAD_KIT.signs(m, name.slice(6));   // (its names may have anything in them)
   else if (ROAD_KIT[kind]) ROAD_KIT[kind](m, a, b, d);   // (roads3d.js)

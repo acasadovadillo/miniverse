@@ -204,6 +204,23 @@ function townHall(K, h) {
   K.quad(G, 0, G.l, y + H + 0.35, y + H + 1.35, 0.3, L.rail, 1, [0, 0, G.l / 1.2, 1]);
   K.tint('#ffffff'); K.quad(G, G.l / 2 - 3.2, G.l / 2 + 3.2, y + 9.3, y + 10.1, 0.66, L.names, 1, [0, 5 / 6, 1, 1]);
 }
+// The same drawing for a model anyone builds (three/models.js): what Kit asks of a Build, handed over to the model by materials. mats:
+// the material of each picture (L), and whether it keeps the tint
+export class Sheet {
+  constructor() { this.p = []; this.n = []; this.u = []; this.l = []; this.c = []; this.i = []; this.t = '#ffffff'; }
+  tint(c) { this.t = c; return this; }
+  v(x, y, z, n, u, v, l) { this.p.push(x, y, z); this.n.push(n); this.u.push([u, v]); this.l.push(l[0]); this.c.push(this.t); }
+  quad(a, b, c, d, n, [u0, v0, u1, v1], l) { const k = this.p.length / 3; this.v(...a, n, u0, v0, l); this.v(...b, n, u1, v0, l); this.v(...c, n, u1, v1, l); this.v(...d, n, u0, v1, l); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  into(m, mats) {
+    const P = k => [this.p[k * 3], this.p[k * 3 + 1], this.p[k * 3 + 2]];
+    for (let k = 0; k < this.i.length; k += 3) {
+      let [a, b, c] = [this.i[k], this.i[k + 1], this.i[k + 2]];
+      const [key, tinted] = mats[this.l[a]] || mats[0], A = P(a), Q = P(b), C = P(c), n = this.n[a], u = [Q[0] - A[0], Q[1] - A[1], Q[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], B = m.B(key), out = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] >= 0;
+      if (tinted) B.tint(this.c[a]);
+      if (out) B.tri(A, Q, C, n, [this.u[a], this.u[b], this.u[c]]); else B.tri(A, C, Q, n, [this.u[a], this.u[c], this.u[b]]);
+    }
+  }
+}
 // The run of a house's front nearest to a place, long rather than short: a frame on it
 function frontOf(K, h, x, z) { let best = -1, F = null; for (const p of h.parts) for (const w of p.walls) if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]), v = l / (6 + Math.hypot((w[2] + w[4]) / 2 - x, (w[3] + w[5]) / 2 - z)); if (l > 4 && v > best) { best = v; F = K.wall(w[4], w[5], w[2], w[3]); F.up = p.up; } } return F; }
 const sign = (K, F, y, w, k, z = 0.2) => { const c = F.l / 2; K.tint('#ffffff'); K.box(F, c - w / 2, c + w / 2, y, y + w / 7.5, 0, z, K.L.awning, 40); K.quad(F, c - w / 2, c + w / 2, y, y + w / 7.5, z + 0.02, K.L.names, 1, [0, (5 - k) / 6, 1, (6 - k) / 6]); };
