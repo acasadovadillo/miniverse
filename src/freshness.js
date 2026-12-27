@@ -29,6 +29,7 @@ import { Profile } from './accounts.js';
 import { distOf } from './world/planet.js';
 import { weatherAt } from './wind.js';
 import { Audio } from './audio.js';
+import { splitUp, upField } from './world/storey.js';
 import { t } from './i18n.js';
 
 const OWN_EVERY = 60, WORLD_EVERY = 30, NEAR = 8, SETTLE = 10;   // s; s; m; s after changing worlds in which the clock's jumps are not time gone by
@@ -201,7 +202,8 @@ export class Freshness {
     if (L?.joined) for (const p of L.peers.values()) if (p.playing && p.entity) near.push(p.entity);
     const free = (x, y) => near.every(e => distOf(e.x, e.y, x, y) > NEAR);
     for (const [key, d] of w.deltas) {
-      if (!d || !(d.chest || d.up_chest) || key.startsWith('u:')) continue;
+      const ups = d && Object.keys(d).filter(f => f.startsWith('up_') && f.endsWith('_chest'));
+      if (!d || !(d.chest || ups.length) || key.startsWith('u:')) continue;
       if (d.chest) for (const [tp, c] of Object.entries(d.chest)) {
         if (!Array.isArray(c) || !c.some(s => s && perishes(s.id))) continue;
         const [tx, ty] = tp.split(',').map(Number);
@@ -209,10 +211,10 @@ export class Freshness {
         w.chestTouched(tx, ty);
         if (vehicleOf(d.placed?.[tp])) g.barrow?.stacksChanged([tx, ty]);
       }
-      if (SPOILS && d.up_chest) for (const [tp, c] of Object.entries(d.up_chest)) {   // (upstairs: a room's air)
+      if (SPOILS) for (const f of ups) for (const [tp, c] of Object.entries(d[f] || {})) {   // (upstairs: a room's air)
         if (!Array.isArray(c) || !c.some(s => s && perishes(s.id))) continue;
         const [tx, ty] = tp.split(',').map(Number);
-        if (free(tx + 0.5, ty + 0.5) && this.list(c, tx + 0.5, ty + 0.5, -1, PLACE_UP, idOf(d.up_placed?.[tp]))) w.upper.chestTouched(tx, ty);
+        if (free(tx + 0.5, ty + 0.5) && this.list(c, tx + 0.5, ty + 0.5, -1, PLACE_UP, idOf(d[upField(splitUp(f)[0], 'placed')]?.[tp]))) w.storey(splitUp(f)[0]).chestTouched(tx, ty);
       }
     }
     const V = g.vehicles, B = V?.box;

@@ -36,7 +36,7 @@ import { wrapIndex, nearX, dxOf } from './world/planet.js';
 import { inPlot, villageLand, HOUSE, HOUSE_BIG, HOUSE_FAMILY } from './world/village.js';
 import { planKey, parseKey, planned, HAMMER, siteGesture, hitsOf, UPSTAIRS } from './plans.js';
 import { apagada } from './opciones.js';
-import { SCAFF_H } from './world/storey.js';
+import { SCAFF_H, splitUp, upField } from './world/storey.js';
 import { ruleOf } from './wearrules.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
 import { WORKS_ON } from './houseplans.js';
@@ -505,11 +505,11 @@ export class Works {
           (d.aged ||= {})[`${L}:${key}`] = n; any = true;
         }
         // (and what is built up on an upper floor: wear.js up_aged)
-        if (UPSTAIRS) for (const L of ['placed', 'roof']) for (const key in d['up_' + L] || {}) {
+        if (UPSTAIRS) for (const f of Object.keys(d)) { const [up, L] = splitUp(f); if (up && (L === 'placed' || L === 'roof')) for (const key in d[f] || {}) {
           const [x, y] = key.split(',').map(Number);
-          if (x < R[0] || x > R[2] || y < R[1] || y > R[3] || !ruleOf(parsePlaced(d['up_' + L][key])[0])) continue;
-          (d.up_aged ||= {})[`${L}:${key}`] = n; any = true;
-        }
+          if (x < R[0] || x > R[2] || y < R[1] || y > R[3] || !ruleOf(parsePlaced(d[f][key])[0])) continue;
+          (d[upField(up, 'aged')] ||= {})[`${L}:${key}`] = n; any = true;
+        } }
         if (any) w.touch(cx, cy);
       }
     }

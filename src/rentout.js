@@ -40,6 +40,7 @@ import { Profile } from './accounts.js';
 import { areCouple } from './social.js';
 import { inBounds, CENTER as VILLAGE } from './world/village.js';
 import { upstairsOf } from './world/upway.js';
+import { storeysOf } from './world/storey.js';
 import { UPSTAIRS } from './routines.js';
 
 export const RENT_OUT_ON = !apagada('alquilarnpc');
@@ -115,7 +116,7 @@ export class RentOut {
     const w = this.game.world, f = this.f;
     f.bed = f.table = f.chest = f.stove = f.door = f.worn = 0;
     this.count(w, o, false);
-    if (o.built && w.upper) this.count(w.upper, o, true);   // (and what is up on its upper floor: world/storey.js)
+    if (o.built && w.upper) for (let n = 1; n <= storeysOf(w, o); n++) this.count(w.storey(n), o, true);   // (and what is up on its upper floors: world/storey.js)
     return f;
   }
   count(w, o, up) {
@@ -415,14 +416,15 @@ export class RentOut {
   }
   sigOf(o) {
     const w = this.game.world, sx = o.sign[0], sy = o.sign[1];
+    const n = o.built && w.upper ? storeysOf(w, o) : 1;
     let h = 0;
     const add = (v, x, y) => { h = (h * 31 + x * 73 + y * 151) | 0; for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0; };
     for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) {
       const v = w.at('placed', x, y);
       if (v) add(v, x, y);
-      const r = w.ownAt('roof', x, y), u = w.upper?.ownAt('placed', x, y);
+      const r = w.ownAt('roof', x, y);
       if (r) h = (h * 31 + r.charCodeAt(0)) | 0;   // (an upper floor is not a roof)
-      if (u) add(u, x, y);
+      for (let i = 1; i <= n; i++) { const u = w.storey?.(i).ownAt('placed', x, y); if (u) add(u, x, y); }
     }
     for (let y = sy - 1; y <= sy + 1; y++) for (let x = sx - 1; x <= sx + 1; x++) { const v = w.ownAt('placed', x, y); if (v) add(v, x, y); }
     return h;

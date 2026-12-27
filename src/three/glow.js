@@ -203,7 +203,7 @@ export class Glow {
         const d = near(win.p[0], win.p[2]);
         if (d <= 0) continue;
         if (w.darkRegions?.size && w.darkRegions.has(w.regionOf.get(win.tk ||= `${win.tile[0]},${win.tile[1]}`))) continue;   // (nobody awake in there: routine3d.js)
-        if (w.faded(win.tile[0], win.tile[1], win.side)) continue;   // (the wall that is hidden with the player inside)
+        if (w.faded(win.tile[0], win.tile[1], win.side, win.up)) continue;   // (the wall that is hidden with the player inside)
         if (nc < MAX.card) { C.iPos.setXYZ(nc, win.p[0], win.p[1], win.p[2]); C.iNrm.setXY(nc, win.n[0], win.n[1]); C.iCol.setXYZ(nc, cr * d, cg * d, cb * d); nc++; }
         if (P && np < MAX.pool) {
           const [sx, sz] = win.sl || ZERO;

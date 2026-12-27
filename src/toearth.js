@@ -255,7 +255,7 @@ function bring(save, deltas, land) {
   }
   // (a treasure map whose cross is on land that is no more: it points again the next time it is held)
   const maps = v => { if (!v || typeof v !== 'object') return; if (v.id === 'treasure_map' && Array.isArray(v.at) && !ownAt(v.at[0], v.at[1])) { delete v.at; delete v.from; } for (const q of Array.isArray(v) ? v : Object.values(v)) maps(q); };
-  maps(save.inventory); maps(save.groundDrops); for (const { d } of chunks) for (const f of ['chest', 'up_chest', 'pushed', 'vehicleBox', 'barrow']) maps(d[f]);
+  maps(save.inventory); maps(save.groundDrops); for (const { d } of chunks) for (const f of Object.keys(d)) if (['chest', 'pushed', 'vehicleBox', 'barrow'].includes(f.replace(/^(up_)+/, ''))) maps(d[f]);
   for (const f of ['relief', 'dellR', 'pondR', 'mesaR']) delete save[f];   // (how far the land had been seen without dells: worked out again, dells.js)
 
   if (save.places1 !== 0) save.places1 = marks;

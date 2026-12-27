@@ -50,7 +50,7 @@ export class Nearby {
     this.src = src; this.onChange = onChange || null; this.opts = opts || {};
     // (which scene holds it: up on an upper floor the storey, world/scenes.js makeUpper)
     let at = sc;
-    if (this.tile && Array.isArray(src) && sc?.chestAt?.(...this.tile) !== src && g.world?.upper?.chestAt?.(...this.tile) === src) at = g.world.upper;
+    if (this.tile && Array.isArray(src) && sc?.chestAt?.(...this.tile) !== src && g.placeScene?.chestAt?.(...this.tile) === src) at = g.placeScene;
     this.sc = at; this.scene0 = sc;
     this.kind = this.tile ? parsePlaced((at?.ownAt?.('placed', ...this.tile) ?? at?.at?.('placed', ...this.tile)) || '')[0] || '' : this.opts.kind || '';
     this.lock = this.tile ? g.chestlock || null : null;

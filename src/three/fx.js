@@ -407,7 +407,7 @@ export class Fx {
           if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max((game.world.boatLv?.(mx, my) ?? waterY(mx, my)) - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
           else if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
-          else if (tg.place) { const [sx, sy] = (tg.up ? game.world.upper : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
+          else if (tg.place) { const [sx, sy] = (tg.up ? game.placeScene : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
           if (tg.up && at) ghostLvl = ay(...at);   // (up on an upper floor: world/storey.js)
         } else if (tg?.obj && game.highlight?.tree !== tg.obj && !this.view.gatherAim?.(game)) {   // (a tree, a rock or a bush has its outline instead)
           this.ring.visible = true;

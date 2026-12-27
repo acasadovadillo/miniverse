@@ -35,7 +35,7 @@ import { BOUNDS, onOwnLot } from './world/village.js';
 import { ruleOf, placeK, EAVES, REPAIR_HITS, LEAK_R, LEAKS, DAY_K } from './wearrules.js';
 import { WALL_H, ROOF } from './three/build3d.js';
 import { HAMMER_REACH, planKey, parseKey, UPSTAIRS } from './plans.js';
-import { UP_H } from './world/storey.js';
+import { UP_H, upField, upKey, splitUp } from './world/storey.js';
 import { CLAIMS } from './claims.js';
 import { CAM } from './camera.js';
 import { apagada } from './opciones.js';
@@ -120,7 +120,7 @@ export class Wear {
     if (M.cx === cx && M.cy === cy && M.touches === w.touches && M.dayV === this.dayV) return M.c;
     const d = w.deltas.get(`${cx},${cy}`);
     let c = NONE;
-    if (d && (d.placed || d.floor || d.roof || (UPSTAIRS && (d.up_placed || d.up_roof)))) {
+    if (d && (d.placed || d.floor || d.roof || (UPSTAIRS && (d.up_placed || d.up_roof || d.up_up_placed || d.up_up_roof)))) {
       c = this.cache.get(d);
       if (!c || c.v !== d.v || this.v.d < c.from || this.v.d >= c.next) this.cache.set(d, (c = this.work(d, cx, cy)));
     }
@@ -136,10 +136,10 @@ export class Wear {
       for (const k in L) {
         const raw = L[k], r = ruleOf(parsePlaced(raw)[0]);
         if (!r || (town && onOwnLot(...k.split(',').map(Number)))) continue;
-        const own = `${layer}:${k}`, key = up ? 'up:' + own : own, from = aged?.[own], since = Number.isFinite(from) ? Math.min(from, now) : 0;
+        const own = `${layer}:${k}`, key = upKey(up, own), from = aged?.[own], since = Number.isFinite(from) ? Math.min(from, now) : 0;
         let f = K;
         if (layer !== 'roof') { if (roofs?.[k]) f /= EAVES; else if (!up) { const c = k.indexOf(','); if (w.baseAt('roof', +k.slice(0, c), +k.slice(c + 1))) f /= EAVES; } }
-        else if (!up && UPSTAIRS && d.up_roof?.[k]) f /= EAVES;   // (an upper floor with its own roof over it)
+        else if (UPSTAIRS && d[upField(up + 1, 'roof')]?.[k]) f /= EAVES;   // (an upper floor with its own roof over it)
         const age = (now - since) * f, s = age >= r.at[1] ? 2 : age >= r.at[0] ? 1 : 0;
         if (s < 2) next = Math.min(next, since + r.at[s] / f);
         if (!s) continue;
@@ -149,8 +149,8 @@ export class Wear {
         if (s === 2 && r.leaks && !up) { const c = k.indexOf(','); worn.push([+k.slice(0, c), +k.slice(c + 1)]); }
       }
     };
-    for (const layer of LAYERS) if (d[layer]) scan(layer, d[layer], aged, d.roof, false);
-    if (UPSTAIRS) for (const layer of UP_LAYERS) if (d['up_' + layer]) scan(layer, d['up_' + layer], d.up_aged, d.up_roof, true);
+    for (const layer of LAYERS) if (d[layer]) scan(layer, d[layer], aged, d.roof, 0);
+    if (UPSTAIRS) for (const f in d) { const [n, layer] = splitUp(f); if (n && UP_LAYERS.includes(layer) && d[f]) scan(layer, d[f], d[upField(n, 'aged')], d[upField(n, 'roof')], n); }
     return { v: d.v, from: now, next, map: map || NONE.map, worn, all: n ? `${n}.${h}` : '', roof: hr ? String(hr) : '' };
   }
   at(layer, tx, ty) {
@@ -175,9 +175,9 @@ export class Wear {
   // (whoever decides) That piece is as new
   fix(key) {
     const at = parseKey(key), w = this.world;
-    if (!at || !w || (at.up && !UPSTAIRS) || (this.on && !this.at((at.up ? 'up:' : '') + at[0], at[1], at[2]))) return false;   // (with ?deterioro=0 here, what another game sees worn is mended all the same)
+    if (!at || !w || (at.up && !UPSTAIRS) || (this.on && !this.at(upKey(at.up, at[0]), at[1], at[2]))) return false;   // (with ?deterioro=0 here, what another game sees worn is mended all the same)
     // (up: through the storey's view of the chunk, its own fields: world/scenes.js makeUpper)
-    const [layer, tx, ty] = at, cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), d = (at.up ? w.upper : w).delta(cx, cy), raw = d?.[layer]?.[`${tx},${ty}`];
+    const [layer, tx, ty] = at, cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), d = w.storey(at.up || 0).delta(cx, cy), raw = d?.[layer]?.[`${tx},${ty}`];
     if (!raw) return false;
     this.put(d, layer, `${tx},${ty}`, raw);
     w.touch(cx, cy);
@@ -193,14 +193,14 @@ export class Wear {
     for (let i = 0; i < ops.length; i++) {
       const [f, key, v] = ops[i];
       // (up_…: what is built up on an upper floor, stamped in up_aged the same way)
-      const up = UPSTAIRS && typeof f === 'string' && f.startsWith('up_'), A = up ? 'up_aged' : 'aged', cur = curOf(A);
+      const [un, base] = typeof f === 'string' ? splitUp(f) : [0, f], up = UPSTAIRS && un > 0, A = upField(up ? un : 0, 'aged'), cur = curOf(A);
       if (f === A) {
         ok ||= ops.slice(0, i); back ||= [];
         if (typeof key !== 'string') back.push([A, null, structuredClone(cur)]); else back.push(cur[key] === undefined ? [A, key] : [A, key, cur[key]]);
         continue;
       }
       ok?.push(ops[i]);
-      const L = up ? f.slice(3) : f;
+      const L = up ? base : f;
       if (!LAYER.has(L) || typeof key !== 'string') continue;
       const q = `${L}:${key}`;
       if (typeof v === 'string' && n > 0 && ruleOf(parsePlaced(v)[0])) (put ||= []).push([A, q, n]);
@@ -261,7 +261,7 @@ export class Wear {
   aim() {
     const g = this.game, p = g.player, A = this.aimed, now = performance.now();
     if (!p) return null;
-    if (A.frame === g.frameNo || now - A.t < AIM_MS) return A.e && this.at((A.e.up ? 'up:' : '') + A.e.layer, A.e.tx, A.e.ty) ? A.e : null;
+    if (A.frame === g.frameNo || now - A.t < AIM_MS) return A.e && this.at(upKey(A.e.up, A.e.layer), A.e.tx, A.e.ty) ? A.e : null;
     A.frame = g.frameNo; A.t = now;
     return (A.e = this.any(p) ? this.look(p) : null);
   }
@@ -272,28 +272,29 @@ export class Wear {
     if (!g.pointer) {
       const tx = Math.floor(p.x + p.face.x), ty = Math.floor(p.y + p.face.y);
       // (up on an upper floor: its walls and the roof up there; the floor under the feet is the world's)
-      if (UPSTAIRS && w.upstairs?.(p.x, p.y, p.z)) return this.entry('placed', tx, ty, null, true) || (g.indoors ? this.entry('roof', tx, ty, null, true) : null);
+      const n = UPSTAIRS && w.upstairs?.(p.x, p.y, p.z);
+      if (n) return this.entry('placed', tx, ty, null, n) || (g.indoors ? this.entry('roof', tx, ty, null, n) : null);
       return this.entry('placed', tx, ty) || (g.indoors ? this.entry('roof', tx, ty) : null) || this.entry('floor', tx, ty);
     }
     const hit = g.build.pick();
     if (!hit || hit.plan) return null;
     // (aimed at from up on an upper floor: what is built up there, through its storey; build.js up)
-    if (UPSTAIRS && g.build.up && !hit.ground) { const [x, y] = hit.tile; return this.entry(hit.layer, x, y, hit, true) || (hit.layer !== 'roof' && g.underRoof ? this.entry('roof', x, y, null, true) : null); }
+    if (UPSTAIRS && g.build.up && !hit.ground) { const [x, y] = hit.tile; return this.entry(hit.layer, x, y, hit, g.build.up) || (hit.layer !== 'roof' && g.underRoof ? this.entry('roof', x, y, null, g.build.up) : null); }
     const [tx, ty] = hit.tile, e = this.entry(hit.layer, tx, ty, hit);
     if (e && hit.layer === 'placed') return e;
     const floor = e || (hit.layer !== 'roof' && !(hit.layer === 'placed' && PIECES[hit.o?.placed]) ? this.entry('floor', tx, ty) : null), up = hit.layer !== 'roof' && g.underRoof ? this.entry('roof', tx, ty) : null;
     return up && (!floor || up.stage >= floor.stage) ? up : floor;
   }
   // (up: what is built up on an upper floor, through its storey: world/scenes.js makeUpper)
-  entry(layer, tx, ty, hit = null, up = false) {
-    const stage = this.at(up ? 'up:' + layer : layer, tx, ty);
+  entry(layer, tx, ty, hit = null, up = 0) {
+    const stage = this.at(upKey(up, layer), tx, ty);
     if (!stage) return null;
-    const g = this.game, p = g.player, w = this.world, S = up ? w.upper : w, raw = S.ownAt(layer, tx, ty), id = raw && parsePlaced(raw)[0];
+    const g = this.game, p = g.player, w = this.world, S = up ? w.storey(up) : w, raw = S.ownAt(layer, tx, ty), id = raw && parsePlaced(raw)[0];
     if (!id) return null;
     const old = this.aimed.e, key = planKey(layer, tx, ty, up), x = Math.floor(nearX(tx + 0.5, p.x));
     const e = old?.key === key && old.stage === stage ? old : { key, layer, tx, ty, tile: [tx, ty], x, id, stage, up, pick: [[0, 0, 0, 0, 0, 0]], box: { x: 0, y: 0, hx: 0, hy: 0, ux: 1, uy: 0, vx: 0, vy: 1, y0: 0, y1: 0, abs: true }, o: null };
     e.hit = hit?.layer === layer ? hit : null;
-    const q = e.pick[0], gy = g.view3d?.groundY?.(w, x + 0.5, ty + 0.5) ?? 0, b = e.hit?.box, L = up ? UP_H : 0;   // (the box aimed at up there has its storey in it)
+    const q = e.pick[0], gy = g.view3d?.groundY?.(w, x + 0.5, ty + 0.5) ?? 0, b = e.hit?.box, L = up * UP_H;   // (the box aimed at up there has its storey in it)
     if (layer === 'roof') {
       const h = S.roofGeometry?.(tx, ty, new Map())?.h.c ?? 0, y = gy + L + WALL_H + ROOF.level * h;
       q[0] = x; q[1] = y; q[2] = ty; q[3] = x + 1; q[4] = y + ROOF.thick; q[5] = ty + 1;
@@ -311,7 +312,7 @@ export class Wear {
     if (g.carry?.handsBusy()) return t('build.why.hands');
     if (g.plans.slot() < 0) return t('build.hint.no_hammer');
     if (Math.hypot(e.x + 0.5 - p.x, e.ty + 0.5 - p.y) > HAMMER_REACH) return t('build.why.far');
-    if (e.up && !this.world.upstairs?.(p.x, p.y, p.z)) return t('build.why.go_up');   // (mended from up there)
+    if (e.up && this.world.upstairs?.(p.x, p.y, p.z) !== e.up) return t('build.why.go_up');   // (mended from up there)
     if (g.admin) return '';
     const lack = g.plans.lacking(this.costOf(e));
     return lack.length ? t('build.why.lack', { what: matText(lack) }) : '';
@@ -362,7 +363,7 @@ export class Wear {
   // It lands: the second one repairs (and pays)
   land(S) {
     const g = this.game, e = S.e, Q = this.prog;
-    if (!this.at((e.up ? 'up:' : '') + e.layer, e.tx, e.ty)) { Audio.swish(); return; }
+    if (!this.at(upKey(e.up, e.layer), e.tx, e.ty)) { Audio.swish(); return; }
     g.gather.spend('hammer', S.slot);
     g.plans.knock(e);
     if (Q.key !== e.key || g.time - Q.at > 20) { Q.key = e.key; Q.n = 0; }

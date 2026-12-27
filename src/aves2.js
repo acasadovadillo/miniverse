@@ -168,14 +168,15 @@ function builtTop(w, tx, ty) {
   const T = w.towerOf?.(tx, ty);
   if (T) return (T.h || TOWER.H) + ROOF_Y.tower;
   if (!w.roofAt(tx, ty)) return 0;
-  const up = w.upperAt?.(tx, ty), S = up ? w.upper : w;
-  if (up && !S.roofAt(tx, ty)) return UP_H + 1;   // (a roof terrace and its railing)
+  let up = 0, S = w;
+  while (S.upperAt?.(tx, ty)) { S = S.upper; up++; }
+  if (up && !S.roofAt(tx, ty)) return up * UP_H + 1;   // (a roof terrace and its railing)
   let a = 1, b = 1, c = 1, d = 1;
   while (a < ROOF_CAP && S.roofAt(tx + a, ty)) a++;
   while (b < ROOF_CAP && S.roofAt(tx - b, ty)) b++;
   while (c < ROOF_CAP && S.roofAt(tx, ty + c)) c++;
   while (d < ROOF_CAP && S.roofAt(tx, ty - d)) d++;
-  return (up ? UP_H : 0) + ROOF_Y.wall + Math.max(Math.min(a, b), Math.min(c, d)) * ROOF_Y.level;
+  return up * UP_H + ROOF_Y.wall + Math.max(Math.min(a, b), Math.min(c, d)) * ROOF_Y.level;
 }
 // The highest of it on a parrot's way (dx, dy: to where it goes, l m off), from under it to PARROT.ahead m on; not the last
 // metre (the tree it lands in may lean over a roof)

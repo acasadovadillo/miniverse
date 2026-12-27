@@ -44,7 +44,7 @@ export async function openShared(world, { keep } = {}) {
 }
 
 // Nothing may be lost on the way: what is built, laid, sown, dug and stored, counted before and after, and what is carried and owned
-const COUNT = ['placed', 'floor', 'roof', 'hang', 'rug', 'chest', 'tilled', 'crops', 'trees', 'dig', 'lvl', 'up_placed', 'up_roof', 'boats', 'vehicles', 'pushed', 'signs', 'shop', 'lot', 'site', 'traps', 'hive', 'incub', 'machine'];
+const COUNT = ['placed', 'floor', 'roof', 'hang', 'rug', 'chest', 'tilled', 'crops', 'trees', 'dig', 'lvl', 'up_placed', 'up_roof', 'up_up_placed', 'up_up_roof', 'up_up_up_placed', 'up_up_up_roof', 'boats', 'vehicles', 'pushed', 'signs', 'shop', 'lot', 'site', 'traps', 'hive', 'incub', 'machine'];
 const SAME = ['money', 'inventory', 'house', 'family', 'missions', 'jobs', 'tale', 'friends', 'hamletHouses', 'homes', 'xp', 'skills', 'farm', 'law', 'tenants', 'rentOut'];
 export function countOf(deltas) {
   const n = {};

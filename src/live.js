@@ -42,6 +42,7 @@ import { boatsLost, BOATS_ON } from './crew.js';
 import { boatKind, TANK } from './boats.js';
 import { t } from './i18n.js';
 import { RELIEF_ON, heardIce, iceNews } from './dells.js';
+import { splitUp } from './world/storey.js';
 import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // seconds between messages of how one is doing: moving and still
@@ -1088,7 +1089,7 @@ export class Live {
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
     // (and a vehicle's record, or what is kept in it: its model is its own, world/vehiclerec.js)
-    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'rowed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'up_plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
+    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'rowed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || splitUp(f)[1] === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (roofs and fences look at their neighbours)

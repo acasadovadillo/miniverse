@@ -242,7 +242,7 @@ export class Rest {
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y, p.z || 0];   // (on getting up, it comes back here; and up there, standing on a bed: entities.js floorAt)
     const W = this.game.world;   // (on an upper floor one built, its seats and beds are up there too: world/storey.js)
-    if (z < UP_H - UP_NEAR && this.game.scene === W && W?.upstairs?.(p.x, p.y, p.z)) z += UP_H;
+    if (z < UP_H - UP_NEAR && this.game.scene === W) z += (W?.upstairs?.(p.x, p.y, p.z) || 0) * UP_H;
     this.hipAt = null;   // (floor sets it again after a floorSit or a floorLie)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
     // (the thud when the body touches the seat, the bed or the floor: three/actors.js trFrame calls thud() as the way gets

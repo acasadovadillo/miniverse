@@ -44,6 +44,7 @@ import { setOwnLand } from './ui/landmask.js';
 import { t } from './i18n.js';
 import { groundAt } from './mesas.js';
 import { apagada } from './opciones.js';
+import { splitUp } from './world/storey.js';
 import { HOUSES_ON, RESALE_ON, HOUSE_WANT, readHouse, layCottage, housePrice, cottageWhole, cottageOnly } from './lothouses.js';
 
 const ON = !apagada('lots');
@@ -60,7 +61,7 @@ const SKIP = new Set(['lot', 'claim']);   // (what a chunk keeps that is nobody'
 // fence, and anybody mends it, wreck.js; but the rubble of what was knocked down there is the plot's)
 // (and its chests: a chest on somebody's plot, or in a house for sale, is not anybody else's to empty)
 const GUARD = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'pos', 'plan', 'dig', 'lvl', 'tilled', 'crops', 'trees', 'paint', 'trim', 'signs', 'rubble', 'chest']);
-const guarded = f => typeof f === 'string' && GUARD.has(f.startsWith('up_') ? f.slice(3) : f);
+const guarded = f => typeof f === 'string' && GUARD.has(splitUp(f)[1]);
 const TILE = /(-?\d+),(-?\d+)$/;
 const VIEWS = ['pond', 'plaza', 'sea', 'lake', 'river', 'hill', 'valley'];
 const RING8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];

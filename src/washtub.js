@@ -13,7 +13,7 @@ import { UP_H } from './world/storey.js';
 const WASH = 5;          // of TROUGH.MAX (horsecare.js): a full tub washes twice
 const UNWASHED = 75;     // hygiene under which a wash is worth it though no dirt shows (hygiene.js: sweat, days)
 
-const zOf = sc => 0.4 + (sc?.isUp ? UP_H : 0);   // (the drops: at its floor)
+const zOf = sc => 0.4 + (sc?.isUp || 0) * UP_H;   // (the drops: at its floor)
 export function tubAction(g, o, sc = g.world) {
   const H = g.horsecare, b = g.body, L = g.laundry;
   if (b?.scrubbing) return { text: t('body.scrub.stop'), run: () => b.stopScrub() };

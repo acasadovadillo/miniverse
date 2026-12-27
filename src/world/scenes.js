@@ -3,7 +3,7 @@
 // stored by their number within the planet; the ones beyond the seam (to see them and collide with them from the
 // other side) are the same ones, shifted by one turn. Nothing is built off the planet.
 import { INN } from './inn.js';
-import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders } from './storey.js';
+import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders, STOREYS, upField as storeyField, upKey, liftCollider } from './storey.js';
 import { clamp, ihash } from '../util.js';
 import { apagada } from '../opciones.js';
 const DOOR_RAIL = !apagada('planta2');   // (a doorway up on an upper floor with nothing outside: a railing across it, world/storey.js)
@@ -185,11 +185,12 @@ function upView(d) {
 }
 const NO_VILLAGE = { built: {}, colliders: [] };
 // What can be put up on an upper floor: furniture and stations, not what needs the ground (wells, watchtowers, decks, the
-// waterwheel), what rolls (the wheelbarrow, the cart) nor the stairs
-const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
+// waterwheel) nor what rolls (the wheelbarrow, the cart)
+const upFits = id => !!ITEMS[id] && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
+// W: the world, or a storey of it (one goes on top of another: storey.js STOREYS). G: the ground's; isUp: how many floors up
 function makeUpper(W) {
-  const up = Object.create(W), views = new WeakMap();
-  Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
+  const up = Object.create(W), views = new WeakMap(), G = W._ground || W;
+  Object.assign(up, { _upper: null, _ground: G, _below: W, isUp: (W.isUp || 0) + 1, stairCache: new WeakMap(), lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
   let upV = null, upFrom = null;   // (the village up there: its storeys, made again when the village is)
   Object.defineProperty(up, 'village', { get: () => { if (upFrom !== W.village) { upFrom = W.village; upV = { ...NO_VILLAGE, built: W.village?.upBuilt || {} }; } return upV; }, set: () => {} });
   up.setLevel = up.dropLevel = up.endBeds = () => {};   // (the levels are the ground's)
@@ -197,9 +198,9 @@ function makeUpper(W) {
   up.contentFor = function (cx, cy) {
     const own = wrapIndex(cx, CHUNK);
     if (own !== cx) return shifted(this.contentFor(own, cy), (cx - own) * CHUNK);
-    const key = `${own},${cy}`, real = W.deltas.get(key), m = this.merged.get(key);
+    const key = `${own},${cy}`, real = G.deltas.get(key), m = this.merged.get(key);
     if (m && m.v === (real?.v ?? -1)) return m.data;
-    const data = (real && (real.up_placed || real.up_roof)) || this.village.built[key] ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
+    const V = real && this.delta(own, cy), data = (V && (V.placed || V.roof)) || this.village.built[key] ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
     this.merged.set(key, { v: real?.v ?? -1, data });
     if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
     return data;
@@ -209,17 +210,18 @@ function makeUpper(W) {
   // (a change up there is the chunk's: the ground's content is made again with it)
   up.touch = (cx, cy) => W.touch(cx, cy);
   up.touchAround = (tx, ty) => { W.touchAround(tx, ty); up.merged.clear(); };   // (a wall up there joins its neighbours': all made again)
-  up.dropWell = up.dropDeck = up.setDeck = up.touchStair = () => {};
+  up.dropWell = up.dropDeck = up.setDeck = () => {};
   // (one floor up: on the upper floor's tiles only, where one walks; nothing on the ground's water, wells or towers matters)
   up.canPlace = function (tx, ty, id, player, rot = 0) {
-    if (!W.upperWalk(tx, ty) || extraTiles(id, tx, ty, rot).some(t => !W.upperWalk(...t))) return false;
-    if (layerOf(id) === 'floor' || id === UPPER || id === STAIRS) return false;
-    return W.canPlace.call(this, tx, ty, id, player, rot);
+    // (a roof, or another upper floor, also over the opening of a stairs)
+    if (layerOf(id) === 'roof' ? !W.upperAt(tx, ty) : !W.upperWalk(tx, ty) || extraTiles(id, tx, ty, rot).some(t => !W.upperWalk(...t))) return false;
+    if (layerOf(id) === 'floor' || (id === UPPER && this.isUp >= STOREYS - 1)) return false;
+    return G.canPlace.call(this, tx, ty, id, player, rot);
   };
   // (furniture up there: as below, standing on the upper floor's tiles only; what cannot go up a storey, never)
   up.fitFree = function (id, px, py, a, k, player) {
     if (!upFits(id)) return { ok: false, why: tr('build.why.upstairs'), ox: px, oy: py, a, k, model: id, cx: px, cy: py, anchor: null };
-    const f = W.fitFree.call(this, id, px, py, a, k, player);
+    const f = G.fitFree.call(this, id, px, py, a, k, player);
     if (f.ok) {
       const w = f.box, b = bounds(w), e = 0.03;
       if (![[w.x, w.y], [b.x0 + e, b.y0 + e], [b.x1 - e, b.y0 + e], [b.x0 + e, b.y1 - e], [b.x1 - e, b.y1 - e]].every(([x, y]) => W.upperWalk(Math.floor(x), Math.floor(y)))) Object.assign(f, { ok: false, why: tr('build.why.upper_edge') });
@@ -230,8 +232,6 @@ function makeUpper(W) {
   up.wellAt = () => false;
   up.towerOf = () => null;
   up.deckAt = () => null;
-  up.upperAt = () => false;
-  up.stairsNear = () => NO_TILES;
   return up;
 }
 const EMPTY_CONTENT = Object.freeze({ objects: [], colliders: [], tilled: [], flats: [], floors: [], lights: [], solids: [] });
@@ -962,7 +962,7 @@ export class Overworld {
 
   // How worn what a player built in a tile is: 0 as new, 1 weathered, 2 worn (wear.js; what came with the world, always 0)
   // (the storey over an upper floor: its own pieces' wear, 'up:<layer>'; not the ground's under them)
-  wearAt(layer, tx, ty) { return this.wear ? this.wear.at(this.isUp ? 'up:' + layer : layer, tx, ty) : 0; }
+  wearAt(layer, tx, ty) { return this.wear ? this.wear.at(upKey(this.isUp, layer), tx, ty) : 0; }
   // A chunk's content with the player's changes applied
   contentFor(cx, cy) {
     const own = wrapIndex(cx, CHUNK);
@@ -1024,7 +1024,7 @@ export class Overworld {
     const vb = this.village.built?.[key];
     if (vb) this.addBuilt(vb, out, true);
     // (what stands under an upper floor, one's own or the village's (the inn), stops nobody up on it: world/storey.js)
-    if (!this.isUp && ((d?.roof && Object.values(d.roof).includes(UPPER)) || (vb?.roof && Object.values(vb.roof).includes(UPPER)))) for (let i = n0; i < colliders.length; i++) {
+    if (((d?.roof && Object.values(d.roof).includes(UPPER)) || (vb?.roof && Object.values(vb.roof).includes(UPPER)))) for (let i = n0; i < colliders.length; i++) {
       const c = colliders[i];
       if (c.zmax !== undefined || c.zmin !== undefined || c.stair || c.dig) continue;
       const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2;
@@ -1033,11 +1033,11 @@ export class Overworld {
     for (const layer of this.layers) layer.add(cx, cy, d, out);
     // (the storey over an upper floor: its things, marked upper and keyed apart, drawn by world3d.js one floor up; its colliders
     // stop only whoever is up there (zmin, as the railings; up: nothing put below minds them)
-    if (!this.isUp && ((d && (d.up_placed || d.up_roof)) || this.village.upBuilt?.[key])) {
+    if ((d && (d.up_placed || d.up_roof)) || this.village.upBuilt?.[key]) {
       const U = this.upper.contentFor(cx, cy);
-      for (const c of U.colliders) colliders.push({ ...c, zmin: c.zmin === undefined ? UNDER : c.zmin + UP_H, zmax: c.zmax === undefined ? undefined : c.zmax + UP_H, up: true });
-      for (const o of U.objects) objects.push({ ...o, upper: true, key: 'up:' + o.key });
-      for (const o of U.flats) flats.push({ ...o, upper: true, key: 'up:' + o.key });
+      for (const c of U.colliders) colliders.push(liftCollider(c));
+      for (const o of U.objects) objects.push({ ...o, upper: (o.upper || 0) + 1, key: 'up:' + o.key });
+      for (const o of U.flats) flats.push({ ...o, upper: (o.upper || 0) + 1, key: 'up:' + o.key });
     }
     return { objects, colliders, tilled, flats, floors, lights, solids: out.solids };
   }
@@ -1493,7 +1493,7 @@ export class Overworld {
   }
   // Plans (plans.js): drawn, begun or gone, nothing the chunk is made of changes
   planNote(cx, cy) { this.planV++; this.note(cx, cy); }
-  planGone(d, layer, tx, ty) { const key = `${layer}:${tx},${ty}`; if (d.plan?.[key]) this.onPlanTaken?.(this.isUp ? 'up:' + key : key); }   // (up: the storey's, d its view: up_plan)
+  planGone(d, layer, tx, ty) { const key = `${layer}:${tx},${ty}`; if (d.plan?.[key]) this.onPlanTaken?.(upKey(this.isUp, key)); }   // (up: the storey's, d its view: up_plan)
   // One piece of the placed layer for another in its place (a window in a wall: build.js, swapFor), in one go: its tile keeps
   // its level and what was shut is open again. What came with the village or an aldea is noted as gone
   swapPiece(tx, ty, id) {
@@ -1990,7 +1990,7 @@ export class Overworld {
   // The stairs built in a chunk (from their positions), worked out once for each version of it; and the village's (the inn's,
   // with their places in its pos: village.js), unless one took them down or put something else there
   stairsIn(cx, cy) {
-    const own = wrapIndex(cx, CHUNK), d = this.deltas.get(`${own},${cy}`), vb = this.village.built?.[`${own},${cy}`];
+    const own = wrapIndex(cx, CHUNK), d = this.isUp ? this.delta(own, cy) : this.deltas.get(`${own},${cy}`), vb = this.village.built?.[`${own},${cy}`];
     if (vb?.pos) {
       const mine = this.ownStairsIn(cx, cy, d), fixed = [];
       for (const [t, raw] of Object.entries(vb.placed || {})) {
@@ -2038,12 +2038,18 @@ export class Overworld {
   upperWalk(tx, ty, S = this.stairsNear(tx + 0.5, ty + 0.5)) { return this.upperAt(tx, ty) && !S.some(q => stairCovers(q, tx, ty)); }
   // The upper floor under the feet at (x, y, z): its height (above the tile's level, as z), or null (none, or one is below it)
   upperFloor(x, y, z) {
-    if (!(z > UP_H - UP_NEAR)) return null;
+    let f = null;
     const tx = Math.floor(x), ty = Math.floor(y);
-    return this.upperWalk(tx, ty) ? UP_H : null;
+    for (let S = this, n = 1; n < STOREYS && z > n * UP_H - UP_NEAR; n++, S = S.upper) if (S.upperWalk(tx, ty)) f = n * UP_H;
+    return f;
   }
   // Is one up there, on an upper floor or coming up through its hole? (what is under it no longer serves nor is aimed at)
-  upstairs(x, y, z) { return z > UP_H - UP_NEAR && this.upperAt(Math.floor(x), Math.floor(y)); }
+  // How many floors up: 0, on the ground
+  upstairs(x, y, z) {
+    let up = 0;
+    for (let S = this, n = 1; n < STOREYS && z > n * UP_H - UP_NEAR; n++, S = S.upper) if (S.upperAt(Math.floor(x), Math.floor(y))) up = n;
+    return up;
+  }
 
   // ---------- the decks ----------
   // Those one has built in a chunk (by their anchors), worked out once for each version of it
@@ -2117,10 +2123,10 @@ export class Overworld {
   // Is the fire at this tile burning? (a campfire, a brazier, a lighthouse's lamp: lit for a while, d.fire; game.js fireAction)
   // (one floor up, its own: up_fire, so an oil lamp up there does not share the ground's tile under it; makeUpper)
   fireAt(tx, ty) { return this.fireEnd(tx, ty) > Date.now(); }
-  fireEnd(tx, ty) { const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[this.isUp ? 'up_fire' : 'fire']?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
+  fireEnd(tx, ty) { const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[storeyField(this.isUp, 'fire')]?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
   // An old lamp somebody put, out of oil (src/lampoil.js: nothing noted, or less than 0, it has some)
   lampDark(tx, ty) {
-    const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[this.isUp ? 'up_fire' : 'fire']?.[`${tx},${ty}`];
+    const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[storeyField(this.isUp, 'fire')]?.[`${tx},${ty}`];
     return typeof v === 'number' && v >= 0 && !this.litFire(tx, ty);
   }
   // …and, drawing it (mergeContent), whether it burns: lit, its tile is drawn again when it burns out (fireWake)
@@ -2147,7 +2153,7 @@ export class Overworld {
   }
   // (game.js end, start) Leaving this world: its fires' timers stop (and its storey's), so none rings on a world no longer played
   stopWakes() {
-    for (const s of [this, this._upper]) {
+    for (let s = this; s; s = s._upper) {
       const w = s && Object.hasOwn(s, '_wake') ? s._wake : null;
       if (w) { clearTimeout(w.timer); w.tiles.clear(); w.at = Infinity; w.timer = 0; }
     }
@@ -2198,6 +2204,9 @@ export class Overworld {
   // Collisions near a position (the village, Nilo and what is in the current chunk and its neighbours)
   // The storey over the upper floors (makeUpper): what is built up there is placed, taken, opened and closed through it
   get upper() { return (this._upper ||= makeUpper(this)); }
+  // The storey n floors up (0: the world itself), and the one under the feet at (x, y, z)
+  storey(n) { let s = this; for (let i = 0; i < n; i++) s = s.upper; return s; }
+  storeyAt(x, y, z) { return this.storey(this.upstairs(x, y, z || 0)); }
   collidersNear(x, y) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.vehicleColliders || []), ...(this.coachColliders || []), ...(this.fairColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls; the stagecoaches standing, coach.js walls; the travelling fair's booths while it is on, fair.js)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
@@ -2280,7 +2289,7 @@ export class Overworld {
     this.village = buildVillage();
     this.gen.cache.clear();   // (the garden's bushes, which the world places, depend on where your house goes)
     this.merged.clear();
-    this._upper?.merged.clear();
+    for (let s = this._upper; s; s = s._upper) s.merged.clear();
   }
   // Water: 'deep' (the sea and lakes) or 'shallow' (rivers, ponds and the coast, and dug ground that has filled: see
   // reflood); how deep it really is, in waterDepth. In dug ground the digging rules: wet or dry, even if the tile touches

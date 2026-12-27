@@ -309,7 +309,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     // something on the façade, it would flicker with it when moving the camera)
     if (outSign && !h.closed && extras.windows && tile) {
       const k = outSign * (T + 0.1), y = (h.y0 + h.y1) / 2 + (extras.lift || 0), p = P(h.u, y, k);
-      extras.windows.push({ p, n: X ? [0, outSign] : [outSign, 0], tile, side, gy: 0 });   // (gy: the ground in front, set by world3d.js)
+      extras.windows.push({ p, n: X ? [0, outSign] : [outSign, 0], tile, side, gy: 0, up: extras.upper || 0 });   // (gy: the ground in front, set by world3d.js)
     }
     box('frame', h.u - 0.022, h.u + 0.022, h.y0, h.y1, -0.03, 0.03);
     box('frame', h0, h1, (h.y0 + h.y1) / 2 - 0.022, (h.y0 + h.y1) / 2 + 0.022, -0.03, 0.03);
@@ -324,7 +324,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     // A window that was opened or closed in this session (extras.liveWin) has them apart, to swing: extras.swings, shutterLeaves
     if (outSign) {
       const leaves = windowLeaves(h, outSign, h0, h1, extras.paint || 'paint0');
-      if (extras.liveWin && extras.swings && tile) extras.swings.push({ X, c, lift: extras.lift || 0, tile, side, leaves, up: !!extras.upper });
+      if (extras.liveWin && extras.swings && tile) extras.swings.push({ X, c, lift: extras.lift || 0, tile, side, leaves, up: extras.upper || 0 });
       else for (const L of leaves) {
         const A = h.closed ? L.dir : -L.dir, F = h.closed ? L.o : -L.o, U = x => L.hu + A * x, K = z => L.kh + F * z;
         leafParts(L, (key, x0, x1, y0, y1, z0, z1) => box(key, U(x0), U(x1), y0, y1, K(z0), K(z1)),

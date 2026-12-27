@@ -33,6 +33,7 @@ import { talkOptions } from './talk.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
+import { splitUp } from './world/storey.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
@@ -131,7 +132,7 @@ export function cottageOnly(w, l) {
     const d = w.delta(cx, cy);
     if (!d) continue;
     for (const f of Object.keys(d)) {
-      const up = f.startsWith('up_'), layer = up ? f.slice(3) : f;
+      const [up, layer] = splitUp(f);
       if (!EXTRA.has(layer) || !isMap(d[f])) continue;
       for (const [k, v] of Object.entries(d[f])) {
         const m = v === undefined || v === null || v === false ? null : TILE.exec(k);

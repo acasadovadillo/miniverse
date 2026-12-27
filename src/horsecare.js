@@ -18,6 +18,7 @@
 //   care.looks(a, out)    { thin, shine } 0..1: how it is drawn (three/actors.js)
 import { apagada } from './opciones.js';
 import { Profile } from './accounts.js';
+import { STOREYS, upField } from './world/storey.js';
 import { t } from './i18n.js';
 import { itemNoun, ITEMS } from './items.js';
 import { Audio } from './audio.js';
@@ -459,9 +460,9 @@ export class HorseCare {
     if (![day - 1, day].some(d => { const k = T.weatherFor?.(d); return k === 'lluvia' || k === 'tormenta'; })) return;
     for (const h of g.ranch.placed('trough')) this.setTrough(h.tile, TROUGH.MAX);
     // (and the wash tubs left out in the open, on a terrace upstairs too: washtub.js)
-    const w = g.world, up = w.upper;
+    const w = g.world;
     for (const h of g.ranch.placed('wash_tub')) if (!w.roofAt(...h.tile) && !w.underCanopy(...h.tile)) this.setTrough(h.tile, TROUGH.MAX);
-    if (up) for (const h of g.ranch.placed('wash_tub', 'up_placed')) if (!up.roofAt(...h.tile)) this.setTrough(h.tile, TROUGH.MAX, up);
+    if (w.upper) for (let n = 1; n < STOREYS; n++) for (const h of g.ranch.placed('wash_tub', upField(n, 'placed'))) { const up = w.storey(n); if (!up.roofAt(...h.tile)) this.setTrough(h.tile, TROUGH.MAX, up); }
   }
   // Its night: what it ate, drank and rested. Ridden across the dawn, its rider's game has it
   overnight(a, day) {

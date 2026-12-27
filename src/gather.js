@@ -140,7 +140,7 @@ export class Gathering {
     if (!virt && isHandLight(held?.id) && !g.handLamp?.placing) return null;
     // What is placed freely goes to the mouse's point (if it moved recently), or a step ahead, turned as
     // R says; it snaps to the wall it brushes and is not placed if it cuts through something
-    const sc = g.placeScene, up = sc !== g.scene;   // (up on an upper floor: there, world/storey.js)
+    const sc = g.placeScene, up = sc !== g.scene && sc.isUp;   // (up on an upper floor: there, world/storey.js)
     if (freePlace(held?.id) && sc.fitFree) {
       const mp = g.mousePoint();
       if (mp) { this.cursorPt = mp; this.cursorAt = performance.now(); }
@@ -661,9 +661,9 @@ export class Gathering {
     if (!t?.ok) { this.float(t?.far ? tr('gather.too_far', { n: PLACE_REACH }) : t?.why || tr('why.place.no_room'), '#ffb0a0'); Audio.error(); return; }
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
     if (t.moor) g.world.moorBoat(...t.moor);   // (the boat: moored in the water)
-    else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
-    if (id === 'oil_lamp' && !t.moor && !g.build.on) g.handLamp?.setDown(t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.inv.slots[g.inv.selected]);   // (a clay lamp set down alight goes on burning its oil: handlamp.js)
-    if (id === LAMP && !t.moor) lampPut(g, t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.build.on ? null : g.inv.slots[g.inv.selected]);   // (with the oil it had: lampoil.js)
+    else if (t.free) (t.up ? g.placeScene : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.placeScene : g.scene).place(...t.tile, id, t.rot);
+    if (id === 'oil_lamp' && !t.moor && !g.build.on) g.handLamp?.setDown(t.up ? g.placeScene : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.inv.slots[g.inv.selected]);   // (a clay lamp set down alight goes on burning its oil: handlamp.js)
+    if (id === LAMP && !t.moor) lampPut(g, t.up ? g.placeScene : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.build.on ? null : g.inv.slots[g.inv.selected]);   // (with the oil it had: lampoil.js)
     if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);
     const owner = g.build.on ? g.build.carry?.owner : null;   // (a petrol station being moved, whose it is: fuelpump.js)

@@ -161,9 +161,9 @@ export class Wreck {
     if (!P || ITEMS[id]) return null;
     const mend = tool === 'hammer';
     if (mend ? !(sc === g.world && sc.brokeAt(tx, ty)) : !KNOCKS.has(P.kind)) return null;
-    const key = `${mend ? 'mend' : 'knock'}:${sc === g.world ? '' : 'u'}${tx},${ty}`, old = this.aimed.e;
+    const key = `${mend ? 'mend' : 'knock'}:${'u'.repeat(sc.isUp || 0)}${tx},${ty}`, old = this.aimed.e;
     const e = old?.key === key && old.id === id ? old : { key, mend, tile: [tx, ty], tx, ty, id, hits: mend ? MEND_HITS : knockHits(id, P) };
-    const L = sc === g.world ? 0 : UP_H, tall = P.kind === 'wall' || P.kind === 'door' || P.kind === 'post' ? 2.8 : 1;
+    const L = (sc.isUp || 0) * UP_H, tall = P.kind === 'wall' || P.kind === 'door' || P.kind === 'post' ? 2.8 : 1;
     e.sc = sc; e.hit = hit; e.box = hit.box || { ...aabb(tx, ty, tx + 1, ty + 1), y0: L, y1: L + tall };
     return e;
   }

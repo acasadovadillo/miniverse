@@ -30,20 +30,21 @@ export class FloorPlan {
   }
   destroy() { const L = this.game.minimap?.overlays, i = L ? L.indexOf(this.fn) : -1; if (i >= 0) L.splice(i, 1); }
   // Are you up on an upper floor of the world?
-  up() { const g = this.game, p = g.player, w = g.world; return UP_PLAN && !!p && !!w && g.scene === w && !!w.upstairs?.(p.x, p.y, p.z); }
-  key() { const g = this.game, p = g.player; return `${g.world.touches}|${Math.floor(p.x / CHUNK)},${Math.floor(p.y / CHUNK)}`; }
+  up() { const g = this.game, p = g.player, w = g.world; return (UP_PLAN && p && w && g.scene === w && w.upstairs?.(p.x, p.y, p.z)) || 0; }
+  key() { const g = this.game, p = g.player; return `${g.world.touches}|${this.up()}|${Math.floor(p.x / CHUNK)},${Math.floor(p.y / CHUNK)}`; }
   // The storey round you: the upper floor's tiles (and its holes over a stairs) and what stands up there
   plan() {
     const g = this.game, w = g.world, p = g.player, M = this.memo, key = this.key();
     if (M.key === key) return M;
+    const on = this.up();
     M.key = key; M.floors = []; M.holes = []; M.walls = [];
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), up = new Map();
     let n = 0;
     // (contentFor of a chunk across the planet's seam gives it where you see it)
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of w.contentFor(cx + i, cy + j).objects) {
       if (!o.tile || n > MAX_TILES) continue;
-      if (o.layer === 'roof' && o.placed === UPPER && !o.upper) { (o.mask === 'h' ? M.holes : M.floors).push([o.tile[0], o.tile[1]]); n++; }
-      else if (o.upper && o.layer === 'placed' && o.placed) {
+      if (o.layer === 'roof' && o.placed === UPPER && (o.upper || 0) === on - 1) { (o.mask === 'h' ? M.holes : M.floors).push([o.tile[0], o.tile[1]]); n++; }
+      else if (o.upper === on && o.layer === 'placed' && o.placed) {
         const k = PIECES[o.placed]?.kind;
         if (k === 'wall' || k === 'door') { up.set(`${o.tile[0]},${o.tile[1]}`, [o.tile[0], o.tile[1], k === 'door' ? 'door' : isWin(o.placed) ? 'window' : 'wall']); n++; }
       }

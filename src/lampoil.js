@@ -9,6 +9,7 @@
 import { FIRE_MS, FIRE_FUEL, ITEMS } from './items.js';
 import { parsePlaced } from './pieces.js';
 import { CHUNK } from './world/gen.js';
+import { splitUp, upField } from './world/storey.js';
 import { t } from './i18n.js';
 
 export const LAMP = 'lampara', BOTTLE = FIRE_MS.oil_lamp, TANK = 2 * BOTTLE;
@@ -79,7 +80,9 @@ export class LampOil {
     for (const [ck, d] of w.deltas) {
       if (!d || ck.startsWith('u:')) continue;
       let any = false;
-      for (const [P, F, O] of [['placed', 'fire', 'off'], ['up_placed', 'up_fire', 'up_off']]) {
+      for (const P of Object.keys(d)) {
+        const [up, base] = splitUp(P), F = upField(up, 'fire'), O = upField(up, 'off');
+        if (base !== 'placed') continue;
         const L = d[P];
         if (!L || typeof L !== 'object') continue;
         for (const k in L) {

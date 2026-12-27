@@ -15,6 +15,33 @@ export const STAIR = { L: 3, W: 1, n: 15 };    // its run (m), its width (m) and
 export const UP_NEAR = 1;                      // within this much under UP_H one is upstairs: the upper floor holds them
 export const UNDER = UP_H - 0.6;               // what stands under an upper floor stops nobody above this; its railing, nobody below
 export const RAIL_H = 0.95;
+// One on top of another (2026-12-27): over an upper floor one may put walls, and on them another upper floor. Storey n is the
+// world n floors up: n · UP_H over the tile's level, its things in the chunk's fields with 'up_' n times before their name
+// (up_placed, up_up_placed…) and in keys with 'up:' n times. The ground is storey 0
+export const STOREYS = 12;                     // the storeys there may be, the ground's among them
+export const upField = (n, f) => 'up_'.repeat(n || 0) + f;
+export const upKey = (n, k = '') => 'up:'.repeat(n || 0) + k;
+// 'up_up_placed' → [2, 'placed']
+export function splitUp(f) { let n = 0; while (f.startsWith('up_', n * 3)) n++; return [n, n ? f.slice(n * 3) : f]; }
+// How many upper floors a house has: r, its tiles { x0, y0, x1, y1 } (the last not included)
+export function storeysOf(w, r) {
+  let n = 0;
+  for (let S = w; n < STOREYS - 1 && S?.upperAt; S = S.upper, n++) {
+    let any = false;
+    for (let y = r.y0; y < r.y1 && !any; y++) for (let x = r.x0; x < r.x1; x++) if (S.upperAt(x, y)) { any = true; break; }
+    if (!any) break;
+  }
+  return n;
+}
+// A collider of a storey, as seen from the one under it: one floor higher, and there for whoever is up there only
+export function liftCollider(c) {
+  const o = { ...c, zmin: c.zmin === undefined ? UNDER : c.zmin + UP_H, zmax: c.zmax === undefined ? undefined : c.zmax + UP_H, up: (c.up || 0) + 1 };
+  if (c.stair) o.stair = { ...c.stair, B: (c.stair.B || 0) + UP_H };
+  if (c.deck !== undefined) o.deck = c.deck + UP_H;
+  if (c.top !== undefined) o.top = c.top + UP_H;
+  if (c.mattress) o.mattress = { ...c.mattress, h: c.mattress.h + UP_H, over: c.mattress.over + UP_H };
+  return o;
+}
 const ON_RAMP = 0.6;                           // the feet no lower than this under the ramp: on it (if not, beside it, under it)
 
 // A stairs whose model is at (x, y) turned a (its origin: the middle of its bottom tile): the middle of its bottom edge and
@@ -30,7 +57,7 @@ export const stairAt = (S, s, u = 0) => [S.x0 + S.vx * s + S.ux * u, S.y0 + S.vy
 export function stairHeight(S, x, y) {
   const [s, u] = local(S, x, y), L = S.L ?? STAIR.L, W = S.W ?? STAIR.W;   // (a ladder has its own: LADDER)
   if (Math.abs(u) > W / 2 + 0.02 || s < -0.05 || s > L + 0.04) return null;
-  return (S.H ?? UP_H) * Math.min(1, Math.max(0, s / L));
+  return (S.B || 0) + (S.H ?? UP_H) * Math.min(1, Math.max(0, s / L));   // (B: the height it starts from, on a storey)
 }
 // What one stands on at (x, y) with the feet at z: its ramp, or null (off it, or below it: beside it on the ground)
 export function stairFloor(S, x, y, z) {
@@ -81,7 +108,7 @@ export function railColliders(tx, ty, mask) {
   if (mask & 2) out.push({ x0: tx, y0: ty, x1: tx + R * 2, y1: ty + 1 });
   if (mask & 4) out.push({ x0: tx, y0: ty + 1 - R * 2, x1: tx + 1, y1: ty + 1 });
   if (mask & 8) out.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + R * 2 });
-  for (const c of out) Object.assign(c, { zmin: UNDER, wall: true, up: true });
+  for (const c of out) Object.assign(c, { zmin: UNDER, zmax: UP_H + UNDER, wall: true, up: 1 });   // (nor whoever is a storey higher)
   return out;
 }
 

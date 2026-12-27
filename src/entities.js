@@ -105,6 +105,7 @@ export function floorAt(x, y, list, z = 0) {
     if (c.top === undefined) { if (c.mattress && onMattress(c.mattress, x, y, z)) h = Math.max(h, c.mattress.h); continue; }
     if (c.spiral) { const f = towerFloor(c, x, y, z); if (f !== null) return f; continue; }   // (the tower's stairs rule)
     if (c.gallery) { const f = galleryFloor(c, x, y, z); if (f !== null) return f; continue; }
+    if (c.zmin !== undefined && z < c.zmin) continue;   // (something on a storey over one's head)
     const R = c.r + 0.18, d = Math.hypot(x - c.x, y - c.y);
     if (d < R) h = Math.max(h, c.top * Math.sqrt(1 - (d / R) ** 2));
   }

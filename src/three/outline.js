@@ -422,5 +422,5 @@ export function liftOf(scene, o) {
   if (scene?.kind === 'grid') return 0;
   if (o.poi || o.treasure) return (o.poi || o.treasure).z || 0;
   const [tx, ty] = o.tile || [Math.floor(o.x), Math.floor(o.y)];
-  return (scene?.levelAt?.(tx + 0.5, ty + 0.5, true) || 0) + (o.upper ? UP_H : 0);   // (up on an upper floor: world/storey.js)
+  return (scene?.levelAt?.(tx + 0.5, ty + 0.5, true) || 0) + (o.upper || 0) * UP_H;   // (up on an upper floor: world/storey.js)
 }

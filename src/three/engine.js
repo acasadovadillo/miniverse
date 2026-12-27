@@ -633,7 +633,7 @@ export class View3D {
     const cave = scene.kind === 'grid';
     CAM.yaw += c.vel * dt;
     const p = game.player, menu = !p || !game.scene;
-    this.aimUp = !!p && scene.kind === 'world' && !!scene.upstairs?.(p.x, p.y, p.z);
+    this.aimUp = (p && scene.kind === 'world' && scene.upstairs?.(p.x, p.y, p.z)) || 0;
     // (diving: the head under the water. The camera comes close and level behind the diver, and it eases back when the head
     // comes up: diveK. CAM, the saved camera, does not change)
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
@@ -742,7 +742,7 @@ export class View3D {
     if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
     const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
     this.camScene = cave ? null : scene;
-    this.upCam = !cave && !!scene?.upstairs?.(p.x, p.y, p.z);   // (upstairs: the walls up there stop the camera too, and those below do not)
+    this.upCam = (!cave && scene?.upstairs?.(p.x, p.y, p.z)) || 0;   // (upstairs: the walls up there stop the camera too, and those below do not)
     this.steer(game, p, c, dt);
     // (k: drawing the bow or aiming a gun, firearms.js zoomK: in close over the shoulder)
     const ride = !!p.mount || !!p.driving, gk = game.firearms?.zoomK || 0, k = Math.max(game.archery?.k || 0, gk), fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
@@ -798,7 +798,7 @@ export class View3D {
     if (!this.shCols || this.shColsS !== scene || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - x) > 1.5 || Math.abs(this.shColsZ - z) > 1.5 || max > this.shColsR) {
       this.shColsT = t; this.shColsX = x; this.shColsZ = z; this.shColsS = scene; this.shColsR = max + 1;
       const R = max + 2.5, all = scene?.collidersNear?.(x, z) || [];
-      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - x, c.y - z) < c.r + R : c.x0 !== undefined && x > c.x0 - R && x < c.x1 + R && z > c.y0 - R && z < c.y1 + R));
+      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam === c.up && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - x, c.y - z) < c.r + R : c.x0 !== undefined && x > c.x0 - R && x < c.x1 + R && z > c.y0 - R && z < c.y1 + R));
     }
     return this.shCols;
   }
@@ -1240,7 +1240,7 @@ export class View3D {
   // the water, unseen: one could not tell which tile of the canal would be dug or filled
   aimY(scene, x, y) {
     // (up on an upper floor one built: one aims at it, world/storey.js)
-    if (this.aimUp && scene?.upperAt?.(Math.floor(x), Math.floor(y))) return this.groundY(scene, x, y) + UP_H;
+    if (this.aimUp && scene?.storey?.(this.aimUp - 1).upperAt(Math.floor(x), Math.floor(y))) return this.groundY(scene, x, y) + this.aimUp * UP_H;
     const h = this.groundY(scene, x, y);
     const lv = waterY(Math.floor(x) + 0.5, Math.floor(y) + 0.5);
     return h < lv && scene?.floodAt?.(Math.floor(x), Math.floor(y)) !== undefined ? lv : h;

@@ -24,7 +24,7 @@ import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
 import { planKey, PLAN_REACH, planned, planAt, UPSTAIRS } from './plans.js';
 import { watchtower } from './world/tower.js';
-import { UPPER, UP_H } from './world/storey.js';
+import { UPPER, UP_H, STOREYS } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, roofSwap, SPAN } from './structure.js';
 import { PAINT_ON, WALL_PAINTS, TRIM_IDS, paintable, trimmable, PAINT_COST } from './paint.js';
 import { inTavern } from './world/village.js';
@@ -138,12 +138,16 @@ export class BuildMode {
   // more of the upper floor itself; downstairs, the game's. inWorld: the world, or its storey
   get scene() {
     const g = this.game, p = g.player, W = g.world;
-    return g.scene === W && p && W.upstairs?.(p.x, p.y, p.z) && !(this.piece === UPPER && !this.erase && !this.move) ? W.upper : g.scene;
+    if (g.scene !== W || !p || !W.storeyAt) return g.scene;
+    const S = W.storeyAt(p.x, p.y, p.z), c = this.cursor;
+    // (an upper floor: over a tile of the floor one is on, the ceiling of this storey, held by its walls; beside it, more of this floor)
+    return S !== W && this.piece === UPPER && !this.erase && !this.move && !(c && S._below.upperAt(c[0], c[1]) && S.isUp < STOREYS - 1) ? S._below : S;
   }
-  get up() { return !!this.game.world && this.scene === this.game.world._upper; }
-  inWorld(sc) { const W = this.game.world; return !!W && (sc === W || sc === W._upper); }
+  // How many floors up that is (0: the ground)
+  get up() { return this.scene?.isUp || 0; }
+  inWorld(sc) { const W = this.game.world; return !!W && (sc === W || sc?._ground === W); }
   // (what an aimed thing is in: the upper floor, taken up from up there, is the world's)
-  sceneOf(hit) { return hit?.ground ? this.game.world : this.scene; }
+  sceneOf(hit) { return hit?.ground ? this.scene._below || this.game.world : this.scene; }
   heldItem() {
     if (!this.on) return null;
     if (this.carry) return { id: this.carry.id };
@@ -240,11 +244,11 @@ export class BuildMode {
     }
     if (!t) return { ok: false };
     if (!this.inWorld(sc)) return no('indoors');
-    if (up && (layerOf(this.piece) === 'floor' || this.piece === 'stairs' || PIECES[this.piece]?.kind === 'pipe')) return no('upstairs');   // (pipes, downstairs: pipes.js)
+    if (up && (layerOf(this.piece) === 'floor' || PIECES[this.piece]?.kind === 'pipe')) return no('upstairs');   // (pipes, downstairs: pipes.js)
     const id = this.piece, sw = this.swapFor(t);
     // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once. Up on an upper
     // floor, in its storey (plans.js up_plan); more of the upper floor itself, below, as from the ground: ?planta2=0, at once)
-    if (!sw && g.plans?.active && (!up || UPSTAIRS)) { const c = g.plans.check(t, id, up && sc !== g.world); return c.ok ? c : no(c.code, { n: SPAN }); }
+    if (!sw && g.plans?.active && (!up || UPSTAIRS)) { const c = g.plans.check(t, id, sc.isUp || 0); return c.ok ? c : no(c.code, { n: SPAN }); }
     if (!this.inReach(t)) return no('far');
     if (!(sw ? this.canPayNet(sw) : this.affordable(id))) return no('materials');
     if (!this.stationFor(id)) return no('station', { station: aStation(PIECES[id].needs) });
@@ -269,7 +273,7 @@ export class BuildMode {
     const g = this.game, sc = this.sceneOf(hit), [x, y] = hit.tile;
     // (an upper floor with something built on it: that goes first. world/storey.js)
     // (… or drawn on it up there: plans.js up_plan)
-    if (!hit.plan && hit.layer === 'roof' && sc === g.world && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y) || (UPSTAIRS && (planAt(sc._upper, 'placed', x, y) || planAt(sc._upper, 'roof', x, y))))) return true;
+    if (!hit.plan && hit.layer === 'roof' && this.inWorld(sc) && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y) || (UPSTAIRS && (planAt(sc._upper, 'placed', x, y) || planAt(sc._upper, 'roof', x, y))))) return true;
     if (hit.plan || hit.layer !== 'placed' || g.admin || !this.inWorld(sc) || !supportOn()) return false;
     const raw = sc.at('placed', x, y);
     if (!raw || !isSupport(parsePlaced(raw)[0])) return false;
@@ -312,14 +316,14 @@ export class BuildMode {
   // chunk's content (o.tile, o.placed), or null. The nearest one is the one, whatever it is: it hides what is behind, and so
   // does a roof in front of it. Kept for the frame
   wallUnder(at) {
-    const g = this.game, sc = this.scene, L = this.up ? UP_H : 0;
+    const g = this.game, sc = this.scene, L = this.up * UP_H;
     if (!this.inWorld(sc) || !g.player || !(at || g.mouse?.in)) return null;
     const m = g.mouse, x = at ? at[0] : m.x, y = at ? at[1] : m.y, M = (this.swapMemo ||= {});
     if (M.frame === g.frameNo && M.v === this.pickV && M.sc === sc && M.x === x && M.y === y) return M.o;
     Object.assign(M, { frame: g.frameNo, v: this.pickV, sc, x, y, o: null });
     const ray = g.view3d.rayAt?.(x, y), p = g.player, view = g.view3d.world;
     if (!ray) return null;
-    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, !!L), cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
+    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, this.up), cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
     let near = Infinity, best = null;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
       if (o.layer !== 'placed' || !o.placed || o.upper || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R || !PIECES[o.placed] || !this.inReach(o.tile)) continue;
@@ -341,7 +345,7 @@ export class BuildMode {
   // With the mouse (or at), the roof tile under it within reach (§2.2: a roof for a roof): its object (o.tile, o.placed), or
   // null. A box per roof tile, from the top of the walls to its slope there; one hidden from inside the house, not
   roofUnder(at) {
-    const g = this.game, sc = this.scene, L = this.up ? UP_H : 0;
+    const g = this.game, sc = this.scene, L = this.up * UP_H;
     if (!this.inWorld(sc) || !g.player || !(at || g.mouse?.in)) return null;
     const m = g.mouse, x = at ? at[0] : m.x, y = at ? at[1] : m.y, M = (this.roofMemo ||= {});
     if (M.frame === g.frameNo && M.v === this.pickV && M.sc === sc && M.x === x && M.y === y) return M.o;
@@ -353,7 +357,7 @@ export class BuildMode {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
       if (o.layer !== 'roof' || !o.placed || o.upper || !o.tile || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R || !this.inReach(o.tile)) continue;
       const [tx, ty] = o.tile;
-      if (view?.faded?.(tx, ty, 'roof', !!L)) continue;
+      if (view?.faded?.(tx, ty, 'roof', this.up)) continue;
       const gy = g.view3d.groundY(sc, tx + 0.5, ty + 0.5) + L, top = WALL_H + ROOF.thick + ROOF.level * ((sc.roofGeometry?.(tx, ty, memo)?.h.c ?? 0) + 0.5);
       const t = rayHits(ray.o, ray.d, { ...aabb(tx, ty, tx + 1, ty + 1), y0: gy + WALL_H - 0.1, y1: gy + top });
       if (t !== null && t < near) { near = t; best = o; }
@@ -551,17 +555,17 @@ export class BuildMode {
   }
   // Everything nearby that can be removed, each thing with the box it really takes up: { tile, layer, o, box }
   pickables() {
-    const g = this.game, sc = this.scene, up = this.up, L = up ? UP_H : 0, p = g.player, view = g.view3d.world, out = [], memo = new Map();
+    const g = this.game, sc = this.scene, up = this.up, L = up * UP_H, p = g.player, view = g.view3d.world, out = [], memo = new Map();
     const box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     // (up on an upper floor: what is built up there, one floor higher (its storey, world/scenes.js makeUpper), and the upper
     // floor's own tiles, which are the world's)
     const add = (o, b) => out.push({ tile: o.tile, layer: o.layer, o, box: L ? { ...b, y0: b.y0 + L, y1: b.y1 + L } : b });
     const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, up);
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
-    if (up) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of g.world.contentFor(cx + dx, cy + dy).objects) {
-      if (o.layer !== 'roof' || o.placed !== UPPER || o.fixed || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
+    if (up) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc._below.contentFor(cx + dx, cy + dy).objects) {
+      if (o.layer !== 'roof' || o.placed !== UPPER || o.upper || o.fixed || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
       const [tx, ty] = o.tile;
-      out.push({ tile: o.tile, layer: 'roof', o, ground: true, box: { ...aabb(tx, ty, tx + 1, ty + 1), y0: UP_H - 0.2, y1: UP_H } });
+      out.push({ tile: o.tile, layer: 'roof', o, ground: true, box: { ...aabb(tx, ty, tx + 1, ty + 1), y0: L - 0.2, y1: L } });
     }
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const c = sc.contentFor(cx + dx, cy + dy);
