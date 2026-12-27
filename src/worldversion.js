@@ -80,7 +80,8 @@ export function cleanSave(old) {
   const refund = (Array.isArray(map(old.hamletHouses).list) ? old.hamletHouses.list : []).reduce((n, h) => n + (num(h?.pr) && h.pr > 0 ? Math.round(h.pr) : 0), 0);   // (the houses bought in hamlets)
   const save = { world: WORLD, seed: WORLD_SEED, ...take(old, MINE), ...take(old, WORLDS), inventory, house: houseOf(old.house), animals: petsOf(old.animals), innFix: 2, worldNews: { refund } };
   save.money = (num(save.money) ? save.money : 0) + refund;
-  save.player = { name: p.name, look: structuredClone(p.look), x: SPAWN.x, y: SPAWN.y, inside: !!owned, view: 'front' };
+  save.player = { name: p.name, look: structuredClone(p.look), ...(owned ? { x: DOOR.x, y: DOOR.y + 2 } : { x: SPAWN.x, y: SPAWN.y }), view: 'front' };   // (at their door, or, wakeInn, waking up in their room upstairs at the inn: game.js start)
+  if (!owned) save.wakeInn = true;
   save.fromBefore = { savedAt: old.savedAt || 0, at: Date.now(), world: worldOfSave(old) };
   return save;
 }

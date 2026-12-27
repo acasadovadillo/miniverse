@@ -553,7 +553,7 @@ export class Game {
     if (p.inside) { const [hx, hy] = this.homeSpot(); Object.assign(p, { inside: false, x: hx, y: hy, view: 'front', dir: null }); }
     const [sx, sy] = this.worldSpawn || [SPAWN.x, SPAWN.y];   // (a new character, wherever the world says)
     this.player = new Player({ ...p, x: save.inventory ? p.x ?? sx : sx, y: save.inventory ? p.y ?? sy : sy });
-    if (fresh && !this.worldSpawn) Object.assign(this.player, { x: -99.5, y: -2.8, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
+    if ((fresh && !this.worldSpawn) || save.wakeInn) Object.assign(this.player, { x: -99.5, y: -2.8, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
     this.player.ghost = this.gamemode === 'spectator';
     this.player.onExert = n => this.combat.exert(n);   // (running and jumping make you hungry)
     // (a jump costs stamina and delays its refill: needs.js; riding, the horse pays it, and a winded horse does not jump: horse.js)
