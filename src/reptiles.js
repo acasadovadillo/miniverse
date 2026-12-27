@@ -19,6 +19,8 @@ import { B } from './world/biomes.js';
 import { wrapX, dxOf, distOf } from './world/planet.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
+import { HEDGEHOG } from './small3.js';
 
 // The fauna2 SMALL entries (see its legend) and, for these: walk/run (m/s), runTo (m of a dash), rest (s still), guard: holds
 // its ground near you instead of fleeing (viper, scorpion), shore: water within this (m), night: [from, to) local hours,
@@ -57,6 +59,7 @@ export const REPTILES = {
     fear: 22, creep: 12, walk: 0.5, run: 4.5, runTo: [12, 20], rest: [6, 20], roam: [1, 5], r: 0.4, gait: 2.5,
     hp: 6, game: true, drops: [['carne_cabra', 1, 3], ['piel', 1, 1], ['hueso', 1, 1]], carcass: 'cabra', taken: 'reptiles.ibex.taken', box: [0.4, 1.05] },
 };
+if (!apagada('small3')) REPTILES.hedgehog = HEDGEHOG;   // (by night, in meadows and wood edges: src/small3.js)
 const REACH = 1.5;      // (m: a crab within hand's reach)
 const HISS_R = 14;      // (m: a hiss is heard this far)
 const TREAD_CD = 8;     // (s before the same one may bite again)

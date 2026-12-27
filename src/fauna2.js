@@ -18,6 +18,7 @@ import { apagada } from './opciones.js';
 import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their table and their 'soar' and 'perch' modes)
 import { REPTILES, Crawl } from './reptiles.js';
 import { FaunaShare } from './faunashare.js';
+import { SMALL3, MOVES4 } from './small3.js';   // (squirrels, mallards and storks: their table and their 'scurry' and 'party' modes)
 import { SEALIFE, MOVES3 } from './sealife.js';   // (fish, dolphins and monkeys: their table and their 'swim' and 'climb' modes)
 import { waterY } from './world/rivers.js';
 
@@ -36,6 +37,8 @@ const REPT = !apagada('reptiles');
 if (REPT) Object.assign(SMALL, REPTILES);
 // Fish, dolphins and monkeys (src/sealife.js: modes 'swim' and 'climb', run as aves2's through MOVES2); ?marina=0: none
 if (!apagada('marina')) { Object.assign(SMALL, SEALIFE); Object.assign(MOVES2, MOVES3); }
+// Squirrels, mallards and storks (src/small3.js); the hedgehogs are in REPTILES. ?small3=0: none
+if (!apagada('small3')) { Object.assign(SMALL, SMALL3); Object.assign(MOVES2, MOVES4); }
 const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9], rockP: 0.4, rockR: 10, shore: [2.5, 5] };   // (a flock's rhythm; rockP: the share of landings on a rock by the water within rockR of the beach, shore: how near the water it must be (m))
@@ -365,7 +368,7 @@ export class Fauna2 {
     const i = this.list.indexOf(a);
     if (!K.game || i < 0) return;
     a.hp -= Math.max(1, dmg || 1);
-    if (a.hp > 0) { if (a.mode === 'crawl') this.crawler.hit(a, g.player, K); else this.flee(a, g.player); return; }
+    if (a.hp > 0) { if (a.mode === 'crawl') this.crawler.hit(a, g.player, K); else if (MOVES2[a.mode]) MOVES2[a.mode].scare?.(this, a, g.player); else this.flee(a, g.player); return; }
     this.drop(i);
     // (an ibex leaves a wild goat's carcass, as the big game: carry.js; without the weight, its meat and hide as before)
     if (!K.carcass || !g.carry?.hunted?.(K.carcass, a.x, a.y)) g.gather?.spawnDrops({ x: a.x, y: a.y }, { drops: K.drops });
@@ -381,7 +384,8 @@ export class Fauna2 {
   // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near),
   // 'heron' (in shallows of a pool, lake or river within 35 m), 'vulture' (a kettle over you),
   // 'fish' or 'dolphin' (in the water near / the open sea), 'monkey' (in a tree near); 'frog' (swamp, by water), 'seal' (ice or snow,
-  // by water), 'arctic_fox' (ice or snow), 'ibex' (rocky mountain): only where they live, src/reptiles.js
+  // by water), 'arctic_fox' (ice or snow), 'ibex' (rocky mountain), 'hedgehog' (meadow or wood): only where they live, src/reptiles.js;
+  // 'squirrel' (by a tree near), 'duck' (on a lake or a river near), 'stork' (a meadow): src/small3.js
   bring(kind = 'rabbit') {
     const p = this.game.player, K = SMALL[kind];
     if (!p || !K) return 0;

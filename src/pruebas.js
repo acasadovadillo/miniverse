@@ -367,6 +367,40 @@ function holdItem(I, id) {
 const W_place = (game, x, y, id) => game.world.place(x, y, id);
 async function soloTests(game) {
   const p = () => game.player, inv = () => game.inv, w = () => game.world;
+  await test('small3 (squirrel, mallards, hedgehog)', async () => {
+    const F = game.fauna2, p = game.player, was = [p.x, p.y, p.crouch], { SMALL3, HEDGEHOG, MOVES4 } = await import('./small3.js'), { REPTILES } = await import('./reptiles.js');
+    try {
+      p.crouch = false;
+      // (a tree of its own: the world's harvestables near and the free ground, told)
+      const o = { x: 300.5, y: 300.5, kind: 'pine', col: { r: 0.3 }, key: 'small3' }, W = F.world, far = { x: 340, y: 300 };
+      const F2 = Object.create(F, { world: { value: Object.create(W, { harvestablesNear: { value: () => [o] }, contentFor: { value: () => ({ objects: [o] }) } }) } });
+      F2.free = () => true; F2.list = []; F2.who = [far]; F2.dogNear = () => null;
+      MOVES4.scurry.spawn(F2, 'squirrel', SMALL3.squirrel, 300, 300, true);
+      const a = F2.list[0], seen = new Set(), go = (who, s) => { for (let t = 0; t < s; t += 0.05) { MOVES4.scurry.step(F2, a, 0.05, who, null); seen.add(a.st); } };
+      check(a, 'no squirrel by its tree');
+      go([far], 30); check(seen.has('run') && seen.has('sit') && !seen.has('up') && a.z < 0.1, `calm, it does not dash and sit: ${[...seen]}`);
+      const near = { x: a.x + 3, y: a.y }; go([near], 6);
+      check(a.st === 'cling' && a.z > 2, `it does not run up its trunk: ${a.st} ${a.z}`); check((a.x - o.x) * (near.x - o.x) + (a.y - o.y) * (near.y - o.y) < 0.02, 'it does not keep to the far side of the trunk');
+      go([far], 40); check(a.z < 0.1 && seen.has('down'), 'it does not come down again');
+      // mallards: water to one side only; the party goes together and lands on water, none on the same spot
+      F2.world.natWater = (x, y) => y > 300; F2.world.waterDepth = () => 1; F2.world.gen = Object.create(W.gen, { biomeAt: { value: () => SMALL3.duck.biomes[0] } });
+      F2.list = []; const built = game.wildlife?.built; if (built) game.wildlife.built = () => false;
+      try {
+        for (let i = 0; i < 20 && F2.list.length < 2; i++) { F2.list = []; MOVES4.party.spawn(F2, 'duck', SMALL3.duck, 300, 330, true); }
+        const D = F2.list, all = (who, s, f) => { for (let t = 0; t < s; t += 0.05) for (const b of D) { MOVES4.party.step(F2, b, 0.05, who, null); f?.(b); } };
+        check(D.length > 1 && D.every(b => b.y > 300), 'no party on the water'); check(D[0].x !== D[1].x || D[0].y !== D[1].y, 'two on the same spot');
+        let walked = false; all([{ x: 300, y: 900 }], 30, b => { walked ||= b.st === 'walk'; }); check(walked && D.every(b => b.y > 299.5 && b.z === 0), 'they do not paddle about, or leave the water');
+        const q = { x: D[0].x + 4, y: D[0].y }; all([q], 2.5); check(D.every(b => b.st === 'fly'), `not all of them fly off: ${D.map(b => b.st)}`);
+        all([{ x: 300, y: 2000 }], 40); check(D.every(b => D[0].flock.leave || (b.st !== 'fly' && b.y > 299.5)), 'they do not come down on the water');
+      } finally { if (built) delete game.wildlife.built; }
+      check(F.huntable({ small: true, kind: 'duck', hp: 1 }) && !F.huntable({ small: true, kind: 'stork', hp: 1 }) && !F.huntable({ small: true, kind: 'squirrel', hp: 1 }), 'what may be hunted is wrong');
+      // a hedgehog curls up and uncurls
+      check(REPTILES.hedgehog === HEDGEHOG, 'no hedgehog in the table');
+      const h = { kind: 'hedgehog', x: p.x + 1, y: p.y, z: 0, yaw: 0, st: 'walk', wait: 1, tx: p.x + 2, ty: p.y, ph: 0, run: 0, cd: 0, hissT: 0, cry: 0 };
+      F.crawler.step(h, 0.05, [p], null); check(h.st === 'guard', `it does not curl up: ${h.st}`);
+      const none = [{ x: p.x + 20, y: p.y }]; for (let t = 0; t < 6; t += 0.05) F.crawler.step(h, 0.05, none, null); check(h.st !== 'guard', 'it stays curled up with nobody near');
+    } finally { [p.x, p.y, p.crouch] = was; F.reset(); }
+  });
   await test('carga: el juego arranca y el suelo está hecho', async () => {
     check(game.mode === 'play' && p(), 'no hay partida');
     const ok = await readyGround(game, 60000);   // (the first software drawing compiles all the materials: it takes a while)

@@ -1,70 +1,24 @@
 // The small animals of src/fauna2.js, drawn cheaply: one instanced mesh per shape (the rabbits; the gulls' bodies and their
-// wings, two per gull), painted by vertex with the shared paint (tints.js), so all of them cost a handful of draw calls.
+// wings, one mesh a side), their shapes from three/critters3d.js, with the shared paint, so all of them cost a handful of draw calls.
 // LOD by distance from the player: past CULL they are not drawn at all; past FLAP a gull holds its wings out (no beat) and
 // a rabbit does not bounce. Matrices are composed in reused objects: no allocation per frame.
 import * as THREE from 'three';
-import { mergeParts, paint, mat as makeMat } from './geo.js';
+import { mat as makeMat } from './geo.js';
+import { critter } from './critters3d.js';
 import { nearX } from '../world/planet.js';
-import { WATER_Y } from '../world/biomes.js';
-import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js)
+import { Aves3D } from './aves3d.js';   // (the larger birds: src/aves2.js, src/small3.js)
 import { apagada } from '../opciones.js';
 import { RCAP, RCULL, reptileMeshes, reptilesBegin, reptileDraw, reptilesEnd } from './reptiles3d.js';
-import { Sea3D, fishGeo } from './sealife3d.js';   // (fish, dolphins and monkeys: src/sealife.js; ?marina=0: none)
+import { Sea3D } from './sealife3d.js';   // (fish, dolphins and monkeys: src/sealife.js; ?marina=0: none)
 import { waterY } from '../world/rivers.js';
 
-const CAP = { rabbit: 24, gull: 32 };          // (the most drawn of each)
-const CULL = { rabbit: 55, gull: 130 }, FLAP = 45;
+const CAP = { squirrel: 6, rabbit: 24, gull: 32 };          // (the most drawn of each)
+const CULL = { squirrel: 45, rabbit: 55, gull: 130 }, FLAP = 45;
 // (crabs, snakes and scorpions: three/reptiles3d.js; ?reptiles=0: none)
 const REPT = !apagada('reptiles');
 if (REPT) { Object.assign(CAP, RCAP); Object.assign(CULL, RCULL); }
 const MARINA = !apagada('marina');
-const at = (g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-const ball = (c, ...p) => paint(at(new THREE.SphereGeometry(1, 10, 8), ...p), c);
-const stick = (c, r0, r1, h, ...p) => paint(at(new THREE.CylinderGeometry(r0, r1, h, 5), ...p), c);
-
-// A wild rabbit (about 0.4 m, grey-brown, a white scut), facing +z, its feet at 0
-function rabbitGeo() {
-  const fur = '#7b6a55', dark = '#5e4f3e', belly = '#b9ab95';
-  return mergeParts([
-    ball(fur, 0, 0.13, -0.03, 0, 0, 0, 0.12, 0.11, 0.17),           // (the body, its haunches high)
-    ball(belly, 0, 0.09, 0.03, 0, 0, 0, 0.09, 0.07, 0.11),
-    ball(fur, 0, 0.21, 0.13, 0.3, 0, 0, 0.065, 0.065, 0.08),        // (the head)
-    ball('#141010', 0.045, 0.23, 0.16, 0, 0, 0, 0.012),
-    ball('#141010', -0.045, 0.23, 0.16, 0, 0, 0, 0.012),
-    ball(dark, 0.025, 0.32, 0.09, -0.35, 0, 0.12, 0.022, 0.09, 0.012),   // (the ears, laid back a little)
-    ball(dark, -0.025, 0.32, 0.09, -0.35, 0, -0.12, 0.022, 0.09, 0.012),
-    ball('#ece8e0', 0, 0.15, -0.2, 0, 0, 0, 0.035),                  // (the scut)
-    ball(fur, 0.07, 0.06, -0.08, 0, 0, 0, 0.045, 0.06, 0.09),       // (the hind legs, folded)
-    ball(fur, -0.07, 0.06, -0.08, 0, 0, 0, 0.045, 0.06, 0.09),
-    stick(fur, 0.015, 0.015, 0.1, 0.04, 0.05, 0.1),                 // (the forelegs)
-    stick(fur, 0.015, 0.015, 0.1, -0.04, 0.05, 0.1),
-  ]);
-}
-// A herring gull (about 0.6 m long): white, a grey mantle, a yellow bill, the folded wings' black tips; feet at 0, facing +z
-function gullGeo() {
-  const white = '#eeeeea', grey = '#9aa3a8';
-  return mergeParts([
-    ball(white, 0, 0.2, 0, 0, 0, 0, 0.09, 0.085, 0.24),
-    ball(grey, 0, 0.245, -0.03, 0, 0, 0, 0.085, 0.045, 0.2),         // (the mantle)
-    ball(grey, 0.07, 0.22, -0.08, 0, 0, 0, 0.03, 0.05, 0.2),          // (the folded wings, with their black tips)
-    ball(grey, -0.07, 0.22, -0.08, 0, 0, 0, 0.03, 0.05, 0.2),
-    ball('#1a1a1c', 0, 0.23, -0.3, 0, 0, 0, 0.05, 0.02, 0.09),
-    ball(white, 0, 0.3, 0.2, 0, 0, 0, 0.06, 0.06, 0.07),              // (the head)
-    paint(at(new THREE.ConeGeometry(0.018, 0.08, 6), 0, 0.29, 0.29, Math.PI / 2), '#e8c230'),
-    ball('#c83a28', 0, 0.282, 0.28, 0, 0, 0, 0.008),                  // (the red spot on the bill)
-    ball('#141414', 0.04, 0.315, 0.235, 0, 0, 0, 0.009),
-    ball('#141414', -0.04, 0.315, 0.235, 0, 0, 0, 0.009),
-    stick('#d8a898', 0.008, 0.008, 0.12, 0.03, 0.06, 0.02),           // (the pink legs)
-    stick('#d8a898', 0.008, 0.008, 0.12, -0.03, 0.06, 0.02),
-  ]);
-}
-// One wing held out to +x from the shoulder (0): grey, its tip black (0.7 m: a span of about 1.4 m)
-function wingGeo() {
-  const g = (c, x0, x1, w) => paint(at(new THREE.BoxGeometry(x1 - x0, 0.012, w), (x0 + x1) / 2, 0, -w * 0.15), c);
-  return mergeParts([g('#a3abb0', 0, 0.48, 0.2), g('#1a1a1c', 0.48, 0.7, 0.13)]);
-}
-
-const M = new THREE.Matrix4(), W = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(), SH = new THREE.Vector3();
+const M = new THREE.Matrix4(), W = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), SH = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 
 export class Fauna3D {
@@ -77,8 +31,8 @@ export class Fauna3D {
   // hidden, not drawn with nothing: see shown)
   build() {
     const mat = makeMat({ vertexColors: true, roughness: 0.8, surf: 'plain' }), mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
-    this.meshes = { rabbit: mk(rabbitGeo(), CAP.rabbit), gull: mk(gullGeo(), CAP.gull), wing: mk(wingGeo(), CAP.gull * 2) };
-    this.aves = new Aves3D(this.group, mat, this.meshes.rabbit.geometry, fishGeo());
+    this.meshes = { rabbit: mk(critter('rabbit'), CAP.rabbit), squirrel: mk(critter('squirrel'), CAP.squirrel), squirrelSit: mk(critter('squirrel_sit'), CAP.squirrel), gull: mk(critter('gull'), CAP.gull), gullFly: mk(critter('gull_fly'), CAP.gull), wing: mk(critter('gull_wing'), CAP.gull), wingL: mk(critter('gull_wing', true), CAP.gull) };
+    this.aves = new Aves3D(this.group, mat);
     if (REPT) Object.assign(this.meshes, reptileMeshes(mk));
     if (MARINA) this.sea = new Sea3D(this.group, mat);
   }
@@ -86,8 +40,8 @@ export class Fauna3D {
     const F = game.fauna2, list = F && scene === game.world && game.player ? F.all() : null;
     if (!list?.length) { if (this.meshes) { for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); this.sea?.clear(); this.shown(); } return; }
     if (!this.meshes) this.build();
-    const { rabbit, gull, wing } = this.meshes, p = game.player, view = this.view;
-    let nr = 0, ng = 0, nw = 0;
+    const { rabbit, squirrel, squirrelSit, gull, gullFly, wing, wingL } = this.meshes, p = game.player, view = this.view;
+    let nr = 0, nq = 0, ns = 0, ng = 0, nf = 0;
     this.aves.begin(); this.sea?.begin();
     reptilesBegin();
     for (const a of list) {
@@ -104,22 +58,30 @@ export class Fauna3D {
         rabbit.setMatrixAt(nr++, M.compose(P, Q, S));
         continue;
       }
-      if (ng >= CAP.gull) continue;
+      if (a.kind === 'squirrel') {   // (running or on a trunk, or up on its haunches)
+        const sit = a.st === 'sit';
+        if ((sit ? ns : nq) >= CAP.squirrel) continue;
+        P.set(x, ground + a.z, a.y); E.set(sit ? 0 : -a.pitch, a.yaw, 0); M.compose(P, Q.setFromEuler(E), ONE);
+        if (sit) squirrelSit.setMatrixAt(ns++, M); else squirrel.setMatrixAt(nq++, M);
+        continue;
+      }
+      if (ng + nf >= CAP.gull) continue;
       const base = a.overW ? waterY(a.x, a.y) : a.z > 0.05 ? Math.max(ground, waterY(a.x, a.y)) : ground;
       P.set(x, base + a.z, a.y); E.set(-a.pitch, a.yaw, 0); Q.setFromEuler(E);
-      gull.setMatrixAt(ng++, M.compose(P, Q, ONE));
-      if (a.st === 'sit') continue;   // (on the ground, its wings are folded: part of the body)
+      M.compose(P, Q, ONE);
+      if (a.st === 'sit') { gull.setMatrixAt(ng++, M); continue; }   // (on the ground, its wings folded)
       const beat = d > FLAP || a.glide ? 0.08 : Math.sin(a.wing) * 0.75 + 0.1;
       for (let s = 1; s >= -1; s -= 2) {
-        SH.set(s * 0.07, 0.25, 0.03); E.set(0, s > 0 ? 0 : Math.PI, beat); Q.setFromEuler(E);
-        W.compose(SH, Q, ONE);
-        wing.setMatrixAt(nw++, W.premultiply(M));
+        SH.set(s * 0.05, 0.232, 0.05); E.set(0, 0, s * beat); Q.setFromEuler(E);
+        W.compose(SH, Q, ONE).premultiply(M);
+        (s > 0 ? wing : wingL).setMatrixAt(nf, W);
       }
+      gullFly.setMatrixAt(nf++, M);
     }
     this.aves.end(); this.sea?.end();
-    rabbit.count = nr; gull.count = ng; wing.count = nw;
+    rabbit.count = nr; squirrel.count = nq; squirrelSit.count = ns; gull.count = ng; gullFly.count = wing.count = wingL.count = nf;
     reptilesEnd(this.meshes);
-    rabbit.instanceMatrix.needsUpdate = gull.instanceMatrix.needsUpdate = wing.instanceMatrix.needsUpdate = true;
+    rabbit.instanceMatrix.needsUpdate = squirrel.instanceMatrix.needsUpdate = squirrelSit.instanceMatrix.needsUpdate = gull.instanceMatrix.needsUpdate = gullFly.instanceMatrix.needsUpdate = wing.instanceMatrix.needsUpdate = wingL.instanceMatrix.needsUpdate = true;
     this.shown();
   }
   // Each instanced mesh, the rabbits', the birds', the fish's, the reptiles', shown only with something to draw

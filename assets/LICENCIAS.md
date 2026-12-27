@@ -441,3 +441,7 @@ Condiciones de Natural Earth: https://www.naturalearthdata.com/about/terms-of-us
 ## Monstruos (`assets/monsters/`)
 
 Zombis, esqueleto y murciélago, hechos para el juego con `tools/blender/monsters.py`. Los zombis parten de las personas del juego (MakeHuman, CC0; véase arriba); el esqueleto y el murciélago están modelados desde cero.
+
+## Animales pequeños (`assets/critters/`)
+
+Todos los animales pequeños y los pájaros del huerto, modelados para el juego con `tools/blender/critters.py`. Obra propia: no usan ningún modelo ni imagen de terceros.

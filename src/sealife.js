@@ -153,7 +153,7 @@ function treeNear(F, x, y, r, not) {
   return best;
 }
 // Whether tree o still stands (not felled: still in its chunk's content, by its key; a planted one's key too)
-function standing(F, o) {
+export function standing(F, o) {
   for (const k of F.world.contentFor(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK)).objects) if (k === o || (o.key !== undefined && k.key === o.key)) return true;
   return false;
 }
