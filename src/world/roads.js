@@ -27,6 +27,7 @@ import { HOME_SEED, HOME_ROADS } from './homeroads.js';
 import { keptLand, keptTag } from './keptland.js';
 import { wrapIndex, wrapX, dxOf, nearX, inPlanet } from './planet.js';
 import { waterLift } from './rivers.js';
+import { GATES } from './cityroads.js';
 import { HOME_WORLD, PACKED, unpackPoints } from './placed.js';
 
 export const CART = 1.2, TRACK = 0.62;   // (half the width of a cart road, and of a track)
@@ -1025,6 +1026,7 @@ export class Roads {
   }
   node(id) {
     if (id === HOME.id) return HOME;
+    if (id[0] === 'g') { const g = GATES.find(g => g[0] === id); return g ? { id, kind: 'gate', x: g[1], y: g[2], ports: [[g[1], g[2], g[3], g[4]]], r: 0 } : null; }   // (where a street of the city goes on as a road)
     const l = this.landmark().find(n => n.id === id);
     if (l) return l;
     const [cx, cy] = id.split(',').map(Number), c = SITE_TIERS.hamlet.cell, s = this.sites.inCell('hamlet', Math.floor(cx / c), Math.floor(cy / c));

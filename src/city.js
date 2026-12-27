@@ -26,6 +26,7 @@ export class City {
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
       blocks: (tx, ty) => cityOwn(tx, ty),
+      lvlAt: (x, y, tx, ty) => this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
       far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
     };
   }
@@ -73,10 +74,12 @@ export class City {
     }
     { const c = { x: CITY.x + FADRI.x, y: CITY.y + FADRI.y, r: FADRI.r + 0.3, wall: true, city: true, tall: FADRI.y0 + 42 }; this.walls.get(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)))?.push(c) ?? this.walls.set(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)), [c]); }
     const S = new DataView(b), nl = S.getUint32(8, true), nt = S.getUint32(12, true), put = (M, x, y, v) => { const q = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = M.get(q); if (L) L.push(v); else M.set(q, [v]); };
-    for (let i = 0; i < nl; i++) { const o = 16 + i * 6, x = CITY.x + S.getInt16(o, true) / 10, y = CITY.y + S.getInt16(o + 2, true) / 10; put(this.lamps, x, y, [x, y, S.getUint8(o + 4) / 256 * Math.PI * 2, S.getUint8(o + 5)]); if (i % 400 === 0) yield; }
+    const tower = (x, y) => Math.hypot(x - CITY.x - FADRI.x, y - CITY.y - FADRI.y) < FADRI.r + 2.5;
+    for (let i = 0; i < nl; i++) { const o = 16 + i * 6, x = CITY.x + S.getInt16(o, true) / 10, y = CITY.y + S.getInt16(o + 2, true) / 10; if (!tower(x, y)) put(this.lamps, x, y, [x, y, S.getUint8(o + 4) / 256 * Math.PI * 2, S.getUint8(o + 5)]); if (i % 400 === 0) yield; }
     for (let i = 0; i < nt; i++) {
       const o = 16 + (nl + i) * 6, x = Math.floor(CITY.x + S.getInt16(o, true) / 10) + 0.5, y = Math.floor(CITY.y + S.getInt16(o + 2, true) / 10) + 0.5, t = S.getUint8(o + 4);
       // (in most streets, the orange trees of the Plana; in the others and in the parks, planes and hackberries)
+      if (tower(x, y)) continue;
       const s = t === 0 && streetAt(x, y, 14), kind = s && s.s.half < 3.5 && ihash(s.s.name.length, s.s.id >> 3, 5) < 0.6 ? 'fruit' : TREES[t] || 'oak';
       put(this.trees, x, y, { kind, x, y, key: `${x.toFixed(2)},${y.toFixed(2)}`, col: { x, y, r: 0.3 } });
       if (i % 300 === 0) yield;
@@ -102,6 +105,13 @@ export class City {
       for (const [x, y, yaw] of L) { const t = `${Math.floor(x)},${Math.floor(y)}`; if (!placed[t]) { placed[t] = 'street_lamp'; pos[`placed:${t}`] = [x, y, yaw]; } }
       this.world.addBuilt({ placed, pos }, out, true);
     }
+  }
+  // The height a lamp stands at: the ground's there (what is placed is drawn at its tile's level)
+  lampLvl(tx, ty) {
+    if (!this.ready || !inCity(tx, ty)) return null;
+    const L = this.lamps.get(this.key(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)));
+    if (L) for (const l of L) if (Math.floor(l[0]) === tx && Math.floor(l[1]) === ty) return (l[4] ??= this.world.gen.groundAt(l[0], l[1]));
+    return null;
   }
   farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
   // Is (x, y) inside a house? (by the plan's 4 m squares: good enough to keep people and beasts from being born there)

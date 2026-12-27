@@ -1,4 +1,5 @@
 // The game's core: state, the fixed-step loop and interactions. The drawing is in 3D (src/three/engine.js).
+import { cityStreet } from './world/city.js';
 import { City } from './city.js';
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H } from './world/storey.js';
@@ -823,8 +824,10 @@ export class Game {
   updatePlace() {
     const p = this.player;
     const sc = this.scene;
-    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t(riverKey(p.x, p.y) || 'biome.' + this.world.gen.biomeAt(p.x, p.y));
-    const sub = rooms ? this.roomNote(name) : '';   // (under the name: your house, if it names the room, and whether it is draughty)
+    const rooms = this.underRoof && sc === this.world; let name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t(riverKey(p.x, p.y) || 'biome.' + this.world.gen.biomeAt(p.x, p.y));
+    const street = sc === this.world && !this.underRoof ? cityStreet(p.x, p.y) : null;
+    if (street !== null) name = 'Castelló';
+    const sub = street !== null ? street : rooms ? this.roomNote(name) : '';   // (under the name: your house, if it names the room, and whether it is draughty)
     if (name !== this.placeName || sub !== this.placeSub) { hud.place(sub ? `${name} · ${sub}` : name, !!this.placeName); this.placeName = name; this.placeSub = sub; }
     hud.coords(p.inside ? null : [Math.round(p.x - CENTER.x), Math.round(p.y - CENTER.y)]);
     document.body.classList.toggle('indoors', this.indoors);

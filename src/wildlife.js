@@ -44,6 +44,7 @@
 // look back less). A sow with her piglets charges whoever comes upon her standing, and a badly wounded boar may charge once
 // who walks up to it (charge; f bit 18): a bluff that stops short, but on hard it hits, and never kills on normal.
 // Thermals: with hardly any wind, the scent goes uphill by day and down at night (airAt).
+import { settled } from './world/settled.js';
 import { B } from './world/biomes.js';
 import { inBounds } from './world/village.js';
 import { CHUNK } from './world/gen.js';
@@ -591,7 +592,7 @@ export class Wildlife {
   spawn(q, walkers) {
     const near = sensesOn() ? NEAR_S : NEAR, a = Math.random() * Math.PI * 2, r = within(near);
     const x = wrapX(q.x + Math.cos(a) * r), y = q.y + Math.sin(a) * r, h = this.game.days.hourAt(x);
-    if (inBounds(x, y) || walkers.some(o => distOf(o.x, o.y, x, y) < near[0])) return;
+    if (settled(x, y) || walkers.some(o => distOf(o.x, o.y, x, y) < near[0])) return;
     const biome = this.world.gen.biomeAt(x, y), water = !!this.world.water(x, y);
     const ok = Object.entries(KINDS).filter(([, k]) => !k.predator && k.biomes.includes(biome) && !!k.water === water && h >= k.hours[0] && h < k.hours[1]);
     if (!ok.length || this.world.blocked?.(x, y) || this.deepPond(x, y)) return;

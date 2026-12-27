@@ -2,6 +2,7 @@
 // the signposts, a layer of the world (scenes.js). They come with the world and anyone takes them apart (B › Remove), as the houses of the
 // village; both can be built too (B › Outside). And what the signposts say: those of the world, the next places along their roads; the
 // players', the places they choose (d.signs of the chunk: 'x,y' → [key | null × 3], keys of places, never a text).
+import { CITY } from './world/city.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, wrapX, nearX, dxOf } from './world/planet.js';
 import { CENTER } from './world/village.js';
@@ -154,6 +155,7 @@ export class Roadside {
   // The name of a place by its key, or null: there is none there
   nameOf(key) {
     if (key === HOME_KEY) return t('sign.home');
+    if (typeof key === 'string' && key[0] === 'g') return CITY.name;   // (a gate of the city: world/cityroads.js)
     const p = this.placeOf(key);
     return p ? this.places.title(p) : null;
   }

@@ -7,6 +7,7 @@
 // Like the birds that come to the garden (visitors.js) they are each game's own: they are not world state, nor saved. The
 // rabbits and the gulls are also seen by the other players near (faunashare.js); the rest, only by their own. Both flee from a
 // dog as well as from people, and a player's dog runs after them a little (ranch.js chase). ?fauna2=0 (opciones.js): none of this, the game as before.
+import { settled } from './world/settled.js';
 import { B } from './world/biomes.js';
 import { inBounds } from './world/village.js';
 import { wrapX, dxOf, distOf, WATER_Y } from './world/planet.js';
@@ -137,7 +138,7 @@ export class Fauna2 {
   // A place a hopping one may be: dry land, out of the village and of anything built or solid
   free(x, y, r) {
     const w = this.world;
-    return !inBounds(x, y) && !w.water(x, y) && !w.blocked?.(x, y) && !this.game.wildlife?.built?.(x, y, r);
+    return !settled(x, y) && !w.water(x, y) && !w.blocked?.(x, y) && !this.game.wildlife?.built?.(x, y, r);
   }
 
   // ---------- bringing them ----------

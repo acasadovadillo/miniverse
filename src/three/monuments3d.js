@@ -119,7 +119,7 @@ function townHall(K, h) {
   for (let i = 0; i <= n; i++) { const x = Math.min(G.l - 0.35, Math.max(0.35, i * s)); K.box(G, x - 0.35, x + 0.35, y + 5.4, y + H, 0.35, 0.62, L.stone); K.box(G, x - 0.3, x + 0.3, y + H + 0.3, y + H + 1.7, -0.2, 0.35, L.stone); const p = G.at(x, 0, 0.1); K.prism(p[0] + K.ox, p[2] + K.oz, 0.3, 0, y + H + 1.7, y + H + 2.8, 6, L.stone); }
   for (const b of [5.35, 10.1, H]) K.box(G, -0.2, G.l + 0.2, y + b, y + b + 0.35, 0, 0.85, L.stone);
   K.quad(G, 0, G.l, y + H + 0.35, y + H + 1.35, 0.3, L.rail, 1, [0, 0, G.l / 1.2, 1]);
-  K.tint('#ffffff'); K.quad(G, G.l / 2 - 3.2, G.l / 2 + 3.2, y + 9.35, y + 10.05, 0.4, L.names, 1, [0, 5 / 6, 1, 1]);
+  K.tint('#ffffff'); K.quad(G, G.l / 2 - 3.2, G.l / 2 + 3.2, y + 9.3, y + 10.1, 0.66, L.names, 1, [0, 5 / 6, 1, 1]);
 }
 // The run of a house's front nearest to a place, long rather than short: a frame on it
 function frontOf(K, h, x, z) { let best = -1, F = null; for (const p of h.parts) for (const w of p.walls) if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]), v = l / (6 + Math.hypot((w[2] + w[4]) / 2 - x, (w[3] + w[5]) / 2 - z)); if (l > 4 && v > best) { best = v; F = K.wall(w[4], w[5], w[2], w[3]); F.up = p.up; } } return F; }

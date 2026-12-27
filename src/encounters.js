@@ -10,6 +10,7 @@
 // (deaths.js) and no law; the encounter ends with the body lying there a while, and a dead robber can still be searched.
 // Helping gives a few coins and a little reputation (rep 'help'); nothing of it is a crime. Only in this game (the others do
 // not see it) and never saved: it is gone when you go far. None on the world server, nor in caves; ?encuentros=0: none.
+import { settled } from './world/settled.js';
 import { Person } from './entities.js';
 import { personOf } from './travellers.js';
 import { BODY_S, BODY_FAR } from './deaths.js';
@@ -67,7 +68,7 @@ export class Encounters {
     }
     if (!best) return null;
     const w = this.world;
-    if (inBounds(best.x, best.y) || w.water?.(best.x, best.y) || Math.hypot(dxOf(best.x, p.x), best.y - p.y) < 30) return null;
+    if (settled(best.x, best.y) || w.water?.(best.x, best.y) || Math.hypot(dxOf(best.x, p.x), best.y - p.y) < 30) return null;
     // (which way the road goes: of eight, the one it stays on longest both ways)
     let dir = [1, 0], bd = Infinity;
     for (let a = 0; a < 8; a++) {

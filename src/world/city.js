@@ -57,6 +57,14 @@ function off(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * 
 
 // Is (x, y) within the square the city is known in (m metres more)?
 export const inCity = (x, y, m = 0) => Math.abs(x - CITY.x) < CITY.half + m && Math.abs(y - CITY.y) < CITY.half + m;
+// The name of where one is in the city: the street's, or the last one by here; null out of its houses and streets
+let last = '';
+export function cityStreet(x, y) {
+  if (!inCity(x, y) || landAt(x, y) === WILD) return null;
+  const h = streetAt(x, y, 16);
+  if (h && h.s.name) last = h.s.name;
+  return last;
+}
 export const chunkInCity = (cx, cy) => inCity(cx * 16 + 8, cy * 16 + 8, 8);
 // How much of the ground at (x, y) is the city's: 1 in it, 0 from REACH m on
 export function cityWeight(x, y) {

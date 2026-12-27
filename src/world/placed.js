@@ -2,6 +2,7 @@
 // ground, and the roads between them (placesdata.js, made by tools/places.sh from the land itself). Pure, and it reads nothing of the
 // land: earth.js asks it for the level ground of the hamlets.
 import { HAMLETS, ROADS } from './placesdata.js';
+import { CITY_ROADS } from './cityroads.js';
 
 export const HOME_WORLD = 20261216;    // gen.js WORLD_SEED, the seed they are made for (written out: gen.js would close a cycle)
 export const HAMLET_CELL = 40;         // the side of a cell of hamlets, in chunks (sites.js): one a cell at most
@@ -41,7 +42,7 @@ export function cragAt(x, y, rock = false) {
 // Each as it is kept: [end, end, the points, the bridges, the stretches that are not there]. An end: the number of a hamlet, or the id
 // of another node (roads.js: 'home', a landmark's). Points: two letters a number (base 90, from '#' on, without the backslash), half metres from the
 // one before, x and y, the first from the end's own middle (of 'home' or a landmark, from HOME_AT or its own)
-export const PACKED = ROADS;
+export const PACKED = ROADS.concat(CITY_ROADS);   // (and those that come into the city: cityroads.js)
 const B90 = c => (c > 92 ? c - 36 : c - 35);
 export function unpackPoints(s, x, y) {
   const n = s.length / 4, out = new Float64Array(n * 2);

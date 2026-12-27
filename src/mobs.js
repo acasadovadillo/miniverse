@@ -16,6 +16,7 @@
 // does nothing (no pathing); the job wakes it (wake). Awake, it goes to the nearest live lure first (a thrown rattle,
 // lures), then after whoever is near as any other, and with nobody, back to its post, where it falls asleep again. The
 // sleep travels as an optional 6th field of the 'mobs' message (an older game ignores it).
+import { settled } from './world/settled.js';
 import { madridMs, FIXED_SUN } from './time.js';
 import { MONSTERS, DIFF } from './combat.js';
 import { collide } from './physics.js';
@@ -81,7 +82,7 @@ export class Mobs {
   // in the dark
   canSpawn(tx, ty) {
     const w = this.world, x = tx + 0.5, y = ty + 0.5;
-    if (inBounds(x, y) || w.water(x, y) || w.at('placed', tx, ty) || w.at('floor', tx, ty) || w.roofAt(tx, ty)) return false;
+    if (settled(x, y) || w.water(x, y) || w.at('placed', tx, ty) || w.at('floor', tx, ty) || w.roofAt(tx, ty)) return false;
     const p = { x, y };
     collide(p, w.collidersNear(x, y), 0.3);
     return Math.hypot(p.x - x, p.y - y) < 0.05 && this.lightAt(tx, ty) <= DARK;

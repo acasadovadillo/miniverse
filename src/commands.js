@@ -2,6 +2,7 @@
 // player types them in the chat or, from the server's terminal, the server's world, which is op (see server.js). The
 // coordinates are those the game shows (the village at 0, 0) and ~ is where whoever types it is (~5: five more).
 // runCommand(game, text, say): say(text, kind) reports what happens.
+import { CITY } from './world/city.js';
 import { Profile } from './accounts.js';
 import { t, has, noun } from './i18n.js';
 import { ITEMS, itemNoun } from './items.js';
@@ -60,6 +61,8 @@ export const SUMMON = {
 };
 // What /tp takes for the marked route's end (route.js), in English and in Spanish
 const MARK_WORDS = new Set(['destination', 'dest', 'marker', 'route', 'waypoint', 'destino', 'marcador', 'ruta']);
+// … and for the city (its Plaza Mayor)
+const CITY_WORDS = new Set(['city', 'castello', 'castellon', 'ciudad']);
 const FILL_MAX = 4096;   // tiles a /fill can touch
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
 const r2 = v => Math.round(v * 100) / 100;
@@ -443,12 +446,15 @@ export const COMMANDS = {
       if (!who || (!to && !at)) { say(t('cmd.tp.usage', W), 'err'); return; }
       const live = game.live, movers = live.playersNamed(who), home = !at && to.toLowerCase() === 'home';
       const mark = !at && !home && MARK_WORDS.has(plain(to));   // (/tp destination: where your marked route goes, the pin on the map)
+      const city = !at && !home && !mark && CITY_WORDS.has(plain(to)) && !live.playersNamed(to).length;
       if (!movers.length) { say(t('cmd.nobody', { who }), 'err'); return; }
       let where = { home: true }, dest = { to: 'home', at: '' };
       if (at) {
         const [x, y] = coords(game, at[0], at[1]);
         if (!inPlanet(x, y)) { say(t('cmd.off_planet'), 'err'); return; }
         where = { x: r2(x), y: r2(y) }; dest = { to: 'at', at: shown(x, y) };
+      } else if (city) {
+        where = { x: CITY.x + 8, y: CITY.y - 4 }; dest = { to: 'at', at: CITY.name };
       } else if (mark) {
         const tg = game.route?.target;
         if (!tg) { say(t('cmd.tp.no_mark'), 'err'); return; }

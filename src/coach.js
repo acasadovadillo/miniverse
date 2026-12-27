@@ -34,6 +34,7 @@
 // Past the hamlets, the coast you have found: a lighthouse a track reaches (world/roads.js track) is a stop of its own, set down by
 // its door at the track's end; a lighthouse with no track, or a wreck on the beach, is reached through the hamlet you know nearest
 // to it, and from there on foot (the row says how far). COAST_MAX of them, the nearest first
+import { CITY } from './world/city.js';
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
 import { streetEnds } from './world/hamlets.js';
@@ -57,6 +58,8 @@ import { DEPARTS, DAY, BENCH, signHours } from './coachstop.js';
 const MAX = 6, BASE = 10, PER_M = 1 / 25;
 export const fare = d => BASE + Math.round(d * PER_M);
 
+// The city's: what it costs at most, from anywhere, and where it may wait on the Plaza Mayor ([x, y] from CITY, which way)
+const CITY_FARE = 80, CITY_STOPS = [[-6, -3, Math.PI], [-5, 2, Math.PI], [4, -4, Math.PI], [8, 2, Math.PI / 2], [10, -4, 0]];
 const OFF = apagada('coachtrip');
 // (DAY, coachstop.js: the local hours it waits at the village stop; any other time it is fetched when a ticket is bought)
 const DRIVE = 14;                    // s of driving before the screen goes dark
@@ -173,13 +176,15 @@ export class Coach {
   }
   // Where it goes from a stop (from: { home } the village's, or { poi } a hamlet's): [{ name, d, n (fare), mins, x, y, go() }]
   destinations(from) {
-    const g = this.game, P = g.places, fx = from.home ? BOARD.x : from.poi.x, fy = from.home ? BOARD.y : from.poi.y;
+    const g = this.game, P = g.places, at0 = from.home ? BOARD : from.city ? CITY : from.poi, fx = at0.x, fy = at0.y;
     const out = [];
-    const fromStop = () => from.home ? this.villageStop() : this.hamletStop(from.poi);
+    const fromStop = () => from.home ? this.villageStop() : from.city ? null : this.hamletStop(from.poi);   // (out of the city, in the dark: its streets are not of the net of roads)
     if (!from.home) {
       const d = Math.hypot(dxOf(BOARD.x, fx), BOARD.y - fy);
       out.push({ name: t('coach.tt.village'), d, x: BOARD.x, y: BOARD.y + 1.6, go: () => ({ from: fromStop(), to: this.villageStop() }) });
     }
+    // (the city, which everybody knows of: the mail coach, one price from anywhere)
+    if (!from.city) { const [x, y] = this.cityDoor(); out.push({ name: CITY.name, city: true, d: Math.hypot(dxOf(x, fx), y - fy), x, y, go: () => ({ from: fromStop(), to: null }) }); }
     const L = (P?.knownPlaces?.() || []).filter(p => p.kind === 'aldea' && p.key !== from.poi?.key)
       .map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, MAX);
     for (const { p, d } of L) {
@@ -187,7 +192,7 @@ export class Coach {
       out.push({ name: P.title(p), d, x: at[0] + 1.5, y: at[1] + 1.5, go: () => ({ from: fromStop(), to: this.hamletStop(p) }) });
     }
     if (FAST) this.coast(from, fx, fy, fromStop, out);
-    for (const s of out) { s.n = fare(s.d); s.mins = rideMins(s.d); }
+    for (const s of out) { s.n = s.city || from.city ? Math.min(fare(s.d), CITY_FARE) : fare(s.d); s.mins = rideMins(s.d); }
     return out;
   }
   // (destinations) The lighthouses and wrecks you have found: by their track, or to the hamlet you know nearest and then on foot
@@ -221,7 +226,7 @@ export class Coach {
   }
   // The timetable at a stop; true if you went
   async timetable(from) {
-    const g = this.game, x = from.home ? BOARD.x : from.poi.x;
+    const g = this.game, x = from.home ? BOARD.x : from.city ? CITY.x : from.poi.x;
     const S = this.destinations(from);
     if (!S.length) { await hud.say(t('coach.title'), [t('coach.none')]); return false; }
     for (;;) {
@@ -302,6 +307,7 @@ export class Coach {
   // E at a coach waiting at its stop
   async openAt(c) {
     if (c.home) { await this.board(); return; }
+    if (c.city || c.stop?.city) { await this.timetable({ city: true }); return; }
     if (FAST && c.poi) { await this.timetable({ poi: c.poi }); return; }
     const poi = c.poi, d = Math.hypot(dxOf(poi.x, BOARD.x), poi.y - BOARD.y), n = fare(d);
     const k = await hud.ask(t('coach.title'), t('coach.back_ask'), [t('coach.back', { n }), t('common.close')]);
@@ -398,6 +404,18 @@ export class Coach {
     if (this.vStop && found && this.vStop.x === found.x && this.vStop.y === found.y) return this.vStop;
     return (this.vStop = found);
   }
+  // The city's stop: on the Plaza Mayor, before the town hall, where it fits (looked for again every 20 s), or null
+  cityStop() {
+    const g = this.game;
+    if (!g.city?.ready) return null;
+    if (this.cStop !== undefined && g.time - this.cAt < 20) return this.cStop;
+    this.cAt = g.time;
+    let found = null;
+    for (const [dx, dy, yaw] of CITY_STOPS) if (this.fits(CITY.x + dx, CITY.y + dy, yaw)) { found = { key: 'c', city: true, home: false, x: CITY.x + dx, y: CITY.y + dy, yaw }; break; }
+    if (this.cStop && found && this.cStop.x === found.x && this.cStop.y === found.y) return this.cStop;
+    return (this.cStop = found);
+  }
+  cityDoor() { const [dx, dy, yaw] = CITY_STOPS[0]; return [CITY.x + dx + Math.cos(yaw) * (COACH.DOOR + 0.6), CITY.y + dy - Math.sin(yaw) * (COACH.DOOR + 0.6)]; }
   // A hamlet's stop: on its street, the horses at the street's end (or just outside it), or null. The end towards the village;
   // toward ([x, y]): the end nearest that point instead (where the road comes in, route)
   hamletStop(poi, toward = null) {
@@ -1143,9 +1161,12 @@ export class Coach {
       if (vs && (day || c) && !come) { const k = this.coachAt(vs); if (!day && !k.driving && !(k.until > g.time) && away(k)) this.remove(k); }
       else if (c && !c.driving && away(c)) this.remove(c);
     }
+    // (the city's waits at its own all day long)
+    if (Math.hypot(dxOf(CITY.x, p.x), CITY.y - p.y) < SHOW_R + 60) { const cs = this.cityStop(); if (cs) this.coachAt(cs); else if (this.coaches.has('c')) this.remove(this.coaches.get('c')); }
+    else if (this.coaches.has('c')) this.remove(this.coaches.get('c'));
     for (const c of [...this.coaches.values()]) {
       const d = Math.hypot(dxOf(c.x, p.x), c.y - p.y);
-      if (!c.home && !c.driving && !(c.until > g.time) && d > 30) { this.remove(c); continue; }
+      if (!c.home && !c.stop?.city && !c.driving && !(c.until > g.time) && d > 30) { this.remove(c); continue; }
       // (one that came in the other way turns round to its stop's way once you are off and it is out of your sight)
       if (c.parked && !c.driving && c.stop && (d > 30 || (c.model && !coachSeen(c.model, g.view3d?.camera)))) { Object.assign(c, { x: c.stop.x, y: c.stop.y, yaw: c.stop.yaw, parked: false }); }
       // (the one of the stop the coach you are in drives to is not there meanwhile: it is the one that comes, arriveHere)

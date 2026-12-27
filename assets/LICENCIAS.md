@@ -445,3 +445,15 @@ Zombis, esqueleto y murciélago, hechos para el juego con `tools/blender/monster
 ## Animales pequeños (`assets/critters/`)
 
 Todos los animales pequeños y los pájaros del huerto, modelados para el juego con `tools/blender/critters.py`. Obra propia: no usan ningún modelo ni imagen de terceros.
+
+## La ciudad: Castelló de la Plana (`assets/city/`, `src/world/citydata.js`, `src/world/cityroads.js`)
+
+El suelo, las calles y los edificios de la ciudad están hechos por `tools/city/` a partir de datos oficiales, transformados: ninguno de los ficheros originales se publica, ni las referencias catastrales.
+
+| Qué | De dónde | Licencia |
+|---|---|---|
+| Alturas del suelo | Modelo Digital del Terreno MDT05, Instituto Geográfico Nacional | CC BY 4.0, «Obra derivada de MDT05 y Redes de Transporte, CC BY 4.0 scne.es» |
+| Trazado y nombre de las calles | Redes de Transporte (IGR-RT), Instituto Geográfico Nacional | CC BY 4.0, la misma mención |
+| Planta, alturas, año y uso de los edificios | servicio INSPIRE de edificios, Dirección General del Catastro | datos transformados, con mención de la Dirección General del Catastro como fuente |
+
+Las fachadas, los colores, los comercios, los árboles, las farolas y los monumentos (`src/three/city3d.js`, `src/three/monuments3d.js`) son dibujos y modelos propios.
