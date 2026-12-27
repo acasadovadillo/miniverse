@@ -1,4 +1,4 @@
-// The village's reputation (instead of GTA's "wanted level"): what Pueblo Brotes thinks of you, from -1000 to 1000, shown
+// The village's reputation (instead of GTA's "wanted level"): what Torre de la Sal thinks of you, from -1000 to 1000, shown
 // as one of six levels from «Outcast» to «Beloved». It goes up with errands, village projects, gifts, the first chat of
 // the day with someone, friendship events, trades and greeting (social.js); it goes down with provoking people, taking
 // things out of the neighbors' houses (B › Remove), knocking on their doors at night, hitting a neighbour and, hard, a murder
@@ -6,7 +6,7 @@
 // little dearer or cheaper (ui/shop.js), changes how the neighbors greet you and, at the bottom, they stop chatting with
 // you (neighbors.js talk; the shop and the trades stay open: closing them could block a game). Every day it forgives a
 // little while it is below zero. It is each player's (it goes in their own save, never through the network), and in
-// creative and as a spectator nothing changes it. The hamlets are not Pueblo Brotes: each keeps its own small memory of
+// creative and as a spectator nothing changes it. The hamlets are not Torre de la Sal: each keeps its own small memory of
 // you (hamlets below: provoking one of their people), which the village never hears of.
 // Days: a guest plays with the host's calendar (livesync.js dayBase), so the day caps and the days kept are only ever
 // compared with === and !== (as neighbors.js does with f.talk), and "recent" is 0 <= today - day <= n.

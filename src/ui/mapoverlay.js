@@ -15,7 +15,7 @@ import { CHUNK } from '../world/gen.js';
 import { roofShape } from '../world/roof.js';
 import { PIECES, parsePlaced } from '../pieces.js';
 import { wrapIndex, nearX } from '../world/planet.js';
-import { SAT_PX, SAT_N, hillshade } from '../world/satpixels.js';
+import { SAT_PX, SAT_N, landLight } from '../world/satpixels.js';
 import { goneKey } from '../world/scenes.js';
 import { inBounds } from '../world/village.js';
 import { CROPS } from '../items.js';
@@ -196,7 +196,7 @@ export class MapOverlay {
         tile(x, y, (i, j, u, w) => {
           const gx = x + (u + 0.5) / S, gy = y + (w + 0.5) / S, e = 0.2, dx = (shape.H(gx + e, gy) - shape.H(gx - e, gy)) / (2 * e), dy = (shape.H(gx, gy + e) - shape.H(gx, gy - e)) / (2 * e);
           const rim = (u === 0 && !set.has(`${x - 1},${y}`)) || (u === S - 1 && !set.has(`${x + 1},${y}`)) || (w === 0 && !set.has(`${x},${y - 1}`)) || (w === S - 1 && !set.has(`${x},${y + 1}`));
-          put(i, j, col, hillshade(dx * 0.45, dy * 0.45) * (rim ? 0.72 : 1.04) * (0.96 + ihash(i + x0 * 4, (j >> 1) + y0 * 4, 9) * 0.08));
+          put(i, j, col, landLight(dx * 0.45, dy * 0.45) * (rim ? 0.72 : 1.04) * (0.96 + ihash(i + x0 * 4, (j >> 1) + y0 * 4, 9) * 0.08));
         });
       }
     });

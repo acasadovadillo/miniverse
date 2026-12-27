@@ -446,14 +446,15 @@ Zombis, esqueleto y murciélago, hechos para el juego con `tools/blender/monster
 
 Todos los animales pequeños y los pájaros del huerto, modelados para el juego con `tools/blender/critters.py`. Obra propia: no usan ningún modelo ni imagen de terceros.
 
-## La ciudad: Castelló de la Plana (`assets/city/`, `src/world/citydata.js`, `src/world/cityroads.js`)
+## Los pueblos y ciudades de verdad (`assets/towns/`, `src/world/townindex.js`, `placed.js`, `roadnet.js`, `toponyms.js`)
 
-El suelo, las calles y los edificios de la ciudad están hechos por `tools/city/` a partir de datos oficiales, transformados: ninguno de los ficheros originales se publica, ni las referencias catastrales.
+El suelo, las calles, los caminos, los edificios y los nombres de Castelló de la Plana, de la Torre de la Sal y de las demás localidades en 65 km a la redonda están hechos por `tools/towns/` a partir de datos oficiales, transformados: ninguno de los ficheros originales se publica, ni las referencias catastrales, ni las direcciones.
 
 | Qué | De dónde | Licencia |
 |---|---|---|
-| Alturas del suelo | Modelo Digital del Terreno MDT05, Instituto Geográfico Nacional | CC BY 4.0, «Obra derivada de MDT05 y Redes de Transporte, CC BY 4.0 scne.es» |
-| Trazado y nombre de las calles | Redes de Transporte (IGR-RT), Instituto Geográfico Nacional | CC BY 4.0, la misma mención |
+| Alturas del suelo | Modelos Digitales del Terreno MDT05 y MDT25, Instituto Geográfico Nacional | CC BY 4.0, «Obra derivada de MDT05, MDT25 y Redes de Transporte, CC BY 4.0 scne.es» |
+| Trazado y nombre de las calles, carreteras y caminos | Redes de Transporte (IGR-RT), Instituto Geográfico Nacional | CC BY 4.0, la misma mención |
+| Nombres de las localidades y de los parajes | Nomenclátor Geográfico Básico de España (NGBE), Instituto Geográfico Nacional | CC BY 4.0, «Obra derivada de NGBE, CC BY 4.0 ign.es» |
 | Planta, alturas, año y uso de los edificios | servicio INSPIRE de edificios, Dirección General del Catastro | datos transformados, con mención de la Dirección General del Catastro como fuente |
 
 Las fachadas, los colores, los comercios, los árboles, las farolas y los monumentos (`src/three/city3d.js`, `src/three/monuments3d.js`) son dibujos y modelos propios.

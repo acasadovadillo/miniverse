@@ -4,6 +4,7 @@
 // how far and which way from there. Dug with the shovel on the X (or the tile next to it), the treasure comes up and the map
 // is spent. Where it points is chosen the first time it is held (from where you are then) and kept in the item:
 //   { id: 'treasure_map', n: 1, at: [tx, ty], from: [x, y] }
+import { dir8, NORTH_YAW } from './heading.js';
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapX, dxOf, wrapIndex } from './world/planet.js';
@@ -13,7 +14,6 @@ import { t } from './i18n.js';
 
 const NEAR = 40, FAR = 130, AREA = 3, DIG_R = 1.6;
 const LOOT = [['moneda_antigua', 1, 3, 1], ['lingote_oro', 1, 2, 0.35], ['rubi', 1, 1, 0.15], ['esmeralda', 1, 1, 0.2], ['amatista', 1, 2, 0.3], ['pearl', 1, 1, 0.25]];
-const DIRS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 const nm = id => (t('item.' + id) !== 'item.' + id ? t('item.' + id) : ITEMS[id]?.name || id);
 
 // Where a map points, chosen from (x, y): dry land that can be dug, out of the village, between NEAR and FAR metres away
@@ -46,7 +46,7 @@ export function holdMap(g, i) {
 export function hintOf(s) {
   if (!s?.at || !s.from) return t('treasure.hint_none');
   const dx = dxOf(s.at[0] + 0.5, s.from[0]), dy = s.at[1] + 0.5 - s.from[1], m = Math.round(Math.hypot(dx, dy) / 10) * 10;
-  const k = DIRS[(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8];
+  const k = dir8(dx, dy);
   return t('treasure.hint', { m, dir: t(`treasure.dir.${k}`) });
 }
 
@@ -70,8 +70,8 @@ export function drawTreasure(g, c, s) {
   const u = (s.at[0] - ci * CHUNK + 0.5) * 2, v = (s.at[1] - cj * CHUNK + 0.5) * 2;
   ctx.strokeStyle = '#b8282a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(u - 5, v - 5); ctx.lineTo(u + 5, v + 5); ctx.moveTo(u + 5, v - 5); ctx.lineTo(u - 5, v + 5); ctx.stroke();
-  // (north up: a small arrow in a corner)
-  ctx.fillStyle = '#5a3818'; ctx.beginPath(); ctx.moveTo(c.width - 10, 6); ctx.lineTo(c.width - 14, 16); ctx.lineTo(c.width - 6, 16); ctx.fill();
+  // (where the north is: a small arrow in a corner)
+  ctx.save(); ctx.translate(c.width - 13, 13); ctx.rotate(NORTH_YAW); ctx.fillStyle = '#5a3818'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(-4, 5); ctx.lineTo(4, 5); ctx.fill(); ctx.restore();
 }
 
 // (gather.js) A tile dug with the shovel: a map carried whose X is there gives its treasure

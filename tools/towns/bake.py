@@ -10,6 +10,7 @@ D = sys.argv[1] + '/pueblos'; ROOT = os.path.join(HERE, '..', '..'); OUT = D + '
 B, MG = 2048, 48; N = B + 2 * MG; CELL = 64; NC = B // CELL
 FOOT, STREET, ROAD, TRACK = 0, 1, 2, 3
 SPOT = json.load(open(HERE + '/home.json')) if os.path.exists(HERE + '/home.json') else []   # (what the village's own buildings stand on: tiles)
+SQUARE = [(1, -16, 31, 1)]
 # --- the game's coarse land (earth.js landHeight), to say how far the ground of a town is from it
 def coarse():
     s = open(ROOT + '/src/world/earthdata.js').read(); m = re.search(r"LAND = \{ x: (-?\d+), y: (-?\d+), n: (\d+), step: (\d+), z: '(.*)' \};", s); x, y, n, st = map(int, m.groups()[:4]); z = [c - 36 if c > 92 else c - 35 for c in m[5].replace("\\'", "'").encode()]; H = np.zeros(n * n); k = o = p = 0
@@ -171,6 +172,10 @@ def bake(b):
         c = land[1:-1, 1:-1]; w, e, n, s = land[1:-1, :-2], land[1:-1, 2:], land[:-2, 1:-1], land[2:, 1:-1]; lone = (c != w) & (c != e) & (c != n) & (c != s); land[1:-1, 1:-1] = np.where(lone, np.maximum(np.minimum(w, e), np.minimum(n, s)), c)
     if (bi, bj) in PARKB:
         yy, xx = np.mgrid[0:Q, 0:Q] * 4 + 2; land[inpoly(xx + ox, yy + oy, PARK) & (land != 3) & ~grow(has, 1)] = 2
+    if (land == 2).any() and sea_near(bi, bj):   # (no gardens on the beach: sand)
+        yy, xx = np.mgrid[0:Q, 0:Q] * 4 + 2; land[(land == 2) & (GR.at(xx + ox + CITY[0], yy + oy + CITY[1]) < 2.2)] = 0
+    for x0, y0, x1, y1 in SQUARE:   # (the village's square)
+        yy, xx = np.mgrid[0:Q, 0:Q] * 4 + 2; gx, gy = xx + ox + CITY[0], yy + oy + CITY[1]; land[(gx > x0) & (gx < x1) & (gy > y0) & (gy < y1)] = 1
     land[built] = 3; land = land[p4:p4 + M, p4:p4 + M]
     # --- the lamps and the trees of its streets
     lamps, trees = [], []; TB = collections.defaultdict(list); SB = collections.defaultdict(list)
@@ -183,6 +188,7 @@ def bake(b):
     def kerb(x, y, no=None): return min([seg(x, y, p, q) - (S[k][2] if S[k][1] else 1.4) for i in (-1, 0, 1) for j in (-1, 0, 1) for k, p, q in SB.get((int(x // 32) + i, int(y // 32) + j), ()) if k != no] or [99])
     def far(L, x, y, r): return all(math.hypot(x - u, y - v) >= r for i in (-1, 0, 1) for j in (-1, 0, 1) for l, u, v in TB.get((int(x // 32) + i, int(y // 32) + j), ()) if l is L)
     def put(L, x, y, *r):
+        if any(r[0] - 6 < x + CITY[0] < r[2] + 6 and r[1] - 2 < y + CITY[1] < r[3] + 4 for r in SPOT): return   # (the village has its own)
         if 0 <= x - bi * B < B and 0 <= y - bj * B < B: L.append((x, y) + r)
         TB[int(x // 32), int(y // 32)].append((L, x, y))
     def fl(x, y): i, j = int((x - ox) * 2), int((y - oy) * 2); return int(F[j, i]) if 0 <= i < 2 * N and 0 <= j < 2 * N else 0

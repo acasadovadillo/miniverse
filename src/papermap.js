@@ -7,6 +7,7 @@
 // and the big map are untouched (whether they go without a map is still to decide). Nothing is put in the world.
 //
 // Contract: PaperMap(game) on game.papermap (null with ?mapapapel=0); toggle() → whether it opened; close(); isOpen.
+import { NORTH_YAW } from './heading.js';
 import { t } from './i18n.js';
 import { CHUNK } from './world/gen.js';
 import { CENTER, BOUNDS } from './world/village.js';
@@ -276,9 +277,9 @@ export class PaperMap {
     I.globalAlpha = was * 0.8; I.stroke();
     I.globalAlpha = was;
   }
-  // A compass rose in a corner: north is up on the sheet
+  // A compass rose in a corner, turned: the sheet is drawn along the street, not with the north up
   rose(I, x, y) {
-    I.save(); I.translate(x, y);
+    I.save(); I.translate(x, y); I.rotate(NORTH_YAW);
     I.strokeStyle = INK; I.fillStyle = INK; I.lineWidth = 1.2;
     I.beginPath(); I.arc(0, 0, 26, 0, Math.PI * 2); I.stroke();
     for (let k = 0; k < 4; k++) {

@@ -12,6 +12,7 @@
 // the fall of always (entities.js onFall → down.js fell) on foot, and thrown from the saddle (horse.js throwOff) riding; a
 // child is never hurt. Each place has a neighbour's record to beat on foot and on horseback, as the courses do.
 //   Console: pueblo.races.jumps.list(), .tp(n), .sim(n, 'foot' | 'horse' | 'car').
+import { dir8 } from './heading.js';
 import { inBounds } from './world/village.js';
 import { wrapX, dxOf, nearX } from './world/planet.js';
 import { PEOPLE } from './neighbors.js';
@@ -39,8 +40,7 @@ const HORSE_HARD = 4.5;                // m of fall (from the speed down at land
 const CHILD_VZ = -8.9;                 // a child never lands faster than this (entities.js: onFall from -9)
 const MARK_R = 160, MARK_EVERY = 1;    // pennants drawn within MARK_R m, looked at every MARK_EVERY s
 const RIVALS = { foot: ['lia', 'dani', 'bruno', 'nilo'], horse: ['paco', 'rosa', 'bruno', 'dani'] };
-const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
-const dirOf8 = (dx, dy) => DIRS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+const dirOf8 = dir8;
 const r1 = v => Math.round(v * 10) / 10;
 export const fmt = v => { const s = r1(v).toFixed(1); return getLang() === 'es' ? s.replace('.', ',') : s; };
 const child = p => !!(p && (p.kid || p.child || p.look?.child || p.look?.age === 'child'));

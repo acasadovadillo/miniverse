@@ -12,6 +12,7 @@
 // never what lies on the sea bed (gen.seabed is not read), nor caves, nor undiscovered places.
 // opts: gone (the keys of what was felled or cut there: not drawn), clear ([[x0, y0, x1, y1]…]: no trees inside), paint (the
 // chunk's paint, already made: it is drawn over)
+import { onMap, NC, NS } from '../heading.js';
 import { inCity, landAt, cityPx, BUILT } from './city.js';
 import { CHUNK, RES, patchAt } from './gen.js';
 import { B, BIOMES, lookSeason, bareSeason, snowRound, snowCover, snowLine } from './biomes.js';
@@ -60,8 +61,8 @@ function shadeGrid(gen, cx, cy, year = null) {
   const snow = line ? new Float32Array(n * n) : null;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const q = (j + 1) * m + i + 1, dx = (h[q + 1] - h[q - 1]) / 2, dy = (h[q + m] - h[q - m]) / 2, k = j * n + i;
-    lit[k] = hillshade(dx, dy); steep[k] = Math.hypot(dx, dy);
-    if (snow && h[q] > 0) snow[k] = snowCover(year, x0 + 1 + i, y0 + 1 + j, h[q], dy, steep[k]);
+    lit[k] = landLight(dx, dy); steep[k] = Math.hypot(dx, dy);
+    if (snow && h[q] > 0) snow[k] = snowCover(year, x0 + 1 + i, y0 + 1 + j, h[q], dy * NC - dx * NS, steep[k]);
   }
   return { lit, steep, snow, n };
 }
@@ -92,6 +93,8 @@ export function hillshade(dx, dy) {
   const v = (dx * L_XY + dy * L_XY + L_Z) / Math.sqrt(1 + dx * dx + dy * dy) / L_Z;
   return Math.max(HILL[0], Math.min(HILL[1], v));
 }
+// (of the land's pictures, which the maps lay turned, with the north up: the light from the map's north-west)
+export function landLight(dx, dy) { const [u, v] = onMap(dx, dy); return hillshade(u, v); }
 const bil = (a, n, x, y) => { const i = Math.min(n - 2, x | 0), j = Math.min(n - 2, y | 0), u = x - i, v = y - j, q = j * n + i; return (a[q] * (1 - u) + a[q + 1] * u) * (1 - v) + (a[q + n] * (1 - u) + a[q + n + 1] * u) * v; };
 // The relief layers the worker does not know (the dells and the mesas: dells.js, mesas.js), put on a finished picture d of the
 // chunk (cx, cy) on the main thread (ui/sattiles.js): n × n RGBA, ppt px per tile. lift(x, y, h): the ground there over the
@@ -112,9 +115,9 @@ export function relayer(d, n, ppt, gen, cx, cy, lift, rock, pond = null) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const q = (j + 1) * m + i + 1, k = j * N + i;
     let dx = (a[q + 1] - a[q - 1]) / 2, dy = (a[q + m] - a[q - m]) / 2;
-    lit0[k] = hillshade(dx, dy); st0[k] = Math.hypot(dx, dy);
+    lit0[k] = landLight(dx, dy); st0[k] = Math.hypot(dx, dy);
     dx = (b[q + 1] - b[q - 1]) / 2; dy = (b[q + m] - b[q - m]) / 2;
-    lit1[k] = hillshade(dx, dy); st1[k] = Math.hypot(dx, dy);
+    lit1[k] = landLight(dx, dy); st1[k] = Math.hypot(dx, dy);
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i + 0.5) / ppt, y = (j + 0.5) / ppt, c = (Math.round(y) + 1) * m + Math.round(x) + 1;
@@ -271,11 +274,11 @@ export function* farPixels(gen, x0, y0, stride, n, year) {
         const g = (j + R) * mb + i + R, b = bio[g], wood = WOOD[b] || 0, tx = Math.floor(x) + 0.5, ty = Math.floor(y) + 0.5;
         const k = one ? toneOf(patchAt(tx, ty, gen.seed)) : 0.5, a = one ? (wood && ihash(tx | 0, ty | 0, 44) < wood * 1.4 ? 0.75 : wood * 0.4) : crowns[g];
         const ny = (up(q + m) - up(q - m)) / (2 * stride), nx = (up(q + 1) - up(q - 1)) / (2 * stride);
-        [c0, c1, c2] = landPx(PX3, b, low, k, a, line ? snowCover(year, x, y, up(q), ny, Math.hypot(nx, ny)) : 0);
+        [c0, c1, c2] = landPx(PX3, b, low, k, a, line ? snowCover(year, x, y, up(q), ny * NC - nx * NS, Math.hypot(nx, ny)) : 0);
         if (inside) {
           const col = village.inOwnHouse(x, y) || village.inTavern(x, y) || village.inVillageHouse(x, y) ? ROOF : village.pondDist(x, y) < 1 ? POND : village.distToPath(x, y) < 0.8 ? PATH : null;
           if (col) [c0, c1, c2] = col;
-        } else { const col = cityPx(x, y, stride); if (col) [c0, c1, c2] = col; const v = hillshade((up(q + 1) - up(q - 1)) / (2 * stride) * steep, (up(q + m) - up(q - m)) / (2 * stride) * steep); c0 *= v; c1 *= v; c2 *= v; }
+        } else { const col = cityPx(x, y, stride); if (col) [c0, c1, c2] = col; const v = landLight((up(q + 1) - up(q - 1)) / (2 * stride) * steep, (up(q + m) - up(q - m)) / (2 * stride) * steep); c0 *= v; c1 *= v; c2 *= v; }
       }
       d[o] = c0; d[o + 1] = c1; d[o + 2] = c2; d[o + 3] = 255;
     }

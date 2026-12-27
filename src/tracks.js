@@ -33,6 +33,7 @@
 //   System hooks: update(dt) (marks are made only with a view, game.view3d.world, and only in the world scene: on the
 //   world server view3d is the truthy NO_VIEW, so testing view3d alone would run it there), reset(), aimables(p, sc, box)
 //   (the E study on a mark: { kind: 'sys', act } entries, as farm.js does).
+import { degreesOf } from './heading.js';
 import { apagada } from './opciones.js';
 import { t } from './i18n.js';
 import { Audio } from './audio.js';
@@ -101,8 +102,8 @@ export function snowy(b, season) {
   }
   return SNOWY[k] === 1;
 }
-// The 8-point compass word of a direction (north is -y: the latitude falls with y; east is +x)
-export function compass(dx, dy) { return DIRS[((Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) % 8) + 8) % 8]; }
+// The 8-point compass word of a direction (by the real north: heading.js)
+export function compass(dx, dy) { return DIRS[Math.round(degreesOf(dx, dy) / 45) % 8]; }
 // A stable 32-bit hash of a string (FNV-1a): the backtrail's seed from the wild id
 function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h | 0; }
 const chunkKey = (cx, cy) => (wrapIndex(cx, CHUNK) + 8192) * 65536 + (cy + 32768);

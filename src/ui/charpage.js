@@ -3,6 +3,7 @@
 // survival), the body, the load, the clothes with their wear, the skills and, in a couple, the partner.
 // Everything is read when the page opens (and on a slow tick while it is in sight, for what the others change): nothing
 // is kept. leave() lets the figure go, with what it holds in the graphics card (three/portrait.js Figure).
+import { VILLAGE_NAME } from '../world/village.js';
 import { t, tHtml, fmt } from '../i18n.js';
 import { ITEMS, WEAR_SLOTS, itemNoun, wearSlotLabel, conditionText } from '../items.js';
 import { HP_MAX, HUNGER_MAX } from '../combat.js';
@@ -37,12 +38,12 @@ export function partnerOf(game) {
   }
   return null;
 }
-// Where a peer is, in words: "Pueblo Brotes · 40 m away", "Forest · 230 m away", or '' (not in the world: a menu)
+// Where a peer is, in words: "Torre de la Sal · 40 m away", "Forest · 230 m away", or '' (not in the world: a menu)
 function whereOf(game, peer) {
   const e = peer?.entity, p = game.player;
   if (!e || !peer.sc) return '';
   if (peer.sc !== 'world') return t('gui.char.underground');
-  const place = inBounds(e.x, e.y) ? 'Pueblo Brotes' : t(`nature.biome.${game.world.gen.biomeAt(e.x, e.y)}`), cap = place.charAt(0).toUpperCase() + place.slice(1);
+  const place = inBounds(e.x, e.y) ? VILLAGE_NAME : t(`nature.biome.${game.world.gen.biomeAt(e.x, e.y)}`), cap = place.charAt(0).toUpperCase() + place.slice(1);
   return game.scene === game.world ? t('gui.char.where', { place: cap, m: fmt.num(Math.round(Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y))) }) : t('gui.char.at', { place: cap });
 }
 

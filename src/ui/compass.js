@@ -3,6 +3,7 @@
 // partner…) as a mark with its distance, held at the end of the band while it is farther round. It shows by the same rules as the
 // minimap, and indoors and in caves too. Like it, it draws nothing per frame: the band is painted once (and again in another
 // language) and slid by CSS, and so are the marks, with strings made beforehand.
+import { degreesOf } from '../heading.js';
 import { nearX } from '../world/planet.js';
 import { CAM } from '../camera.js';
 import { t, fmt } from '../i18n.js';
@@ -97,7 +98,7 @@ export class Compass {
     if (out) for (const b of blips.refresh(g, now)) {
       if (n >= MARKS || !b.track || b.r || !blips.shown(b) || (b.pin === 'route' && !R?.active)) continue;
       const dx = nearX(b.x, p.x) - p.x, dy = b.y - p.y, m = this.marks[n++], key = b.glyph + b.color;
-      m.brg = Math.atan2(dx, -dy) * 180 / Math.PI;
+      m.brg = degreesOf(dx, dy);
       if (key !== m.key) { m.key = key; m.i.innerHTML = svg(b.glyph, b.color); m.i.style.color = b.color; }
       m.x = this.xOf(m.brg, h);
       let near = false;

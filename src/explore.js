@@ -22,7 +22,7 @@ import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
 import { needLand, landAt, wayBits } from './world/city.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
-import { nameOf, stateOf, storyOf } from './world/names.js';
+import { nameOf, titleOf, stateOf, storyOf } from './world/names.js';
 import { roadsFor } from './world/roads.js';
 import { Roadside } from './roadside.js';
 import { freeze, freezeMore, extend, bridgeRoom, roadCells, readPlaces, nearFrozen, kindOf, boxOf, gap, NEAR_FROZEN, FORM } from './world/frozenplaces.js';
@@ -283,7 +283,7 @@ export class Explore {
   }
   // ---------- who they are ----------
   nameOf(p) { return nameOf(p); }
-  title(p) { return p.hito ? t(`landmark.${p.hito}`) : t(`place.title.${p.kind}`, { name: nameOf(p) }); }
+  title(p) { return p.hito ? t(`landmark.${p.hito}`) : titleOf(p, t); }
   // { title, kind, state (its name, or null), story, at (the real day, or undefined) }: for the journal and the maps
   describe(p) {
     const C = (this.described ||= new Map());

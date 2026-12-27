@@ -5,6 +5,9 @@
 // of what you know, nearest first, which flies there. R puts a mark of your own (src/mapmarks.js).
 // With the keyboard alone: the arrows or WASD move the map under the ring, in the middle, and Enter is the click.
 // Nothing runs by itself: frame() is called once a frame while the map is open (map.drawBig), and writes to the page only what changed.
+import { townNear } from '../world/towns.js';
+import { groundName } from '../world/names.js';
+import { VILLAGE_NAME } from '../world/village.js';
 import { CENTER, inBounds } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES } from '../world/biomes.js';
@@ -188,8 +191,9 @@ export function initMapScreen(game) {
     const xy = at && map.toWorld(at[0], at[1]);
     if (!xy || !inPlanet(xy[0], xy[1])) { sayArea(t('gui.map.title')); return; }
     const [x, y] = xy, seen = game.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
-    const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? 'Pueblo Brotes' : (k => k ? t(k) : landName(game.world.gen.biomeAt(x, y)))(riverKey(x, y)));
-    sayArea(`${name}\n${distText(distOf(hover ? hover.x : x, hover ? hover.y : y, ...me()))}`);
+    const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? VILLAGE_NAME : (k => k ? t(k) : landName(game.world.gen.biomeAt(x, y)))(riverKey(x, y)));
+    const near = !hover && seen && !inBounds(x, y) ? townNear(x, y) || groundName(x, y, !!riverKey(x, y)) : '';   // (the town one looks at, or the name of the spot)
+    sayArea(`${near && near !== name ? `${near} · ${name}` : name}\n${distText(distOf(hover ? hover.x : x, hover ? hover.y : y, ...me()))}`);
   }
   // The small line: where you are and what you look at, and the route (how far, to where, whether part of it is unexplored), or, with
   // none, a faint "Click: mark a route"
@@ -231,8 +235,8 @@ export function initMapScreen(game) {
     if ($('map-scale').textContent !== scale) $('map-scale').textContent = scale;
     paintLegend();
     if (list && (performance.now() - list.at > INDEX_MS && blips.v !== list.v)) fillIndex(true);
-    const rose = `rotate(${(-map.yaw * 180 / Math.PI).toFixed(1)}deg)`, svg0 = $('map-north').firstChild;
-    if (rose !== frame.rose) { frame.rose = rose; svg0.style.transform = rose; $('map-north').classList.toggle('turned', Math.abs(map.yaw) > 1e-3); }
+    const rose = `rotate(${(-map.turned * 180 / Math.PI).toFixed(1)}deg)`, svg0 = $('map-north').firstChild;
+    if (rose !== frame.rose) { frame.rose = rose; svg0.style.transform = rose; $('map-north').classList.toggle('turned', Math.abs(map.turned) > 1e-3); }
     const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}${!!map.globe?.on}${!spot()}`;
     if (s !== frame.keys) { frame.keys = s; game.pauseHub?.keys?.(); }
     game.marks?.update();

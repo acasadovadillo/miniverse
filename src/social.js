@@ -402,7 +402,7 @@ export class Social {
   }
   // Somebody of a hamlet answers (hamletfolk.js): by their temper, gruff or kind, and by what their hamlet remembers of you
   // (reputation.js hamlets: cold for some days after you provoked one of them). No friendship and nothing of the village's
-  // reputation: they are not Pueblo Brotes. { key (FOLK_REPLIES), li, text, gesture }
+  // reputation: they are not Torre de la Sal. { key (FOLK_REPLIES), li, text, gesture }
   folkReply(e, a) {
     const g = this.game, R = g.rep, cold = !!R?.hamletCold?.(e.place), temper = folkTemper(e), act = a ? 'insult' : 'greet';
     if (a) R?.heckledHamlet?.(e.place);

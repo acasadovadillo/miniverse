@@ -18,6 +18,7 @@
 //   Up on an upper floor (game.floorPlan.up(), ui/floorplan.js: its overlay draws the storey's floor plan) it is closer in
 //   (UP_K) and shown under a roof too (body.upstairs), as in a cave
 //   minimap.heading   the bearing of the camera in degrees (0 north, 90 east)
+import { UP } from '../heading.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, wrapX, nearX } from '../world/planet.js';
 import { CAM } from '../camera.js';
@@ -176,7 +177,7 @@ export class Minimap {
     const s = car ? carScale(Math.abs(V.speedOf(car.id))) : p.boat || p.aboard ? SCALE.boat : p.mount ? (g.horse?.galloping ? SCALE.gallop : SCALE.ride) : go && p.gait === 2 ? SCALE.sprint : go && p.gait === 1 ? SCALE.jog : SCALE.walk;
     return s * (g.route?.active ? ROUTE_K : 1) * this.S / S_REF;
   }
-  get heading() { return ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360; }
+  get heading() { return ((UP - CAM.yaw) * 180 / Math.PI % 360 + 360) % 360; }
 
   // ---------- each frame (game.render) ----------
   frame() {

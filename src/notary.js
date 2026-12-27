@@ -6,6 +6,7 @@
 // completely, by half of its land's price), and the deeds in your name. The notary leaves the
 // papers stamped and one signs at the desk: nobody lives here.
 //   NOTARY_HOURS; notaryOpen(g); registerOf(g) → the plots not sold, the nearest first; openNotary(g) → Promise; notaryAction(g, o, pick)
+import { dir8 } from './heading.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -21,7 +22,6 @@ export const NOTARY_ON = !apagada('lots');
 const HOUSES_ON = !apagada('casas');   // (as lothouses.js)
 export const NOTARY_HOURS = { work: [[9, 14], [16, 18]], sat: [[10, 13]], sun: [] };   // (by the kind of day: routines.js)
 const PAGE = 4;   // plots a page
-const DIRS = ['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'];
 let busy = false;
 
 export function notaryOpen(g) {
@@ -31,7 +31,7 @@ export function notaryOpen(g) {
 // How far and which way a plot's sign is from the player
 function wayTo(g, l) {
   const p = g.player, dx = nearX(l.sign[0] + 0.5, p.x) - p.x, dy = l.sign[1] + 0.5 - p.y;
-  return { d: Math.hypot(dx, dy), dir: DIRS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8] };
+  return { d: Math.hypot(dx, dy), dir: dir8(dx, dy) };
 }
 export const registerOf = g => (g.lots?.on ? g.lots.rec.list.filter(l => !g.lots.deedOf(l)).map(l => ({ l, ...wayTo(g, l) })).sort((a, b) => a.d - b.d) : []);
 const mineOf = g => (g.lots?.on ? g.lots.rec.list.filter(l => g.lots.mineLot(l)) : []);

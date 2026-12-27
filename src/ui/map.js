@@ -8,6 +8,7 @@
 // §2.7, §4.2; route.js sets map.route): its line and pin, the pins other players shared, toWorld for clicks and spotAt to snap one
 // to a named spot. The screen round it (filters, cursor, card, index, keys) is src/ui/mapscreen.js (map.screen), and the minimap
 // is ui/minimap.js, which uses the pictures, the overlay and the drawing of the route of this file. game.js sets map.game.
+import { NORTH_YAW, NC, NS, onMap, offMap } from '../heading.js';
 import { TOWNS } from '../world/towns.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES, B } from '../world/biomes.js';
@@ -101,13 +102,15 @@ function arrow(g, x, y, dx, dy, L, col) {
 // (what is dug and has filled with water, the colour of shallow water: see floodOver)
 const POOL = sat => (sat ? '#5b909c' : rgbCss(BIOMES[B.SHALLOW].rgb[1]));
 
+// The size (px) of what a screen of w × h covers of a drawing turned to have the north up
+const frameOf = (w, h) => [Math.ceil(Math.abs(w * NC) + Math.abs(h * NS)), Math.ceil(Math.abs(w * NS) + Math.abs(h * NC))];
 export class MapView {
   constructor() {
     this.big = $('bigmap');
     this.thumbs = new Map();
     this.step = 3; this.px = LADDER[3];   // (the step of the zoom, and px per tile now: between two steps while it eases)
     this.zooming = null; this.flying = null;
-    this.yaw = 0; this.tilt = 0;   // (3D: towards where the top of the screen looks, 0: north, clockwise; 0: straight from above, 1: at a slant)
+    this.yaw = NORTH_YAW; this.tilt = 0;   // (3D: towards where the top of the screen looks, 0: -y, clockwise; NORTH_YAW: the north, as the flat map has it; 0: straight from above, 1: at a slant)
     this.turning = null; this.tilting = null;
     this.relief = null;          // (the 3D view, three/map3d.js: made the first time it is wanted)
     this.globe = null;           // (the planet from space, three/earthglobe.js: past the widest step; made the first time)
@@ -218,7 +221,7 @@ export class MapView {
   setFlat(v) { if (!this.canSolid || this.step < SOLID) return false; Settings.set('mapFlat', !!v); return true; }
   turn(d) {
     if (!this.solid || !this.wantsSolid) return false;
-    const to = d ? (Math.round((this.turning ? this.turning.to : this.yaw) / TURN) + d) * TURN : Math.round(this.yaw / (Math.PI * 2)) * Math.PI * 2;
+    const to = d ? (Math.round(((this.turning ? this.turning.to : this.yaw) - NORTH_YAW) / TURN) + d) * TURN + NORTH_YAW : Math.round((this.yaw - NORTH_YAW) / (Math.PI * 2)) * Math.PI * 2 + NORTH_YAW;
     if (!d && Math.abs(to - this.yaw) < 1e-4) return false;
     this.turning = { from: this.yaw, to, t0: performance.now() / 1000 };
     if (still()) this.ease();
@@ -229,12 +232,14 @@ export class MapView {
     if ((T ? T.to : this.tilt) === v) return;
     this.tilting = { from: this.tilt, to: v, t0: performance.now() / 1000 };
     // (flattening, north comes up again)
-    if (!v && (this.yaw || this.turning)) { const y = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)); this.yaw = y; this.turning = { from: y, to: 0, t0: performance.now() / 1000, s: TILT_S }; }
+    if (!v && (this.turned || this.turning)) { const y = this.turned + NORTH_YAW; this.yaw = y; this.turning = { from: y, to: NORTH_YAW, t0: performance.now() / 1000, s: TILT_S }; }
     if (still()) this.ease();
   }
+  // How far it is turned from having the north up (radians, -π to π)
+  get turned() { const d = this.yaw - NORTH_YAW, a = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(a) < 1e-6 ? 0 : a; }
   // (dx, dy) px of the screen, as tiles of the land
   across(dx, dy) {
-    if (!this.solid) return [dx / this.px, dy / this.px];
+    if (!this.solid) return offMap(dx / this.px, dy / this.px);
     const v = dy / (this.px * this.relief.squash), x = dx / this.px, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [x * c - v * s, x * s + v * c];
   }
@@ -257,7 +262,7 @@ export class MapView {
     this.flying = null;
     this.step = to;
     // (vx, vy: from the middle to what is under that point, in px: what does not move while the scale changes)
-    const at = this.solid && this.relief.floor(sx, sy), vx = at ? at[0] * this.px : sx - innerWidth / 2, vy = at ? at[1] * this.px : sy - innerHeight / 2;
+    const at = this.solid ? this.relief.floor(sx, sy) : this.across(sx - innerWidth / 2, sy - innerHeight / 2), [vx, vy] = at ? [at[0] * this.px, at[1] * this.px] : offMap(sx - innerWidth / 2, sy - innerHeight / 2);
     this.zooming = { from: this.px, to: LADDER[to], t0: performance.now() / 1000, vx, vy, ox: this.pan.x + vx / this.px, oy: this.pan.y + vy / this.px };
     if (still()) this.ease();
     return true;
@@ -304,7 +309,7 @@ export class MapView {
     if (U) {
       const k = still() ? 1 : clamp((now - U.t0) / (U.s || TURN_S), 0, 1), e = 1 - (1 - k) ** 3;
       this.yaw = U.from + (U.to - U.from) * e;
-      if (k >= 1) { this.yaw = Math.atan2(Math.sin(U.to), Math.cos(U.to)); if (Math.abs(this.yaw) < 1e-6) this.yaw = 0; this.turning = null; }
+      if (k >= 1) { this.yaw = U.to; this.yaw = this.turned + NORTH_YAW; this.turning = null; }
     }
   }
   // WASD or arrows with the map open (Shift, faster)
@@ -318,7 +323,7 @@ export class MapView {
   // The map was closed: what only it needs, back
   close() {
     this.endZoom(); this.flying = null; this.ground.free(); this.bigKey = ''; this.hits = []; this.big.width = this.big.height = 1;
-    this.yaw = this.tilt = 0; this.turning = this.tilting = null;
+    this.yaw = NORTH_YAW; this.tilt = 0; this.turning = this.tilting = null;
     this.relief?.close();
     this.globe?.dispose(); this.toGlobe = null; this.landing = this.globeAt = 0;
   }
@@ -335,14 +340,15 @@ export class MapView {
   }
 
   // Where a world point falls on screen, with the big map centred on (cx, cy) and north up
-  toScreen(x, y, cx, cy, w = innerWidth, h = innerHeight) { return [w / 2 + this.tile * (nearX(x, cx) - cx), h / 2 + this.tile * (y - cy)]; }
+  toScreen(x, y, cx, cy, w = innerWidth, h = innerHeight) { const p = onMap(this.tile * (nearX(x, cx) - cx), this.tile * (y - cy)); p[0] += w / 2; p[1] += h / 2; return p; }
   // The other way: the world point (tiles, x inside the planet) under the screen pixel (sx, sy) of the big map as it was
   // last drawn (null before the first drawing)
   toWorld(sx, sy, w = innerWidth, h = innerHeight) {
     if (!this.center) return null;
     if (this.globe?.on) return this.globe.pick(sx, sy);
     if (this.solid) return this.relief.pick(sx, sy);
-    return [wrapX(this.center[0] + (sx - w / 2) / this.tile), this.center[1] + (sy - h / 2) / this.tile];
+    const [x, y] = offMap((sx - w / 2) / this.tile, (sy - h / 2) / this.tile);
+    return [wrapX(this.center[0] + x), this.center[1] + y];
   }
   // The named spot or pin nearest to the screen pixel (sx, sy) within r pixels in the last big map (not you), or null
   spotAt(sx, sy, r) {
@@ -369,9 +375,10 @@ export class MapView {
     const cx = px + this.pan.x, cy = py + this.pan.y;
     this.center = [cx, cy];
     this.sampleBiomes(gen, explored);
-    if (explored.all) this.game?.wholeMap?.look(cx, cy, w / this.px, h / this.px);
+    const [fw, fh] = frameOf(w, h);   // (what of the land there is under the screen, turned)
+    if (explored.all) this.game?.wholeMap?.look(cx, cy, fw / this.px, fh / this.px);
     if (this.game && gen === this.game.world?.gen && (!explored.all || this.px >= 2)) surveyRelief(this.game, cx, cy);   // (the dells and mesas of the land explored, a few at a time)
-    this.roadLines.warm(gen, cx, cy, w / this.px, h / this.px);
+    this.roadLines.warm(gen, cx, cy, fw / this.px, fh / this.px);
     if (this.drawSolid(gen, explored, cx, cy, stamp, w, h)) { this.screen?.frame(); return; }
     if (c.width !== w * r || c.height !== h * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; this.bigKey = ''; }
     // Only if something of what is seen changes: the place, the zoom, the size, the pictures that arrive, what is explored, the
@@ -395,11 +402,11 @@ export class MapView {
     const D = (this.relief ||= new Map3D(this)), V = { gen, explored, cx, cy, px: this.px, to: this.zooming ? this.zooming.to : this.px, yaw: this.yaw, tilt: this.tilt, w, h, stamp };
     if (!D.on) {
       if (!D.prepare(V)) return false;   // (the relief has not come yet: the flat one, meanwhile)
-      this.tilt = this.yaw = 0; this.turning = this.tilting = null;
+      this.tilt = 0; this.yaw = NORTH_YAW; this.turning = this.tilting = null;
       D.show();
-    } else if (!this.canSolid && (D.broken || this.game?.scene?.kind === 'grid' || !this.tiles.ready)) { D.hide(); this.tilt = this.yaw = 0; this.turning = this.tilting = null; this.bigKey = ''; return false; }
+    } else if (!this.canSolid && (D.broken || this.game?.scene?.kind === 'grid' || !this.tiles.ready)) { D.hide(); this.tilt = 0; this.yaw = NORTH_YAW; this.turning = this.tilting = null; this.bigKey = ''; return false; }
     this.tiltTo(wants ? 1 : 0);
-    if (!wants && this.tilt === 0 && this.yaw === 0 && !this.zooming) { D.hide(); this.bigKey = ''; return false; }
+    if (!wants && this.tilt === 0 && this.turned === 0 && !this.zooming) { D.hide(); this.bigKey = ''; return false; }
     V.yaw = this.yaw; V.tilt = this.tilt;
     D.frame(V);
     if (D.broken) { D.hide(); this.bigKey = ''; return false; }
@@ -424,8 +431,13 @@ export class MapView {
   }
   // What is explored in plan, with each chunk in its place, and on top what has a name (bare: without the route nor the
   // marks)
-  drawFlat(g, gen, explored, cx, cy, r, w, h, bare = false) {
-    const a = this.px, Z = this.zooming, me = this.me;
+  // (the land is drawn with -y up, as its pictures are, on a canvas of its own as big as what the turned screen covers; and that one is
+  // laid turned, for the north to be up)
+  drawFlat(out, gen, explored, cx, cy, r, sw, sh, bare = false) {
+    const a = this.px, Z = this.zooming, me = this.me, [w, h] = frameOf(sw, sh), sheet = (this.sheet ||= document.createElement('canvas'));
+    if (sheet.width !== w * r || sheet.height !== h * r) { sheet.width = w * r; sheet.height = h * r; }
+    let g = sheet.getContext('2d', { alpha: false });
+    const at0 = (x, y) => [w / 2 + a * (nearX(x, cx) - cx), h / 2 + a * (y - cy)];
     g.setTransform(r, 0, 0, r, 0, 0);
     g.fillStyle = FOG;
     g.fillRect(0, 0, w, h);
@@ -435,23 +447,27 @@ export class MapView {
     const far = explored.all && this.tiles.ready;
     if (far) this.far.draw(g, gen, cx, cy, a, w, h, r);
     this.ground.draw(g, { gen, explored: far && to <= 1 ? this.game.explored : explored, cx, cy, a, w, h, r, to, tx: Z ? me[0] + Z.ox - Z.vx / to : cx, ty: Z ? me[1] + Z.oy - Z.vy / to : cy });
-    if (a >= 1) { const x0 = Math.floor(cx - w / 2 / a), y0 = Math.floor(cy - h / 2 / a), [sx, sy] = this.toScreen(x0, y0, cx, cy, w, h); this.floodOver(g, explored, x0, y0, Math.ceil(w / a) + 2, Math.ceil(h / a) + 2, a, sx, sy); }
+    if (a >= 1) { const x0 = Math.floor(cx - w / 2 / a), y0 = Math.floor(cy - h / 2 / a), [sx, sy] = at0(x0, y0); this.floodOver(g, explored, x0, y0, Math.ceil(w / a) + 2, Math.ceil(h / a) + 2, a, sx, sy); }
     if (a >= ROOFS_FROM && this.tiles.ready) this.roofs(g, explored, cx, cy, a, w, h);
     this.roadLines.flat(g, gen, [cx - w / 2 / a, cy - h / 2 / a, cx + w / 2 / a, cy + h / 2 / a], off => g.setTransform(r * a, 0, 0, r * a, r * (w / 2 + a * (off - cx)), r * (h / 2 - a * cy)), a);
     // The village's land washed and your plot's edge (landmask.js): what is free to build is the rest
     { const L = landPicture(); g.setTransform(r * a, 0, 0, r * a, r * (w / 2 + a * (nearX(L.x0, cx) - cx)), r * (h / 2 + a * (L.y0 - cy))); drawLand(g, explored); }
     g.setTransform(r, 0, 0, r, 0, 0);
+    out.setTransform(NC, -NS, NS, NC, sw * r / 2, sh * r / 2);
+    out.imageSmoothingEnabled = true;
+    out.drawImage(sheet, -w * r / 2, -h * r / 2);
+    g = out; g.setTransform(r, 0, 0, r, 0, 0);
     if (bare) { this.bigKey = ''; return; }
     // The marked route: from where you are on it to the pin (the pin goes with the spots, for its label)
     const R = this.route;
     if (R?.dbgCells?.length) {   // (?ruta=ver: the tiles the last search expanded)
       g.fillStyle = 'rgba(255, 90, 200, .28)';
       const c = R.dbgCells;
-      for (let i = 0; i < c.length; i += 2) { const [sx, sy] = this.toScreen(c[i], c[i + 1], cx, cy, w, h); g.fillRect(sx, sy, Math.max(1, a), Math.max(1, a)); }
+      for (let i = 0; i < c.length; i += 2) { const [sx, sy] = this.toScreen(c[i], c[i + 1], cx, cy, sw, sh); g.fillRect(sx, sy, Math.max(1, a), Math.max(1, a)); }
     }
-    if (R?.active) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = w / 2 + a * (nearX(x, cx) - cx); o[1] = h / 2 + a * (y - cy); }, 5, me && R.outside ? R.headU(me[0], me[1]) : 0);
-    this.towns(g, cx, cy, a, w, h);
-    this.spots(g, cx, cy, a, r, w, h);
+    if (R?.active) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { const p = this.toScreen(x, y, cx, cy, sw, sh); o[0] = p[0]; o[1] = p[1]; }, 5, me && R.outside ? R.headU(me[0], me[1]) : 0);
+    this.towns(g, cx, cy, a, sw, sh);
+    this.spots(g, cx, cy, a, r, sw, sh);
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
   // The land not explored: a faint grid, a line every chunk (or every few, far out)
@@ -567,7 +583,7 @@ export class MapView {
     // (first the points, from bottom to top, so the important ones stay on top)
     for (const q of [...shown].reverse()) {
       const n = q.size, m = n / 2;
-      if (q.dir) { arrow(g, q.sx, q.sy, q.dir[0], q.dir[1], 10, q.col); continue; }   // (you: an arrow where you face; the map has north up, like the world)
+      if (q.dir) { const d = onMap(q.dir[0], q.dir[1]); arrow(g, q.sx, q.sy, d[0], d[1], 10, q.col); continue; }   // (you: an arrow where you face)
       if (q.pin) { pin(g, q.sx, q.sy, q.size * 0.55 * K, q.col); continue; }   // (the route's pin and the shared ones: a teardrop on the spot)
       g.drawImage(sprite(q.glyph, q.col, n, r, q.dim), q.sx - m - 1, q.sy - m - 1, n + 2, n + 2);
     }

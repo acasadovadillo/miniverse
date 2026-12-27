@@ -55,3 +55,17 @@ export function storyOf(s, hamletName = null) {
   const list = (BUILDERS[s.kind] || ['unknown']).filter(q => q !== 'people' || hamletName);
   return { year: a + Math.floor(ihash(s.id, 12, 7177) * (b - a)), builder: pick(s, 13, list), hamlet: hamletName, line: 1 + Math.floor(ihash(s.id, 14, 7177) * (STORIES_OF[s.kind] || STORIES)) };
 }
+// The name the ground at (x, y) goes by: the ravine or river's by the water, else the peak's, the spot's or the beach's close by; '' with none near
+let nameKey = NaN, nameHad = '';
+export function groundName(x, y, river = false) {
+  const k = (Math.floor(x / 32) * 8192 + Math.floor(y / 32)) * 2 + (river ? 1 : 0);
+  if (k === nameKey) return nameHad;
+  nameKey = k; nameHad = '';
+  for (const [land, reach] of river ? [['water', 900]] : [['high', 260], ['coast', 450], ['land', 700]]) { const q = toponymAt(land, x, y); if (q.d < reach) { nameHad = q.name; break; } }
+  return nameHad;
+}
+// What a place is called: a real one that stands there, by its own name; one of nature's whose name says already what it is, or that of the
+// spot, as it is; the rest, what they are and where (place.title.*). t: i18n's
+const OWN = /^(castell|castillo|torre|far |faro|ermita|sant|san |cov|cueva|sima|avenc|font|fuente|ull|manantial|penya|peña|tossal|mina|mines|roca)/i;
+export const titleWith = (kind, name, t) => (OWN.test(name) ? name : t(`place.title.${kind}`, { name }));
+export const titleOf = (s, t) => s.name || titleWith(s.kind, nameOf(s), t);

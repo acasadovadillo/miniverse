@@ -2,6 +2,7 @@
 // player types them in the chat or, from the server's terminal, the server's world, which is op (see server.js). The
 // coordinates are those the game shows (the village at 0, 0) and ~ is where whoever types it is (~5: five more).
 // runCommand(game, text, say): say(text, kind) reports what happens.
+import { dir8 } from './heading.js';
 import { CITY } from './world/city.js';
 import { Profile } from './accounts.js';
 import { t, has, noun } from './i18n.js';
@@ -73,10 +74,9 @@ const isCoord = v => v !== undefined && (v[0] === '~' ? v === '~' || num(v.slice
 function coord(v, here, center) { if (v[0] === '~') return here + (v.length > 1 ? num(v.slice(1)) : 0); return center + num(v); }
 const coords = (game, vx, vy) => { const p = game.player; return [wrapX(coord(vx, p.x, CENTER.x)), coord(vy, p.y, CENTER.y)]; };
 const shown = (x, y) => `${Math.round(dxOf(x, CENTER.x))}, ${Math.round(y - CENTER.y)}`;
-// Which way it lies (in the world: north, toward the top of the map)
+// Which way it lies (by the real north)
 function heading(dx, dy) {
-  const dirs = ['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'];
-  return t(`place.dir.${dirs[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8]}`);
+  return t(`place.dir.${dir8(dx, dy)}`);
 }
 // Asking something of some players (by their name, @a or @s): to you your game does it; to the others, theirs
 function order(game, say, who, m) {

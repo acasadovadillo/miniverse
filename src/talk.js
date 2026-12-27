@@ -17,6 +17,7 @@
 //
 // Cost: nothing while nobody talks; talking, a few checks a frame (distances), the dearer ones 4 times a second.
 // The gestures talk and think (three/actors.js EMOTES) are drawn by each game and never sent: an old client would wave.
+import { dir8 } from './heading.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { Profile } from './accounts.js';
 import { CAM, aimCenter, closeView } from './camera.js';
@@ -115,8 +116,7 @@ ask('weather', 40, () => true, c => c.talk.askWeather(c));
 
 // An hour, in words (the round ones have their own) or as a time
 export const untilWords = h => { const k = `npc.until.${String(Math.round(h * 100) / 100).replace('.', '_')}`; return has(k) ? t(k) : t('npc.until.at', { time: hhmm(h) }); };
-const DIRS = ['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'];
-const dirKey = (dx, dy) => DIRS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
+const dirKey = dir8;
 const any = list => list[Math.floor(Math.random() * list.length)] || '';
 const gap = (a, b) => [nearX(a.x, b.x) - b.x, a.y - b.y];   // from b to a
 const far = (a, b) => Math.hypot(...gap(a, b));

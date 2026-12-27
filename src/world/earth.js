@@ -13,7 +13,7 @@ import { CENTER, homeDist } from './village.js';
 import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
-import { cityGround, inCity, landAt, inCountry } from './city.js';
+import { cityGround, inCity, landAt, inCountry, wayAt } from './city.js';
 
 // The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
@@ -160,7 +160,8 @@ export function climate(x, y, seed, out = {}) {
   out.R = 1; out.L = 0; out.Q = 0; out.W = 0; out.z = 1; out.G = 0;
   if (r) {   // (R: 0.5 in the middle of the water, 0.508 at its edge: biomes.js wetness)
     out.W = r.lv * smoothstep(0, 60, d); out.G = 1 - smoothstep(r.bed - 1.5, r.bed + 1.5, r.d);
-    if (r.hw > 0.5) { out.R = Math.min(1, 0.5 + 0.008 * r.d / r.hw); out.z = Math.max(Math.min(1, Math.max(0.1, (r.hw - 1) / 4)), smoothstep(0, -15, d)); }
+    // (where a road, a street or a track goes over it there is no water: it crosses on its own bank, reliefOf)
+    if (r.hw > 0.5) { out.R = r.d < r.hw + 2 && wayAt(x, y) < 0.8 ? 1 : Math.min(1, 0.5 + 0.008 * r.d / r.hw); out.z = Math.max(Math.min(1, Math.max(0.1, (r.hw - 1) / 4)), smoothstep(0, -15, d)); }
   }
   // (rock: the limestone that shows on the high ground, in patches)
   out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H)) * f;
@@ -186,7 +187,10 @@ export function reliefOf(c, u, x, y, seed) {
   // (the land comes out of the sea with the beach's low bank)
   h = Math.max(0, h) * smoothstep(0, 60, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
   // (the towns bring the ground's true shape: city.js; and the village of the start, by the sea, is level)
-  return cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h), x, y, () => landHeight(x, y)) * smoothstep(3, 80, homeDist(x, y));
+  h = cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h), x, y, () => landHeight(x, y));
+  // (a way over a river's bed: half a metre and a bit over its water, sloping down at its sides)
+  if (r && r.hw > 0.5 && r.d < r.bed + 4 && h < r.lv + 0.6) h += (r.lv + 0.6 - h) * (1 - smoothstep(0.8, 3, wayAt(x, y))) * (1 - smoothstep(r.bed, r.bed + 4, r.d));
+  return h * smoothstep(3, 80, homeDist(x, y));
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));

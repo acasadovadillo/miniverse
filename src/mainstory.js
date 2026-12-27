@@ -2,7 +2,7 @@
 // Ferrer, the boat carpenter who lived in the house north of the square (the one Anselmo sells), vanished on a Thursday night;
 // his boat was found adrift off the lighthouse and the village says the sea took him, him and his debts. A letter that never
 // reached him, his sister's sea chest in a hamlet and his ledger under the lighthouse say otherwise: he carried crates for his
-// creditor at the cove, found what was in them and meant to tell the guard. Someone in Brotes still answers the boats.
+// creditor at the cove, found what was in them and meant to tell the guard. Someone in Torre de la Sal still answers the boats.
 //
 // Per player, local (nothing shared, nothing placed in the world). Steps (STEPS, English ids): talk to Anselmo, Marta and
 // Bruno (a talk option with each, talk.js talkOptions), reach the nearest hamlet and open the chest there, show the letter
@@ -17,9 +17,9 @@
 // alibi (cards till closing) is checked with Paco, Anselmo's (behind his bar) with his own tavern book, which also shows Marta
 // leaving early on Thursdays; Marta's alibi falls apart, a night watch at the cove below the lighthouse finds her answering the
 // boats (Mora holds her late husband's debt on her roof), and she hands over the envelope that comes for her every autumn: Tomás's
-// hand, postmarked in Vallescuro a few weeks ago. Ramiro reads the postmark; the notary who sorts that mail works for Mora.
+// hand, postmarked in Benassal a few weeks ago. Ramiro reads the postmark; the notary who sorts that mail works for Mora.
 //
-// Chapter 3, «The race to Vallescuro» (keys tale3.*), starts a little after chapter 2 ends. Vallescuro is the post office up in
+// Chapter 3, «The race to Benassal» (keys tale3.*), starts a little after chapter 2 ends. Benassal is the post office up in
 // the mountains; on this side of them the hamlet is the farthest one you know (not Remedios's: far, findFar), and the coach
 // from the village board goes there. Steps (STEPS3): reach it, ask around (a cartwright who came from the coast twelve years
 // ago), find him in his workshop: Tomás, as «Tobías Roig»; his side (Mora's debt, the rifles, Peral who sent Mora instead of
@@ -28,7 +28,7 @@
 // office) or keep Tomás hidden ('hide': tell Marta, and only her). Each its own end; the closing line points at chapter 4.
 // Chapter 4, «Home» (keys tale4.*), starts a little after chapter 3 ends, by its choice. 'law' (LAW4): Ramiro wants witnesses,
 // Marta agrees, Remedios comes down from her hamlet, the hearing in the village annuls Mora's claim on the debts, you fetch Tomás
-// from Vallescuro's side and see him at the plaza one evening. 'hide' (HIDE4): Remedios kept copies of the letters the notary
+// from Benassal's side and see him at the plaza one evening. 'hide' (HIDE4): Remedios kept copies of the letters the notary
 // signed for, Marta dates them, Valcárcel's morning coach again (the letters against his own signature), Mora's word through
 // Anselmo that he gives the claim up, then the same: Tomás fetched home and seen at the plaza. The last journal page closes it.
 // Tomás himself is drawn (TOMAS: a Person of this system, as hamletfolk.js makes them): at his workshop spot in the far hamlet
@@ -51,6 +51,7 @@
 //   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice),
 //   job?: { w, item, n, pay, to?: { x, y, key, kind, name } (the oar's hamlet), given?: true (the oar handed over) } (Tomás's
 //   job taken), jobW?: the real week the last one was paid, trestles?: 1 (his boat on its trestles tried by the jetty) }
+import { titleWith } from './world/names.js';
 import { talkOptions } from './talk.js';
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
@@ -182,7 +183,7 @@ export class MainStory {
     try { p = P?.nearest?.(from.x, from.y, kinds, SEARCH_R) || P?.nearest?.(from.x, from.y, kinds, SEARCH_R * 2) || null; } catch (e) { reportFault(e, `MainStory.${what}`); }
     return p ? { x: p.x, y: p.y, key: p.key, kind: p.kind, name: String(P.nameOf(p) || '') } : null;
   }
-  // (chapter 3) Vallescuro's side of the mountains: the farthest hamlet you know that is not Remedios's; else the nearest other
+  // (chapter 3) Benassal's side of the mountains: the farthest hamlet you know that is not Remedios's; else the nearest other
   findFar() {
     const P = this.game.places, skip = this.hamlet?.key;
     let best = null, bd = -1;
@@ -207,7 +208,7 @@ export class MainStory {
     if (!this.docs.includes(id)) { this.docs.push(id); this.game.onSave?.(); }
     return hud.say(t(`tale.doc.${id}.title`), t(`tale.doc.${id}`).split(' | '));
   }
-  placeName(v) { return !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? t(`place.title.${v.kind}`, { name: v.name }) : v.name; }
+  placeName(v) { return !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? titleWith(v.kind, v.name, t) : v.name; }
   get pre() { return this.four ? 'tale4' : this.three ? 'tale3' : this.two ? 'tale2' : 'tale'; }   // (the current chapter's text keys)
   get names() { return { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light), far: this.placeName(this.far) }; }
   goalText() { return t(`${this.pre}.goal.${this.now}`, this.names); }

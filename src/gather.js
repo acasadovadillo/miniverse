@@ -363,7 +363,7 @@ export class Gathering {
 
   // The pocket compass read (compass_north): the way you face, as the HUD's compass says it, in words and degrees
   bearing() {
-    const h = this.game.minimap?.heading ?? ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360, d = Math.round(h) % 360;
+    const h = this.game.minimap?.heading ?? 0, d = Math.round(h) % 360;
     this.float(tr('compass_north.facing', { dir: tr(`minimap.heading.${['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'][Math.round(h / 45) % 8]}`), n: d }), '#e8eef4');
     this.cooldown = 0.5;
   }

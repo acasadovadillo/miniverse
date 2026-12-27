@@ -2,6 +2,7 @@
 // terrace or on a lighthouse's gallery (any: those of the world and those one builds) draws the land around on your map and
 // makes out the tall places far off, which stay on it with a question mark until you have been there ("spotted"). The tall
 // places one walks by are spotted too, and one sees further from the high ground (radius). All of it is each player's own.
+import { dir8 } from './heading.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, distOf, dxOf } from './world/planet.js';
 import { screenToWorld } from './camera.js';
@@ -22,8 +23,7 @@ const SPOTTED_MAX = 2000, LOOKOUTS_MAX = 200, SAID = 3;
 const XP_FIRST = 30, XP_AGAIN = 5;        // a tower's first look-around, and each other day's
 // How much higher than the land 48 m round one is to see a chunk further (more at each)
 const RISES = [4, 9, 15], RING_R = 48, RING8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
-const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
-export const dirOf8 = (dx, dy) => DIRS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+export const dirOf8 = dir8;
 
 export class Lookout {
   constructor(places) {

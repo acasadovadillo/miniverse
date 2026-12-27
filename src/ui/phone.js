@@ -7,6 +7,7 @@
 //   The map zooms (ZOOMS px per tile) with its − and + buttons, the mouse wheel over it or a pinch. The tow app (only with
 // ?garaje on: phone.js towList, tow) lists your vehicles kept in a garage and calls the truck for one left away.
 //   batBar: the battery on the phone's slot (the hotbar and the inventory, ui/inventory.js paint), a small bar as a tool's wear.
+import { NC, NS, onMap, UP } from '../heading.js';
 import { t } from '../i18n.js';
 import { CHUNK } from '../world/gen.js';
 import { nearX, wrapIndex } from '../world/planet.js';
@@ -69,7 +70,7 @@ export function openPhone(game, phone) {
   const touches = new Map();                   // (pointer id → [x, y] of the fingers down on the map)
   const apps = () => APPS.filter(a => a !== 'tow' || (game.garage && !game.garage.off));
   const last = { bar: '', body: '' };   // (what is shown, not to rebuild it the same)
-  const heading = () => ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  const heading = () => ((UP - CAM.yaw) * 180 / Math.PI % 360 + 360) % 360;
   function bar() {
     const T = game.days, hl = T?.localHour ?? 0, h = Math.floor(hl), m = Math.floor((hl % 1) * 60), s = phone.signal(), b = Math.round(phone.battery());
     const bars = s ? '▂▄▆█'.slice(0, s) + '<span class="ph-dim">' + '▂▄▆█'.slice(s) + '</span>' : esc(t('phone.no_signal'));
@@ -150,9 +151,11 @@ export function openPhone(game, phone) {
   function drawMap() {
     const g = game, p = g.player, W = g.world;
     if (!canvas || !p || g.scene !== W) return;
-    const MAP_S = ZOOMS[zoom], c = canvas.getContext('2d'), half = MAP_PX / MAP_S / 2, x0 = p.x - half, y0 = p.y - half;
+    const MAP_S = ZOOMS[zoom], c = canvas.getContext('2d'), half = MAP_PX / MAP_S * 0.71, x0 = p.x - half, y0 = p.y - half;
     c.imageSmoothingEnabled = false;
     c.fillStyle = FOG; c.fillRect(0, 0, MAP_PX, MAP_PX);
+    // (the pictures of the land have -y up: laid turned, for the north to be up)
+    c.save(); c.imageSmoothingEnabled = true; c.transform(NC, -NS, NS, NC, MAP_PX / 2, MAP_PX / 2); c.translate(-half * MAP_S, -half * MAP_S);
     const cx0 = Math.floor(x0 / CHUNK), cy0 = Math.floor(y0 / CHUNK), cx1 = Math.floor((x0 + half * 2) / CHUNK), cy1 = Math.floor((y0 + half * 2) / CHUNK);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const key = `${wrapIndex(cx, CHUNK)},${cy}`;
@@ -160,7 +163,8 @@ export function openPhone(game, phone) {
       const th = g.map.thumb(W.gen, key);
       if (th) c.drawImage(th, (cx * CHUNK - x0) * MAP_S, (cy * CHUNK - y0) * MAP_S, CHUNK * MAP_S, CHUNK * MAP_S);
     }
-    const at = (x, y) => [(nearX(x, p.x) - x0) * MAP_S, (y - y0) * MAP_S];
+    c.restore();
+    const at = (x, y) => { const q = onMap((nearX(x, p.x) - p.x) * MAP_S, (y - p.y) * MAP_S); return [q[0] + MAP_PX / 2, q[1] + MAP_PX / 2]; };
     // (the route: its line from where you are on it)
     const R = g.route;
     if (R?.active && R.pts?.length >= 4) {

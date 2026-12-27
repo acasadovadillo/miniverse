@@ -16,6 +16,7 @@
 // When the map closes all that it has in the graphics card goes back; the pictures' numbers stay (KEEP of them) while the land is the same.
 // What changes with another planet is in methods (per, lonR, latR, at, pieces...): the real Earth, three/earthglobe.js
 // (?globo=0, or no worker, a cave, a graphics card that cannot: the flat map and no more, ui/map.js canGlobe)
+import { VILLAGE_NAME } from '../world/village.js';
 import * as THREE from 'three';
 import { W, H, NORTH, wrapX } from '../world/planet.js';
 import { CENTER } from '../world/village.js';
@@ -608,7 +609,7 @@ export class Globe3D {
     this.domKey = k;
     const K = blipScale(), near = this.px > this.entry * 0.2, all = V.spotList().spots, home = all.find(q => q.kind === 'home');
     const list = all.filter(q => !GONE.has(q.kind) && (q.kind !== 'place' || (near && q.glyph === 'village')));
-    list.splice(1, 0, { x: CENTER.x, y: CENTER.y, name: 'Pueblo Brotes', col: '#ffcf87', size: Math.round(22 * K), kind: 'home', glyph: 'village', mark: 0, to: home?.to });
+    list.splice(1, 0, { x: CENTER.x, y: CENTER.y, name: VILLAGE_NAME, col: '#ffcf87', size: Math.round(22 * K), kind: 'home', glyph: 'village', mark: 0, to: home?.to });
     const { shown, labels } = V.layout(list, this.toPx ||= q => this.project(q.x, q.y), 2, this.w, this.h, BLIPS_MAX), name = new Map(labels.map(l => [l.q, l]));
     this.laid = { shown, labels };
     shown.forEach((q, i) => this.put(this.pool[i] || this.blip(), q, name.get(q), K, shown.length - i));
