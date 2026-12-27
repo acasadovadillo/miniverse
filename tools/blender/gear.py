@@ -144,7 +144,7 @@ class Lay:
             for i, (x, y) in enumerate(P):
                 u, v = x * ca + y * sa, -x * sa + y * ca; e = 0.6 * nz(u * 5, v * 5, o + 9); a = 1 - min(1, abs(nz(u * f * asp + e, v * f, o)) * 3.2); b = 1 - min(1, abs(nz(u * f * 0.6 + 4, v * f * 0.8 + e, o + 5)) * 4)
                 w[i] = amp * (a * a + 0.5 * b * b - 0.25)
-        return und + (q['th'] + w) * prof
+        return und + q.get('lift', 0) + np.maximum((q['th'] + w) * prof, 0.0015)   # (lift: a piece over another stays clear of it where the coarse mesh cuts its creases short)
 
     def p(s, poly, m, th=0.012, tint=1.0, paint=None, wr=(0.007, 13, 1.2), edge=0.014, k=4, hem=0.0):
         """A piece. paint(x, y) → its colour there (over the tint); hem: how far from the edge its seam goes; k: rounded corners (0: none)."""
@@ -155,7 +155,7 @@ class Lay:
         out = [E[0]]
         for e in E[1:]:
             if math.dist(e, out[-1]) > step * 0.4: out.append(e)
-        E = out; q = dict(poly=E, m=m, th=th, wr=wr, edge=edge, seed=s.seed + len(s.ps)); A = np.array(E); lo, up = A.min(0), A.max(0)
+        E = out; q = dict(poly=E, m=m, th=th, wr=wr, edge=edge, seed=s.seed + len(s.ps), lift=0.0045 if s.ps else 0); A = np.array(E); lo, up = A.min(0), A.max(0)
         G = np.array([(x + (step / 2 if j % 2 else 0), y) for j, y in enumerate(np.arange(lo[1], up[1], step * 0.87)) for x in np.arange(lo[0], up[0] + step, step)]).reshape(-1, 2)
         ins, d = s.dist(E, G); G = G[ins & (d > step * 0.45)]; n = len(E); allp = [Vector(e) for e in E] + [Vector(g) for g in G]
         V2, _, F, orig, _, _ = geometry.delaunay_2d_cdt(allp, [], [list(range(n))], 1, 1e-7); V2 = np.array([tuple(v) for v in V2]); _, d = s.dist(E, V2); und = s.under(V2); z = s.height(q, V2, d, und); s.ps.append(q)

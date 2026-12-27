@@ -110,9 +110,19 @@ export const ARMS = {
   front: { R: [-0.42, 0, -0.18], L: [-0.42, 0, 0.18], fR: -0.95, fL: -0.95 },
 };
 const PARCEL_UP = 0.3, PARCEL_VIEW = 0.06;   // (m: the parcel, smaller than the strongbox, between the hands and not at the hips)
+// What is low, held in front (a rolled rug, a stool), goes up until its middle is between the hands: HAND_MID over where the foot of
+// the tall things goes (m), and never more than UP_MAX. Measured once for each thing
+const HAND_MID = 0.42, UP_MAX = 0.36, UPS = new Map();
+function upOf(o, id) {
+  if (id === PARCEL_BOX) return PARCEL_UP;
+  if (BULKY[id]) return 0;
+  let u = UPS.get(id);
+  if (u === undefined) { const b = new THREE.Box3().setFromObject(o); UPS.set(id, u = b.isEmpty() ? 0 : Math.max(0, Math.min(UP_MAX, HAND_MID - (b.max.y - b.min.y) / 2))); }
+  return u;
+}
 export function placeCarried(o, id, fit) {
   const H = HOLD[holdOf(id)] || HOLD.across, [x, y, z] = H.pos;
-  o.position.set(x, fit.top + y + (id === PARCEL_BOX ? PARCEL_UP : 0), z);
+  o.position.set(x, fit.top + y + upOf(o, id), z);
   o.rotation.set(...H.rot, 'YXZ');
   o.scale.set(...H.scale);
 }

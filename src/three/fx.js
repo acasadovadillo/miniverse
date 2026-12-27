@@ -533,7 +533,7 @@ export class Fx {
     const L = o.lay, Q = o.s.quaternion;
     Q.setFromAxisAngle(UP_Y, o.seed + ph.spin);
     if (!L.lie && !L.own) return;
-    const lying = !ph.air && (ph.on === 0 || ph.on === 3), half = L.own ? Math.PI * 2 : Math.PI;   // (own: a model made lying down as it should, drops3d.js; it ends the right way up)
+    const lying = !ph.air && (ph.on === 0 || ph.on === 3), half = L.own || L.up ? Math.PI * 2 : Math.PI;   // (own: a model made lying down as it should, drops3d.js; up: a painting, its picture to the sky; they end the right way up)
     if (ph.air) o.a += (ph.spin - o.spin) * TUMBLE;
     else { const to = L.lie + Math.round((o.a - L.lie) / half) * half; o.a += (to - o.a) * ease; }   // (on whichever side is nearer)
     o.spin = ph.spin;
@@ -554,6 +554,7 @@ export class Fx {
       const d = ITEMS[id], own = hasDrop(id), flat = !own && !this.dropMods.get(id);
       L = dropLay(new THREE.Box3().setFromObject(s), !own && !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower || id.startsWith('cuadro_') || id === 'hunting_horn')));
       L.own = own;
+      if (L.up = id.startsWith('cuadro_')) L.lie = -L.lie;
       this.dropLays.set(id, L);
     }
     return L;
