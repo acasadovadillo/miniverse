@@ -61,6 +61,8 @@ export const inCity = (x, y, m = 0) => Math.abs(x - CITY.x) < CITY.half + m && M
 let last = '';
 export function cityStreet(x, y) {
   if (!inCity(x, y) || landAt(x, y) === WILD) return null;
+  const u = x - CITY.x, v = y - CITY.y;
+  if (u > -16 && u < 38 && v > -17 && v < 13) return (last = 'Plaza Mayor');   // (a square, not the street nearest to its middle)
   const h = streetAt(x, y, 16);
   if (h && h.s.name) last = h.s.name;
   return last;

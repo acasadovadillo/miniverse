@@ -34,6 +34,10 @@ export class City {
   join(w) { if (!w.layers.includes(this.layer)) w.layers.push(this.layer); }
   near(p, m) { return !!p && Math.abs(dxOf(p.x, CITY.x)) < CITY.half + m && Math.abs(p.y - CITY.y) < CITY.half + m; }
   update() {
+    // (whoever lands inside a house, by a /tp or an old save, is put out on the nearest street: the houses cannot be entered yet)
+    const p = this.game.player;
+    if (this.ready && p && this.game.scene === this.world && (!this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
+    if (this.ready && p) (this.was ||= [0, 0])[0] = p.x, this.was[1] = p.y;
     if (this.ready || !this.near(this.game.player, ASK)) return;
     if (!this.asked) { this.asked = 1; this.fetch().catch(e => { this.asked = 0; this.retry = performance.now() + 15000; reportFault(e, 'City.fetch'); }); }
     if (this.job) { const t = performance.now(), fast = this.near(this.game.player, 60) ? 4 : 1; while (performance.now() - t < STEP_MS * fast) if (this.job.next().done) { this.job = null; this.ready = true; this.v++; this.world?.merged?.clear(); if (this.world) this.world.touches++; break; } }
@@ -114,6 +118,20 @@ export class City {
     return null;
   }
   farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
-  // Is (x, y) inside a house? (by the plan's 4 m squares: good enough to keep people and beasts from being born there)
-  inHouse(x, y) { return inCity(x, y) && landAt(x, y) === BUILT; }
+  // Is (x, y) inside a house, by its plan?
+  inHouse(x, y) {
+    if (!this.ready || !inCity(x, y)) return false;
+    const u = dxOf(x, CITY.x), v = y - CITY.y, ci = Math.floor((u + EDGE) / SIDE), cj = Math.floor((v + EDGE) / SIDE);
+    for (let j = Math.max(0, cj - 2); j <= Math.min(CELLS - 1, cj + 2); j++) for (let i = Math.max(0, ci - 2); i <= Math.min(CELLS - 1, ci + 2); i++) {
+      const c = this.cells[j * CELLS + i];
+      if (!c || u < c.x0 || u > c.x1 || v < c.y0 || v > c.y1) continue;
+      for (const h of c.houses) for (const p of h.parts) { let odd = false; for (const r of p.rings) for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2) if ((r[a + 1] > v) !== (r[b + 1] > v) && u < (r[b] - r[a]) * (v - r[a + 1]) / (r[b + 1] - r[a + 1]) + r[a]) odd = !odd; if (odd) return true; }
+    }
+    return false;
+  }
+  // The nearest place out of the houses, with room for a person
+  outside(x, y) {
+    for (let r = 1; r < 90; r += 1.5) for (let k = 0, n = Math.ceil(r * 2) + 6; k < n; k++) { const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (landAt(px, py) !== BUILT && !this.inHouse(px, py) && !this.inHouse(px + 0.6, py) && !this.inHouse(px - 0.6, py) && !this.inHouse(px, py + 0.6) && !this.inHouse(px, py - 0.6) && streetAt(px, py, 9)) return [px, py]; }
+    return null;
+  }
 }
