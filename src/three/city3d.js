@@ -10,13 +10,10 @@ import { rng, ihash } from '../util.js';
 import { GFX } from '../settings.js';
 import { CITY } from '../world/city.js';
 import { monuments } from './monuments3d.js';
-import { SIDE, CELLS, EDGE, GROUND, FLOOR, heightOf } from '../city.js';
+import { SIDE, CELLS, EDGE } from '../city.js';
+import { L, MORE, SIGNS, AWN, GROUND, FLOOR, heightOf, lookOf, doorOf, frontLayer, windowLayer } from '../citylook.js';
 
 const S = 256, NEAR = 58, FAR = 175, BUDGET = 3;   // px of a picture; m from which one sees what stands out, and the houses at all (by the view distance); ms a frame
-const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, N: 50 };
-// (the shops: the first six where they were, the rest at the end)
-const MORE = 44;
-const SIGNS = [['Moda Enmig', '#6d2430'], ['Forn de Pa', '#7a4a22'], ['Llibreria', '#23464f'], ['Farmàcia', '#1f6b45'], ['Celler', '#33333b'], ['Fruites', '#4b6a2c'], ['Sabateria', '#54402a'], ['Òptica', '#1f4d66'], ['Rellotgeria', '#3a3a3a'], ['Ferreteria', '#7a3b1d'], ['Cafeteria', '#5a3a28'], ['Floristeria', '#5c3d63']];
 
 // ---------- the pictures ----------
 // The colour of each layer, and in its alpha what it is: 1 a wall (it takes the colour of its house), ½ anything else, 0 glass
@@ -37,15 +34,17 @@ function* paintStack() {
   const doorWin = (x, y, w, h, shut, wood = '#5d4636') => { fill('#d6cfc0', x - 5, y - 6, w + 10, h + 6); fill(wood, x, y, w, h); if (shut) { slats(x + 2, y + 2, w / 2 - 3, h - 2, '#7c6a52', '#4f4130', 3); slats(x + w / 2 + 1, y + 2, w / 2 - 3, h - 2, '#7c6a52', '#4f4130', 3); } else for (const s of [x + 3, x + w / 2 + 1.5]) { glass(s, y + 4, w / 2 - 4.5, h * 0.68); fill('#46341f', s, y + h * 0.76, w / 2 - 4.5, h * 0.2); fill(wood, s, y + h * 0.36, w / 2 - 4.5, 2); } shade(x, y, w, 9); };
   const win = (x, y, w, h, shut, frame = '#ece9e2') => { fill('#c9c3b6', x - 3, y - 3, w + 6, h + 6); fill('#d9d4c8', x - 5, y + h + 2, w + 10, 4); if (shut) slats(x, y, w, h, '#ddd8cb', '#b2ac9c'); else { glass(x, y, w, h); fill(frame, x + w / 2 - 1.5, y, 3, h); fill(frame, x, y, w, 2); fill(frame, x, y + h - 2, w, 2); fill(frame, x, y, 2, h); fill(frame, x + w - 2, y, 2, h); slats(x, y, w, h * 0.22, '#ddd8cb', '#b2ac9c'); } shade(x, y, w, 7); };
   const rails = (y, h, x = 6, w = 116) => { fill('#26231f', x, y, w, 2.4); fill('#26231f', x, y + h - 3, w, 2); for (let i = x; i < x + w; i += 6) fill('#26231f', i, y, 1.5, h - 1); };
-  const shopFront = i => {
-    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], 5, 14, 118, 18); g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px ${i % 3 === 1 ? 'Helvetica, Arial, sans-serif' : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SIGNS[i][0], 64 * U, 23.5 * U);
-    const q = g.createLinearGradient(0, 36 * U, 0, 116 * U); q.addColorStop(0, '#d9c08e'); q.addColorStop(0.4, '#8a7454'); q.addColorStop(1, '#3a322a'); fill(q, 8, 36, 76, 80, 0);
-    if (i === 11) { for (let y = 70; y < 116; y += 15) for (let x = 12; x < 80; x += 6) { fill('#3f6b35', x, y, 4, 9, null); fill(`hsl(${R() * 70 + 300},70%,65%)`, x, y - 4, 4, 5, null); } }
-    else if (i === 10) { for (const x of [16, 48]) { fill('#6b4a30', x, 86, 24, 3, null); fill('#3a2a1e', x + 11, 89, 2, 24, null); fill('#e9e4d8', x + 8, 81, 6, 5, null); } fill('#f0d9a0', 40, 40, 8, 10, null); }
-    else if (i === 0) for (let n = 0; n < 3; n++) { const x = 20 + n * 24; fill('#d8b898', x - 3, 50, 6, 7, null); fill(['#7f2f3b', '#e6ded0', '#2f4660'][n], x - 8, 58, 16, 26, null); fill('#2f2a26', x - 6, 84, 12, 28, null); }
-    else for (let y = 56; y < 114; y += 18) { fill('#5a4330', 10, y, 72, 2.4, null); for (let x = 12; x < 78;) { const w = i === 1 ? 9 : i === 2 ? 3 : i === 5 ? 7 : 5, h = i === 1 ? 6 : i === 2 ? 11 : i === 5 ? 6 : 10; fill(i === 1 ? '#c58a45' : i === 5 ? ['#d98a2b', '#b8372e', '#7da23c', '#e0b73f'][(R() * 4) | 0] : `hsl(${R() * 360},${i === 2 ? 38 : i === 3 ? 12 : 20}%,${i === 3 ? 80 : 45}%)`, x, y - h, w, h, null); x += w + 2; } }
+  const shopFront = (i, door = true) => {
+    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], door ? 5 : 0, 14, door ? 118 : 128, 18); if (door) { g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px ${i % 3 === 1 ? 'Helvetica, Arial, sans-serif' : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SIGNS[i][0], 64 * U, 23.5 * U); }
+    const W = door ? 72 : 112;   // (how wide its window is)
+    const q = g.createLinearGradient(0, 36 * U, 0, 116 * U); q.addColorStop(0, '#d9c08e'); q.addColorStop(0.4, '#8a7454'); q.addColorStop(1, '#3a322a'); fill(q, 8, 36, W, 80, 0);
+    if (i === 11) { for (let y = 70; y < 116; y += 15) for (let x = 12; x < 4 + W; x += 6) { fill('#3f6b35', x, y, 4, 9, null); fill(`hsl(${R() * 70 + 300},70%,65%)`, x, y - 4, 4, 5, null); } }
+    else if (i === 10) { for (const x of door ? [14, 46] : [14, 46, 80]) { fill('#6b4a30', x, 86, 24, 3, null); fill('#3a2a1e', x + 11, 89, 2, 24, null); fill('#e9e4d8', x + 8, 81, 6, 5, null); } fill('#f0d9a0', 40, 40, 8, 10, null); }
+    else if (i === 12) { fill('#26262c', 8, 36, W, 80, null); for (let y = 46; y < 100; y += 20) for (let x = 14; x < W - 8; x += 18) { fill('#e8e2d4', x, y, 13, 16, null); fill(`hsl(${R() * 360},${R() < 0.6 ? 0 : 60}%,28%)`, x + 3 + R() * 2, y + 3, 6, 9, null); } }
+    else if (i === 0) for (let n = 0; n < (door ? 3 : 4); n++) { const x = 20 + n * 24; fill('#d8b898', x - 3, 50, 6, 7, null); fill(['#7f2f3b', '#e6ded0', '#2f4660'][n], x - 8, 58, 16, 26, null); fill('#2f2a26', x - 6, 84, 12, 28, null); }
+    else for (let y = 56; y < 114; y += 18) { fill('#5a4330', 10, y, W - 4, 2.4, null); for (let x = 12; x < W + 2;) { const w = i === 1 ? 9 : i === 2 ? 3 : i === 5 ? 7 : 5, h = i === 1 ? 6 : i === 2 ? 11 : i === 5 ? 6 : 10; fill(i === 1 ? '#c58a45' : i === 5 ? ['#d98a2b', '#b8372e', '#7da23c', '#e0b73f'][(R() * 4) | 0] : `hsl(${R() * 360},${i === 2 ? 38 : i === 3 ? 12 : 20}%,${i === 3 ? 80 : 45}%)`, x, y - h, w, h, null); x += w + 2; } }
     g.fillStyle = 'rgba(210,228,238,.15)'; g.beginPath(); g.moveTo(14 * U, 36 * U); g.lineTo(44 * U, 36 * U); g.lineTo(18 * U, 116 * U); g.lineTo(8 * U, 116 * U); g.lineTo(8 * U, 66 * U); g.fill();
-    fill('#3a332c', 8, 116, 76, 12); fill('#4d4136', 84, 34, 4, 94); fill('#6a4c34', 88, 36, 34, 92); glass(92, 40, 26, 62); fill('#d2b266', 91, 80, 2, 12);
+    fill('#3a332c', 8, 116, W, 12); if (door) { fill('#4d4136', 80, 34, 4, 94); fill('#6a4c34', 84, 36, 40, 92); glass(88, 40, 32, 72); fill('#d2b266', 86, 74, 2, 12); }
   };
   const D = {
     [L.wall]: () => plaster(26),
@@ -82,7 +81,7 @@ function* paintStack() {
   for (let i = 0; i < L.N; i++) {
     R = rng(77 + i * 13);
     const pair = i >= L.old && i < L.party && (i - L.old) % 2 === 1;
-    if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
+    if (i >= L.window) shopFront(i - L.window, false); else if (i === L.tattoo) shopFront(12); else if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
     // (row 0 of a layer is its foot)
     const p = g.getImageData(0, 0, S, S).data, q = m.getImageData(0, 0, S, S).data, o0 = i * S * S * 4;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = (y * S + x) * 4, o = o0 + ((S - 1 - y) * S + x) * 4; data[o] = p[a]; data[o + 1] = p[a + 1]; data[o + 2] = p[a + 2]; data[o + 3] = q[a]; }
@@ -94,21 +93,22 @@ function* paintStack() {
 }
 
 // ---------- the material ----------
-// aL: [its layer, how many it may be, the house's own number, the bay with the street door (+ ½: of today; -1 none)]
-const U = { cityMap: { value: null }, cLit: { value: 0 }, cShop: { value: 0 } };
+// aL: [its layer, how many it may be, the house's own number, the shop it is the front of (0: none)]. cOpen: the shops one is by, whose
+// real fronts are drawn instead (cityrooms3d.js)
+export const OPEN = 6;
+export const U = { cOpen: { value: new Float32Array(OPEN).fill(-9) }, cityMap: { value: null }, cLit: { value: 0 }, cShop: { value: 0 } };
 function material(side) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aU;\nattribute vec4 aL;\nvarying vec2 vU;\nflat varying vec4 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU = aU; vL = aL;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aU;\nattribute vec4 aL;\nvarying vec2 vU;\nflat varying vec4 vL;\nuniform float cOpen[' + OPEN + '];').replace('#include <project_vertex>', '#include <project_vertex>\nif (aL.w > 0.5) for (int i = 0; i < ' + OPEN + '; i++) if (abs(cOpen[i] - aL.w) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU = aU; vL = aL;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;
       uniform sampler2DArray cityMap; uniform float cLit; uniform float cShop; varying vec2 vU; flat varying vec4 vL;
       float cHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
       .replace('#include <map_fragment>', `
       vec2 cc = floor(vU); float ch = cHash(cc + vL.z), lay = floor(vL.x + 0.5), many = floor(vL.y + 0.5);
-      if (many > 2.5) { lay += floor(cHash(vec2(cc.x * 7.3 + 3.1, vL.z + 0.5)) * many); if (lay > ${L.door - 0.5}) lay = lay < ${L.shop + 11.5} ? lay + ${MORE - L.shop - 6}.0 : ${L.shut}.0; } else if (many > 1.5) lay += step(0.68, ch);
-      if (vL.w >= 0.0 && abs(cc.x - floor(vL.w)) < 0.5) lay = fract(vL.w) > 0.25 ? ${L.portal}.0 : ${L.door}.0;
+      if (many > 1.5) lay += step(0.68, ch);
       vec4 ct = texture(cityMap, vec3(vU, lay));
       bool rail = abs(lay - ${L.rail}.0) < 0.5;
       if (rail && ct.a < 0.3) discard;
@@ -141,7 +141,7 @@ class Build {
   flat(rings, T, ox, oz, roof, id = 0) {
     const ring = r => { const o = []; for (let k = 0; k < r.length; k += 2) o.push(new THREE.Vector2(r[k], r[k + 1])); return o; }, out = ring(rings[0]), holes = rings.slice(1).map(ring), all = out.concat(...holes), k0 = this.p.length / 3, z = roof === L.gravel ? 5 : 3;
     let F = []; try { F = THREE.ShapeUtils.triangulateShape(out, holes); } catch { F = []; }
-    for (const q of all) this.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, -1]);
+    for (const q of all) this.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, 0]);
     for (const [r, s, t] of F) { const A = all[r], C = all[s], E = all[t], up = (C.x - A.x) * (E.y - A.y) - (C.y - A.y) * (E.x - A.x) < 0; if (up) this.i.push(k0 + r, k0 + s, k0 + t); else this.i.push(k0 + r, k0 + t, k0 + s); }
   }
   geometry() {
@@ -150,22 +150,6 @@ class Build {
     return g;
   }
 }
-const PAINT = {
-  old: ['#efdfbf', '#e8c79c', '#dfb48c', '#f0ead9', '#d9c6a4', '#e2b59b', '#e9e2d0'], modern: ['#e9d3a6', '#c9d2c0', '#e6bfae', '#b9c7cf', '#f1e6cf'], plain: ['#f1ede3', '#e7dcc6', '#dcd3c4', '#efd9b9', '#e4d2b4'],
-  long: ['#e9e4d8', '#d8cfbf', '#cfc4b2', '#e4dac8', '#d9c3a8'], brick: ['#ffffff'], today: ['#f2f1ed', '#dcdad4', '#c9c3b8', '#e9e2d6'], glass: ['#ffffff'], plant: ['#dcd9cf', '#cfd3d2', '#d8cdb8'],
-};
-const BAY = { old: 3, modern: 3, plain: 3.2, long: 4.2, brick: 3.4, today: 3.8, glass: 3.4, plant: 6 }, AWN = ['#8f2f36', '#2f5b45', '#2e4c6b', '#c79a43', '#d9d2c2'], plainL = [L.wall, 1, 0, -1];
-// How a house looks, by its year, its use and its height: { st (its style), tint, bay, seed, shop (shops below), roof }
-export function lookOf(h) {
-  if (h.look) return h.look;
-  const s = h.seed, r = ihash(s, 1, 9), top = h.parts.reduce((m, p) => Math.max(m, p.up), 0), y = h.year;
-  const st = h.use === 1 || h.use === 2 ? 'plant' : h.use >= 4 && y > 1985 ? 'glass' : y < 1900 ? 'old' : y < 1942 ? (top > 2 && r < 0.45 ? 'modern' : 'old') : y < 1960 ? 'plain' : y < 1984 ? (top < 3 ? 'plain' : r < 0.42 ? 'long' : r < 0.72 ? 'brick' : 'plain') : y < 2002 ? (r < 0.5 ? 'brick' : r < 0.75 ? 'long' : 'today') : 'today';
-  const P = PAINT[st], centre = 1;
-  if (h.own?.look) { const o = h.own.look; return (h.look = { top, bay: BAY[o.st], seed: s % 977, roof: o.st === 'glass' ? L.gravel : L.teja, ...o }); }
-  return (h.look = { st, top, tint: P[Math.floor(ihash(s, 2, 9) * P.length)], bay: BAY[st], seed: s % 977, shop: st !== 'plant' && centre && (h.use === 3 || (top > 2 && ihash(s, 3, 9) < 0.72)), roof: st === 'plant' ? L.sheet : (st === 'old' || (st === 'plain' && top < 3)) && top < 5 ? L.teja : ihash(s, 4, 9) < 0.55 ? L.tile : L.gravel });
-}
-const wallL = K => (K.st === 'brick' ? L.brick : K.st === 'glass' ? L.wall : L.wall);
-
 // The houses of a cell as they are always drawn: fronts, courts, party walls and roofs. x, z from (ox, oz)
 function shell(cell, ox, oz) {
   const B = new Build();
@@ -175,24 +159,36 @@ function shell(cell, ox, oz) {
     for (const p of h.parts) {
       if (h.own?.parts?.includes(h.parts.indexOf(p))) continue;
       const T = Y + heightOf(p.up);
-      let front = -1, best = 0;
-      p.walls.forEach((w, i) => { if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]); if (l > best) { best = l; front = i; } } });
+      const D = doorOf(h, p), pi = h.parts.indexOf(p);
       p.walls.forEach(([from, kind, ax, ay, bx, by], i) => {
         const l = Math.hypot(bx - ax, by - ay), n = [(by - ay) / l, 0, -(bx - ax) / l], a = [bx - ox, by - oz], b = [ax - ox, ay - oz], nb = Math.max(1, Math.round(l / K.bay)), blank = l < 1.7;
         const wall = (y0, y1, uv, lay) => B.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, uv, lay);
+        // (a stretch of it, from s0 to s1 of its length as it is seen from the street, from the left)
+        const bit = (s0, s1, y0, y1, uv, lay) => { const P = (s, y) => [a[0] + (b[0] - a[0]) * s, y, a[1] + (b[1] - a[1]) * s]; B.quad(P(s0, y0), P(s1, y0), P(s1, y1), P(s0, y1), n, uv, lay); };
         B.tint(K.tint);
         if (kind === 2 || (blank && kind !== 3)) {   // (over a lower neighbour: a blind wall)
           const y0 = from ? Y + heightOf(from) - 1.2 : Y - 1.6; B.tint(K.st === 'brick' && !blank ? '#d9cfbf' : K.tint, kind === 2 ? 0.94 : 1);
-          wall(y0, T, [0, 0, l / 4, (T - y0) / 4], [kind === 2 ? L.party : L.wall, 1, id, -1]); return;
+          wall(y0, T, [0, 0, l / 4, (T - y0) / 4], [kind === 2 ? L.party : L.wall, 1, id, 0]); return;
         }
-        if (kind === 3) { wall(Y + heightOf(from) - 0.05, T, [0, from, nb, p.up], [K.st === 'plant' ? L.sheet : K.st === 'glass' ? L.glass : K.st === 'brick' ? L.brick : L.plain, K.st === 'plant' ? 1 : 2, id, -1]); return; }
+        if (kind === 3) { wall(Y + heightOf(from) - 0.05, T, [0, from, nb, p.up], [K.st === 'plant' ? L.sheet : K.st === 'glass' ? L.glass : K.st === 'brick' ? L.brick : L.plain, K.st === 'plant' ? 1 : 2, id, 0]); return; }
         // (its foot, down into the slope)
-        B.tint(K.st === 'plant' ? K.tint : '#ffffff', 0.9); wall(Y - 1.6, Y + 0.02, [0, 0, l / 2.6, 0.62], [L.stone, 1, id, -1]); B.tint(K.tint);
-        if (kind === 1) { wall(Y, T, [0, 0, nb, p.up], K.st === 'plant' ? [L.sheet, 1, id, -1] : [L.court, 2, id, -1]); return; }
-        if (K.st === 'plant') { wall(Y, Y + GROUND, [0, 0, Math.max(1, Math.round(l / 8)), 1], [L.plant, 1, id, -1]); if (p.up > 1) wall(Y + GROUND, T, [0, 0, l / 4, p.up - 1], [L.sheet, 1, id, -1]); return; }
-        const door = i === front ? Math.floor(ihash(id, i, 3) * nb) + (K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? 0 : 0.5) : -1;
-        wall(Y, Y + GROUND, [0, 0, nb, 1], K.shop ? [L.shop, 14, (id * 13 + i * 37) % 991, door] : [ihash(id, i, 4) < 0.35 ? L.garage : L.grille, 1, id, door]);
-        if (p.up > 1) wall(Y + GROUND, T, [0, 1, nb, p.up], [L[K.st], 2, id, -1]);
+        const foot = (s0, s1, y) => { B.tint(K.st === 'plant' ? K.tint : '#ffffff', 0.9); bit(s0, s1, y - 1.6, y + 0.02, [s0 * l / 2.6, 0, s1 * l / 2.6, 0.62], [L.stone, 1, id, 0]); B.tint(K.tint); };
+        if (kind || K.st === 'plant') foot(0, 1, Y);
+        if (kind === 1) { wall(Y, T, [0, 0, nb, p.up], K.st === 'plant' ? [L.sheet, 1, id, 0] : [L.court, 2, id, 0]); return; }
+        if (K.st === 'plant') { wall(Y, Y + GROUND, [0, 0, Math.max(1, Math.round(l / 8)), 1], [L.plant, 1, id, 0]); if (p.up > 1) wall(Y + GROUND, T, [0, 0, l / 4, p.up - 1], [L.sheet, 1, id, 0]); return; }
+        // (bay by bay: the street door, the shops, each with its floor at the street's, and what is shut)
+        const door = D && D[0] === i ? D[1] : -1, shops = (h.shops || []).filter(o => o.part === pi && o.wall === i), under = K.shop && !h.own ? L.shut : ihash(id, i, 4) < 0.35 ? L.garage : L.grille;
+        for (let q = 0; q < nb;) {
+          const o = shops.find(o => o.b0 === q);
+          if (o) {
+            for (let e = 0; e < o.bays; e++) bit((q + e) / nb, (q + e + 1) / nb, o.f, Y + GROUND, [0, 0, 1, 1], [e === o.at ? frontLayer(o.kind) : windowLayer(o.kind), 1, id, o.n]);
+            foot(q / nb, (q + o.bays) / nb, o.f); q += o.bays; continue;
+          }
+          let e = q + 1; if (q !== door) while (e < nb && e !== door && !shops.some(o => o.b0 === e)) e++;   // (as many alike as there are)
+          bit(q / nb, e / nb, Y, Y + GROUND, [0, 0, e - q, 1], [q === door ? (K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? L.door : L.portal) : under, 1, id, 0]);
+          foot(q / nb, e / nb, Y); q = e;
+        }
+        if (p.up > 1) wall(Y + GROUND, T, [0, 1, nb, p.up], [L[K.st], 2, id, 0]);
       });
       // its roof
       const roof = K.roof === L.teja && p.up < K.top - 1 ? L.tile : K.roof;
@@ -216,13 +212,14 @@ function relief(cell, ox, oz) {
         if (l < 0.5) continue;
         // (x along the wall from its left as it is seen, y up, z out of it)
         const ux = (ax - bx) / l, uz = (ay - by) / l, n = [(by - ay) / l, 0, -(bx - ax) / l], at = (x, y, z) => [bx - ox + ux * x + n[0] * z, y, by - oz + uz * x + n[2] * z], left = [-ux, 0, -uz], right = [ux, 0, uz];
-        const box = (x0, x1, y0, y1, z0, z1, lay, top = true) => { const s = [lay, 1, id, -1], w = (x1 - x0) / 3, t = (y1 - y0) / 3, d = (z1 - z0) / 3; B.quad(at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1), n, [0, 0, w, t], s); B.quad(at(x0, y0, z0), at(x0, y0, z1), at(x0, y1, z1), at(x0, y1, z0), left, [0, 0, d, t], s); B.quad(at(x1, y0, z1), at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), right, [0, 0, d, t], s); if (top) B.quad(at(x0, y1, z1), at(x1, y1, z1), at(x1, y1, z0), at(x0, y1, z0), [0, 1, 0], [0, 0, w, d], s); B.quad(at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1), [0, -1, 0], [0, 0, w, d], s); };
-        if (flat && (kind === 0 || kind === 1)) { B.tint(K.st === 'brick' ? '#cdb9a2' : K.tint); B.quad(at(0, T, 0), at(l, T, 0), at(l, T + 0.95, 0), at(0, T + 0.95, 0), n, [0, 0, l / 4, 0.24], [L.wall, 1, id, -1]); B.quad(at(l, T, -0.14), at(0, T, -0.14), at(0, T + 0.95, -0.14), at(l, T + 0.95, -0.14), [-n[0], 0, -n[2]], [0, 0, l / 4, 0.24], [L.wall, 1, id, -1]); B.quad(at(0, T + 0.95, 0.03), at(l, T + 0.95, 0.03), at(l, T + 0.95, -0.17), at(0, T + 0.95, -0.17), [0, 1, 0], [0, 0, l / 3, 0.1], [L.stone, 1, id, -1]); }
+        const box = (x0, x1, y0, y1, z0, z1, lay, top = true) => { const s = [lay, 1, id, 0], w = (x1 - x0) / 3, t = (y1 - y0) / 3, d = (z1 - z0) / 3; B.quad(at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1), n, [0, 0, w, t], s); B.quad(at(x0, y0, z0), at(x0, y0, z1), at(x0, y1, z1), at(x0, y1, z0), left, [0, 0, d, t], s); B.quad(at(x1, y0, z1), at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), right, [0, 0, d, t], s); if (top) B.quad(at(x0, y1, z1), at(x1, y1, z1), at(x1, y1, z0), at(x0, y1, z0), [0, 1, 0], [0, 0, w, d], s); B.quad(at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1), [0, -1, 0], [0, 0, w, d], s); };
+        if (flat && (kind === 0 || kind === 1)) { B.tint(K.st === 'brick' ? '#cdb9a2' : K.tint); B.quad(at(0, T, 0), at(l, T, 0), at(l, T + 0.95, 0), at(0, T + 0.95, 0), n, [0, 0, l / 4, 0.24], [L.wall, 1, id, 0]); B.quad(at(l, T, -0.14), at(0, T, -0.14), at(0, T + 0.95, -0.14), at(l, T + 0.95, -0.14), [-n[0], 0, -n[2]], [0, 0, l / 4, 0.24], [L.wall, 1, id, 0]); B.quad(at(0, T + 0.95, 0.03), at(l, T + 0.95, 0.03), at(l, T + 0.95, -0.17), at(0, T + 0.95, -0.17), [0, 1, 0], [0, 0, l / 3, 0.1], [L.stone, 1, id, 0]); }
         if (kind !== 0 || from || l < 1.7) continue;
         B.tint(K.st === 'modern' ? '#f7f0df' : K.st === 'brick' ? '#d8cbb8' : '#e2dac9');
         if (K.st !== 'glass') box(-0.04, l + 0.04, T - 0.28, T, 0, K.roof === L.teja ? 0.5 : 0.26, L.wall);   // (the eaves)
-        const nb = Math.max(1, Math.round(l / K.bay)), s = l / nb, rail = (x0, x1, y, z0, z1) => { const q = [L.rail, 1, id, -1]; B.quad(at(x0, y, z1), at(x1, y, z1), at(x1, y + 1, z1), at(x0, y + 1, z1), n, [0, 0, (x1 - x0) / 1.2, 1], q); B.quad(at(x0, y, z0), at(x0, y, z1), at(x0, y + 1, z1), at(x0, y + 1, z0), left, [0, 0, (z1 - z0) / 1.2, 1], q); B.quad(at(x1, y, z1), at(x1, y, z0), at(x1, y + 1, z0), at(x1, y + 1, z1), right, [0, 0, (z1 - z0) / 1.2, 1], q); };
-        if (K.shop) for (let b = 0; b < nb; b++) if (ihash(id, b, 21) < 0.22) { B.tint(AWN[Math.floor(ihash(id, b, 22) * AWN.length)]); B.quad(at(b * s + 0.2, Y + 2.75, 1.25), at((b + 1) * s - 0.2, Y + 2.75, 1.25), at((b + 1) * s - 0.2, Y + 3.3, 0.02), at(b * s + 0.2, Y + 3.3, 0.02), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, 1.4, 1], [L.awning, 1, id, -1]); B.quad(at(b * s + 0.2, Y + 2.55, 1.25), at((b + 1) * s - 0.2, Y + 2.55, 1.25), at((b + 1) * s - 0.2, Y + 2.75, 1.25), at(b * s + 0.2, Y + 2.75, 1.25), n, [0, 0, 1.4, 0.2], [L.awning, 1, id, -1]); }
+        const nb = Math.max(1, Math.round(l / K.bay)), s = l / nb, rail = (x0, x1, y, z0, z1) => { const q = [L.rail, 1, id, 0]; B.quad(at(x0, y, z1), at(x1, y, z1), at(x1, y + 1, z1), at(x0, y + 1, z1), n, [0, 0, (x1 - x0) / 1.2, 1], q); B.quad(at(x0, y, z0), at(x0, y, z1), at(x0, y + 1, z1), at(x0, y + 1, z0), left, [0, 0, (z1 - z0) / 1.2, 1], q); B.quad(at(x1, y, z1), at(x1, y, z0), at(x1, y + 1, z0), at(x1, y + 1, z1), right, [0, 0, (z1 - z0) / 1.2, 1], q); };
+        // (the shops' awnings, from the foot of their sign)
+        for (const o of h.shops || []) if (o.part === h.parts.indexOf(p) && p.walls[o.wall][2] === ax && p.walls[o.wall][3] === ay && ihash(id, o.n, 21) < 0.3) { const x0 = o.b0 * s + 0.12, x1 = (o.b0 + o.bays) * s - 0.12, y = o.f + (Y + GROUND - o.f) * 0.74, r = (x1 - x0) / 2; B.tint(AWN[Math.floor(ihash(id, o.n, 22) * AWN.length)]); B.quad(at(x0, y - 0.45, 1.15), at(x1, y - 0.45, 1.15), at(x1, y, 0.03), at(x0, y, 0.03), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, r, 1], [L.awning, 1, id, 0]); B.quad(at(x0, y - 0.64, 1.15), at(x1, y - 0.64, 1.15), at(x1, y - 0.45, 1.15), at(x0, y - 0.45, 1.15), n, [0, 0, r, 0.2], [L.awning, 1, id, 0]); }
         for (let f = 1; f < p.up; f++) {
           const y = Y + GROUND + (f - 1) * FLOOR;
           if (K.st === 'old' || K.st === 'modern') for (let b = 0; b < nb; b++) { const c = (b + 0.5) * s; B.tint('#d9d0bd'); box(c - 0.95, c + 0.95, y - 0.02, y + 0.12, 0, 0.55, L.wall); rail(c - 0.92, c + 0.92, y + 0.1, 0.02, 0.52); }

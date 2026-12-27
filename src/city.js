@@ -9,12 +9,11 @@ import { CHUNK } from './world/gen.js';
 import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
 import { OWN, FADRI } from './three/monuments3d.js';
+import { heightOf, shopsOf, meet } from './citylook.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
 const ASK = 900, STEP_MS = 3, THICK = 0.3, PIECE = 14; // m off the city its files are asked for; ms a frame to open them; half a wall's thickness; m of wall a collider at most
-export const GROUND = 4, FLOOR = 3.05;                 // m: how high the ground floor is, and each one over it
-export const heightOf = n => (n > 0 ? GROUND + (n - 1) * FLOOR : 0);
 const TREES = ['oak', 'pine', 'palm'];
 
 export class City {
@@ -22,6 +21,7 @@ export class City {
     this.game = game;
     this.ready = false; this.asked = 0; this.v = 0;
     this.walls = new Map(); this.trees = new Map(); this.lamps = new Map(); this.parts = new Map();   // by chunk
+    this.shops = new Map(); this.shopN = 0; this.doors = new Map();   // (the shops, by their number and by the chunk of their door)
     this.cells = new Array(CELLS * CELLS).fill(null); this.monuments = new Map();   // (the houses that are monuments, by their number)
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
@@ -68,9 +68,12 @@ export class City {
             for (let q = 0; q < c; q++) { px += vi(); py += vi(); const x = R[q * 2] = px / 10, y = R[q * 2 + 1] = py / 10; if (x < cell.x0) cell.x0 = x; if (x > cell.x1) cell.x1 = x; if (y < cell.y0) cell.y0 = y; if (y > cell.y1) cell.y1 = y; }
             p.rings.push(R);
           }
-          for (let w = vi(); w > 0; w--) { const t = vi(), ax = px += vi(), ay = py += vi(), bx = px += vi(), by = py += vi(), W = [t >> 2, t & 3, ax / 10, ay / 10, bx / 10, by / 10]; p.walls.push(W); if (W[0] === 0) this.wall(W, h, p.up); }
+          for (let w = vi(); w > 0; w--) { const t = vi(), ax = px += vi(), ay = py += vi(), bx = px += vi(), by = py += vi(), W = [t >> 2, t & 3, ax / 10, ay / 10, bx / 10, by / 10]; p.walls.push(W); }
           h.parts.push(p);
         }
+        this.shopN = shopsOf(h, (x, y) => this.world.gen.groundAt(CITY.x + x, CITY.y + y), this.shopN);
+        for (const o of h.shops) this.shops.set(o.n, o);
+        h.parts.forEach((p, pi) => p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi)); }));
         cell.houses.push(h);
       }
       this.cells[i] = cell;
@@ -90,14 +93,27 @@ export class City {
     }
   }
   key(cx, cy) { return cy * 65536 + cx; }
-  // A wall one cannot go through: turned boxes just inside its line, by the chunk each piece is in
-  wall([, , ax, ay, bx, by], h, up) {
-    const l = Math.hypot(bx - ax, by - ay), n = Math.ceil(l / PIECE), ux = (bx - ax) / l, uy = (by - ay) / l, vx = -uy, vy = ux, hx = l / n / 2 + 0.04, hy = THICK;
+  // A wall one cannot go through, the front of each of its shops on its own (o.lid: taken away while one may walk in, cityrooms.js)
+  fence([, , ax, ay, bx, by], h, p, shops) {
+    const l = Math.hypot(bx - ax, by - ay);
+    if (l < 0.05) return;
+    let at = l;   // (the shops go from its far end, b, back to a: their left as they are seen)
+    for (const o of shops) { const e = l - o.b0 * o.bay; if (at - e > 0.05) this.wall(ax, ay, bx, by, l, e, at, h, p.up); o.lid = this.wall(ax, ay, bx, by, l, e - o.w, e, h, p.up, o); at = e - o.w; this.doorAt(o); }
+    if (at > 0.05) this.wall(ax, ay, bx, by, l, 0, at, h, p.up);
+  }
+  // The shops by the chunk of their door
+  doorAt(o) { const q = (o.at + 0.8) * o.bay, k = this.key(Math.floor((CITY.x + o.x + o.ux * q) / CHUNK), Math.floor((CITY.y + o.y + o.uy * q) / CHUNK)), L = this.doors.get(k); if (L) L.push(o); else this.doors.set(k, [o]); }
+  // A stretch of it, from s0 to s1 m from a: turned boxes just inside its line, by the chunk each is in (thin where a shop is behind)
+  wall(ax, ay, bx, by, l, s0, s1, h, up, lid) {
+    const L1 = s1 - s0, n = Math.ceil(L1 / PIECE), ux = (bx - ax) / l, uy = (by - ay) / l, vx = -uy, vy = ux, hx = L1 / n / 2 + (lid ? 0 : 0.04), made = [];
     for (let i = 0; i < n; i++) {
-      const t = l * (i + 0.5) / n, x = CITY.x + ax + ux * t + vx * THICK, y = CITY.y + ay + uy * t + vy * THICK, ex = Math.abs(ux) * hx + Math.abs(vx) * hy, ey = Math.abs(uy) * hx + Math.abs(vy) * hy;
+      const t = s0 + L1 * (i + 0.5) / n, band = { x: ax + ux * (t - hx), y: ay + uy * (t - hx), ux, uy, vx, vy, w: hx * 2, d: THICK * 2 };
+      const hy = !lid && h.shops.some(o => meet(o, band)) ? 0.1 : THICK, x = CITY.x + ax + ux * t + vx * hy, y = CITY.y + ay + uy * t + vy * hy, ex = Math.abs(ux) * hx + Math.abs(vx) * hy, ey = Math.abs(uy) * hx + Math.abs(vy) * hy;
       const c = { x0: x - ex, y0: y - ey, x1: x + ex, y1: y + ey, obb: { x, y, hx, hy, ux, uy, vx, vy }, wall: true, city: true, tall: h.y + heightOf(up) }, k = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = this.walls.get(k);
       if (L) L.push(c); else this.walls.set(k, [c]);
+      made.push(c);
     }
+    return made;
   }
   add(cx, cy, d, out) {
     if (!this.ready || !inCity(cx * CHUNK + 8, cy * CHUNK + 8, 100)) return;
