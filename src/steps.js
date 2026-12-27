@@ -48,7 +48,7 @@ export class Steps {
     this.pay = true;      // whether they give a reward (going over them again, no)
     this.t = 0;
     this.shown = null;
-    $('quest-x')?.addEventListener('click', e => { e.stopPropagation(); this.askLeave(); });
+    $('quest-x')?.addEventListener('click', e => { e.stopPropagation(); if (this.over && this.game.guide?.box()) this.game.guide.askLeave(); else this.askLeave(); });
   }
   get over() { return this.i >= STEPS.length; }
   get step() { return STEPS[this.i]; }
@@ -114,7 +114,14 @@ export class Steps {
     const el = $('quest');
     if (!el) return;
     // (with the steps done, the job you are in, or the building site around: what is left and what is missing)
-    const site = this.over && !Profile.server ? this.game.missions?.line() || this.game.works?.line() || this.game.plans?.line() || this.game.tale?.line() || '' : '';
+    const job = this.over && !Profile.server ? this.game.missions?.line() || '' : '', G = this.over && !job && !Profile.server ? this.game.guide?.box() : null;   // (a mission of guide.js: after the job in hand, before the rest)
+    if (G) {
+      if (G.key === this.shown) return;
+      this.shown = G.key; el.hidden = false; el.classList.remove('site');
+      $('quest-title').textContent = G.title; $('quest-text').textContent = G.text; $('quest-hint').textContent = G.hint;
+      return;
+    }
+    const site = job || this.over && !Profile.server ? this.game.missions?.line() || this.game.works?.line() || this.game.plans?.line() || this.game.tale?.line() || '' : '';
     const st = this.step, p = st && this.progress(st), hide = (this.over && !site) || Profile.server;
     const key = hide ? '' : site || `${this.i}|${p || ''}|${getLang()}`;   // (and the language: it follows a switch)
     if (key === this.shown) return;

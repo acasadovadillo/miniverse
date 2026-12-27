@@ -51,7 +51,7 @@ function addMemories(game, box) {
 let book = null;   // (the nature book's screen: made with the journal, below)
 export const JOURNAL_PAGES = [
   { id: 'historia', label: 'journal.tab.story', html: g => (g.tale?.journal() || '') + g.story.journal(), bind: (el, g) => g.tale?.bind(el) },   // (the main story's chapter on top: mainstory.js)
-  { id: 'pasos', label: 'journal.tab.steps', html: g => g.steps.journal() },
+  { id: 'pasos', label: 'journal.tab.steps', html: g => (g.steps.over ? g.guide.journal() + g.steps.journal() : g.steps.journal() + g.guide.journal()) },
   { id: 'vecinos', label: 'journal.tab.neighbors', html: g => g.rep.journal() + (g.huntcode?.journal() || '') + (g.gossip?.journal() || '') + g.neighbors.journal(), bind: (el, g) => addMemories(g, el) },   // (the village's reputation on top: reputation.js; what people say about you: gossip.js)
   { id: 'granja', label: 'journal.tab.farm', html: g => g.farm.journal() + g.ranch.journal() },
   { id: 'pesca', label: 'journal.tab.fishing', html: g => g.fishing.journal() },
@@ -71,6 +71,7 @@ export function initJournalUI(game) {
   const page = () => { const all = pages(); return all.find(p => p.id === current) || all[0]; };
   body.addEventListener('click', e => {
     if (e.target.closest?.('[data-steps-restart]')) { game.steps.restart(); fill(body); return; }
+    if (game.guide?.clicked(e.target)) { fill(body); return; }
     // (a fish, insect or flower cell of Collections opens its page of the nature book: progress.js data-nature)
     const cell = book && current !== 'nature' && e.target.closest?.('[data-nature]');
     if (cell) game.openJournal?.('nature', cell.dataset.nature);

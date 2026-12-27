@@ -53,6 +53,7 @@ import { HorseLife } from './horselife.js';
 import { Saddlebags } from './saddlebags.js';
 import { ChestLock } from './chestlock.js';
 import { Freshness } from './freshness.js';
+import { Guide } from './guide.js';
 import { Steps } from './steps.js';
 import { PlayTime } from './playtime.js';
 import { Recap } from './recap.js';
@@ -404,6 +405,7 @@ export class Game {
     this.story = this.addSystem(new Story(this));
     this.tale = this.addSystem(new MainStory(this));   // the main story, chapter by chapter (src/mainstory.js; ?historia=0: none)
     this.steps = this.addSystem(new Steps(this));   // the first steps
+    this.guide = this.addSystem(new Guide(this));   // the missions that teach everything else
     this.playTime = this.addSystem(new PlayTime());   // how long this character has been played (src/playtime.js)
     this.recap = this.addSystem(new Recap(this));   // what was done this session, for the loading screen (after the statistics and the time played)
     this.live = this.addSystem(new Live(this));   // playing together live

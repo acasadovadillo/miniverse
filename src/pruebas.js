@@ -55,6 +55,7 @@ import { retireItems } from './game.js';
 import { HOUSE, HOUSES, POND, YARD, BOUNDS, BOARD, CENTER, TAVERN, inBounds } from './world/village.js';
 import { collide as collideNow } from './physics.js';
 import { STEPS } from './steps.js';
+import { GUIDE, WATCH, textOf as guideText, hintOf as guideHint, nameOf as guideName } from './guide.js';
 import { JOURNAL_PAGES, MOVED } from './ui/journal.js';
 import { briefSources } from './ui/brief.js';
 import { progressParts, recordSources, completion, STAT_GROUPS } from './ui/progresspage.js';
@@ -5107,6 +5108,43 @@ async function soloTests(game) {
       // (a graphics card that loses everything: flat, and it can come back)
       const R = await map3dOpen(4); R.drop(); draw(); await mapArrives(() => { draw(); return M.solid; }); check(M.solid && !R.broken, 'it does not come back');
     } finally { M.zoom = was; map3dClose(); draw(); }
+  });
+  await test('guide (english): the missions: every text and signal there; done by doing, paid once, saved, skipped, followed and put away', async () => {
+    const S = game.steps, U = game.guide, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, out0 = {}, seen = U.seen, statsWas = { ...st.v }; U.save(out0);
+    const slots = inv().slots.slice(), money0 = game.money;
+    try {
+      for (const phone of [false, true]) {
+        const had = document.body.classList.contains('mobile'); document.body.classList.toggle('mobile', phone);
+        for (const c of GUIDE) for (const s of c.steps) { const all = guideName(c) + guideText(c, s) + guideHint(c, s); check(!/guide\.|[{}]|undefined/.test(all), `${c.id}.${s.id} (${phone}): ${all}`); }
+        document.body.classList.toggle('mobile', had);
+      }
+      const need = new Set(GUIDE.flatMap(c => c.steps.flatMap(s => s.on || [])));
+      for (const k of need) { const W = WATCH[k], o = W && W[0].split('.').reduce((q, n) => q?.[n], game); check(typeof o?.[W?.[1]] === 'function', `nothing to watch for ${k}`); }
+      check(new Set(GUIDE.map(c => c.id)).size === GUIDE.length, 'two chapters with the same name');
+      S.reset({ steps: { i: 99, v: 2 } }); st.v = {}; U.reset({}); U.update(1);
+      check(U.follow === GUIDE[0].id && U.box(), `it does not start: ${U.follow}`); S.paint(); check(!document.getElementById('quest').hidden && document.getElementById('quest-text').textContent === guideText(GUIDE[0], GUIDE[0].steps[0]), 'it does not show');
+      // (each step of what is counted: not before it is all done; those of how things are, given as done)
+      const m0 = game.money; let paid = 0;
+      for (const c of GUIDE) {
+        U.choose(c.id);
+        for (const s of c.steps) {
+          const i = U.at[c.id] || 0; check(c.steps[i] === s, `${c.id}: it is on ${c.steps[i]?.id}, not ${s.id}`);
+          if (s.done) { U.tick(c, s, true); continue; }
+          U.check(); if ((U.at[c.id] || 0) > i) check(false, `${c.id}.${s.id} done with nothing done`);
+          const give = n => (s.stat ? st.add(s.stat, n) : (U.seen[s.on[0]] = (U.seen[s.on[0]] || 0) + n));
+          if (s.need > 1) { give(s.need - 1); U.check(); check((U.at[c.id] || 0) === i, `${c.id}.${s.id} before its time`); give(1); } else give(1);
+          U.check(); check((U.at[c.id] || 0) === i + 1, `${c.id}.${s.id} is not done`);
+        }
+        paid += c.money; check(U.over(c) && game.money === m0 + paid, `${c.id}: paid ${game.money - m0}, not ${paid}`);
+      }
+      // (a real one: a stone's throw of the systems wrapped)
+      U.choose('build'); game.build.on || null; const n0 = U.seen.pet || 0; game.ranch.petAsBefore && (() => { const f = game.ranch.petAsBefore; game.ranch.petAsBefore = () => {}; try { game.ranch.pet({ def: {} }); } finally { game.ranch.petAsBefore = f; } })(); check(U.seen.pet === n0 + 1, 'a method wrapped is not counted');
+      // (saved and back; skipped; put away; an old game's statistics count)
+      U.reset({}); U.fresh = false; U.choose('garden'); U.check(); st.add('labrados', 2); U.check(); const o = {}; U.save(o); U.reset(JSON.parse(JSON.stringify(o))); check(U.follow === 'garden' && U.progress()?.[0] === 2, `back: ${JSON.stringify(o)}`);
+      U.skip(); check(U.at.garden === 1, 'not skipped'); U.leave(); check(!U.box(), 'put away it still shows'); check(U.journal().includes('data-guide-on'), 'the journal does not list them');
+      const el = document.createElement('div'); el.innerHTML = U.journal(); check(U.clicked(el.querySelector('[data-guide-on="horse"]')) && U.follow === 'horse' && U.box(), 'the journal does not follow it');
+      st.v = { labrados: 9, sembrados: 9 }; U.reset({}); U.update(1); check(U.at.garden === 2, `an old game: ${U.at.garden}`);
+    } finally { U.seen = seen; st.v = statsWas; U.reset(out0); S.reset({ steps: was }); inv().slots.splice(0, inv().slots.length, ...slots); inv().changed(); game.money = money0; }
   });
   await test('primeros pasos: se cumplen de uno en uno, con recompensa, y se guardan', async () => {
     const S = game.steps, st = game.stats, was = { i: S.i, base: S.base, pay: S.pay }, equip = inv().equip.espalda;
