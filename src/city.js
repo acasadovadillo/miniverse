@@ -4,7 +4,7 @@
 // through, lamps that light, trees that may be felled as any. The houses are fixed. What is seen of them: three/city3d.js.
 //
 // What is kept, in metres from CITY: the corners of every part of every house, its rings and its walls in the open air.
-import { CITY, BLOCK, inCity, cityOwn, landAt, streetAt, BUILT, needLand, fetchLand, blockHouses, townUrl } from './world/city.js';
+import { CITY, BLOCK, inCity, cityOwn, landAt, streetAt, BUILT, needLand, fetchLand, onLand, forget, blockHouses, townUrl } from './world/city.js';
 import { CHUNK } from './world/gen.js';
 import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
@@ -32,6 +32,7 @@ export class City {
     this.shops = new Map(); this.doors = new Map();   // (the shops, by their number and by the chunk of their door)
     this.cells = new Map(); this.monuments = new Map();   // (the squares by cellKey; the houses that are monuments, by their id)
     this.rooms = new Shops(this);
+    onLand(box => { const w = this.world; if (w && forget(w.merged, box)) w.touches++; });   // (what grew there before its ground was known)
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
       blocks: (tx, ty) => cityOwn(tx, ty),
@@ -86,7 +87,7 @@ export class City {
   ground(x, y, r) {
     const L = needLand(x - r, y - r, x + r, y + r);
     if (!L) return null;
-    return fetchLand(L).then(() => { const g = this.world?.gen; if (g) { g.fields.clear(); this.world.merged?.clear(); this.world.touches++; } });
+    return fetchLand(L);
   }
   async fetch(b) {
     const r = await fetch(townUrl(`houses/${b.i}_${b.j}.bin`));

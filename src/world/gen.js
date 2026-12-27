@@ -4,7 +4,7 @@ import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, reliefOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
-import { inCity, cityOwn } from './city.js';
+import { inCity, cityOwn, onLand, forget } from './city.js';
 
 export const CHUNK = 16;
 // There is only one world, the same for all saved games: this is its seed
@@ -40,6 +40,7 @@ export class WorldGen {
     this.fields = new Map();   // "cx,cy" → field(cx, cy)
     this.season = 0;   // the year as the land is painted, the same for all of it: the season and the snow's line (earth.js yearCode); at a place, lookSeason
     this.here = 0;     // the season as it looks where the player is (time.js), 0 to 3: the plants round them, the sounds
+    onLand(box => { for (const M of [this.cache, this.biomes, this.fields, this.beds, this.under]) forget(M, box); });   // (a town's ground that came late)
     this.roads = null; this.roadsV = 0;   // the world's roads (roads.js; null: none) and how many times they have changed
   }
 

@@ -41,13 +41,24 @@ async function one(k) {
     catch (e) { if (t >= 4) { console.warn('Towns:', e); putLand(k, null); return; } await new Promise(r => setTimeout(r, 400 * 2 ** t)); }
   }
 }
+// Who keeps something worked out from the land is told of the square [x0, y0, x1, y1] (tiles) where some has just come: what it had of it is old
+const told = new Set();
+export function onLand(fn) { told.add(fn); return () => told.delete(fn); }
+// (the same for a map by chunk, whose keys begin "cx,cy": is there any in it? They go)
+export function forget(M, [x0, y0, x1, y1]) {
+  let n = 0;
+  if (M) for (const k of M.keys()) { const c = k.indexOf(','), x = +k.slice(0, c) * 16, y = parseInt(k.slice(c + 1), 10) * 16; if (x > x0 - 48 && x < x1 + 32 && y > y0 - 48 && y < y1 + 32) { M.delete(k); n++; } }
+  return n;
+}
 // (also for who has the file by other means: the tests)
 export function putLand(k, buf) {
   regions.set(k, buf && new Uint8Array(buf)); version++;
   const i = (Math.floor(k / 1024) - 512) * SIDE, j = (k % 1024 - 512) * SIDE;
   for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) blocks.delete(num(i + a, j + b));
   if (regions.size > KEEP) for (const q of regions.keys()) { if (q !== k) { regions.delete(q); break; } }
-  lastK = -1;
+  lastK = -1; masks.clear();
+  const x = i * BLOCK + CITY.x, y = j * BLOCK + CITY.y;
+  for (const fn of told) fn([x, y, x + RS, y + RS]);
 }
 // The block (i, j), opened: null, nothing in it (or not here yet)
 function block(i, j) {
