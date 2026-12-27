@@ -9,11 +9,14 @@ import * as THREE from 'three';
 import { rng, ihash } from '../util.js';
 import { GFX } from '../settings.js';
 import { CITY } from '../world/city.js';
+import { monuments } from './monuments3d.js';
 import { SIDE, CELLS, EDGE, GROUND, FLOOR, heightOf } from '../city.js';
 
 const S = 256, NEAR = 58, FAR = 175, BUDGET = 3;   // px of a picture; m from which one sees what stands out, and the houses at all (by the view distance); ms a frame
-const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, N: 37 };
-const SIGNS = [['Moda Enmig', '#6d2430'], ['Forn de Pa', '#7a4a22'], ['Llibreria', '#23464f'], ['Farmàcia', '#1f6b45'], ['Celler', '#33333b'], ['Fruites', '#4b6a2c']];
+const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, N: 50 };
+// (the shops: the first six where they were, the rest at the end)
+const MORE = 44;
+const SIGNS = [['Moda Enmig', '#6d2430'], ['Forn de Pa', '#7a4a22'], ['Llibreria', '#23464f'], ['Farmàcia', '#1f6b45'], ['Celler', '#33333b'], ['Fruites', '#4b6a2c'], ['Sabateria', '#54402a'], ['Òptica', '#1f4d66'], ['Rellotgeria', '#3a3a3a'], ['Ferreteria', '#7a3b1d'], ['Cafeteria', '#5a3a28'], ['Floristeria', '#5c3d63']];
 
 // ---------- the pictures ----------
 // The colour of each layer, and in its alpha what it is: 1 a wall (it takes the colour of its house), ½ anything else, 0 glass
@@ -35,9 +38,11 @@ function* paintStack() {
   const win = (x, y, w, h, shut, frame = '#ece9e2') => { fill('#c9c3b6', x - 3, y - 3, w + 6, h + 6); fill('#d9d4c8', x - 5, y + h + 2, w + 10, 4); if (shut) slats(x, y, w, h, '#ddd8cb', '#b2ac9c'); else { glass(x, y, w, h); fill(frame, x + w / 2 - 1.5, y, 3, h); fill(frame, x, y, w, 2); fill(frame, x, y + h - 2, w, 2); fill(frame, x, y, 2, h); fill(frame, x + w - 2, y, 2, h); slats(x, y, w, h * 0.22, '#ddd8cb', '#b2ac9c'); } shade(x, y, w, 7); };
   const rails = (y, h, x = 6, w = 116) => { fill('#26231f', x, y, w, 2.4); fill('#26231f', x, y + h - 3, w, 2); for (let i = x; i < x + w; i += 6) fill('#26231f', i, y, 1.5, h - 1); };
   const shopFront = i => {
-    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], 5, 14, 118, 18); g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SIGNS[i][0], 64 * U, 23.5 * U);
+    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], 5, 14, 118, 18); g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px ${i % 3 === 1 ? 'Helvetica, Arial, sans-serif' : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SIGNS[i][0], 64 * U, 23.5 * U);
     const q = g.createLinearGradient(0, 36 * U, 0, 116 * U); q.addColorStop(0, '#d9c08e'); q.addColorStop(0.4, '#8a7454'); q.addColorStop(1, '#3a322a'); fill(q, 8, 36, 76, 80, 0);
-    if (i === 0) for (let n = 0; n < 3; n++) { const x = 20 + n * 24; fill('#d8b898', x - 3, 50, 6, 7, null); fill(['#7f2f3b', '#e6ded0', '#2f4660'][n], x - 8, 58, 16, 26, null); fill('#2f2a26', x - 6, 84, 12, 28, null); }
+    if (i === 11) { for (let y = 70; y < 116; y += 15) for (let x = 12; x < 80; x += 6) { fill('#3f6b35', x, y, 4, 9, null); fill(`hsl(${R() * 70 + 300},70%,65%)`, x, y - 4, 4, 5, null); } }
+    else if (i === 10) { for (const x of [16, 48]) { fill('#6b4a30', x, 86, 24, 3, null); fill('#3a2a1e', x + 11, 89, 2, 24, null); fill('#e9e4d8', x + 8, 81, 6, 5, null); } fill('#f0d9a0', 40, 40, 8, 10, null); }
+    else if (i === 0) for (let n = 0; n < 3; n++) { const x = 20 + n * 24; fill('#d8b898', x - 3, 50, 6, 7, null); fill(['#7f2f3b', '#e6ded0', '#2f4660'][n], x - 8, 58, 16, 26, null); fill('#2f2a26', x - 6, 84, 12, 28, null); }
     else for (let y = 56; y < 114; y += 18) { fill('#5a4330', 10, y, 72, 2.4, null); for (let x = 12; x < 78;) { const w = i === 1 ? 9 : i === 2 ? 3 : i === 5 ? 7 : 5, h = i === 1 ? 6 : i === 2 ? 11 : i === 5 ? 6 : 10; fill(i === 1 ? '#c58a45' : i === 5 ? ['#d98a2b', '#b8372e', '#7da23c', '#e0b73f'][(R() * 4) | 0] : `hsl(${R() * 360},${i === 3 ? 15 : 38}%,${i === 3 ? 80 : 45}%)`, x, y - h, w, h, null); x += w + 2; } }
     g.fillStyle = 'rgba(210,228,238,.15)'; g.beginPath(); g.moveTo(14 * U, 36 * U); g.lineTo(44 * U, 36 * U); g.lineTo(18 * U, 116 * U); g.lineTo(8 * U, 116 * U); g.lineTo(8 * U, 66 * U); g.fill();
     fill('#3a332c', 8, 116, 76, 12); fill('#4d4136', 84, 34, 4, 94); fill('#6a4c34', 88, 36, 34, 92); glass(92, 40, 26, 62); fill('#d2b266', 91, 80, 2, 12);
@@ -65,12 +70,19 @@ function* paintStack() {
     [L.rail]: () => { m.fillStyle = '#000'; m.fillRect(0, 0, S, S); g.fillStyle = '#26231f'; g.fillRect(0, 0, S, S); fill('#26231f', 0, 1, 128, 7); fill('#26231f', 0, 116, 128, 6); for (let x = 2; x < 128; x += 10.67) fill('#26231f', x, 4, 3.2, 116); },
     [L.stone]: () => { fill('#a99c84', 0, 0, 128, 128, 0.5); for (let y = 0, q = 0; q < 6; y += 21.33, q++) for (let x = -(q % 2) * 21; x < 128; x += 42.67) { const v = R() * 20; fill(`rgb(${190 + v},${176 + v},${150 + v})`, x + 0.6, y + 0.6, 41.4, 20.1); } blot(12, 0.1); grain(2500, 0.12); },
     [L.plant]: () => { plaster(24); fill('#9aa2a5', 10, 40, 60, 88); slats(13, 43, 54, 85, '#8d979b', '#6c767a', 6); win(82, 34, 36, 22, false); },
+    [L.glassy]: () => { fill('#6a5a48'); glass(5, 3, 56, 122); glass(67, 3, 56, 122); fill('#6a5a48', 0, 62, 128, 4); },
+    [L.dark]: () => { const q = g.createLinearGradient(0, 0, 0, S); q.addColorStop(0, '#15110e'); q.addColorStop(1, '#3a322a'); fill(q); },
+    [L.door1]: () => { fill('#4a3322'); for (const x of [4, 67]) for (let y = 6; y < 122; y += 29) { fill('#5d432e', x, y, 57, 25); fill('#432e1e', x + 6, y + 5, 45, 15); } fill('#2c1d12', 62, 0, 4, 128); for (let y = 12; y < 124; y += 14.5) for (const x of [7, 57, 70, 120]) fill('#8d7a58', x, y, 2, 2); },
+    [L.french]: () => { fill('#6b5138'); for (const x of [7, 67]) { glass(x, 6, 54, 84); fill('#5a432e', x, 94, 54, 28); fill('#6b5138', x, 34, 54, 4); fill('#6b5138', x, 62, 54, 4); } },
+    [L.rose]: () => { fill('#cbbb98'); glass(4, 4, 120, 120); g.save(); g.translate(64 * U, 64 * U); for (let i = 0; i < 12; i++) { g.fillStyle = `hsla(${[210, 20, 350, 45][i % 4]},55%,45%,.55)`; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 56 * U, i * Math.PI / 6, (i + 1) * Math.PI / 6); g.fill(); } for (const [z, f] of [[g, '#d8cbb0'], [m, '#808080']]) { if (z === m) { m.save(); m.translate(64 * U, 64 * U); } z.strokeStyle = f; z.lineWidth = 4 * U; for (let i = 0; i < 12; i++) { z.beginPath(); z.moveTo(0, 0); z.lineTo(Math.cos(i * Math.PI / 6) * 60 * U, Math.sin(i * Math.PI / 6) * 60 * U); z.stroke(); } for (const r of [14, 38, 60]) { z.beginPath(); z.arc(0, 0, r * U, 0, 7); z.stroke(); } if (z === m) m.restore(); } g.restore(); },
+    [L.names]: () => { ['AJUNTAMENT', 'MERCAT CENTRAL', 'CASINO ANTIC', 'CORREUS', 'TEATRE PRINCIPAL', 'PLAÇA DE BOUS'].forEach((s, i) => { const y = i * 128 / 6; fill(['#d9cbaa', '#2c4f58', '#efe2c4', '#d9b13c', '#6d2430', '#a33a2b'][i], 0, y, 128, 128 / 6 + 0.5); g.fillStyle = ['#3a2f20', '#f3ecd8', '#5a4326', '#23303c', '#f3e3b8', '#f6ead0'][i]; g.font = `700 ${11.5 * U}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 64 * U, (y + 11) * U, 120 * U); }); },
+    [L.none]: () => { fill('#000', 0, 0, 128, 128, 0); },
     [L.awning]: () => { for (let x = 0, i = 0; x < 128; x += 16, i++) fill(i % 2 ? '#e9e4d8' : '#ffffff', x, 0, 16, 128, i % 2 ? 0.5 : 1); },
   };
   for (let i = 0; i < L.N; i++) {
     R = rng(77 + i * 13);
     const pair = i >= L.old && i < L.party && (i - L.old) % 2 === 1;
-    if (i >= L.shop && i < L.door) shopFront(i - L.shop); else D[pair ? i - 1 : i](pair);
+    if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
     // (row 0 of a layer is its foot)
     const p = g.getImageData(0, 0, S, S).data, q = m.getImageData(0, 0, S, S).data, o0 = i * S * S * 4;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = (y * S + x) * 4, o = o0 + ((S - 1 - y) * S + x) * 4; data[o] = p[a]; data[o + 1] = p[a + 1]; data[o + 2] = p[a + 2]; data[o + 3] = q[a]; }
@@ -95,14 +107,15 @@ function material(side) {
       float cHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
       .replace('#include <map_fragment>', `
       vec2 cc = floor(vU); float ch = cHash(cc + vL.z), lay = floor(vL.x + 0.5), many = floor(vL.y + 0.5);
-      if (many > 2.5) lay += floor(cHash(vec2(cc.x, vL.z * 1.7)) * many); else if (many > 1.5) lay += step(0.68, ch);
+      if (many > 2.5) { lay += floor(cHash(vec2(cc.x * 7.3 + 3.1, vL.z + 0.5)) * many); if (lay > ${L.door - 0.5}) lay = lay < ${L.shop + 11.5} ? lay + ${MORE - L.shop - 6}.0 : ${L.shut}.0; } else if (many > 1.5) lay += step(0.68, ch);
       if (vL.w >= 0.0 && abs(cc.x - floor(vL.w)) < 0.5) lay = fract(vL.w) > 0.25 ? ${L.portal}.0 : ${L.door}.0;
       vec4 ct = texture(cityMap, vec3(vU, lay));
       bool rail = abs(lay - ${L.rail}.0) < 0.5;
       if (rail && ct.a < 0.3) discard;
       diffuseColor.rgb = ct.rgb * mix(vec3(1.0), diffuseColor.rgb, rail ? 0.0 : smoothstep(0.6, 0.95, ct.a));
       float pane = rail ? 0.0 : 1.0 - smoothstep(0.08, 0.4, ct.a);
-      bool shop = lay > ${L.shop - 0.5} && lay < ${L.door - 0.5};`)
+      bool shop = (lay > ${L.shop - 0.5} && lay < ${L.door - 0.5}) || lay > ${MORE - 0.5};
+      if (abs(lay - ${L.none}.0) < 0.5) discard;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float on = shop ? cShop : step(1.0 - cLit, fract(ch * 7.31 + vL.z * 0.137));
       totalEmissiveRadiance += pane * on * mix(vec3(1.0, 0.72, 0.38), vec3(0.95, 0.86, 0.68), fract(ch * 13.7)) * (shop ? 0.7 * ct.rgb + 0.12 : vec3(0.32 + 0.3 * fract(ch * 5.1)));`);
@@ -124,6 +137,13 @@ class Build {
     this.v(...a, n, u0, v0, l); this.v(...b, n, u1, v0, l); this.v(...c, n, u1, v1, l); this.v(...d, n, u0, v1, l);
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
+  // A flat roof over an outline with its holes ([[x, y…]…]), at height T
+  flat(rings, T, ox, oz, roof, id = 0) {
+    const ring = r => { const o = []; for (let k = 0; k < r.length; k += 2) o.push(new THREE.Vector2(r[k], r[k + 1])); return o; }, out = ring(rings[0]), holes = rings.slice(1).map(ring), all = out.concat(...holes), k0 = this.p.length / 3, z = roof === L.gravel ? 5 : 3;
+    let F = []; try { F = THREE.ShapeUtils.triangulateShape(out, holes); } catch { F = []; }
+    for (const q of all) this.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, -1]);
+    for (const [r, s, t] of F) { const A = all[r], C = all[s], E = all[t], up = (C.x - A.x) * (E.y - A.y) - (C.y - A.y) * (E.x - A.x) < 0; if (up) this.i.push(k0 + r, k0 + s, k0 + t); else this.i.push(k0 + r, k0 + t, k0 + s); }
+  }
   geometry() {
     const g = new THREE.BufferGeometry(), F = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
     F('position', this.p, 3); F('normal', this.n, 3); F('aU', this.u, 2); F('color', this.c, 3); F('aL', this.l, 4); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox();
@@ -141,6 +161,7 @@ export function lookOf(h) {
   const s = h.seed, r = ihash(s, 1, 9), top = h.parts.reduce((m, p) => Math.max(m, p.up), 0), y = h.year;
   const st = h.use === 1 || h.use === 2 ? 'plant' : h.use >= 4 && y > 1985 ? 'glass' : y < 1900 ? 'old' : y < 1942 ? (top > 2 && r < 0.45 ? 'modern' : 'old') : y < 1960 ? 'plain' : y < 1984 ? (top < 3 ? 'plain' : r < 0.42 ? 'long' : r < 0.72 ? 'brick' : 'plain') : y < 2002 ? (r < 0.5 ? 'brick' : r < 0.75 ? 'long' : 'today') : 'today';
   const P = PAINT[st], centre = 1;
+  if (h.own?.look) { const o = h.own.look; return (h.look = { top, bay: BAY[o.st], seed: s % 977, roof: o.st === 'glass' ? L.gravel : L.teja, ...o }); }
   return (h.look = { st, top, tint: P[Math.floor(ihash(s, 2, 9) * P.length)], bay: BAY[st], seed: s % 977, shop: st !== 'plant' && centre && (h.use === 3 || (top > 2 && ihash(s, 3, 9) < 0.72)), roof: st === 'plant' ? L.sheet : (st === 'old' || (st === 'plain' && top < 3)) && top < 5 ? L.teja : ihash(s, 4, 9) < 0.55 ? L.tile : L.gravel });
 }
 const wallL = K => (K.st === 'brick' ? L.brick : K.st === 'glass' ? L.wall : L.wall);
@@ -149,8 +170,10 @@ const wallL = K => (K.st === 'brick' ? L.brick : K.st === 'glass' ? L.wall : L.w
 function shell(cell, ox, oz) {
   const B = new Build();
   for (const h of cell.houses) {
+    if (h.own?.all) continue;
     const K = lookOf(h), Y = h.y, id = K.seed;
     for (const p of h.parts) {
+      if (h.own?.parts?.includes(h.parts.indexOf(p))) continue;
       const T = Y + heightOf(p.up);
       let front = -1, best = 0;
       p.walls.forEach((w, i) => { if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]); if (l > best) { best = l; front = i; } } });
@@ -168,15 +191,12 @@ function shell(cell, ox, oz) {
         if (kind === 1) { wall(Y, T, [0, 0, nb, p.up], K.st === 'plant' ? [L.sheet, 1, id, -1] : [L.court, 2, id, -1]); return; }
         if (K.st === 'plant') { wall(Y, Y + GROUND, [0, 0, Math.max(1, Math.round(l / 8)), 1], [L.plant, 1, id, -1]); if (p.up > 1) wall(Y + GROUND, T, [0, 0, l / 4, p.up - 1], [L.sheet, 1, id, -1]); return; }
         const door = i === front ? Math.floor(ihash(id, i, 3) * nb) + (K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? 0 : 0.5) : -1;
-        wall(Y, Y + GROUND, [0, 0, nb, 1], K.shop ? [L.shop, ihash(id, 6, 3) < 0.3 ? 11 : 6, id, door] : [ihash(id, i, 4) < 0.35 ? L.garage : L.grille, 1, id, door]);
+        wall(Y, Y + GROUND, [0, 0, nb, 1], K.shop ? [L.shop, 14, (id * 13 + i * 37) % 991, door] : [ihash(id, i, 4) < 0.35 ? L.garage : L.grille, 1, id, door]);
         if (p.up > 1) wall(Y + GROUND, T, [0, 1, nb, p.up], [L[K.st], 2, id, -1]);
       });
       // its roof
-      const ring = r => { const o = []; for (let k = 0; k < r.length; k += 2) o.push(new THREE.Vector2(r[k], r[k + 1])); return o; }, out = ring(p.rings[0]), holes = p.rings.slice(1).map(ring), all = out.concat(...holes), k0 = B.p.length / 3, roof = K.roof === L.teja && p.up < K.top - 1 ? L.tile : K.roof, z = roof === L.gravel ? 5 : 3;
-      B.tint(roof === L.sheet ? '#c9c4b8' : '#ffffff');
-      let F = []; try { F = THREE.ShapeUtils.triangulateShape(out, holes); } catch { F = []; }
-      for (const q of all) B.v(q.x - ox, T, q.y - oz, [0, 1, 0], q.x / z, q.y / z, [roof, 1, id, -1]);
-      for (const [r, s, t] of F) { const A = all[r], C = all[s], E = all[t], up = (C.x - A.x) * (E.y - A.y) - (C.y - A.y) * (E.x - A.x) < 0; if (up) B.i.push(k0 + r, k0 + s, k0 + t); else B.i.push(k0 + r, k0 + t, k0 + s); }
+      const roof = K.roof === L.teja && p.up < K.top - 1 ? L.tile : K.roof;
+      B.tint(roof === L.sheet ? '#c9c4b8' : '#ffffff'); B.flat(p.rings, T, ox, oz, roof, id);
     }
   }
   return B.geometry();
@@ -185,9 +205,11 @@ function shell(cell, ox, oz) {
 function relief(cell, ox, oz) {
   const B = new Build();
   for (const h of cell.houses) {
+    if (h.own?.all) continue;
     const K = lookOf(h), Y = h.y, id = K.seed, flat = K.roof !== L.teja && K.roof !== L.sheet;
     if (K.st === 'plant') continue;
     for (const p of h.parts) {
+      if (h.own?.parts?.includes(h.parts.indexOf(p))) continue;
       const T = Y + heightOf(p.up);
       for (const [from, kind, ax, ay, bx, by] of p.walls) {
         const l = Math.hypot(bx - ax, by - ay);
@@ -240,6 +262,7 @@ export class CityView {
     want.sort((a, b) => a[0] - b[0]);
     const keep = new Set();
     let made = 0;
+    this.monumentsNear(city, x, y, snap);
     for (const [d, k, c] of want) {
       keep.add(k);
       let o = this.cells.get(k);
@@ -252,6 +275,16 @@ export class CityView {
     if (made) { this.view.shadows?.stale?.(false); this.stats.ms = performance.now() - t0; }
     this.stats.cells = this.cells.size;
   }
+  // (the monuments: seen from further, one mesh each)
+  monumentsNear(city, x, y) {
+    const M = this.monuments ||= monuments(city.monuments), far = Math.min(400, FAR * 2.2 * Math.max(0.6, GFX.viewK));
+    for (const m of M) {
+      const d = Math.hypot(m.x - x, m.y - y) - m.r;
+      if (d > far) { if (m.mesh) m.mesh.visible = false; continue; }
+      if (!m.mesh) { const B = new Build(), ox = Math.round(m.x), oz = Math.round(m.y); m.make(B, L, ox, oz); m.mesh = new THREE.Mesh(B.geometry(), MAT2); m.mesh.position.set(CITY.x + ox, 0, CITY.y + oz); m.mesh.updateMatrix(); m.mesh.matrixAutoUpdate = false; m.mesh.castShadow = m.mesh.receiveShadow = true; this.group.add(m.mesh); m.mesh.updateMatrixWorld(true); this.view.shadows?.stale?.(false); return; }
+      m.mesh.visible = true;
+    }
+  }
   mesh(make, c, k, mat) {
     const ox = (k % CELLS) * SIDE - EDGE, oz = Math.floor(k / CELLS) * SIDE - EDGE, m = new THREE.Mesh(make(c, ox, oz), mat);
     m.position.set(CITY.x + ox, 0, CITY.y + oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = make === shell; m.receiveShadow = true;
@@ -259,5 +292,5 @@ export class CityView {
     return m;
   }
   drop(o) { for (const m of [o.shell, o.near]) if (m) { this.group.remove(m); m.geometry.dispose(); } }
-  clear() { for (const o of this.cells.values()) this.drop(o); this.cells.clear(); }
+  clear() { for (const o of this.cells.values()) this.drop(o); this.cells.clear(); for (const m of this.monuments || []) if (m.mesh) { this.group.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh = null; } }
 }

@@ -8,6 +8,7 @@ import { CITY, inCity, cityOwn, landAt, streetAt, BUILT } from './world/city.js'
 import { CHUNK } from './world/gen.js';
 import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
+import { OWN, FADRI } from './three/monuments3d.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, CELLS = 54, EDGE = 1728;       // the houses go by squares of SIDE m, CELLS × CELLS of them from -EDGE
@@ -21,7 +22,7 @@ export class City {
     this.game = game;
     this.ready = false; this.asked = 0; this.v = 0;
     this.walls = new Map(); this.trees = new Map(); this.lamps = new Map(); this.parts = new Map();   // by chunk
-    this.cells = new Array(CELLS * CELLS).fill(null);
+    this.cells = new Array(CELLS * CELLS).fill(null); this.monuments = new Map();   // (the houses that are monuments, by their number)
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
       blocks: (tx, ty) => cityOwn(tx, ty),
@@ -52,7 +53,8 @@ export class City {
       if (k === H.getUint32(12 + i * 4, true)) continue;
       const cell = { houses: [], x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, ox = ((i % CELLS) * SIDE - EDGE) * 10, oy = (Math.floor(i / CELLS) * SIDE - EDGE) * 10;
       for (let n = vi(); n > 0; n--) {
-        const h = { y: vi() / 10, year: 1700 + vi() * 5, use: vi(), seed: (i * 131 + n * 17) | 0, parts: [] };
+        const h = { y: vi() / 10, year: 1700 + vi() * 5, use: vi(), seed: (i * 131 + n * 17) | 0, parts: [], own: OWN[`${i}/${n}`] || null };
+        if (h.own) this.monuments.set(`${i}/${n}`, h);
         let px = ox, py = oy;
         for (let m = vi(); m > 0; m--) {
           const p = { up: vi(), rings: [], walls: [] };
@@ -69,6 +71,7 @@ export class City {
       this.cells[i] = cell;
       yield;
     }
+    { const c = { x: CITY.x + FADRI.x, y: CITY.y + FADRI.y, r: FADRI.r + 0.3, wall: true, city: true, tall: FADRI.y0 + 42 }; this.walls.get(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)))?.push(c) ?? this.walls.set(this.key(Math.floor(c.x / CHUNK), Math.floor(c.y / CHUNK)), [c]); }
     const S = new DataView(b), nl = S.getUint32(8, true), nt = S.getUint32(12, true), put = (M, x, y, v) => { const q = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), L = M.get(q); if (L) L.push(v); else M.set(q, [v]); };
     for (let i = 0; i < nl; i++) { const o = 16 + i * 6, x = CITY.x + S.getInt16(o, true) / 10, y = CITY.y + S.getInt16(o + 2, true) / 10; put(this.lamps, x, y, [x, y, S.getUint8(o + 4) / 256 * Math.PI * 2, S.getUint8(o + 5)]); if (i % 400 === 0) yield; }
     for (let i = 0; i < nt; i++) {
