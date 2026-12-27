@@ -20,7 +20,11 @@
 //     upwind of it (an early warning).
 //   - Foxes: one to a meadow territory, out at night (FOX_NIGHT), alone and quick to run; huntable (a hide). A coop or a
 //     hutch with its door open at night and no dog is visited: a real fox comes to it if somebody is near (coop), and in the
-//     morning there are prints at its door; ranch.js nightVisits says so (no animal is taken: it only frightens them).
+//     morning there are prints at its door; ranch.js nightVisits says so. The first visit to a farm
+//     only frightens them (the warning), and so do all of them on easy; after that, on normal and hard, it carries one off
+//     (ranch.js losses: a hen, a duck or a rabbit, never the last one, days apart), unless somebody drives it away first.
+//   - Wolves in the hard of winter: an open stable with no dog, within PRED.FOLD.R of a pack's den, may lose a sheep or a goat
+//     the same way (wolfCame).
 // The wolf hide (wolf_hide) makes a warm rug and the lining of a winter coat at the loom (recipes.js).
 // Saves: out.pred = { taken: [kill keys] } (the kills you took meat from). Nothing else is saved (wild animals are not).
 // ?depredadores=0 (opciones.js PARTES): none of it (no wolves, foxes, howls, kills or scavengers; old nightVisits).
@@ -56,6 +60,7 @@ export const PRED = {
   NIP: { R: 30, NEAR: 1.6, DMG: 2, FOLLOW: 12, BLOOD: 0.5, FOR: 90 },
   SPOOK: 15, GROWL: 60, LOUD: 15, GROWL_EVERY: 20,
   COOP: { R: 40, CHANCE: 0.35, AWAY: 26, FOR: [25, 45], NIGHT: [22, 5], ALONE: 0.1 },
+  FOLD: { R: 420, CHANCE: 0.12, HARD: 0.2 },   // (a pack at an open stable, a winter's night)
   FRESH: 14,
   PRINT_AGE: 150, RELAY: 420,  // (the prints round a kill or a visited gut pile: how old they look, s, and how often they are laid again)                    // territories worked out at most each second (each looks at 16 points of land)
   SCAV_AT: 3, SCAV_EVERY: 20, SCAV_Q: 25, SCAV_DAYS: 3, NOTE_DAYS: 2,
@@ -150,6 +155,7 @@ export class Predators {
     this.printed = new Set();   // (the kill sites this game has said it found)
     this.laid = new Map();      // (the prints this game has laid: src → game time)
     this.coops = new Map();     // 'tx,ty' → the night a fox came to it (the night's day number)
+    this.ends = new Map();      // 'tx,ty' → [that night, what became of the visit: 'took' or 'scared']
     this.stats = { ms: 0 }; this.budget = Infinity;
   }
   get on() { return predatorsOn(); }
@@ -308,7 +314,11 @@ export class Predators {
     } else if (G.mode === 'coop') {
       const C = G.coop;
       G.cx = C.x + Math.cos(now * 0.25) * 2.5; G.cy = C.y + Math.sin(now * 0.25) * 2.5;
-      if (now > C.till) this.leave(G, C.x, C.y);
+      if (now > C.till) {   // (nobody has stopped it)
+        if (C.key) this.ends.set(C.key, [C.night, 'took']);
+        g.ranch?.foxTakes?.(C.tile, C.day);
+        this.leave(G, C.x, C.y);
+      }
     }
     // (a hit or an arrow, a torch held near: off they go)
     for (const w of G.list) if (w.scared > now && G.mode !== 'flee') { this.flee(G, w.scareAt?.[0] ?? w.x, w.scareAt?.[1] ?? w.y); return; }
@@ -379,7 +389,10 @@ export class Predators {
     G.mode = mode; G.cx = wrapX(L.x + Math.cos(a) * PRED.GONE); G.cy = L.y + Math.sin(a) * PRED.GONE;
     for (const w of G.list) { w.staring = false; w.alert = A_CALM; w.bedded = false; }
   }
-  flee(G, x, y) { this.leave(G, x, y, 'flee'); }
+  flee(G, x, y) {
+    if (G.mode === 'coop' && G.coop.key) this.ends.set(G.coop.key, [G.coop.night, 'scared']);   // (it goes with nothing)
+    this.leave(G, x, y, 'flee');
+  }
   // (a torch alight in the hand: yours, handlamp.js; another player's, as live.js hears it, hl. One held out scares nothing)
   torchOf(r) { return r.me ? this.game.inv?.held?.id === 'antorcha' && handLit() : r.e?.held === 'antorcha' && !!r.e.handLit; }
   // Somebody carrying a carcass (arms, or behind the saddle), or bloody
@@ -406,7 +419,7 @@ export class Predators {
       this.coops.set(key, night);
       if (W.offLimits({ x: fx, y: fy }, W.kindOf('zorro'))) continue;
       const T = { id: `c${tx}.${ty}`, kind: 'fox', cx: tx, cy: ty, den: [fx, fy], n: 1, s: 0.5 };
-      this.make(T, fx, fy, walkers, 'coop', { coop: { x, y, till: g.time + within(PRED.COOP.FOR) } });
+      this.make(T, fx, fy, walkers, 'coop', { coop: { x, y, till: g.time + within(PRED.COOP.FOR), tile: h.tile, key, night, day: g.days.realDay } });
     }
   }
   coopOpen(h) {
@@ -424,6 +437,25 @@ export class Predators {
     const came = this.coops.get(key) === night ? ihash(tx * 3 + night, ty * 5, 4411) < PRED.COOP.CHANCE : ihash(tx * 7 + (day | 0), ty * 11, 4413) < PRED.COOP.ALONE;
     if (came) this.lay(`fox:${key}:${night}`, tx + 0.5, ty + 0.5, 'zorro', 10, 4, PRED.PRINT_AGE);
     return came;
+  }
+
+  // (the same morning) What became of the fox somebody was near enough to see: 'took', 'scared' or null (nobody knows)
+  foxEnd(tile) {
+    const e = this.ends.get(`${tile[0]},${tile[1]}`);
+    return e && e[0] === this.nightOf(this.ms(), this.game.days.hourAt(tile[0] + 0.5)) ? e[1] : null;
+  }
+  // (the same morning) Did a pack come to this open stable last night? Only in winter, with its den near; its prints there
+  wolfCame(tile, day) {
+    const g = this.game, H = this.herds(), [tx, ty] = tile, x = tx + 0.5, y = ty + 0.5;
+    if (!H || !winterOn(dayOfYear(this.ms(), y, x))) return false;
+    if (ihash(tx * 5 + (day | 0), ty * 7, 4414) >= (g.difficulty === 'hard' ? PRED.FOLD.HARD : PRED.FOLD.CHANCE)) return false;
+    const was = this.budget;
+    let near = false;
+    this.budget = 60;
+    this.around(H, 'wolf', x, y, 2, T => { near ||= distOf(T.den[0], T.den[1], x, y) < PRED.FOLD.R; });
+    this.budget = was;
+    if (near) this.lay(`fold:${tx},${ty}:${day}`, x, y, 'lobo', 14, 5, PRED.PRINT_AGE);
+    return near;
   }
 
   // ---------- the night's scavengers (whoever runs the world) ----------

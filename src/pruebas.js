@@ -17569,6 +17569,22 @@ async function soloTests(game) {
           check(distOf(f.x, f.y, tx + 0.5, ty + 0.5) < d0 - 5 || came.mode !== 'coop', `it does not come: ${d0.toFixed(1)} → ${distOf(f.x, f.y, tx + 0.5, ty + 0.5).toFixed(1)}`);
           L.ms += 9 * 36e5; L.hour = 8; check(P.foxCame([tx, ty], Math.floor(L.ms / 864e5)), 'the morning says nothing');
         }
+        // What it takes: nothing the first time nor on easy; then one, days apart, never the last one; nothing if driven off
+        {
+          const farm = R.farm, diff = game.difficulty, toast = hud.toast, said = [], bird = (id, named) => ({ id, type: 'gallina', name: id, named, def: ANIMALS.gallina, home: [tx, ty], x: tx, y: ty });
+          hud.toast = m => { said.push(m); };
+          try {
+            R.farm = { hay: 0, mail: [] }; game.difficulty = 'normal'; const A = R.animals = [bird('a', true), bird('b'), bird('c')];
+            check(!R.loses(A, 100) && R.farm.warned === 100 && A.length === 3, 'the first visit takes one');
+            const l = R.loses(A, 101); check(l && !l.named && A.length === 2, 'the second takes none, or a named one before the others');
+            check(!R.loses(A, 103), 'two in three days'); check(R.loses(A, 107) && A.length === 1 && !R.loses(A, 120) && A.length === 1, 'the last one goes');
+            R.farm = { hay: 0, mail: [], warned: 1 }; game.difficulty = 'easy'; A.push(bird('d')); check(!R.loses(A, 100), 'on easy');
+            game.difficulty = 'normal'; const n = game.gather.drops?.length; R.foxTakes([tx, ty], 100); check(A.length === 1 && said.length === 1 && (n === undefined || game.gather.drops.length === n + 2), `not carried off, told or no feathers: ${A.length} ${said.length}`);
+            if (n !== undefined) game.gather.drops.length = n;
+            const G = { mode: 'coop', coop: { key: `${tx},${ty}`, night: P.nightOf(P.ms(), game.days.hourAt(tx + 0.5)) }, list: [{ x: tx, y: ty }] };
+            P.flee(G, tx + 2, ty); check(P.foxEnd([tx, ty]) === 'scared', 'driven off, it is not remembered');
+          } finally { R.farm = farm; game.difficulty = diff; hud.toast = toast; }
+        }
         // (a dog, or the door shut: no fox)
         R.animals = [hen, { type: 'perro' }]; check(!P.coopOpen({ tile: [tx, ty], d: {}, k: 'x' }), 'with a dog');
         R.animals = [hen]; check(!P.coopOpen({ tile: [tx, ty], d: { door: { x: 0 } }, k: 'x' }), 'shut');

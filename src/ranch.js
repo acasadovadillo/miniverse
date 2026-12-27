@@ -43,6 +43,7 @@ const FRONT = { gallinero: 2.15, establo: 2.25 };   // the big houses: from the 
 const STALLS = [[-1.5, -0.45], [1.5, -0.45], [-0.5, -0.55], [0.5, -0.55]];   // where they are put inside the barn
 const DOORS = new Set(['gallinero', 'establo', 'conejera']), MENU_PAGE = 5;   // (the houses with a door and how many animals the menu shows at once)
 const ROAM = 4.5, HONEY_EVERY = 3, GROW = 5, WAIT_BIRTH = 3, HATCH = 4, SILO_CAP = 240, STRAY_EVERY = 7;
+const TAKE_EVERY = 5;   // days between two animals lost to foxes or wolves on a farm
 // The grazers (the other farm animals peck or root: going out is enough for them) and what that takes: GRAZE_NEED
 // tiles a day; they look for them within GRAZE_R of their house, checking GRAZE_TRY random tiles each time (not all: it
 // goes by intervals, and the cost does not depend on how much field there is). Eating a tile takes them EAT seconds and
@@ -1000,6 +1001,31 @@ export class Ranch {
       news.push(tr('ranch.news.hatched', { baby: an(ANIMALS[type].baby) }));
     }
   }
+  // One of these carried off by a fox or a wolf, or null: never on easy, nor the first time on this farm (that one is the
+  // warning: farm.warned), nor the last of its kind, nor within TAKE_EVERY days of another. One without a name of its own first
+  loses(list, day) {
+    const f = this.farm, d = this.game.difficulty;
+    if (d === 'peaceful' || d === 'easy') return null;
+    if (!f.warned) { f.warned = day; return null; }
+    if (day - f.warned < 1 || day - (f.took ?? -99) < TAKE_EVERY) return null;
+    const can = list.filter(a => !a.stray && !a.lead && !a.rider && this.animals.some(b => b !== a && b.type === a.type && !b.stray));
+    if (!can.length) return null;
+    const free = can.filter(a => !a.named), a = pick(free.length ? free : can);
+    f.took = day;
+    this.remove(a);
+    return a;
+  }
+  // (predators.js, whoever runs the world) The fox at this open coop has not been driven off: with one of them it goes, feathers
+  // at the door, or it only frightens them
+  foxTakes(tile, day) {
+    const list = this.animals.filter(a => a.home && a.home[0] === tile[0] && a.home[1] === tile[1]);
+    if (!list.length) return;
+    const g = this.game, x = tile[0] + 0.5, y = tile[1] + 1.4, lost = this.loses(list, day), p = g.player, home = list[0].def.home;
+    if (lost?.def.bird) for (let i = 0; i < 2; i++) g.gather.addDrop({ id: 'plumas', x: x + (Math.random() - 0.5) * 1.2, y: y + (Math.random() - 0.5) * 0.8, z: 0, vz: 0, t: -1, scene: this.world });
+    const d = p ? distOf(p.x, p.y, x, y) : 99;
+    if (d < 45) Audio.animal?.(list[0].type, 0, 0.6 * (1 - d / 50), true);
+    hud.toast(lost ? tr('ranch.news.fox_took', { name: lost.name, home }) : tr('ranch.news.fox', { home }), 'bad');
+  }
   nightVisits(day, news) {
     const dog = this.animals.some(a => a.type === 'perro' && !a.stray), cat = this.animals.some(a => a.type === 'gato' && !a.stray);
     if (!dog) for (const kind of ['gallinero', 'conejera', 'establo']) for (const h of this.placed(kind)) {
@@ -1008,7 +1034,18 @@ export class Ranch {
       const P = this.game.predators;
       if (!list.length || h.d.door?.[h.k] === 0 || (P?.on ? !P.foxCame(h.tile, day) : Math.random() > 0.1)) continue;
       for (const a of list) a.love = Math.max(0, a.love - 1);
-      news.push(tr('ranch.news.fox', { home: kind }));
+      const end = P?.on ? P.foxEnd(h.tile) : null;
+      if (end === 'took') continue;   // (already told, when it happened)
+      const lost = end || kind === 'establo' ? null : this.loses(list, day);
+      news.push(lost ? tr('ranch.news.fox_took', { name: lost.name, home: kind }) : tr('ranch.news.fox', { home: kind }));
+    }
+    // (and in winter, wolves at an open stable)
+    if (!dog && this.game.predators?.on) for (const h of this.placed('establo')) {
+      if (h.d.door?.[h.k] === 0) continue;
+      const list = this.animals.filter(a => (a.type === 'oveja' || a.type === 'cabra') && a.home && a.home[0] === h.tile[0] && a.home[1] === h.tile[1]);
+      if (!list.length || !this.game.predators.wolfCame(h.tile, day)) continue;
+      const lost = this.loses(list, day);
+      news.push(lost ? tr('ranch.news.wolf_took', { name: lost.name }) : tr('ranch.news.wolf'));
     }
     if (!cat && this.farm.hay > 0 && Math.random() < 0.3) {
       const n = Math.min(this.farm.hay, 1 + Math.floor(Math.random() * 3));
