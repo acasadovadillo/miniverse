@@ -454,7 +454,7 @@ export const COMMANDS = {
         if (!inPlanet(x, y)) { say(t('cmd.off_planet'), 'err'); return; }
         where = { x: r2(x), y: r2(y) }; dest = { to: 'at', at: shown(x, y) };
       } else if (city) {
-        where = { x: CITY.x + 8, y: CITY.y - 4 }; dest = { to: 'at', at: CITY.name };
+        where = { x: CITY.x + 8.1, y: CITY.y + 5.0 }; dest = { to: 'at', at: CITY.name };
       } else if (mark) {
         const tg = game.route?.target;
         if (!tg) { say(t('cmd.tp.no_mark'), 'err'); return; }

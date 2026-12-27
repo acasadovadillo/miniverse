@@ -5,6 +5,7 @@
 // house's (cityshops.js floorAt), what holds it up is a deck (roofAt), and its walls stop whoever is in it (add).
 // Kept: { flats: { id: { m: 'own' | 'rent', d (the day paid up to, a rent), new (its first things are still to come) } }, in: the one one is in }
 import { cityStreet, CITY } from './world/city.js';
+import { cellKey } from './city.js';
 import { CHUNK } from './world/gen.js';
 import { dxOf, wrapIndex } from './world/planet.js';
 import { bounds, obb } from './world/fit.js';
@@ -45,7 +46,7 @@ export class CityFlats {
   }
   // The flat of an id ("cell/house:n"), or null
   flat(id) {
-    const [hid, n] = String(id).split(':'), cell = this.shops.city.cells[+hid.split('/')[0]], h = cell?.houses.find(q => q.id === hid), o = h?.shops.find(q => q.kind === PORTAL), P = o && flatPlan(h, o);
+    const [hid, n] = String(id).split(':'), [ci, cj] = hid.split('/')[0].split(',').map(Number), cell = this.shops.city.cells.get(cellKey(ci, cj)), h = cell?.houses.find(q => q.id === hid), o = h?.shops.find(q => q.kind === PORTAL), P = o && flatPlan(h, o);
     return P && +n >= 1 && +n <= P.floors ? { id, n: +n, P, o } : null;
   }
   // Those a hall offers: [n…], always the same; and one's own there
@@ -147,7 +148,7 @@ export class CityFlats {
   reset(save) {
     this.up = null; this.back = null; this.mine = {}; this.day = undefined;
     const S = save?.city;
-    if (S?.flats && typeof S.flats === 'object') for (const [id, F] of Object.entries(S.flats)) if (/^\d+\/\d+:\d+$/.test(id) && (F?.m === 'own' || (F?.m === 'rent' && Number.isFinite(F.d)))) this.mine[id] = { m: F.m, ...(F.m === 'rent' && { d: F.d }), ...(F.new && { new: 1 }) };
+    if (S?.flats && typeof S.flats === 'object') for (const [id, F] of Object.entries(S.flats)) if (/^-?\d+,-?\d+\/\d+:\d+$/.test(id) && (F?.m === 'own' || (F?.m === 'rent' && Number.isFinite(F.d)))) this.mine[id] = { m: F.m, ...(F.m === 'rent' && { d: F.d }), ...(F.new && { new: 1 }) };
     if (typeof S?.in === 'string' && this.mine[S.in]) this.back = S.in;
   }
 }

@@ -67,9 +67,9 @@ export class CityShops {
   constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); }
   get game() { return this.city.game; }
   // A shop's floor, by the chunks it is in
-  put(o) {
+  put(o, b) {
     const P = [at(o, 0, 0), at(o, o.w, 0), at(o, 0, o.d), at(o, o.w, o.d)], X = P.map(p => Math.floor(p[0] / CHUNK)), Y = P.map(p => Math.floor(p[1] / CHUNK));
-    for (let cy = Math.min(...Y); cy <= Math.max(...Y); cy++) for (let cx = Math.min(...X); cx <= Math.max(...X); cx++) { const k = this.city.key(cx, cy), L = this.floors.get(k); if (L) L.push(o); else this.floors.set(k, [o]); }
+    for (let cy = Math.min(...Y); cy <= Math.max(...Y); cy++) for (let cx = Math.min(...X); cx <= Math.max(...X); cx++) { this.city.put(b, this.floors, this.city.key(cx, cy), o);
   }
   // The shop whose floor (x, y) is on, or null (m: that much in from its walls)
   shopAt(x, y, m = 0) {

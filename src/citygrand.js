@@ -9,14 +9,15 @@ import { placeBoxes, bounds, obb } from './world/fit.js';
 const kind = k => KINDS.indexOf(k), LOW = 2.3;
 // part, wall: the wall of its house its door is in; b0, bays: the bays of it that are drawn as the hall's own front (its lid); s0: where the
 // hall begins along that wall; w, d: its size; hole: [from, to, its height], along the wall; T: how thick its front is; H: its ceiling
+export const AXIS = [43.9, 60, 0.5849, 0.8111];   // (the co-cathedral's: its crossing, and which way its length goes)
 const HALLS = {
-  '1485/8': { kind: 'market', part: 0, wall: 2, b0: 3, bays: 2, s0: -18.5, w: 44.9, d: 30, hole: [11.97, 14.97, 2.5], T: 0.65, H: 2.9, layer: L.portal, front: '#efe6d2' },
-  '1430/3': { kind: 'town_hall', part: 2, wall: 1, b0: 3, bays: 2, s0: 0.3, w: 22, d: 11.4, hole: [10, 12.6, 2.9], T: 1.05, H: 4.5, layer: L.wall, front: '#eadfc6' },
-  '1590/3': { kind: 'casino', part: 0, wall: 7, b0: 1, bays: 2, s0: 0.3, w: 14, d: 10.8, hole: [4.57, 6.47, 2.2], T: 0.3, H: 4, layer: L.wall, front: '#efe2c4' },
-  '1319/5': { kind: 'post', part: 0, wall: 4, b0: 2, bays: 2, s0: 0.3, w: 17.4, d: 7.1, hole: [9.75, 11.45, 2.35], T: 0.3, H: 4, layer: L.wall, front: '#d8c8a8' },
-  '1699/6': { kind: 'theatre', part: 4, wall: 2, b0: 1, bays: 2, s0: -4.7, w: 17.4, d: 14.6, hole: [4.3, 6.5, 2.45], T: 0.3, H: 8.3, layer: L.wall, front: '#ead9b8' },
+  '-1,0/0': { kind: 'market', part: 0, wall: 2, b0: 8, bays: 2, s0: 1.5, w: 44.9, d: 30, hole: [31.99, 34.99, 2.5], T: 0.65, H: 2.9, layer: L.portal, front: '#efe6d2' },
+  '-1,-1/8': { kind: 'town_hall', part: 2, wall: 1, b0: 3, bays: 2, s0: 0.3, w: 22, d: 11.4, hole: [10, 12.6, 2.9], T: 1.05, H: 4.5, layer: L.wall, front: '#eadfc6' },
+  '-3,-1/1': { kind: 'casino', part: 0, wall: 7, b0: 1, bays: 2, s0: 0.3, w: 14, d: 10.8, hole: [4.57, 6.47, 2.2], T: 0.3, H: 4, layer: L.wall, front: '#efe2c4' },
+  '0,-5/0': { kind: 'post', part: 0, wall: 4, b0: 2, bays: 2, s0: 0.3, w: 17.4, d: 7.1, hole: [9.75, 11.45, 2.35], T: 0.3, H: 4, layer: L.wall, front: '#d8c8a8' },
+  '-5,1/0': { kind: 'theatre', part: 4, wall: 2, b0: 1, bays: 2, s0: -4.7, w: 17.4, d: 14.6, hole: [4.3, 6.5, 2.45], T: 0.3, H: 8.3, layer: L.wall, front: '#ead9b8' },
   // (the co-cathedral, on its own axis, which is not that of its walls: its middle, its length and across; NAVE: half the nave, its height)
-  '1486/1': { kind: 'church', axis: [73.5, -8.4, 0.9934, -0.1147], w: 22.4, d: 56.2, hole: [9.8, 12.6, 4.2], T: 1.62, H: 16.4 },
+  '0,1/7': { kind: 'church', axis: AXIS, w: 22.4, d: 56.2, hole: [9.8, 12.6, 4.2], T: 1.62, H: 16.4 },
 };
 export const CHURCH = { front: 35.6, nave: 5.6, aisle: 10, spring: 12.4, top: 16.4, bays: [[-34, -5.6, 5], [5.6, 12, 1]], apse: 15, wall: 0.8 };   // m, along its axis from its crossing (u)
 // The hall of a great house, as a shop: null, none. ground(x, y): the street's height

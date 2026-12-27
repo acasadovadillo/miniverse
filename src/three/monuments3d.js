@@ -3,17 +3,18 @@
 // bullring. They are drawn with the pictures and the material of the houses (three/city3d.js). Metres from CITY, y up.
 import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
 
-import { CHURCH } from '../citygrand.js';
+import { CHURCH, AXIS as AX } from '../citygrand.js';
+import { TURN } from '../world/city.js';
 import { BULL, RUN, isStair, treadOf, stairAt, wayAt } from '../world/bullring.js';
 
 const TAU = Math.PI * 2, LAST_ROW = BULL.R - 1 - RUN;
 // What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks
 export const OWN = {
-  '1486/1': { all: true }, '1474/1': { parts: BULL.parts, look: { st: 'old', tint: '#e2c79a', shop: false } },
-  '1430/3': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '1485/8': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
-  '1590/3': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '1319/5': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '1699/6': { look: { st: 'old', tint: '#ead9b8', shop: false } },
+  '0,1/7': { all: true }, '-6,-10/6': { parts: BULL.parts, look: { st: 'old', tint: '#e2c79a', shop: false } },
+  '-1,-1/8': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '-1,0/0': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
+  '-3,-1/1': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '0,-5/0': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/0': { look: { st: 'old', tint: '#ead9b8', shop: false } },
 };
-export const FADRI = { x: 27.2, y: -8.6, r: 5, y0: 28, door: TAU * 3 / 8 };   // (its door, to the north-east)
+export const FADRI = { x: 21.5, y: 19.5, r: 5, y0: 28, door: TAU * 3 / 8 - TURN };   // (its door, to the north-east)
 
 // ---------- pieces ----------
 // (w: the hall what is being drawn is the front of, city3d.js aL.w: it goes away while one may walk in; -1: always there)
@@ -159,8 +160,8 @@ export function bellTowerIn(K, x, z, y, door) {
   for (let i = 0; i < 8; i++) { const P = e => { const a = a0 + (i + e) / 8 * TAU; return [x + Math.sin(a) * (T.R - 0.7), z + Math.cos(a) * (T.R - 0.7)]; }, F = K.wall(...P(1), ...P(0)); K.tint(ST); K.pierced(F, 0, F.l, y + T.bells, y + 39.9, [{ c: F.l / 2, w: 1.9, y: y + 31, h: 6.6 }], L.stone); }
 }
 function cathedral(K, h) {
-  const O = h.shops?.[0], w = O?.n ?? -1, inU = p => { const x = p[0] - 73.5, z = p[1] + 8.4, u = x * 0.9934 - z * 0.1147, v = x * 0.1147 + z * 0.9934; return u > -CHURCH.front - 3 && u < 21 && Math.abs(v) < (u > 12 ? 6.5 : 11.4); };   // (w: its nave, citygrand.js; what crosses it is not there while one may walk in)
-  const { L } = K, y = h.y, ST = '#e6dabd', ROOF = '#e0d2ba', A = axis(73.5, -8.4, 0.9934, -0.1147), W = (u0, v0, u1, v1) => K.wall(...A(u0, v0), ...A(u1, v1)), B = K.B;
+  const O = h.shops?.[0], w = O?.n ?? -1, inU = p => { const x = p[0] - AX[0], z = p[1] - AX[1], u = x * AX[2] + z * AX[3], v = z * AX[2] - x * AX[3]; return u > -CHURCH.front - 3 && u < 21 && Math.abs(v) < (u > 12 ? 6.5 : 11.4); };   // (w: its nave, citygrand.js; what crosses it is not there while one may walk in)
+  const { L } = K, y = h.y, ST = '#e6dabd', ROOF = '#e0d2ba', A = axis(...AX), W = (u0, v0, u1, v1) => K.wall(...A(u0, v0), ...A(u1, v1)), B = K.B;
   // its outline, one floor high: the chapels and the sacristy, as they are
   for (const p of h.parts) {
     const T = p.up === 1 ? 8.2 : p.up === 2 ? 0 : 4 + (p.up - 1) * 2.6;
@@ -204,8 +205,8 @@ function holed(K, F, y0, y1, z0, z1, hole, w, f, k = 3) {
   K.w = w; K.quad(F, a, b, f, t, z1, stone, k); K.w = -1;
 }
 function townHall(K, h) {
-  const { L } = K, y = h.y, F = K.wall(-14.5, -14.6, -20, 7.3), H = 15.4, n = 5, s = F.l / n, ST = '#eadfc6';
-  const f = K.wall(-20, 7.3, -14.5, -14.6), G = f.l && F.n[0] > 0 ? F : f;   // (the plaza is to the east of it)
+  const { L } = K, y = h.y, F = K.wall(6.4, -19.8, -15.4, -13.9), H = 15.4, n = 5, s = F.l / n, ST = '#eadfc6';
+  const f = K.wall(-15.4, -13.9, 6.4, -19.8), G = f.l && F.n[0] * Math.cos(TURN) + F.n[2] * Math.sin(TURN) > 0 ? F : f;   // (the plaza is to the east of it)
   const O = h.shops?.[0], hole = O && [O.hole[0] + 0.3, O.hole[1] + 0.3, O.f + O.hole[2]], n0 = O?.n ?? -1;   // (its door: citygrand.js)
   K.tint(ST); holed(K, G, y - 1.6, y + H, -1, 0.35, hole, n0, O?.f, 2.8);
   for (let i = 0; i < n; i++) {
@@ -241,25 +242,25 @@ function frontOf(K, h, x, z) { let best = -1, F = null; for (const p of h.parts)
 const sign = (K, F, y, w, k, z = 0.2) => { const c = F.l / 2; K.tint('#ffffff'); K.box(F, c - w / 2, c + w / 2, y, y + w / 7.5, 0, z, K.L.awning, 40); K.quad(F, c - w / 2, c + w / 2, y, y + w / 7.5, z + 0.02, K.L.names, 1, [0, (5 - k) / 6, 1, (6 - k) / 6]); };
 // (the arch that has the door of its hall: what fills it goes away while that is open)
 const door = (h, is) => { const o = is && h.shops?.[0]; return o ? { gate: [o.n, o.f + o.hole[2]] } : {}; };
-function market(K, h) { const F = frontOf(K, h, -18, 13), G = frontOf(K, h, 10, 66); for (const f of [F, G]) if (f) { sign(K, f, h.y + 3.55, 7, 1); K.tint('#efe6d2'); K.box(f, 0, f.l, h.y + 3.3, h.y + 3.5, 0, 1.6, K.L.wall); }
+function market(K, h) { const F = frontOf(K, h, -19.4, -9.4), G = frontOf(K, h, -52.0, 40.9); for (const f of [F, G]) if (f) { sign(K, f, h.y + 3.55, 7, 1); K.tint('#efe6d2'); K.box(f, 0, f.l, h.y + 3.3, h.y + 3.5, 0, 1.6, K.L.wall); }
   // (and over the door one goes in by, its name and its canopy on two brackets)
   const o = h.shops?.[0]; if (!o) return;
   const c = (o.hole[0] + o.hole[1]) / 2, P = s => [o.x + o.ux * s, o.y + o.uy * s], D = K.wall(...P(c - 3.6), ...P(c + 3.6)), y = o.f + o.hole[2];
   sign(K, D, y + 0.62, 6, 1); K.tint('#2f4f46'); K.box(D, 0.6, D.l - 0.6, y + 0.36, y + 0.5, 0, 1.7, K.L.wall); for (const x of [1, D.l - 1]) K.box(D, x - 0.05, x + 0.05, y + 0.1, y + 0.36, 0, 1.2, K.L.wall);
 }
 function casino(K, h) {
-  const { L } = K, y = h.y, F = frontOf(K, h, -128, 159), t = h.parts.find(p => p.up === 6), r = t.rings[0];
+  const { L } = K, y = h.y, F = frontOf(K, h, -200.5, -34.2), t = h.parts.find(p => p.up === 6), r = t.rings[0];
   if (F) { const n = Math.max(1, Math.round(F.l / 3.4)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, F.l / n - 1, 3.6, { stone: '#efe2c4', out: 0.2, ...door(h, i === 1) }); sign(K, F, y + 13.4, Math.min(6, F.l - 0.5), 2); }
   let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] / (r.length / 2); z += r[i + 1] / (r.length / 2); }
   const T = y + 4 + 5 * 3.05; K.tint('#efe2c4'); K.prism(x, z, 2.5, 2.4, T, T + 3.6, 8, L.wall); for (let i = 0; i < 8; i++) { const S = K.side(x, z, 2.45, 8, i); K.arch(S, S.l / 2, T + 0.6, 0.95, 2.5, { frame: 0.15, out: 0.1, stone: '#fbf3df', lay: L.dark }); } K.tint('#efe2c4'); K.prism(x, z, 2.4, 2.9, T + 3.6, T + 3.9, 8, L.wall); K.tint('#4f7f86'); K.prism(x, z, 2.8, 1.8, T + 3.9, T + 5.5, 12, L.wall); K.prism(x, z, 1.8, 0.2, T + 5.5, T + 6.8, 12, L.wall); K.tint('#2b2620'); K.prism(x, z, 0.07, 0.03, T + 6.8, T + 9, 5, L.wall);
 }
 function post(K, h) {
-  const { L } = K, y = h.y, F = frontOf(K, h, -206, -118) || frontOf(K, h, -200, -140);
+  const { L } = K, y = h.y, F = frontOf(K, h, 3.2, -237.4) || frontOf(K, h, 25.3, -242.9);
   for (const p of h.parts) if (p.up === 4) { const r = p.rings[0]; let x = 0, z = 0, m = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] / (r.length / 2); z += r[i + 1] / (r.length / 2); } for (let i = 0; i < r.length; i += 2) m = Math.max(m, Math.hypot(r[i] - x, r[i + 1] - z)); const a = Math.atan2(r[0] - x, r[1] - z), T = y + 4 + 3 * 3.05; K.tint('#e8dcc2'); K.prism(x, z, m, m + 0.4, T + 0.9, T + 1.2, 4, L.stone, a); K.tint('#d8c8a8'); K.prism(x, z, m + 0.3, 0, T + 1.2, T + 3.6, 4, L.teja, a); }
   if (F) { sign(K, F, y + 4.1, Math.min(5.4, F.l - 0.4), 3); const n = Math.max(1, Math.round(F.l / 3)); for (let i = 0; i < n; i++) K.arch(F, (i + 0.5) * F.l / n, y, Math.min(2, F.l / n - 0.8), 3.4, { lay: i === (n >> 1) ? L.door1 : L.glassy, ...door(h, i === (n >> 1)) }); }
 }
 function theatre(K, h) {
-  const { L } = K, y = h.y, F = frontOf(K, h, -38, 276); if (!F) return;
+  const { L } = K, y = h.y, F = frontOf(K, h, -258.7, 101.5); if (!F) return;
   const c = F.l / 2, T = y + 4 + ((F.up || 3) - 1) * 3.05, n = 3, w = Math.min(F.l, 13), s = w / n;
   for (let i = 0; i < n; i++) K.arch(F, c - w / 2 + (i + 0.5) * s, y, s - 1, 3.8, { lay: L.door1, stone: '#f3ead2', ...door(h, i === 1) });
   for (let i = 0; i <= n; i++) { K.tint('#f3ead2'); const x = c - w / 2 + i * s; K.box(F, x - 0.3, x + 0.3, y + 4.2, T, 0, 0.3, L.stone); }
@@ -308,7 +309,7 @@ function bullring(K, h) {
   K.tint('#d9b877'); K.top(x, z, r0, sand, n, L.wall, a0); K.tint('#f4ecdc'); for (const r of [14, 17]) K.ring(x, z, r, r + 0.12, sand + 0.012, true, L.paint, { n: 64 });
   for (const i of [11, gate]) { const F = K.side(x, z, R, n, i, a0); sign(K, { ...F, at: (u, v, w) => F.at(u, v, w + 0.3) }, y + 5, 5.4, 5); }
 }
-const MAKE = { '1486/1': cathedral, '1474/1': bullring, '1430/3': townHall, '1485/8': market, '1590/3': casino, '1319/5': post, '1699/6': theatre };
+const MAKE = { '0,1/7': cathedral, '-6,-10/6': bullring, '-1,-1/8': townHall, '-1,0/0': market, '-3,-1/1': casino, '0,-5/0': post, '-5,1/0': theatre };
 // Every monument: [the name, make(B, L, ox, oz), its middle and how far from it it reaches, m]
 export function monuments(houses) {
   const out = [{ id: 'fadri', x: FADRI.x, y: FADRI.y, r: 8, make: (B, L, ox, oz) => bellTower(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }, { id: 'fadri:in', x: FADRI.x, y: FADRI.y, r: 5, far: 14, make: (B, L, ox, oz) => bellTowerIn(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }];

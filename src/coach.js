@@ -59,7 +59,7 @@ const MAX = 6, BASE = 10, PER_M = 1 / 25;
 export const fare = d => BASE + Math.round(d * PER_M);
 
 // The city's: what it costs at most, from anywhere, and where it may wait on the Plaza Mayor ([x, y] from CITY, which way)
-const CITY_FARE = 80, CITY_STOPS = [[-6, -3, Math.PI], [-5, 2, Math.PI], [4, -4, Math.PI], [8, 2, Math.PI / 2], [10, -4, 0]];
+const CITY_FARE = 80, CITY_STOPS = [[0.4, -6.7, 2.081], [-3.5, -3.4, 2.081], [6.2, 1.5, 2.081], [2.9, 7.9, 0.51], [9.1, 6.7, -1.061]];
 const OFF = apagada('coachtrip');
 // (DAY, coachstop.js: the local hours it waits at the village stop; any other time it is fetched when a ticket is bought)
 const DRIVE = 14;                    // s of driving before the screen goes dark

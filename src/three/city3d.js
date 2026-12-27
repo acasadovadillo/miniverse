@@ -11,7 +11,7 @@ import { rng, ihash } from '../util.js';
 import { GFX } from '../settings.js';
 import { CITY } from '../world/city.js';
 import { monuments } from './monuments3d.js';
-import { SIDE, CELLS, EDGE } from '../city.js';
+import { SIDE, cellKey } from '../city.js';
 import { L, MORE, SIGNS, AWN, GROUND, FLOOR, heightOf, lookOf, doorOf, frontLayer, windowLayer, PORTAL } from '../citylook.js';
 
 const S = 256, NEAR = 58, FAR = 175, BUDGET = 3;   // px of a picture; m from which one sees what stands out, and the houses at all (by the view distance); ms a frame
@@ -259,15 +259,15 @@ export class CityView {
     const reach = FAR * Math.max(0.6, GFX.viewK), x = t.x - CITY.x, y = t.z - CITY.y;
     this.group.visible = on;
     if (!on) { if (this.cells.size && !city?.near(game.player, 600)) this.clear(); return; }
-    if (Math.max(Math.abs(x), Math.abs(y)) > CITY.half + reach) { if (this.cells.size) this.clear(); return; }
+    if (!city.near(game.player, reach + 60)) { if (this.cells.size) this.clear(); return; }
     // (the pictures, a layer a frame, or all at once on arriving in the middle of it)
     const t0 = performance.now(), snap = t0 - (this.view.snapT ?? -1e9) < 2500;
     if (!stack) { this.job ||= paintStack(); do if (this.job.next().done) break; while (snap || performance.now() - t0 < BUDGET); if (!stack) return; U.cityMap.value = stack; MAT = material(THREE.FrontSide); MAT2 = material(THREE.DoubleSide); this.view.renderer.initTexture?.(stack); }
     const night = this.view.night || 0, hour = ((game.days?.hour ?? 12) + 24) % 24, late = hour > 23 || hour < 6.5;
     U.cLit.value = night * (late ? 0.06 : 0.42); U.cShop.value = night * (hour > 21.5 || hour < 7 ? 0.12 : 1);
-    const want = [], R = Math.ceil(reach / SIDE) + 1, ci = Math.floor((x + EDGE) / SIDE), cj = Math.floor((y + EDGE) / SIDE);
-    for (let j = Math.max(0, cj - R); j <= Math.min(CELLS - 1, cj + R); j++) for (let i = Math.max(0, ci - R); i <= Math.min(CELLS - 1, ci + R); i++) {
-      const k = j * CELLS + i, c = city.cells[k];
+    const want = [], R = Math.ceil(reach / SIDE) + 1, ci = Math.floor(x / SIDE), cj = Math.floor(y / SIDE);
+    for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
+      const k = cellKey(i, j), c = city.cells.get(k);
       if (!c) continue;
       const d = Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.y0 - y, 0, y - c.y1));
       if (d < reach + (this.cells.has(k) ? 30 : 0)) want.push([d, k, c]);
@@ -300,7 +300,7 @@ export class CityView {
     }
   }
   mesh(make, c, k, mat) {
-    const ox = (k % CELLS) * SIDE - EDGE, oz = Math.floor(k / CELLS) * SIDE - EDGE, m = new THREE.Mesh(make(c, ox, oz), mat);
+    const ox = c.ox, oz = c.oy, m = new THREE.Mesh(make(c, ox, oz), mat);
     m.position.set(CITY.x + ox, 0, CITY.y + oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = make === shell; m.receiveShadow = true;
     this.group.add(m); m.updateMatrixWorld(true);
     return m;

@@ -6,7 +6,7 @@ import os, sys, glob, pickle, time, math, collections, struct, re, html, random,
 import numpy as np
 from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, CITY
-D = sys.argv[1] + '/pueblos'; ROOT = os.path.join(HERE, '..', '..'); OUT = ROOT + '/assets/towns'
+D = sys.argv[1] + '/pueblos'; ROOT = os.path.join(HERE, '..', '..'); OUT = D + '/horno'   # (pack.py makes the game's files of them)
 B, MG = 2048, 48; N = B + 2 * MG; CELL = 64; NC = B // CELL
 FOOT, STREET, ROAD, TRACK = 0, 1, 2, 3
 SPOT = json.load(open(HERE + '/home.json')) if os.path.exists(HERE + '/home.json') else []   # (what the village's own buildings stand on: tiles)

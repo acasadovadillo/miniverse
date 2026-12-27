@@ -1,132 +1,212 @@
-// The city: Castelló de la Plana as it is, 26 km from the village, at its real place and size (docs/planes/PLAN-ciudad.md). Here, what every
-// thread has to know of it, worked out by tools/city from official data and packed in citydata.js: the height of its ground, what each
-// piece of it is (paved, a garden, with a house over it) and its streets. Pure: no game and no DOM. The houses themselves are in
-// src/city.js, which asks for them on coming near.
-// Metres from ORIGIN (x east, y south) are «local»; the world's tiles are what everybody else speaks.
-import { HEIGHTS, LAND, STREETS, NAMES } from './citydata.js';
+// The towns: every village, town and city of the land one can go to, as it is, at its real place and size (docs/planes/PLAN-localidades.md),
+// and all the streets, roads and tracks there are. Here, what every thread has to know of them: the height of a town's ground, what each
+// piece of it is (paved, a garden, with a house over it) and its streets. Worked out by tools/towns from official data: the buildings of
+// the Direccion General del Catastro, and the heights and the ways of the Instituto Geografico Nacional (assets/LICENCIAS.md).
+// Pure: no game and no DOM. The houses themselves are in src/city.js.
+//
+// It comes by squares: a block is 2,048 m by 2,048, counted from CITY (metres from there are «local»); a region, 4 by 4 blocks, is a file
+// (assets/towns/land), asked for before anything of that ground is worked out (needLand, fetchLand). What is asked of a region not here yet
+// is answered as if it were open country. A block is opened when it is first wanted, and only the last ones used are kept open.
+import { REGIONS, TOWNS_V, URBAN0, URBAN } from './townindex.js';
 import { vnoise as vn } from '../util.js';
 
-export const CITY = { x: -18595, y: 18544, half: 1700, name: 'Castelló de la Plana' };
-const REACH = 1900, STEP = 20, GN = 191, MELT = 1690, CELL = 4, M = 850;
+export const CITY = { x: -22725, y: -7032, half: 1700, name: 'Castelló de la Plana' };   // (its Plaza Mayor)
+export const TURN = 1.06096;                   // how far its true east is turned from the x of the game, towards y (rad): sheets.js
+export const BLOCK = 2048, SIDE = 4;           // m of a block; blocks of a region, each way
+const RS = BLOCK * SIDE, GN = BLOCK / 16 + 1, CELL = 4, M = BLOCK / CELL, OPEN = 28, KEEP = 48;   // (the points of its grid of heights; the cells of its land; the blocks kept open, and the regions kept)
 const B90 = c => (c > 92 ? c - 36 : c - 35);
 // What a piece of land is (landAt)
 export const WILD = 0, PAVED = 1, GARDEN = 2, BUILT = 3;
-// The kinds of street: for walking (stone from wall to wall), with its tarmac and pavements, a road out of the houses
-export const FOOT = 0, STREET = 1, ROAD = 2;
+// The kinds of way: for walking (stone from wall to wall), a street with its tarmac and pavements, a road out of the houses, a dirt track
+export const FOOT = 0, STREET = 1, ROAD = 2, TRACK = 3;
 
-let heights = null, land = null, streets = null, cells = null, names = null;
-function openHeights() {
-  heights = new Float32Array(GN * GN);
-  let k = 0;
-  for (let j = 0; j < GN; j++) for (let i = 0, p = j ? heights[(j - 1) * GN] * 10 : 0; i < GN; i++) {
-    let d = B90(HEIGHTS.charCodeAt(k++));
-    if (d === 89) { p = B90(HEIGHTS.charCodeAt(k)) * 90 + B90(HEIGHTS.charCodeAt(k + 1)) - 4050; k += 2; } else p = Math.round(p) + d - 44;
-    heights[j * GN + i] = p / 10;
+// ---------- the files ----------
+const there = new Set(REGIONS), regions = new Map(), asked = new Map(), blocks = new Map(), num = (i, j) => (i + 512) * 1024 + j + 512;
+let tick = 0, version = 0, lastK = -1, lastB = null;
+export const landVersion = () => version;      // (goes up with each region that comes)
+const at = new URL('../../assets/towns/', import.meta.url);
+export const townUrl = f => new URL(`${f}?v=${TOWNS_V}`, at);
+// The regions with something in them that a square of the world (tiles) needs and are not here: [their numbers…], or null
+export function needLand(x0, y0, x1, y1) {
+  let out = null;
+  for (let j = Math.floor((y0 - CITY.y) / RS); j <= Math.floor((y1 - CITY.y) / RS); j++) for (let i = Math.floor((x0 - CITY.x) / RS); i <= Math.floor((x1 - CITY.x) / RS); i++) { const k = num(i, j); if (there.has(k) && !regions.has(k)) (out ||= []).push(k); }
+  return out;
+}
+// They come: a promise. What cannot be had after some tries is taken for open country (told once, by who asks)
+export function fetchLand(keys) { return Promise.all(keys.map(k => { let p = asked.get(k); if (!p) { p = one(k).finally(() => asked.delete(k)); asked.set(k, p); } return p; })); }
+async function one(k) {
+  const name = `land/${Math.floor(k / 1024) - 512}_${k % 1024 - 512}.bin`;
+  for (let t = 0; ; t++) {
+    try { const r = await fetch(townUrl(name)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return putLand(k, await r.arrayBuffer()); }
+    catch (e) { if (t >= 4) { console.warn('Towns:', e); putLand(k, null); return; } await new Promise(r => setTimeout(r, 400 * 2 ** t)); }
   }
 }
-function openLand() {
-  land = new Uint8Array(M * M);
-  for (let k = 0, z = 0; k < LAND.length; k += 2) { const a = B90(LAND.charCodeAt(k)), n = (a % 22) * 90 + B90(LAND.charCodeAt(k + 1)); land.fill((a / 22) | 0, z, z + n); z += n; }
+// (also for who has the file by other means: the tests)
+export function putLand(k, buf) {
+  regions.set(k, buf && new Uint8Array(buf)); version++;
+  const i = (Math.floor(k / 1024) - 512) * SIDE, j = (k % 1024 - 512) * SIDE;
+  for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) blocks.delete(num(i + a, j + b));
+  if (regions.size > KEEP) for (const q of regions.keys()) { if (q !== k) { regions.delete(q); break; } }
+  lastK = -1;
 }
-// The streets, link by link: { kind, half (m of tarmac to each side), name, e0, e1 (how many links meet at each end), wide (m from wall
-// to wall), pts [x, y…] (tiles), len }, and which stretches pass by each chunk
-function openStreets() {
-  names = NAMES.split('|'); streets = []; cells = new Map();
-  for (const s of STREETS.split(' ')) {
-    const n = i => B90(s.charCodeAt(i)), big = i => n(i) * 8100 + n(i + 1) * 90 + n(i + 2) - 25000, two = i => n(i) * 90 + n(i + 1) - 4050;
-    const e = n(4), S = { id: streets.length, kind: n(0), half: n(1) / 10, name: names[two(2)] || '', e0: (e / 9) | 0, e1: e % 9, wide: n(5) / 2, pts: null, len: 0 };
-    let x = big(6), y = big(9);
-    const p = [CITY.x + x / 10, CITY.y + y / 10];
-    for (let i = 12; i < s.length; i += 4) { x += two(i); y += two(i + 2); p.push(CITY.x + x / 10, CITY.y + y / 10); }
-    S.pts = Float64Array.from(p);
-    const R = S.half + 4;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const ax = p[i], ay = p[i + 1], bx = p[i + 2], by = p[i + 3], l = Math.hypot(bx - ax, by - ay), q = [S, ax, ay, bx, by, S.len, l];
+// The block (i, j), opened: null, nothing in it (or not here yet)
+function block(i, j) {
+  const k = num(i, j);
+  if (k === lastK) return lastB;
+  let b = blocks.get(k);
+  if (b === undefined) {
+    const I = Math.floor(i / SIDE), J = Math.floor(j / SIDE), R = regions.get(num(I, J));
+    if (!R) return null;
+    const n = (j - J * SIDE) * SIDE + i - I * SIDE, D = new DataView(R.buffer), from = D.getUint32(n * 4, true), to = D.getUint32(n * 4 + 4, true);
+    b = to > from ? open(R, from, i, j) : null;
+    blocks.set(k, b);
+    if (blocks.size > OPEN * 3) shut();
+  }
+  if (b) b.used = ++tick;
+  lastK = k; lastB = b;
+  return b;
+}
+function shut() {
+  const L = [...blocks].filter(q => q[1]).sort((a, b) => b[1].used - a[1].used);
+  blocks.clear();
+  for (const [k, b] of L.slice(0, OPEN)) blocks.set(k, b);
+}
+// How a block is written: tools/towns/bake.py
+function open(S, k, i, j) {
+  const T = new TextDecoder(), uv = () => { let v = 0, s = 0, c; do { c = S[k++]; v += (c & 127) * 2 ** s; s += 7; } while (c & 128); return v; }, vi = () => { const v = uv(); return v & 1 ? -(v + 1) / 2 : v / 2; };
+  const b = { i, j, x: CITY.x + i * BLOCK, y: CITY.y + j * BLOCK, houses: S[k++] === 1, w: null, h: null, land: null, streets: [], cells: new Map(), edge: null, used: 0 };
+  if (S[k++]) {
+    const w = (b.w = new Uint8Array(GN * GN)), h = (b.h = new Float32Array(GN * GN));
+    for (let z = 0; z < w.length;) { const v = uv(), n = Math.floor(v / 9); w.fill(v % 9, z, z + n); z += n; }
+    for (let z = 0, p = 0; z < w.length; z++) if (w[z]) h[z] = (p += vi()) / 10;
+  }
+  const runs = uv();
+  if (runs > 1) { b.land = new Uint8Array(M * M); for (let r = 0, z = 0; r < runs; r++) { const v = uv(), n = v >> 2; if (v & 3) b.land.fill(v & 3, z, z + n); z += n; } } else uv();
+  const names = []; for (let n = uv(); n > 0; n--) { const l = uv(); names.push(l ? T.decode(S.subarray(k, k + l)) : ''); k += l; }
+  // (the ways, link by link: { kind, half (m of tarmac to each side), name, e0, e1 (how many links meet at each end), wide (m from wall to
+  // wall), pts [x, y…] (tiles), len }, and which stretches pass by each chunk)
+  for (let n = uv(), id = 0; id < n; id++) {
+    const kind = uv(), half = uv() / 10, name = names[uv()] || '', e = uv(), wide = uv() / 2, c = uv(), p = new Float64Array(c * 2), s = { id, kind, half, name, e0: (e / 9) | 0, e1: e % 9, wide, pts: p, len: 0 };
+    for (let q = 0, x = 0, y = 0; q < c; q++) { p[q * 2] = b.x + (x += vi()) / 10; p[q * 2 + 1] = b.y + (y += vi()) / 10; }
+    const R = half + 4;
+    for (let q = 0; q + 3 < p.length; q += 2) {
+      const ax = p[q], ay = p[q + 1], bx = p[q + 2], by = p[q + 3], l = Math.hypot(bx - ax, by - ay), g = [s, ax, ay, bx, by, s.len, l];
       for (let cy = Math.floor((Math.min(ay, by) - R) / 16); cy <= Math.floor((Math.max(ay, by) + R) / 16); cy++) for (let cx = Math.floor((Math.min(ax, bx) - R) / 16); cx <= Math.floor((Math.max(ax, bx) + R) / 16); cx++) {
-        const mx = cx * 16 + 8, my = cy * 16 + 8;
-        if (off(mx, my, ax, ay, bx, by) > R + 11.4) continue;
-        const k = cy * 65536 + cx, L = cells.get(k);
-        if (L) L.push(q); else cells.set(k, [q]);
+        if (off(cx * 16 + 8, cy * 16 + 8, ax, ay, bx, by) > R + 11.4) continue;
+        const z = cy * 65536 + cx, L = b.cells.get(z);
+        if (L) L.push(g); else b.cells.set(z, [g]);
       }
-      S.len += l;
+      s.len += l;
     }
-    streets.push(S);
+    b.streets.push(s);
   }
+  return b;
 }
+const blockAt = (x, y) => block(Math.floor((x - CITY.x) / BLOCK), Math.floor((y - CITY.y) / BLOCK));
 function off(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0; return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
+// Has the block (i, j) houses (a file of its own)? false too while its region is not here
+export const blockHouses = (i, j) => !!block(i, j)?.houses;
 
-// Is (x, y) within the square the city is known in (m metres more)?
-export const inCity = (x, y, m = 0) => Math.abs(x - CITY.x) < CITY.half + m && Math.abs(y - CITY.y) < CITY.half + m;
-// The name of where one is in the city: the street's, or the last one by here; null out of its houses and streets
-let last = '';
+// ---------- the land ----------
+// Is (x, y) in a block with a town in it, or within m metres of one?
+export function inCity(x, y, m = 0) {
+  if (blockAt(x, y)?.land) return true;
+  return m > 0 && !!(blockAt(x - m, y)?.land || blockAt(x + m, y)?.land || blockAt(x, y - m)?.land || blockAt(x, y + m)?.land);
+}
+export const chunkInCity = (cx, cy) => !!blockAt(cx * 16 + 8, cy * 16 + 8)?.land;
+// The land h with a town's own ground in it, where there is one. base: the height the real land has there by the coarse data (earth.js)
+export function cityGround(h, x, y, base) {
+  const b = blockAt(x, y);
+  if (!b?.w) return h;
+  const u = (x - b.x) / 16, v = (y - b.y) / 16, i = u | 0, j = v | 0, k = j * GN + i, W = b.w, a = W[k], c = W[k + 1], d = W[k + GN], e = W[k + GN + 1];
+  if (!(a | c | d | e)) return h;
+  const s = u - i, t = v - j, w = ((a * (1 - s) + c * s) * (1 - t) + (d * (1 - s) + e * s) * t) / 8, H = b.h;
+  return h + (base() + (H[k] * (1 - s) + H[k + 1] * s) * (1 - t) + (H[k + GN] * (1 - s) + H[k + GN + 1] * s) * t - h) * w;
+}
+const cellOf = (x, y) => { const b = blockAt(x, y); return b?.land ? b.land[((y - b.y) / CELL | 0) * M + ((x - b.x) / CELL | 0)] : WILD; };
+export const landAt = cellOf;
+// How paved it is there, 0 to 1, smoothly from one piece of land to the next (for the paint)
+export function pavedAt(x, y) {
+  const a = (x - CITY.x) / CELL - 0.5, b = (y - CITY.y) / CELL - 0.5, i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j, v = (p, q) => cellOf(CITY.x + (p + 0.5) * CELL, CITY.y + (q + 0.5) * CELL) & 1;
+  return (v(i, j) * (1 - s) + v(i + 1, j) * s) * (1 - t) + (v(i, j + 1) * (1 - s) + v(i + 1, j + 1) * s) * t;
+}
+// Is there a town at (x, y)? (of all the land, at any time: squares of 64 m with ten houses or more round them; for the maps from afar)
+let urban = null;
+export function townAt(x, y) {
+  if (!urban) { urban = new Set(); for (let k = 0, p = URBAN0; k < URBAN.length;) { let v = B90(URBAN.charCodeAt(k++)); if (v === 89) { v = B90(URBAN.charCodeAt(k)) * 8100 + B90(URBAN.charCodeAt(k + 1)) * 90 + B90(URBAN.charCodeAt(k + 2)); k += 3; } urban.add(p += v); } }
+  return urban.has((Math.floor((y - CITY.y) / 64) + 2048) * 4096 + Math.floor((x - CITY.x) / 64) + 2048);
+}
+
+// ---------- the ways ----------
+// The stretches of way by a chunk: [[street, ax, ay, bx, by, metres along at a, length]…], or null
+export function streetsIn(cx, cy) {
+  const b = blockAt(cx * 16 + 8, cy * 16 + 8), z = cy * 65536 + cx;
+  // (by the side of its block, those of the next one too)
+  const u = cx * 16 - CITY.x, v = cy * 16 - CITY.y, m = 24, ex = u - Math.floor(u / BLOCK) * BLOCK, ey = v - Math.floor(v / BLOCK) * BLOCK;
+  if (ex > m && ey > m && ex < BLOCK - 16 - m && ey < BLOCK - 16 - m) return b?.cells.get(z) || null;
+  const had = b?.edge?.get(z);
+  if (had !== undefined) return had;
+  let L = null; const i = Math.floor((cx * 16 + 8 - CITY.x) / BLOCK), j = Math.floor((cy * 16 + 8 - CITY.y) / BLOCK);
+  for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const o = block(i + p, j + q)?.cells.get(z); if (o) L = L ? L.concat(o) : o; }
+  if (b) { if (b.edgeV !== version) { b.edge = new Map(); b.edgeV = version; } b.edge.set(z, L); }
+  return L;
+}
+// The street (a road, a track) nearest to (x, y) within reach m (its middle line), and how far off: HIT (reused), or null
+const HIT = { s: null, d: 0, yaw: 0, side: 0 };
+export function streetAt(x, y, reach = 12, track = false) {
+  const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
+  if (!L) return null;
+  HIT.s = null; HIT.d = reach;
+  for (const q of L) { if (q[0].kind === TRACK && !track) continue; const d = off(x, y, q[1], q[2], q[3], q[4]); if (d < HIT.d) { HIT.d = d; HIT.s = q[0]; HIT.yaw = Math.atan2(q[3] - q[1], q[4] - q[2]); HIT.side = ((x - q[1]) * (q[4] - q[2]) - (y - q[2]) * (q[3] - q[1])) / (q[6] || 1); } }
+  return HIT.s ? HIT : null;
+}
+// The streets of the block (x, y) is in
+export const streetsBy = (x, y) => blockAt(x, y)?.streets || [];
+// Is tile (tx, ty) street, pavement or square (hard under the feet; nothing grows on it)? And on the tarmac or a road (for wheels)?
+export const cityPaved = (tx, ty) => (cellOf(tx + 0.5, ty + 0.5) & 1) === 1 || onTarmac(tx + 0.5, ty + 0.5, 0.6);
+export function onTarmac(x, y, m = 0) {
+  const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
+  if (!L) return false;
+  for (const q of L) if (q[0].kind !== TRACK && off(x, y, q[1], q[2], q[3], q[4]) < q[0].half + m) return true;
+  return false;
+}
+// Metres from (x, y) to the edge of the nearest way, less than 0 on it (99: none by). For the ground: where one crosses a river it goes over
+// it on a bank of its own (earth.js)
+export function wayAt(x, y) {
+  const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
+  let d = 99;
+  if (L) for (const q of L) { const e = off(x, y, q[1], q[2], q[3], q[4]) - Math.max(1.4, q[0].half); if (e < d) d = e; }
+  return d;
+}
+// A town's own land: no orchards, bushes or wild grass on it (gen.js)
+export const cityOwn = (tx, ty) => cellOf(tx + 0.5, ty + 0.5) !== WILD || onTarmac(tx + 0.5, ty + 0.5, 0.6);
+// The bits of each tile of a chunk (ON: the way itself; CLEAR: its sides, where nothing big grows), or null: none
+export const ON = 1, CLEAR = 2;
+const masks = new Map();
+export function wayMask(cx, cy) {
+  const L = streetsIn(cx, cy);
+  if (!L) return null;
+  const k = cy * 65536 + cx, had = masks.get(k);
+  if (had?.L === L) return had.m;
+  const m = new Uint8Array(256); let any = false;
+  for (const [s, ax, ay, bx, by] of L) for (let t = 0; t < 256; t++) { const d = off(cx * 16 + (t & 15) + 0.5, cy * 16 + (t >> 4) + 0.5, ax, ay, bx, by) - Math.max(1, s.half); if (d < 1.7) { any = true; m[t] |= d < 0.35 ? ON | CLEAR : CLEAR; } }
+  if (masks.size > 1200) masks.clear();
+  masks.set(k, { L, m: any ? m : null });
+  return any ? m : null;
+}
+export const wayBits = (tx, ty) => { const m = wayMask(Math.floor(tx / 16), Math.floor(ty / 16)); return m ? m[((ty % 16 + 16) % 16) * 16 + (tx % 16 + 16) % 16] : 0; };
+
+// The name of where one is in a town: the street's, or the last one by here; null out of its houses and streets
+let last = '', lastT = 0;
 export function cityStreet(x, y) {
-  if (!inCity(x, y) || landAt(x, y) === WILD) return null;
-  const u = x - CITY.x, v = y - CITY.y;
-  if (u > -16 && u < 38 && v > -17 && v < 13) return (last = 'Plaza Mayor');   // (a square, not the street nearest to its middle)
+  if (landAt(x, y) === WILD) { if (++lastT > 60) last = ''; return null; }
+  lastT = 0;
+  const u = x - CITY.x, v = y - CITY.y, a = u * 0.488 + v * 0.8728, b = v * 0.488 - u * 0.8728;
+  if (a > -16 && a < 38 && b > -17 && b < 13) return (last = 'Plaza Mayor');   // (a square, not the street nearest to its middle)
   const h = streetAt(x, y, 16);
   if (h && h.s.name) last = h.s.name;
   return last;
 }
-export const chunkInCity = (cx, cy) => inCity(cx * 16 + 8, cy * 16 + 8, 8);
-// How much of the ground at (x, y) is the city's: 1 in it, 0 from REACH m on
-export function cityWeight(x, y) {
-  const e = Math.max(Math.abs(x - CITY.x), Math.abs(y - CITY.y));
-  if (e >= REACH - 1) return 0;
-  if (e <= MELT) return 1;
-  const t = (REACH - 1 - e) / (REACH - 1 - MELT);
-  return t * t * (3 - 2 * t);
-}
-// The real height of its ground (m over the sea), smooth between one known point and the next
-export function cityHeight(x, y) {
-  if (!heights) openHeights();
-  const a = Math.max(0, Math.min(GN - 1.001, (x - CITY.x + REACH) / STEP)), b = Math.max(0, Math.min(GN - 1.001, (y - CITY.y + REACH) / STEP)), i = a | 0, j = b | 0, s = a - i, t = b - j, k = j * GN + i;
-  return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + GN] * (1 - s) + heights[k + GN + 1] * s) * t;
-}
-// The land h with the city's ground in it
-export function cityGround(h, x, y) { const w = cityWeight(x, y); return w > 0 ? h + (cityHeight(x, y) - h) * w : h; }
-
-const cellAt = (i, j) => (i < 0 || j < 0 || i >= M || j >= M ? WILD : land[j * M + i]);
-export function landAt(x, y) {
-  if (!inCity(x, y)) return WILD;
-  if (!land) openLand();
-  return cellAt(((x - CITY.x + CITY.half) / CELL) | 0, ((y - CITY.y + CITY.half) / CELL) | 0);
-}
-// How paved it is there, 0 to 1, smoothly from one piece of land to the next (for the paint)
-export function pavedAt(x, y) {
-  if (!inCity(x, y)) return 0;
-  if (!land) openLand();
-  const a = (x - CITY.x + CITY.half) / CELL - 0.5, b = (y - CITY.y + CITY.half) / CELL - 0.5, i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j, v = (p, q) => (cellAt(p, q) & 1);
-  return (v(i, j) * (1 - s) + v(i + 1, j) * s) * (1 - t) + (v(i, j + 1) * (1 - s) + v(i + 1, j + 1) * s) * t;
-}
-export const allStreets = () => { if (!streets) openStreets(); return streets; };
-// The stretches of street by a chunk: [[street, ax, ay, bx, by, metres along at a, length]…], or null
-export function streetsIn(cx, cy) {
-  if (!chunkInCity(cx, cy) && !inCity(cx * 16 + 8, cy * 16 + 8, 200)) return null;
-  if (!cells) openStreets();
-  return cells.get(cy * 65536 + cx) || null;
-}
-// The street nearest to (x, y) within reach m (its middle line), and how far off: HIT (reused), or null
-const HIT = { s: null, d: 0, yaw: 0 };
-export function streetAt(x, y, reach = 12) {
-  const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
-  if (!L) return null;
-  HIT.s = null; HIT.d = reach;
-  for (const q of L) { const d = off(x, y, q[1], q[2], q[3], q[4]); if (d < HIT.d) { HIT.d = d; HIT.s = q[0]; HIT.yaw = Math.atan2(q[3] - q[1], q[4] - q[2]); } }
-  return HIT.s ? HIT : null;
-}
-// Is tile (tx, ty) street, pavement or square (hard under the feet; nothing grows on it)? And on the tarmac or a road (for wheels)?
-export function cityPaved(tx, ty) {
-  if (!inCity(tx, ty, 200)) return false;
-  return (landAt(tx + 0.5, ty + 0.5) & 1) === 1 || onTarmac(tx + 0.5, ty + 0.5, 0.6);
-}
-export function onTarmac(x, y, m = 0) {
-  const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
-  if (!L) return false;
-  for (const q of L) if (off(x, y, q[1], q[2], q[3], q[4]) < q[0].half + m) return true;
-  return false;
-}
-// The city's own land: no orchards, bushes or wild grass on it (gen.js)
-export const cityOwn = (tx, ty) => inCity(tx, ty, 200) && (landAt(tx + 0.5, ty + 0.5) !== WILD || cityPaved(tx, ty));
 
 // ---------- the paint of the ground (ground.js paintPixels) ----------
 const TAR = [74, 75, 78], TAR2 = [92, 92, 93], LINE = [214, 214, 208], KERB = [168, 164, 156], SLAB = [158, 152, 142], SLAB2 = [176, 168, 154], STONE = [170, 158, 138], DIRT = [138, 120, 92];
@@ -135,6 +215,7 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 export function cityPaint(x, y, col, L) {
   let d = 99, S = null, q0 = null, along = 0, over = 0;
   if (L) for (const q of L) {
+    if (q[0].kind === TRACK) continue;   // (ground.js paints those)
     const dx = q[3] - q[1], dy = q[4] - q[2], l = q[6] || 1, t = Math.max(0, Math.min(1, ((x - q[1]) * dx + (y - q[2]) * dy) / (l * l))), D = Math.hypot(x - q[1] - t * dx, y - q[2] - t * dy), e = D - (q[0].kind === FOOT ? -0.3 : q[0].half);
     if (e < 0 && q[0].kind !== FOOT && S && S !== q[0] && d < 0) over++;
     if (e < d) { d = e; S = q[0]; q0 = q; along = q[5] + t * l; }
@@ -179,10 +260,10 @@ function slab(x, y, n, g) {
 const ROOFS = [[178, 122, 92], [190, 150, 118], [172, 160, 146], [186, 134, 100]], TREE = [96, 122, 74];
 // The colour of a spot seen from above on a map whose px is s m wide, or null: the land's own
 export function cityPx(x, y, s = 1) {
-  if (!inCity(x, y, 150)) return null;
   const v = landAt(x, y);
   if (v === BUILT) return ROOFS[(vn(Math.floor(x / 14) * 3.3, Math.floor(y / 14) * 3.7, 5106) * 4) & 3];
   const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
-  if (L) for (const q of L) if (off(x, y, q[1], q[2], q[3], q[4]) < Math.max(q[0].half, s * 0.5)) return q[0].kind === FOOT ? STONE : [128, 128, 130];
-  return v === PAVED ? [176, 170, 160] : v === GARDEN ? TREE : null;
+  let c = null;
+  if (L) for (const q of L) if (off(x, y, q[1], q[2], q[3], q[4]) < Math.max(q[0].half, s * 0.5)) { if (q[0].kind !== TRACK) return q[0].kind === FOOT ? STONE : [128, 128, 130]; c = DIRT; }
+  return c || (v === PAVED ? [176, 170, 160] : v === GARDEN ? TREE : null);
 }
