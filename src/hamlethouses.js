@@ -35,7 +35,7 @@ const num = Number.isFinite;
 
 // The house for sale of a hamlet (its plan L), or null: { key, x0, y0, x1, y1, at, sx, sy, yaw (its board's), price, bare, nm }
 export function saleOf(poi, L) {
-  if (!L?.homes?.length) return null;
+  if (!L?.homes?.length || L.town) return null;   // (the real towns' houses are their people's; one lives there in a flat: cityflats.js)
   const full = L.homes.filter(h => !h.empty), n = Math.min(3, full.length, L.work.length, 1 + Math.floor(ihash(poi.id, 51, 7177) * 3));   // (as hamletfolk.js residentsOf)
   const h = L.homes.find(o => o.empty) || full[n];
   if (!h) return null;

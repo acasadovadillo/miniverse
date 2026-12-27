@@ -32,16 +32,17 @@ import { CHUNK, WorldGen, WORLD_SEED } from './world/gen.js';
 import { TOWER, TOWER_HEIGHTS, GALLERY, towerFloor, towerColliders, holeOf, chestSpot, poiModel } from './world/tower.js';
 import { SEE_R, LOOK_CHUNKS } from './lookout.js';
 import { Sites, sitesFor, LegacyPlaces, SITE_TIERS, READY, TIERS } from './world/sites.js';
-import { SPECIALTIES, LANDMARKS, hamletLayout, hamletPlan, deckColliders, deckHeight, TIMBER_L } from './world/hamlets.js';
-import { CRAG } from './world/placed.js';
-import { Roads, roadsFor, landmarksOf, BRIDGE_MAX, TRACK_RANGE } from './world/roads.js';
+import { SPECIALTIES, LANDMARKS, hamletPlan, deckColliders, deckHeight, TIMBER_L } from './world/hamlets.js';
+import { HAMLET_LIST } from './world/placed.js';
+import { NET } from './world/roadnet.js';
+import { Roads, roadsFor } from './world/roads.js';
 import { readArms } from './roadside.js';
 import { stopAt } from './hamletfolk.js';
 import { roofShape, roofPitch, SLAB_PITCH } from './world/roof.js';
 import { rowBoatGeo } from './three/places3d.js';
 import { boatModel } from './three/actors.js';
 import { PLACE_ITEMS } from './items.js';
-import { nameOf, stateOf, storyOf, ROOT_COUNT, QUAL_COUNT } from './world/names.js';
+import { nameOf, stateOf, storyOf } from './world/names.js';
 import { freeze, freezeMore, extend, readPlaces, touched, boxOf, gap, NEAR_FROZEN, KEEP_FOUND, FORM } from './world/frozenplaces.js';
 import { placesHtml } from './ui/placespage.js';
 import * as LS from './livesync.js';
@@ -6231,20 +6232,6 @@ async function soloTests(game) {
   });
   // ---------- sites and names (Plan R7-1) ----------
   const V4 = [CENTER.x, CENTER.y], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  await test('sites (english): density: few, none on water nor by the village; the first ring has a hamlet, a watchtower, a camp and a cave', async () => {
-    const S = new Sites(WORLD_SEED), t0 = performance.now(), list = S.near(...V4, 2000), ms = performance.now() - t0, n = t => list.filter(s => s.tier === t).length;
-    console.log(`sites: ${list.length} in 2 km (${TIERS.map(t => `${t} ${n(t)}`).join(', ')}), ${ms.toFixed(0)} ms, ${S.stats.cells} cells, worst ${S.stats.worst.toFixed(1)} ms`);
-    check(n('hamlet') >= 3 && n('hamlet') <= 10, `${n('hamlet')} hamlets`); check(n('major') >= 3 && n('major') <= 12, `${n('major')} majors`); check(n('minor') >= 80 && n('minor') <= 250, `${n('minor')} minors`);   // (the real plain: hamlets a kilometre apart)
-    const ready = list.filter(s => READY.has(s.kind)).length; check(ready > 40 && ready < 200, `${ready} places`);
-    for (const s of list) { S.probe(s.x, s.y); check(S.u <= 0, `${s.kind} ${s.key} on water`); check(Math.hypot(s.x - V4[0], s.y - V4[1]) >= 110, `${s.kind} by the village`); }
-    for (const [k, r] of [['aldea', 1200], ['torre', 1200], ['campamento', 1200], ['cueva', 1700]]) check(list.some(s => s.kind === k && Math.hypot(s.x - V4[0], s.y - V4[1]) < r), `no ${k} in the first ring`);
-    check(S.nearest(...V4, ['mina'], 2500), 'no mine near');
-    // (a small one, never by a great one or a hamlet)
-    const big = list.filter(s => s.tier === 'hamlet' || s.tier === 'major');
-    for (const s of list) if (s.tier === 'minor' || s.tier === 'cave') check(!big.some(b => far(b, s) < (s.x === CRAG.x ? 15 : 40)), `${s.kind} ${s.key} on top of another`);   // (the tower over the cave by the village, on its outcrop)
-    // (siting in the idle time: 1.5 ms a cell on average)
-    check(S.stats.ms / S.stats.cells < 3, `${(S.stats.ms / S.stats.cells).toFixed(2)} ms a cell`);
-  });
   await test('sites (english): deterministic and pure: two instances, any order and a worker agree; at() and the keys', async () => {
     const A = new Sites(WORLD_SEED), B2 = new Sites(WORLD_SEED), id = s => `${s.kind}@${s.x},${s.y},${s.z},${s.key},${s.id}`, say = l => l.map(id).sort().join('|');
     const a = A.near(400, -300, 900); B2.near(-3000, 800, 500); const b = [...B2.near(700, -100, 300), ...B2.near(400, -300, 900)].filter((s, i, l) => l.findIndex(q => q.key === s.key && q.tier === s.tier) === i && far(s, { x: 400, y: -300 }) <= 900);
@@ -6254,6 +6241,13 @@ async function soloTests(game) {
     const url = URL.createObjectURL(new Blob([`import { Sites } from '${new URL('./world/sites.js', import.meta.url).href}'; onmessage = e => postMessage(new Sites(e.data).near(400, -300, 900).map(s => s.kind + '@' + s.x + ',' + s.y + ',' + s.z + ',' + s.key + ',' + s.id).sort().join('|'));`], { type: 'text/javascript' }));
     const wk = new Worker(url, { type: 'module' });
     try { const said = await new Promise((res, rej) => { wk.onmessage = e => res(e.data); wk.onerror = e => rej(new Error(e.message)); wk.postMessage(WORLD_SEED); setTimeout(() => rej(new Error('the worker does not answer')), 30000); }); check(said === say(a), 'the worker gives others'); } finally { wk.terminate(); URL.revokeObjectURL(url); }
+  });
+  await test('places (english): the towns are the real ones: each with its name, its middle dry and by a road, and the net joins them all', async () => {
+    check(HAMLET_LIST.length > 100 && new Set(HAMLET_LIST.map(h => h.key)).size === HAMLET_LIST.length && HAMLET_LIST.every(h => h.name && Number.isFinite(h.x) && h.spots.length), `${HAMLET_LIST.length} towns`);
+    const R = roadsFor(WORLD_SEED), to = new Map(); for (const [a, b] of NET) for (const [p, q] of [[a, b], [b, a]]) to.has(p) ? to.get(p).push(q) : to.set(p, [q]);
+    const seen = new Set(['home']), todo = ['home']; while (todo.length) for (const q of to.get(todo.pop()) || []) if (!seen.has(q)) { seen.add(q); todo.push(q); }
+    check(HAMLET_LIST.every(h => seen.has(h.key)) && seen.has('city'), `not joined: ${HAMLET_LIST.filter(h => !seen.has(h.key)).map(h => h.name).slice(0, 5)}`);
+    check(HAMLET_LIST.every(h => R.armsOf(R.node(h.key)).length > 0), 'a town whose signpost has no arm');
   });
   await test('sites (english): terrain fit: towers on high points, lighthouses to the sea, caves under a slope, hamlets low and dry, camps by water, wrecks on a beach', async () => {
     const S = sitesFor(WORLD_SEED), list = [...S.near(...V4, 3000), ...S.near(-6000, -4500, 3500), ...S.near(0, 9000, 3500)], of = k => list.filter(s => s.kind === k);
@@ -6356,14 +6350,6 @@ async function soloTests(game) {
     } finally { delete L.hostConn; for (const k in keep) { delete L[k]; L[k] = keep[k]; } P.setPlaces(was); }
     check(P.places1 === was && L.role === keep.role, 'not as it was');
   });
-  await test('names (english): unique nearby, the same always, in both languages, with state and history', async () => {
-    const S = sitesFor(WORLD_SEED), list = S.near(...V4, 3000).filter(s => READY.has(s.kind)), by = new Map(), was = getLang();
-    check(new Set(Object.values(ROOT_COUNT)).size > 1 && ROOT_COUNT.rock * QUAL_COUNT >= 33 * 33 && Math.min(...Object.values(ROOT_COUNT)) * QUAL_COUNT >= 25 * 25, 'too few names for a block of cells');
-    for (const s of list) { const k = `${s.kind}:${nameOf(s)}`; for (const q of by.get(k) || []) check(far(q, s) >= 3000, `${k} twice, ${far(q, s).toFixed(0)} m apart`); by.set(k, [...(by.get(k) || []), s]); check(nameOf(s) === nameOf({ ...s }), 'another name'); }
-    console.log(`names: ${list.length} places, ${by.size} names; e.g. ${list.slice(0, 12).map(s => nameOf(s)).join(', ')}`);
-    try { for (const l of ['es', 'en']) { await setLang(l); for (const s of list.slice(0, 120)) { const d = game.places.describe(s); check(!/place\.|\{|undefined|null/.test([d.title, d.kind, d.state, d.story].join('|')) && d.title.includes(nameOf(s)) && d.story.length > 20, `${l} ${s.kind}: ${JSON.stringify(d)}`); } } } finally { await setLang(was); }
-    check(stateOf({ kind: 'aldea', id: 1 }) === 'lived' && stateOf({ kind: 'torre', id: 1 }, 500) === 'kept' && stateOf({ kind: 'torre', id: 1 }) === 'empty' && stateOf({ kind: 'cueva', id: 1 }) === null && storyOf({ kind: 'torre', id: 9 }).builder !== 'people', 'states');
-  });
   await test('explore (english): the discovery message and the feed say its name; the Places page, the map and the legend; ruins are gone; /locate by cells', async () => {
     const P = game.places, big = hud.big, toast = hud.toast, said = [], was = getLang(), keep = [P.found, P.oldFound, P.foundAt];
     try {
@@ -6384,28 +6370,6 @@ async function soloTests(game) {
   });
   // ---------- variety and hamlets (Plan R7-3) ----------
   const dry7 = { wet: () => false, height: () => 0 };
-  await test('places (english): the hamlets: each of a trade that its land gives, two houses at least, all of it dry, low and within its chunks; the same for everyone', async () => {
-    const P = game.places, S = P.sites, list = S.near(...V4, 9000, ['aldea']).map(s => P.poiOf(s.key)).filter(q => q?.form), by = {};
-    check(list.length > 20 && P.places1.r === FORM, `${list.length} hamlets of now`);
-    let worst = 0, sum = 0;
-    for (const a of list) {
-      const t0 = performance.now(), L = P.planOf(a), ms = performance.now() - t0; worst = Math.max(worst, ms); sum += ms;
-      by[L.specialty] = (by[L.specialty] || 0) + 1;
-      const cx = Math.floor(a.x), cy = Math.floor(a.y); check(L.homes.length >= 2 && L.box[0] >= cx - 24 && L.box[1] >= cy - 24 && L.box[2] <= cx + 24 && L.box[3] <= cy + 24, `${a.key}: ${L.homes.length} houses in ${L.box}`);
-      for (const h of L.homes) for (const [x, y] of [[h.x, h.y], [h.x + h.w - 1, h.y], [h.x, h.y + h.h - 1], [h.x + h.w - 1, h.y + h.h - 1], [h.x + (h.w >> 1), h.y + (h.h >> 1)]]) check(!w().natWater(x + 0.5, y + 0.5), `${a.key}: a house in the water`);
-      check(L.homes.some(h => !h.empty) && !L.homes[0].empty, `${a.key}: nobody lives there`);
-      check(Object.values(L.placed).some(v => v.startsWith('puerta')) && Object.keys(L.roof).length > 60, `${a.key}: no houses`);
-      check(L.specialty !== 'fishing' || (L.decks.length === 1 && w().natWater(L.decks[0].x + Math.sin(L.decks[0].yaw) * 6, L.decks[0].y + Math.cos(L.decks[0].yaw) * 6)), `${a.key}: fishers without water`);
-      check(L.work.length >= 1 && (L.specialty !== 'woodcutters' || a.biome !== B.DESERT), `${a.key}: nothing to do`);
-      for (const v of Object.values(L.placed)) check(PIECES[parsePlaced(v)[0]] || ITEMS[parsePlaced(v)[0]], `${a.key}: ${v} is nothing`);
-    }
-    console.log(`hamlets: ${list.length} (${Object.entries(by).map(e => e.join(' ')).join(', ')}); laid out in ${(sum / list.length).toFixed(1)} ms each, ${worst.toFixed(0)} the worst`);
-    check(Object.keys(by).length >= 4, `few trades: ${JSON.stringify(by)}`);
-    const a = list[3], A = JSON.stringify(P.planOf(a), (k, v) => (v instanceof Map ? [...v] : v)); P.plans.delete(a.key); P.lvls?.clear(); check(JSON.stringify(P.planOf(a), (k, v) => (v instanceof Map ? [...v] : v)) === A, 'another time, another hamlet');
-    for (const sp of SPECIALTIES) { const L = hamletLayout(sp); check(L.homes.length >= 3 && L.box[0] >= -24 && L.box[2] <= 24 && L.box[1] >= -24 && L.box[3] <= 24, `${sp}: ${L.box}`); for (const o of L.props) check(modelNamed(o.m), `${sp}: no model ${o.m}`); }
-    // (turned: what is at a tile is there turned, whole)
-    const q = { id: 5, x: 8.5, y: 8.5, biome: B.MEADOW, key: '0,0' }, L = hamletPlan(q, dry7); check(L.homes.length >= 3 && Object.keys(L.placed).length > 150, 'a hamlet on a plain');
-  });
   await test('places (english): everything a place has is built by the players too: every piece and every thing of them has its recipe, its names and its model', async () => {
     const NOT = new Set(['spring', 'salt_lick', 'mine_mouth', 'beached', 'tower_dress', 'crypt_hatch', 'row_boat', 'poi']), seen = new Set(), P = game.places, was = getLang();   // (land, what lies on it, and the boat: B › Exterior)
     for (const s of P.sites.near(...V4, 3500)) { const q = P.poiOf(s.key), L = q?.form && P.planOf(q); if (!L) continue; for (const o of L.props) seen.add(o.m.split(':')[0]); for (const v of [...Object.values(L.placed), ...Object.values(L.floor), ...Object.values(L.roof)]) seen.add(parsePlaced(v)[0]); }
@@ -6507,71 +6471,6 @@ async function soloTests(game) {
   // ---------- roads (Plan R7-4) ----------
   const RB = [-350, -250, 900, 1000], roadList0 = () => { const R = roadsFor(WORLD_SEED); return R.mapSegments(RB).map(q => R.lines.get(q.id)).filter(Boolean); };
   const onBridge = (R, r, x, y) => r.bridges.some(b => deckHeight({ kind: 'timber_bridge', ...b }, x, y) !== null || Math.hypot(b.x - x, b.y - y) < b.L / 2 + 0.4) || R.landmark().some(n => n.deck && Math.hypot(n.x - x, n.y - y) < n.deck.L / 2 + 1);
-  await test('roads (english): continuous: from node to node, no gap at the chunks\' borders, dry but for bridges of 8 tiles and fords; on their tiles, the flag of the routes', async () => {
-    const R = roadsFor(WORLD_SEED), S = R.sites, G = new WorldGen(WORLD_SEED), list = roadList0(), carts = list.filter(r => r.cart); G.setRoads(R);
-    check(carts.length >= 6 && list.length > carts.length, `${carts.length} roads, ${list.length - carts.length} tracks`);
-    check(carts.some(r => r.a === R.node('home') || r.b === R.node('home')), 'none leaves the village');
-    let wetM = 0, all = 0, fords = 0, long = 0, off = 0, tiles = 0, flagged = 0;
-    for (const r of list) {
-      for (let i = 0; i + 1 < r.n; i++) {
-        const ax = r.pts[i * 2], ay = r.pts[i * 2 + 1], bx = r.pts[i * 2 + 2], by = r.pts[i * 2 + 3], l = Math.hypot(bx - ax, by - ay), mx = (ax + bx) / 2, my = (ay + by) / 2;
-        check(l < 14, `${r.id}: a step of ${l.toFixed(1)} m at ${ax.toFixed(0)},${ay.toFixed(0)}`);
-        all += l;
-        if (!r.dry[i]) { if (i === 0 || r.dry[i - 1]) fords++; continue; }
-        for (let k = 0; k < 8; k++) { const x = ax + (bx - ax) * k / 8, y = ay + (by - ay) * k / 8; if (S.wet(x, y) && !onBridge(R, r, x, y) && !inBounds(x, y)) wetM += l / 8; }
-        const cx = Math.floor(mx / CHUNK), cy = Math.floor(my / CHUNK), C = R.inChunk(cx, cy); let there = false;
-        for (let s = 0; s < C?.n && !there; s++) if (C.a[s * 6] === ax && C.a[s * 6 + 1] === ay && C.a[s * 6 + 2] === bx) there = true;
-        check(there, `${r.id}: a stretch is not in its chunk ${cx},${cy}`);
-        // (and in those of both its ends, if they are others)
-        for (const [x, y] of [[ax, ay], [bx, by]]) { const q = R.inChunk(Math.floor(x / CHUNK), Math.floor(y / CHUNK)); let on = false; for (let s = 0; s < q?.n && !on; s++) if (q.a[s * 6] === ax && q.a[s * 6 + 1] === ay) on = true; if (!on) off++; }
-      }
-      for (const b of r.bridges) { check(b.w <= BRIDGE_MAX && b.L >= b.w && TIMBER_L.includes(b.L), `a bridge of ${b.w} by ${b.L}`); const s = Math.sin(b.yaw), c = Math.cos(b.yaw), e = b.L / 2 + 0.3; check(S.wet(b.x, b.y) && !S.wet(b.x + s * e, b.y + c * e) && !S.wet(b.x - s * e, b.y - c * e), `${r.id}: a bridge with no banks at ${b.x},${b.y}`); long = Math.max(long, b.w); }
-    }
-    check(wetM / all < 0.002 && off === 0, `${wetM.toFixed(1)} m in the water of ${all.toFixed(0)}, ${off} stretches cut at a border`);
-    for (const r of carts.slice(0, 4)) for (let i = 4; i < r.n - 4; i += 3) {
-      if (!r.dry[i] || !r.dry[i - 1]) continue;
-      const x = Math.floor(r.pts[i * 2]), y = Math.floor(r.pts[i * 2 + 1]), cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK); if (inBounds(x + 0.5, y + 0.5)) continue;
-      tiles++; check(R.onRoad(x, y), `no road on the tile ${x},${y}`); if (chunkRecord(G, cx, cy).flags[(y - cy * 16) * 16 + x - cx * 16] & 8) flagged++;
-    }
-    check(tiles > 60 && flagged / tiles > 0.97, `${flagged} of ${tiles} tiles with the flag`);
-    console.log(`roads: ${carts.length} roads and ${list.length - carts.length} tracks, ${(all / 1000).toFixed(1)} km, ${list.reduce((n, r) => n + r.bridges.length, 0)} bridges (the widest water ${long}), ${fords} fords; lines ${(R.stats.ms / Math.max(1, R.stats.lines)).toFixed(1)} ms each, the worst ${R.stats.worst.toFixed(0)}`);
-  });
-  await test('roads (english): pure: two instances, whatever is asked first, and a worker agree to the bit; what the worker hands over is what would be worked out here', async () => {
-    const say = R => { const o = []; for (let cy = 2; cy <= 24; cy += 2) for (let cx = -4; cx <= 22; cx += 2) { const C = R.inChunk(cx, cy), m = R.mask(cx, cy); o.push(`${cx},${cy}:${C ? [...C.a].join(',') : ''}:${m ? m.join('') : ''}`); } return o.join('|'); };
-    const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED), C = new Roads(WORLD_SEED); B2.roadsIn(52, 12); B2.roadsIn(-30, 20); for (const s of B2.sites.near(560, 100, 500, ['torre', 'mina'])) B2.track(s);
-    const a = say(A); check(a.length > 2000 && a === say(B2), 'two instances do not agree');
-    const url = URL.createObjectURL(new Blob([`import { Roads } from '${new URL('./world/roads.js', import.meta.url).href}'; const say = ${say.toString()}; onmessage = e => { const R = new Roads(e.data); const a = say(R); let n = 0; while (R.warm(250, 250, 300) && n++ < 4000); postMessage([a, R.pack(250, 250, 300, new Set())]); };`], { type: 'text/javascript' })), wk = new Worker(url, { type: 'module' });
-    try {
-      const [b, list] = await new Promise((res, rej) => { wk.onmessage = e => res(e.data); wk.onerror = e => rej(new Error(e.message)); wk.postMessage(WORLD_SEED); setTimeout(() => rej(new Error('the worker does not answer')), 90000); });
-      check(a === b, 'the worker does not agree'); C.adopt(list); const n0 = C.stats.lines, seg = r => r && `${[...r.pts].join()};${[...r.dry].join('')};${r.len};${JSON.stringify(r.bridges)};${r.join ?? ''};${r.parent?.id ?? ''};${r.a.id},${r.b.key ?? r.b.id}`;
-      check(list.length > 5 && list.every(([id]) => C.lines.has(id) && seg(C.lines.get(id)) === seg(A.lines.get(id) ?? (id[0] === 't' ? A.track(A.sites.at(...id.slice(1).split(',').map(Number))) : A.line(A.edgesOf(A.node(id.split('>')[0])).find(e => e.id === id))))), 'what it hands over');
-      C.mask(8, 10); check(say(C) === a, 'with what came from the worker'); void n0;
-    } finally { wk.terminate(); URL.revokeObjectURL(url); }
-    for (const [id, v] of Object.entries(landmarksOf(WORLD_SEED))) { const S = A.sites; while (!S.hunt()); const h = S.hitos.get(id); check(h && h.id === (typeof v === 'string' ? v : 'puente') && (typeof v === 'string' || JSON.stringify(h.site) === JSON.stringify(v)), `the landmark ${id}: ${JSON.stringify(h)}`); }
-  });
-  await test('roads (english): those of home, worked out beforehand (homeroads.js), are what would be worked out (else: sh tools/homeroads.sh)', async () => {
-    const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED, 'roads'), say = r => r && `${[...r.pts].join()};${[...r.at].join()};${[...r.dry].join('')};${r.len};${JSON.stringify(r.bridges)};${r.join ?? ''};${r.parent?.id ?? ''};${r.a.id},${r.b.key ?? r.b.id},${r.kind},${r.half},${r.box}`;
-    let t0 = performance.now(); for (let cy = -3; cy <= 6; cy++) for (let cx = -3; cx <= 6; cx++) A.mask(cx, cy); const a = performance.now() - t0; t0 = performance.now(); for (let cy = -3; cy <= 6; cy++) for (let cx = -3; cx <= 6; cx++) B2.mask(cx, cy); const b = performance.now() - t0;
-    let n = 0; for (let cy = -20; cy <= 22; cy += 2) for (let cx = -20; cx <= 22; cx += 2) { const p = A.roadsIn(cx, cy) || [], q = B2.roadsIn(cx, cy) || []; check(p.map(r => r.id).sort().join() === q.map(r => r.id).sort().join(), `${cx},${cy}: other roads`); for (const r of p) { check(say(r) === say(q.find(s => s.id === r.id)), `${r.id} is another: run tools/homeroads.sh`); n++; } }
-    check(n > 8 && A.stats.lines <= B2.stats.lines, `${n}, ${A.stats.lines} lines worked out with them, ${B2.stats.lines} without`); console.log(`roads: the masks round home (10 x 10 chunks): ${a.toFixed(0)} ms with them, ${b.toFixed(0)} ms without`);
-  });
-  await test('roads (english): the land: nothing grows on them nor big by their sides, the rest as without them; the village as it was; none under a place', async () => {
-    const R = roadsFor(WORLD_SEED), G = new WorldGen(WORLD_SEED), H = new WorldGen(WORLD_SEED); G.setRoads(R); let gone = 0, kept = 0;
-    for (let cy = 3; cy <= 24; cy++) for (let cx = 0; cx <= 18; cx++) {
-      const m = R.mask(cx, cy), a = G.content(cx, cy).objects, b = H.content(cx, cy).objects, key = o => `${o.kind}${o.key}`; if (!m) { check(a.length === b.length, `${cx},${cy}: without a road`); continue; }
-      const have = new Set(a.map(key)), bit = o => m[(Math.floor(o.y) - cy * 16) * 16 + Math.floor(o.x) - cx * 16];
-      for (const o of b) { const flower = o.kind === 'margarita' || o.kind === 'diente_leon', out = (bit(o) & (flower ? 1 : 2)) !== 0; check(have.has(key(o)) === !out, `${key(o)} (${bit(o)})`); out ? gone++ : kept++; }
-      for (const o of a) check(!(bit(o) & 1), `${key(o)} on the road`);
-      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) if (m[j * 16 + i] & 1) check(G.grassAt(cx * 16 + i, cy * 16 + j) === 0, 'grass on the road'); else check(G.grassAt(cx * 16 + i, cy * 16 + j) === H.grassAt(cx * 16 + i, cy * 16 + j), 'the grass beside it');
-    }
-    check(gone > 60 && kept > 600, `${gone} gone, ${kept} stay`);
-    for (let y = 1; y < 60; y++) for (let x = 0; x < 40; x++) check(!R.bits(x, y), `a road in the village at ${x},${y}`);
-    const P = game.places; let bad = 0; for (const q of P.sites.near(300, 300, 700)) { const L = P.poiOf(q.key)?.form && P.planOf(P.poiOf(q.key)); if (L) for (const l of ['placed']) for (const t of Object.keys(L[l])) { const [x, y] = t.split(',').map(Number); if (R.onRoad(x, y)) bad++; } } check(!bad, `${bad} tiles of places on a road`);
-    // (painted: the dirt, not the grass; and only there)
-    const r = roadList0().find(q => q.cart && [...q.dry].filter(Boolean).length > 40), i = [...r.dry].findIndex((v, k) => v && k > 12 && r.dry[k + 1] && r.dry[k - 1] && G.biomeAt(Math.floor(r.pts[k * 2]) + 0.5, Math.floor(r.pts[k * 2 + 1]) + 0.5) === B.MEADOW), x = r.pts[i * 2], y = r.pts[i * 2 + 1], cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), t0 = performance.now(), a = paintPixels(G, cx, cy, 1), t1 = performance.now(), b = paintPixels(H, cx, cy, 1), t2 = performance.now(), o = (Math.floor((y - cy * 16) * 4) * 64 + Math.floor((x - cx * 16) * 4)) * 4;
-    check(a[o] > a[o + 1] && (a[o] !== b[o] || a[o + 1] !== b[o + 1]), `the paint: ${a.slice(o, o + 3)} (${b.slice(o, o + 3)})`); let same = 0; for (let k = 0; k < 4096; k++) if (a[k * 4] === b[k * 4] && a[k * 4 + 1] === b[k * 4 + 1]) same++; check(same > 1200, `only ${same} px as they were`);
-    console.log(`roads: painting a chunk with one ${(t1 - t0).toFixed(1)} ms, without ${(t2 - t1).toFixed(1)} ms (first paints)`);
-  });
   await test('roads (english): an old world: what had been built, sown, fenced or dug in their way is never touched: the road is cut there, for ever; what is built later stays too; a guest waits for the host', async () => {
     const snap0 = JSON.stringify(game.snapshot()), deltas0 = JSON.stringify([...w().deltas]), R0 = new Roads(WORLD_SEED), r = R0.roadsIn(1, 4).find(q => q.cart && (q.a.id === 'home' || q.b.id === 'home')), fromB = r.b.id === 'home';
     const at = m => { const M = fromB ? r.len - m : m; let i = 0; while (i + 2 < r.n && r.at[i + 1] < M) i++; return [Math.floor(r.pts[i * 2]), Math.floor(r.pts[i * 2 + 1])]; }, D = new Map(), key = (x, y) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`, d = (x, y) => { const k = key(x, y); if (!D.has(k)) D.set(k, { v: 1, removed: {}, tilled: {}, placed: {}, floor: {}, roof: {}, chest: {} }); return D.get(k); };
@@ -6596,28 +6495,6 @@ async function soloTests(game) {
       check(readPlaces({ v: 2, k: {}, r: FORM, s: {}, c: ['1,2,f', 'x', 7, '3,4', '-9,10,ffff', '1,2,zz'] }).c.join(';') === '1,2,f;-9,10,ffff', 'what comes from the network');
     } finally { game.end(); game.start(JSON.parse(snap0), new Map(JSON.parse(deltas0))); game.onSave = null; await frames(3); }
   });
-  await test('roads (english): the bridges and the signposts: walked over, in the routes, taken apart and built by anyone; of the world, they come back as they came', async () => {
-    const W = w(), P = game.places, R = W.gen.roads, RS = P.roadside, I = inv(), kept = I.slots.map(s => (s ? { ...s } : null)), was = JSON.stringify([...W.deltas]), gm = game.gamemode; check(R, 'the world has no roads');
-    try {
-      const r = roadList0().filter(q => q.bridges.length)[0], b = r.bridges[0], tile = [Math.floor(b.x), Math.floor(b.y)], bc = [Math.floor(b.x / CHUNK), Math.floor(b.y / CHUNK)]; game.gamemode = 'survival';
-      check(Math.abs(W.levelAt(b.x, b.y) - 0.36) < 0.01 && W.waterDepth(b.x, b.y) === 0 && W.at('placed', ...tile)?.startsWith('timber_bridge'), `the bridge: ${W.levelAt(b.x, b.y)}, ${W.at('placed', ...tile)}`);
-      const o = W.placedObjectAt(...tile); check(o?.fixed && o.model === `timber_bridge:${b.L}` && W.collidersNear(b.x, b.y).some(c => c.deck) && W.deckAt(b.x, b.y) !== null, 'its object'); check(!W.canPlace(tile[0], tile[1], 'suelo_madera'), 'built over a bridge');
-      const m = new Uint8Array(256), bits = () => chunkMask(W, ...bc, m)[(tile[1] - bc[1] * 16) * 16 + tile[0] - bc[0] * 16]; check(!(bits() & ROVR.gone) && chunkRecord(W.gen, ...bc).flags[(tile[1] - bc[1] * 16) * 16 + tile[0] - bc[0] * 16] & 8, 'not in the routes');
-      await goTo(game, b.x + Math.sin(b.yaw) * (b.L / 2 + 1.5), b.y + Math.cos(b.yaw) * (b.L / 2 + 1.5)); await readyGround(game, 8000); I.slots.fill(null); game.build.toggle(true); game.build.select('quitar'); game.build.takeDown({ tile, layer: 'placed' });
-      check(!W.at('placed', ...tile) && W.levelAt(b.x, b.y) === null && W.waterDepth(b.x, b.y) > 0 && (bits() & ROVR.gone) && I.count('tablas') === 20 && I.count('madera') === 10, `taken apart: ${I.count('tablas')} tablas, ${I.count('madera')} madera`);
-      // (and built again by hand, the shortest that reaches both banks)
-      const f = W.fitFree('timber_bridge', b.x, b.y, b.yaw, 0, null); check(f.ok && f.model.startsWith('timber_bridge:'), `built: ${f.why}`); W.placeFree('timber_bridge', f); const mine = W.placedObjectAt(...f.anchor), L = +f.model.split(':')[1]; check(L <= b.L && L >= b.w + 1 && !mine.fixed && mine.model === f.model && Math.abs(W.levelAt(b.x, b.y) - 0.36) < 0.01 && W.waterDepth(b.x, b.y) === 0, `mine: ${mine?.model}`); const saved = JSON.parse(JSON.stringify([...W.deltas])); check(saved.length, 'saved'); check(W.unplace(mine) !== false && W.levelAt(b.x, b.y) === null, 'mine, taken apart');
-      check(BUILDABLE.timber_bridge.needs === 'banco' && !W.fitFree('timber_bridge', CENTER.x + 60, CENTER.y, 0, 0, null).ok, 'on dry land');
-      delete W.delta(...bc).gone[`${tile}`]; W.touch(...bc); check(W.levelAt(b.x, b.y) !== null && W.placedObjectAt(...tile)?.fixed, 'the world\'s is back');
-      // The village's signpost, at its way out: its arms to the next hamlets, with the metres of the road
-      const s = R.homePost(), st = [Math.floor(s.x), Math.floor(s.y)]; check(s && s.arms.length >= 1 && !inBounds(s.x, s.y) && !R.onRoad(...st), 'the village has no signpost'); const so = W.placedObjectAt(...st); check(so?.fixed && so.placed === 'signpost' && so.model.startsWith('signs:'), `its object: ${so?.model}`);
-      for (const a of s.arms) { const name = RS.nameOf(a.to); check(name && so.model.includes(name.replace(/[|=]/g, ' ')) && so.model.includes(RS.km(a.m)), `${a.to}: ${name} in ${so.model}`); }
-      const A = RS.action(so, null); check(A.text === t('sign.read'), A.text); A.run(); game.build.takeDown({ tile: st, layer: 'placed' }); check(!W.at('placed', ...st) && !W.placedObjectAt(...st), 'it does not come apart'); delete W.delta(Math.floor(st[0] / CHUNK), Math.floor(st[1] / CHUNK)).gone[`${st}`]; W.touch(Math.floor(st[0] / CHUNK), Math.floor(st[1] / CHUNK));
-      // (the hamlet's, in its square; and where a track leaves a road)
-      const ham = P.sites.near(...V4, 900, ['aldea']).map(q => P.poiOf(q.key)).find(q => q?.form && R.postOf(q.key)?.length), post = P.planOf(ham).props.find(q => q.m.startsWith('signpost')), hc = [Math.floor(post.x / CHUNK), Math.floor(post.y / CHUNK)], deco = W.contentFor(...hc).objects.find(q => q.decor?.startsWith('signs:')); check(deco && R.postOf(ham.key).some(a => deco.decor.includes(RS.nameOf(a.to))), `the hamlet's: ${deco?.decor}`);
-      const tr = roadList0().find(q => !q.cart && TRACK_RANGE[q.b.kind] > 200 && R.postsIn(Math.floor(R.trackPost(q).x / CHUNK), Math.floor(R.trackPost(q).y / CHUNK)).some(p => p === R.trackPost(q))); check(tr && R.trackPost(tr).arms[0].to === tr.b.key && R.trackPost(tr).arms.length === 3, 'a track has no signpost');
-    } finally { game.gamemode = gm; game.build.select(PIECE_IDS[0]); game.build.toggle(false); I.slots.splice(0, I.slots.length, ...kept); I.changed(); W.deltas.clear(); for (const [k, d] of JSON.parse(was)) W.deltas.set(k, d); W.merged.clear(); W.touches++; game.teleport(CENTER.x, CENTER.y + 3); await frames(2); }
-  });
   await test('signs (english): no free text: a player\'s signpost keeps only keys of places, what is not known is no arm, and it goes with it', async () => {
     const W = w(), P = game.places, RS = P.roadside, was = JSON.stringify([...W.deltas]), found = new Set(P.found);
     try {
@@ -6629,19 +6506,6 @@ async function soloTests(game) {
       P.found.add(ham.key); check(RS.choices(o().x, o().y).some(c => c[0] === ham.key) && RS.choices(0, 0).some(c => c[0] === 'home') && RS.choices(0, 0).every(c => c[0] === 'home' || P.known(P.poiOf(c[0]))), 'what one may choose'); check(RS.action(o(), { text: 'x' }).text === t('sign.set'), 'E');
       RS.write(o(), [ham.key, null, null]); check(W.unplace(o()) !== false && !d().signs?.[k], 'what it said stays behind');
     } finally { P.found = found; W.deltas.clear(); for (const [k, v] of JSON.parse(was)) W.deltas.set(k, v); W.merged.clear(); W.touches++; }
-  });
-  await test('roads (english): the maps: their lines where the land is explored and nowhere else, on both of them and in relief; asked of the worker, none worked out in the game\'s thread', async () => {
-    const W = w(), R = W.gen.roads, L = game.map.roadLines, ex = game.explored, r = roadList0().find(q => q.cart && q.len > 300 && (q.a.id === 'home' || q.b.id === 'home')) || roadList0().find(q => q.cart && q.len > 300); check(R && r, 'no road');
-    const keys = new Set(); for (let i = 0; i < r.n; i++) { const x = r.pts[i * 2]; if (i > r.n / 2) keys.add(`${Math.floor(x / CHUNK)},${Math.floor(r.pts[i * 2 + 1] / CHUNK)}`); }
-    try {
-      game.explored = new Set(keys); const box = [r.box[0] - 5, r.box[1] - 5, r.box[2] + 5, r.box[3] + 5], q = R.mapSegments(box, true).find(s => s.id === r.id); check(q, 'not among those known'); const m = L.of1(q), n = m.runs.reduce((s, u) => s + u.length / 2, 0); check(n > 5 && n < r.n && m.runs.every(u => { for (let i = 0; i < u.length; i += 2) if (!keys.has(`${Math.floor(u[i] / CHUNK)},${Math.floor(u[i + 1] / CHUNK)}`)) return false; return true; }), `${n} of ${r.n} points`);
-      const runs = L.runs(W.gen, box); check(runs.some(u => u.cart) && L.version(W.gen) !== '' && L.version({ roads: null }) === '', 'in relief'); game.explored = new Set(); check(L.runs(W.gen, box).length === 0, 'where nothing is explored');
-      // (drawn: on a canvas, where it goes and not beside it)
-      game.explored = new Set(keys); const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d', { willReadFrequently: true }), k = Math.floor(r.n * 0.75), X = r.pts[k * 2], Y = r.pts[k * 2 + 1], a = 4; L.flat(g, W.gen, [X - 25, Y - 25, X + 25, Y + 25], off => g.setTransform(a, 0, 0, a, 100 + a * (off - X), 100 - a * Y), a); if (r.dry[k] && r.dry[k - 1]) check(g.getImageData(100, 100, 1, 1).data[3] > 100, 'the line is not drawn'); check(g.getImageData(2, 2, 1, 1).data[3] === 0 || g.getImageData(198, 2, 1, 1).data[3] === 0, 'drawn everywhere');
-      // (nothing is worked out when it is drawn; warm asks for it)
-      const n0 = R.stats.lines; L.runs(W.gen, [4000, 4000, 5000, 5000]); check(R.stats.lines === n0, 'worked out while drawing'); if (game.view3d.terrain.workers.length && game.view3d.terrain.gen === W.gen) { const seen = new Set(R.lines.keys()), hx = 2184, hy = 1400; L.asked.clear(); L.flying = false; game.explored = new Set(); for (let j = -20; j <= 20; j++) for (let i = -20; i <= 20; i++) game.explored.add(`${Math.floor(hx / CHUNK) + i},${Math.floor(hy / CHUNK) + j}`); for (let i = 0; i < 12; i++) { L.warm(W.gen, hx, hy, 900, 900); await until(() => !L.flying, 30000, 'the worker'); } check([...R.lines.keys()].some(id => !seen.has(id)) && R.stats.lines - n0 < 3, `asked of the worker: ${R.lines.size} lines, ${R.stats.lines - n0} here`); }
-    } finally { game.explored = ex; }
-    check(apagada('caminos') === false && 'caminos' in PARTES, 'the switch');
   });
   // ---------- the travellers of the roads (R7-6: world/travel.js, travellers.js) ----------
   // (the clock of the world at hour h of a road's own day D; with run, it goes on from there as the real one does)
@@ -9700,18 +9564,6 @@ async function soloTests(game) {
     }
   });
 
-  await test('route (english): by the roads of the world: from the village to the next hamlet, most of it by the road; with its bridge taken apart, not over it', async () => {
-    const W = w(), RD = W.gen.roads, ex = game.explored, was = JSON.stringify([...W.deltas]); check(RD, 'the world has no roads');
-    try {
-      const r = RD.roadsIn(1, 4).find(q => q.cart && (q.a.id === 'home' || q.b.id === 'home')), ham = r.a.id === 'home' ? r.b : r.a, end = r.a.id === 'home' ? [r.pts[(r.n - 1) * 2], r.pts[r.n * 2 - 1]] : [r.pts[0], r.pts[1]];
-      game.explored = new Set(); for (let cy = Math.floor(r.box[1] / CHUNK) - 5; cy <= Math.floor(r.box[3] / CHUNK) + 5; cy++) for (let cx = Math.floor(r.box[0] / CHUNK) - 5; cx <= Math.floor(r.box[2] / CHUNK) + 5; cx++) game.explored.add(`${cx},${cy}`);
-      await goTo(game, 16.5, 61.5); check(ham.kind === 'aldea', 'not to a hamlet');
-      R().set({ x: end[0], y: end[1], kind: 'point' }, { quiet: true }); check(await routed(60000) === 'ready', `the search: ${R().state} (${R().debug?.why})`);
-      const on = () => { const s = along(R().pts, 1); return s.filter(([x, y]) => RD.onRoad(Math.floor(x), Math.floor(y))).length / s.length; }, k = on();
-      console.log(`route village → ${ham.id}: ${R().len.toFixed(0)} tiles (the road: ${r.len.toFixed(0)}), ${(k * 100).toFixed(0)}% by road`); check(k >= 0.7 && R().kinds.includes(RKIND.road), `${(k * 100).toFixed(0)}% by the road`);
-      const b = r.bridges[0]; if (b) { W.unplace({ tile: [Math.floor(b.x), Math.floor(b.y)], layer: 'placed', placed: 'timber_bridge', fixed: true }); check(W.levelAt(b.x, b.y) === null, 'the bridge stays'); R().set({ x: end[0], y: end[1], kind: 'point' }, { quiet: true }); check(await routed(60000) === 'ready', 'again'); const g = W.gen, m = chunkMask(W, Math.floor(b.x / CHUNK), Math.floor(b.y / CHUNK)); check(m.some(v => v & ROVR.gone), 'its mask'); void g; }
-    } finally { R().clear('user'); game.explored = ex; W.deltas.clear(); for (const [k, d] of JSON.parse(was)) W.deltas.set(k, d); W.merged.clear(); W.touches++; await goTo(game, 21, 26); }
-  });
   await test('route (english): follow and arrive', async () => {
     const cue = Music.cue, cues = [], told0 = told();
     let plans = 0; const plan = R().plan;

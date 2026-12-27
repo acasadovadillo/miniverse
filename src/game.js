@@ -164,8 +164,7 @@ import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Dells, pondLevel } from './dells.js';
-import { OldLandGame } from './oldlandgame.js';
-import { useKept } from './world/keptland.js';
+import { WorldNews, landFor } from './worldversion.js';
 import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { pharmacyAction, pharmacyOpen } from './pharmacy.js';
@@ -422,7 +421,7 @@ export class Game {
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
-    this.oldLandGame = this.addSystem(new OldLandGame(this));   // the land a game of before the Earth keeps (src/oldlandgame.js)
+    this.worldNews = this.addSystem(new WorldNews());   // what a game of an older world is told once (src/worldversion.js)
     this.dells = this.addSystem(new Dells(this));   // dry hollows and sinkholes in the hills, past the land already seen (src/dells.js; after places and lots)
     this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
@@ -477,7 +476,6 @@ export class Game {
   // ---------- game ----------
   // deltas: the player's changes to the world, loaded from IndexedDB
   start(save, deltas = new Map()) {
-    useKept(save.oldLand || null);   // (the land of before the Earth it keeps, before its world is made: world/keptland.js; readyKept was waited for)
     save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
     const owed = retireItems(save, deltas);
     this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
@@ -1650,6 +1648,8 @@ export class Game {
       await hud.fade(true);
       if (this.jumping !== mine) return;   // (the game was left while it faded)
       this.body?.applyGrowth();   // (hair and beard grown: only where it does not show, body.js §2.5)
+      if (this.scene === this.world) await landFor(this.player);   // (the towns' ground there: world/city.js)
+      if (this.jumping !== mine) return;
       v.hold = false;
       v.snap();
       await v.whenReady(1500);

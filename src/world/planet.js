@@ -11,7 +11,7 @@ import { TABLE, HOME, lonLatOf } from './sheets.js';
 
 // The version of the world: what the saves and the players say to each other, so that two different worlds never mix (worldversion.js).
 // It changes if a tile stops being where it was or the ground under what is built moves; not when the land only grows
-export const WORLD = `earth-1/${TABLE}`;
+export const WORLD = `earth-2/${TABLE}`;
 export const PLANET = { id: 'earth', name: 'Earth', world: WORLD, homeLat: HOME.lat };
 export const LIMIT = 65000;   // metres from the village
 // The square the numbers are kept in (the keys of chunks and tiles): a little more than that circle

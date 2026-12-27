@@ -11,9 +11,9 @@
 import { CHUNK } from './gen.js';
 import { sitesFor, SITE_TIERS } from './sites.js';
 import { wrapIndex, wrapX, dxOf, nearX } from './planet.js';
-import { unpackPoints } from './placed.js';
+import { unpackPoints, HAMLET_LIST } from './placed.js';
 import { NET } from './roadnet.js';
-import { CITY, ON, CLEAR, wayMask, wayBits, streetsIn, TRACK as DIRT } from './city.js';
+import { CITY, ON, CLEAR, wayMask, wayBits, streetsIn, townAt, TRACK as DIRT } from './city.js';
 import { HOME_NODE } from './village.js';
 
 export { ON, CLEAR };
@@ -25,7 +25,7 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const segDist = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return hyp(px - ax - t * dx, py - ay - t * dy); };
 function lruSet(m, k, v, max) { m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); return v; }
 const HOME = { id: 'home', kind: 'home', x: HOME_NODE[0], y: HOME_NODE[1], r: 0 }, TOWN = { id: 'city', kind: 'city', x: CITY.x, y: CITY.y, r: 0 };
-let ATLAS = null;   // (opened once for the thread)
+let ATLAS = null, SIGNS = null;   // (opened once for the thread)
 
 export class Roads {
   constructor(seed) {
@@ -42,6 +42,7 @@ export class Roads {
   node(id) {
     if (id === HOME.id) return HOME;
     if (id === TOWN.id) return TOWN;
+    if (id[0] === 'j') return this.atlas().cross.get(id) || null;
     const [cx, cy] = id.split(',').map(Number), c = SITE_TIERS.hamlet.cell, s = this.sites.inCell('hamlet', Math.floor(cx / c), Math.floor(cy / c));
     return s && s.key === id ? this.hamletNode(s) : null;
   }
@@ -54,10 +55,12 @@ export class Roads {
   // line, [x, y…]), at (metres along, when wanted) }
   atlas() {
     if (ATLAS) return ATLAS;
-    const byNode = new Map(), cells = new Map(), byId = new Map();
+    const byNode = new Map(), cells = new Map(), byId = new Map(), cross = new Map();
     for (const [ia, ib, x, y, s] of NET) {
       const r = { id: `${ia}>${ib}`, ia, ib, p: unpackPoints(s, x, y), at: null };
+      while (byId.has(r.id)) r.id += '+';   // (two ways between the same two)
       byId.set(r.id, r);
+      for (const [k, i] of [[ia, 0], [ib, r.p.length - 2]]) if (k[0] === 'j' && !cross.has(k)) cross.set(k, { id: k, kind: 'cross', x: r.p[i], y: r.p[i + 1], r: 0 });   // (a crossing)
       for (const k of [ia, ib]) { const l = byNode.get(k); if (l) l.push(r); else byNode.set(k, [r]); }
       let last = -1;
       for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -65,7 +68,7 @@ export class Roads {
         for (let k = 0; k < n; k++) { const c = squareOf(r.p[i] + dx * k / n, r.p[i + 1] + dy * k / n); if (c === last) continue; last = c; const l = cells.get(c); if (!l) cells.set(c, [r]); else if (!l.includes(r)) l.push(r); }
       }
     }
-    return (ATLAS = { byNode, cells, byId });
+    return (ATLAS = { byNode, cells, byId, cross });
   }
   edgeFrom(r) {
     let e = this.edges.get(r.id);
@@ -96,10 +99,11 @@ export class Roads {
   trip(ax, ay, bx, by, joins = null) {
     if (!this.baked) return null;
     const A = this.atlas(), lenOf = r => { if (!r.at) { r.at = [0]; for (let i = 2; i < r.p.length; i += 2) r.at.push(r.at[r.at.length - 1] + hyp(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])); } return r.at[r.at.length - 1]; };
+    const atOf = (r, k) => { const i = Math.floor(k), t = k - i; return t ? r.at[i] + (r.at[i + 1] - r.at[i]) * t : r.at[i]; };   // (k: a point's number, and how far on to the next)
     // (the roads near a point, with where on them one gets on: [road, the number of its point, how far it is])
     const on = (x, y) => {
       for (const reach of [400, 1500, 5000]) {
-        const l = this.edgesBy(x, y, reach).map(([e]) => { const p = e.rec.p; let k = 0, d = Infinity; for (let i = 0; i < p.length; i += 2) { const q = hyp(p[i] - x, p[i + 1] - y); if (q < d) { d = q; k = i / 2; } } return [e.rec, k, d]; }).sort((p, q) => p[2] - q[2]);
+        const l = this.edgesBy(x, y, reach).map(([e]) => { const p = e.rec.p; let k = 0, d = Infinity; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - p[i]) * dx + (y - p[i + 1]) * dy) / l)) : 0, q = hyp(p[i] + t * dx - x, p[i + 1] + t * dy - y); if (q < d) { d = q; k = i / 2 + t; } } return [e.rec, k, d]; }).sort((p, q) => p[2] - q[2]);
         if (l.length) return l.slice(0, 4);
       }
       return NONE;
@@ -109,7 +113,7 @@ export class Roads {
     const put = (id, d, back) => { const q = best.get(id); if (q && q.d <= d) return; const n = { id, d, back, done: false }; best.set(id, n); open.push(n); };
     let end = null;
     const finish = (d, how) => { if (!end || d < end.d) end = { d, ...how }; };
-    for (const f of from) { const [r, k, d] = f, L = lenOf(r); put(r.ia, d * 2 + r.at[k], { f }); put(r.ib, d * 2 + L - r.at[k], { f }); for (const g of to) if (g[0] === r) finish((d + g[2]) * 2 + Math.abs(r.at[k] - r.at[g[1]]), { f, g, one: true }); }
+    for (const f of from) { const [r, k, d] = f, L = lenOf(r); put(r.ia, d * 2 + atOf(r, k), { f }); put(r.ib, d * 2 + L - atOf(r, k), { f }); for (const g of to) if (g[0] === r) finish((d + g[2]) * 2 + Math.abs(atOf(r, k) - atOf(r, g[1])), { f, g, one: true }); }
     const goals = new Map(); for (const g of to) for (const id of [g[0].ia, g[0].ib]) { const l = goals.get(id); if (l) l.push(g); else goals.set(id, [g]); }
     while (open.length) {
       let i = 0; for (let k = 1; k < open.length; k++) if (open[k].d < open[i].d) i = k;
@@ -117,11 +121,12 @@ export class Roads {
       if (n.done || best.get(n.id) !== n) continue;
       n.done = true;
       if (end && n.d >= end.d) break;
-      for (const g of goals.get(n.id) || NONE) { const L = lenOf(g[0]); finish(n.d + (g[0].ia === n.id ? g[0].at[g[1]] : L - g[0].at[g[1]]) + g[2] * 2, { g, n }); }
+      for (const g of goals.get(n.id) || NONE) { const L = lenOf(g[0]); finish(n.d + (g[0].ia === n.id ? atOf(...g) : L - atOf(...g)) + g[2] * 2, { g, n }); }
       for (const r of A.byNode.get(n.id) || NONE) { const L = lenOf(r); put(r.ia === n.id ? r.ib : r.ia, n.d + L, { r, n }); }
     }
     if (!end) return null;
-    const out = [], run = (r, i, j) => { for (let k = i; i <= j ? k <= j : k >= j; k += i <= j ? 1 : -1) out.push(r.p[k * 2], r.p[k * 2 + 1]); }, last = r => r.p.length / 2 - 1;
+    const out = [], pt = (r, k) => { const i = Math.floor(k), t = k - i, p = r.p; if (t) out.push(p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t, p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t); else out.push(p[i * 2], p[i * 2 + 1]); },
+      run = (r, i, j) => { pt(r, i); if (i <= j) for (let k = Math.floor(i) + 1; k < j; k++) pt(r, k); else for (let k = Math.ceil(i) - 1; k > j; k--) pt(r, k); if (i !== j) pt(r, j); }, last = r => r.p.length / 2 - 1;
     if (end.one) { run(end.f[0], end.f[1], end.g[1]); return out; }
     const legs = []; let n = end.n;
     while (n.back.r) { legs.push([n.back.r, n.id]); n = n.back.n; }
@@ -174,15 +179,53 @@ export class Roads {
   // ---------- the signposts ----------
   // Those of a chunk: a town's stands in its square already (postOf)
   postsIn() { return NONE; }
-  // The arms of a node's roads: { yaw, to, m }, the nearest first
+  // The arms of a node's roads: { yaw, to, m }: by each way out, the next town along it, the nearest first
   armsOf(n) {
+    const out = [], open = [];
+    for (const e of this.edgesOf(n)) {
+      const r = this.line(e), first = r.a.id === n.id, k = Math.min(17, r.n >> 1), i = first ? k : r.n - 1 - k, j = first ? 0 : r.n - 1;
+      // (to where the road is some 60 m on: several may leave by the same street)
+      open.push({ id: (first ? r.b : r.a).id, d: r.len, yaw: Math.atan2(r.pts[i * 2] - r.pts[j * 2], r.pts[i * 2 + 1] - r.pts[j * 2 + 1]), way: r.id });
+    }
+    const A = this.atlas(), done = new Set([n.id]), had = new Set();
+    while (open.length && out.length < 4) {
+      let i = 0; for (let k = 1; k < open.length; k++) if (open[k].d < open[i].d) i = k;
+      const q = open.splice(i, 1)[0];
+      if (done.has(q.id) || q.d > 40000) continue;
+      done.add(q.id);
+      if (q.id[0] !== 'j') { if (!had.has(q.way)) { had.add(q.way); out.push({ yaw: q.yaw, to: q.id, m: q.d }); } continue; }
+      for (const r of A.byNode.get(q.id) || NONE) { const to = r.ia === q.id ? r.ib : r.ia; if (!done.has(to)) { const l = this.edgeFrom(r); if (l) open.push({ id: to, d: q.d + this.line(l).len, yaw: q.yaw, way: q.way }); } }
+    }
+    return out;
+  }
+  // The ways out of a node, each of another side: [{ yaw, pts: [[x, y]…] (from its middle, a point every 4 m or so, up to far m), line }]
+  exitsOf(n, far = 40) {
     const out = [];
     for (const e of this.edgesOf(n)) {
-      const r = this.line(e), first = r.a.id === n.id, far = first ? r.b : r.a, k = Math.min(17, r.n >> 1), i = first ? k : r.n - 1 - k, j = first ? 0 : r.n - 1;
-      // (to where the road is some 60 m on: several may leave by the same street)
-      out.push({ yaw: Math.atan2(r.pts[i * 2] - r.pts[j * 2], r.pts[i * 2 + 1] - r.pts[j * 2 + 1]), to: far.id, m: r.len, dx: r.pts[j * 2], dy: r.pts[j * 2 + 1] });
+      const r = this.line(e);
+      for (const first of r.a.id === r.b.id ? [true, false] : [r.a.id === n.id]) {
+        const pts = [];
+        for (let k = 0, s = 0; k < r.n; k++) { const i = first ? k : r.n - 1 - k, x = r.pts[i * 2], y = r.pts[i * 2 + 1], q = pts[pts.length - 1]; if (q) s += hyp(x - q[0], y - q[1]); pts.push([x, y]); if (s >= far) break; }
+        if (pts.length < 3) continue;
+        const q = pts[Math.min(3, pts.length - 1)], yaw = Math.atan2(q[0] - pts[0][0], q[1] - pts[0][1]);
+        if (!out.some(o => Math.cos(o.yaw - yaw) > 0.8)) out.push({ yaw, pts, line: r });
+      }
     }
-    return out.sort((p, q) => p.m - q.m);
+    return out;
+  }
+  // The name signs: on each road into a town, where its houses begin: [{ key, x, y (the middle of the road), yaw (into it) }] of a chunk
+  signsIn(cx, cy) {
+    if (!SIGNS) {
+      SIGNS = new Map();
+      for (const h of [...HAMLET_LIST, TOWN]) for (const o of this.exitsOf(this.node(h.key || h.id), 4000)) {
+        let i = o.pts.length;
+        for (let k = 2, open = 0; k < o.pts.length; k++) { if (townAt(o.pts[k][0], o.pts[k][1])) open = 0; else if (++open === 12) { i = k - 11; break; } }
+        if (i + 1 >= o.pts.length) continue;
+        const [x, y] = o.pts[i], k = Math.floor(x / CHUNK) * 65536 + Math.floor(y / CHUNK), s = { key: h.key || h.id, x, y, yaw: Math.atan2(o.pts[i - 1][0] - x, o.pts[i - 1][1] - y) }, l = SIGNS.get(k);
+        if (l) l.push(s); else SIGNS.set(k, [s]);
+      }
+    }
+    return SIGNS.get(cx * 65536 + cy) || NONE;
   }
   postOf(key) { const n = this.node(key); return n ? this.armsOf(n) : null; }
 

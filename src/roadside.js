@@ -2,13 +2,13 @@
 // the signposts, a layer of the world (scenes.js). They come with the world and anyone takes them apart (B › Remove), as the houses of the
 // village; both can be built too (B › Outside). And what the signposts say: those of the world, the next places along their roads; the
 // players', the places they choose (d.signs of the chunk: 'x,y' → [key | null × 3], keys of places, never a text).
-import { CITY } from './world/city.js';
+import { CITY, landAt, BUILT } from './world/city.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, wrapX, nearX, dxOf } from './world/planet.js';
 import { CENTER } from './world/village.js';
 import { hull, solidsOf } from './world/fit.js';
 import { parsePlaced } from './pieces.js';
-import { deckHeight, TIMBER_L, streetEnds } from './world/hamlets.js';
+import { deckHeight, TIMBER_L } from './world/hamlets.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t, fmt, onLangChange } from './i18n.js';
@@ -79,44 +79,36 @@ export class Roadside {
     this.chunks.set(k, c);
     return c;
   }
-  // The name signs of the hamlets: a signpost at each end of their street, its one board with the hamlet's name (the same the
-  // players build, B › Outside, and write on). c: what the chunk has already, or null
+  // The name signs of the towns: a board by each road into one, where its houses begin (roads.js signsIn), the same the players build
+  // (B › Outside, and write on). c: what the chunk has already, or null
   addNames(cx, cy, c) {
-    const P = this.places;
-    for (const p of P.formedAround(cx, cy)) if (p.kind === 'aldea') for (const s of this.entriesOf(p)) {
-      if (Math.floor(s.tx / CHUNK) !== cx || Math.floor(s.ty / CHUNK) !== cy) continue;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const q of this.roads.signsIn(cx + i, cy + j)) {
+      const s = this.signOf(q);
+      if (!s || Math.floor(s.tx / CHUNK) !== cx || Math.floor(s.ty / CHUNK) !== cy) continue;
       c ||= { placed: {}, pos: {}, models: {}, decks: [], posts: [], any: false };
       if (c.placed[`${s.tx},${s.ty}`]) continue;
       (c.names ||= []).push(s); c.posts.push([s.x, s.y]);
     }
     return c;
   }
-  // Where those of a hamlet stand: [{ x, y, tx, ty, key (the hamlet's), built (as addBuilt takes it) }], worked out once: beside
-  // the street and near its end, off the road, its water, its things and the other signposts; an end with no such spot has none
-  entriesOf(p) {
-    const E = (this.entries ||= new Map()), had = E.get(p.key);
-    if (had) return had;
-    const out = [], L = this.places.planOf(p), R = this.roads, name = L ? this.places.title(p) : null;
-    E.set(p.key, out);
-    if (!name) return out;
-    for (const e of streetEnds(L, p)) {
-      if (!(L.q & 1 ? e.j : e.i)) continue;   // (the road's two ends: not a path to the jetty)
-      let s = null;
-      for (const a of [e.a, e.a - 2, e.a - 4]) {
-        for (const off of [2.6, -2.6, 3.4, -3.4]) {
-          const a1 = Math.min(a, 23), x = wrapX(e.ox + e.i * a1 - e.j * off), y = e.oy + e.j * a1 + e.i * off, tx = Math.floor(x), ty = Math.floor(y);
-          if (R.onRoad(tx, ty) || this.world.natWater(x, y) || !this.room({ x, y }) || L.props.some(o => Math.hypot(o.x - x, o.y - y) < 1.8)) continue;
-          if (R.postsIn(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)).some(q => Math.hypot(q.x - x, q.y - y) < 2)) continue;
-          // (its board across the road, towards it: read coming in and going out)
-          const k = `${tx},${ty}`, deg = Math.round(((Math.atan2(e.j * Math.sign(off), -e.i * Math.sign(off)) * 180) / Math.PI + 360) % 360);
-          s = { x: tx + 0.5, y: ty + 0.5, tx, ty, key: p.key, built: { placed: { [k]: 'signpost' }, pos: { [`placed:${k}`]: [tx + 0.5, ty + 0.5, 0] }, models: { [`placed:${k}`]: `signs:${deg}=${String(name).replace(/[|=]/g, ' ')}=` } } };
-          break;
-        }
-        if (s) break;
-      }
-      if (s) out.push(s);
+  // One of them: { x, y, tx, ty, key (the town's), built (as addBuilt takes it) }, worked out once: beside the road, off it, its water, the
+  // houses and the places; or null, where there is no such spot
+  signOf(q) {
+    const E = (this.entries ||= new Map()), had = E.get(q);
+    if (had !== undefined) return had;
+    const name = this.nameOf(q.key), i = Math.sin(q.yaw), j = Math.cos(q.yaw);
+    let s = null;
+    // (to the right of who comes in, if it can be)
+    for (const back of [0, 4, -4, 8, -8]) for (const off of [-4.6, -5.8, 4.6, -7.4, 5.8]) {
+      if (s || !name) break;
+      const x = wrapX(q.x + i * back + j * off), y = q.y + j * back - i * off, tx = Math.floor(x), ty = Math.floor(y);
+      if (this.roads.bits(tx, ty) || landAt(x, y) === BUILT || this.world.natWater(x, y) || !this.room({ x, y })) continue;
+      // (its board faces who comes in)
+      const k = `${tx},${ty}`, side = q.yaw + (off < 0 ? Math.PI / 2 : -Math.PI / 2), deg = Math.round(((side * 180) / Math.PI + 720) % 360);
+      s = { x: tx + 0.5, y: ty + 0.5, tx, ty, key: q.key, built: { placed: { [k]: 'signpost' }, pos: { [`placed:${k}`]: [tx + 0.5, ty + 0.5, 0] }, models: { [`placed:${k}`]: `signs:${deg}=${String(name).replace(/[|=]/g, ' ')}=` } } };
     }
-    return out;
+    E.set(q, s);
+    return s;
   }
   // Has a player something of theirs on its tile or beside it? Then there is no name sign there: it never stands in what they built
   crowded(s) {
@@ -155,7 +147,8 @@ export class Roadside {
   // The name of a place by its key, or null: there is none there
   nameOf(key) {
     if (key === HOME_KEY) return t('sign.home');
-    if (typeof key === 'string' && key[0] === 'g') return CITY.name;   // (a gate of the city: world/cityroads.js)
+    if (key === 'city') return CITY.name;
+    if (typeof key === 'string' && key[0] === 'j') return null;   // (a crossing of roads)
     const p = this.placeOf(key);
     return p ? this.places.title(p) : null;
   }

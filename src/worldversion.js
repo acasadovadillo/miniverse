@@ -1,67 +1,95 @@
 // Which world a saved game, or a shared world, is of (world/planet.js WORLD). Every save says it (save.world), and so do the shared world
 // (planet.world, live.js worldOf) and each player in the greeting (w, live.js hi). What says nothing is of the world there was before the
-// Earth: the same numbers are other places there. Such a game is brought to the Earth when it is opened (toearth.js), once: first it is
-// kept whole, as it was, in a copy nothing ever writes again (accounts.js keepBefore), and only then a new one is made from it. If
-// anything of it fails, it throws and the old one stays where it is.
+// Earth. When the world changes, the same numbers are other places: a game of an older one begins again on the new land with a clean
+// world. First it is kept whole, as it was, in a copy nothing ever writes again (accounts.js keepBefore), and only then a new one is made
+// from it: the character, all they carry and know, their money, their children, their pets and their horses go on; what was built, sown
+// and stored in the old world does not (cleanSave). If anything of it fails, it throws and the old one stays where it is.
 import { WORLD, PLANET } from './world/planet.js';
-import { readyKept, loadKept } from './world/keptland.js';
-import { splitUp } from './world/storey.js';
+import { WORLD_SEED } from './world/gen.js';
+import { SPAWN, DOOR } from './world/village.js';
+import { needLand, fetchLand } from './world/city.js';
+import { ANIMALS } from './art/farm.js';
 
-export const BEFORE = 'miniverse-1';   // the world before the Earth (its generator, frozen: world/oldland.js)
+export const BEFORE = 'miniverse-1';   // the world before the Earth
 export const worldOfSave = save => save?.world || BEFORE;
 export const worldOfShared = world => world?.planet?.world || world?.shared?.world || BEFORE;
 export const oursSave = save => worldOfSave(save) === WORLD;
 export const oursShared = world => worldOfShared(world) === WORLD;
+// (one of the worlds there have been: any other is of a newer game than this)
+const known = id => id === BEFORE || id.startsWith('earth-1/');
 // A shared world with nothing in it yet is of no world: it can be begun
 export const emptyShared = world => !world || (!world.planet && ![...(world.deltas || [])].length && !Object.keys(world.shared || {}).length);
 // (what each text of the failure is: menus.js, server.js)
 const failed = (step, e) => Object.assign(new Error(e?.message || String(e)), { toEarth: step, cause: e });
 
-// The game as it has to be opened: { save, deltas, report? }. keep(): keeps the copy of the old one, and throws if it could not. land: the
-// old land the shared world it enters keeps (save.oldLand of that world), for what its player knew of it
-export async function openSave(save, deltas, { keep, land = null } = {}) {
-  if (oursSave(save)) { await readyKept(save.oldLand); return { save, deltas }; }
-  // (one of a world that is neither: of a newer game than this)
-  if (worldOfSave(save) !== BEFORE) throw failed('newer', new Error(worldOfSave(save)));
-  try { await keep(); } catch (e) { throw failed('copy', e); }
-  let r;
-  try { const { toEarth } = await import('./toearth.js'); await loadKept(); r = toEarth(save, deltas, { land }); check({ save, deltas }, r); await readyKept(r.save.oldLand); } catch (e) { throw failed('convert', e); }
-  r.save.earthNews = r.report; r.save.fromBefore = { savedAt: save.savedAt || 0, at: Date.now() };
-  return r;
+// The towns' ground has to be here before a game begins on it: round the player, and round home (world/city.js)
+const ROUND = 700;
+export async function landFor(...points) {
+  for (const p of points) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) { const need = needLand(p.x - ROUND, p.y - ROUND, p.x + ROUND, p.y + ROUND); if (need) await fetchLand(need); }
+}
+
+// The game as it has to be opened: { save, deltas }. keep(): keeps the copy of the old one, and throws if it could not
+export async function openSave(save, deltas, { keep } = {}) {
+  if (!oursSave(save)) {
+    if (!known(worldOfSave(save))) throw failed('newer', new Error(worldOfSave(save)));
+    try { await keep(); } catch (e) { throw failed('copy', e); }
+    try { save = cleanSave(save); deltas = new Map(); } catch (e) { throw failed('convert', e); }
+  }
+  await landFor(SPAWN, save.player, save.livePos);
+  return { save, deltas };
 }
 // The same with a shared world: { deltas, shared, planet, … }
 export async function openShared(world, { keep } = {}) {
-  if (oursShared(world)) { await readyKept(world.shared?.oldLand); return world; }
-  if (worldOfShared(world) !== BEFORE) throw failed('newer', new Error(worldOfShared(world)));
-  try { await keep(); } catch (e) { throw failed('copy', e); }
-  try {
-    const { toEarth } = await import('./toearth.js');
-    await loadKept();
-    const old = { save: world.shared || {}, deltas: new Map(world.deltas || []) }, r = toEarth(old.save, old.deltas);
-    check(old, r); await readyKept(r.save.oldLand);
-    const { world: _, seed: __, explored: ___, ...shared } = r.save;
-    return { ...world, planet: PLANET, shared, deltas: [...r.deltas], report: r.report };
-  } catch (e) { throw failed('convert', e); }
+  if (!oursShared(world)) {
+    if (!known(worldOfShared(world))) throw failed('newer', new Error(worldOfShared(world)));
+    try { await keep(); } catch (e) { throw failed('copy', e); }
+    try { world = { ...world, planet: PLANET, shared: cleanShared(world.shared || {}), deltas: [] }; } catch (e) { throw failed('convert', e); }
+  }
+  await landFor(SPAWN);
+  return world;
 }
 
-// Nothing may be lost on the way: what is built, laid, sown, dug and stored, counted before and after, and what is carried and owned
-const COUNT = ['placed', 'floor', 'roof', 'hang', 'rug', 'chest', 'tilled', 'crops', 'trees', 'dig', 'lvl', 'boats', 'vehicles', 'pushed', 'signs', 'shop', 'lot', 'site', 'traps', 'hive', 'incub', 'machine'];
-const SAME = ['money', 'inventory', 'house', 'family', 'missions', 'jobs', 'tale', 'friends', 'hamletHouses', 'homes', 'xp', 'skills', 'farm', 'law', 'tenants', 'rentOut'];
-export function countOf(deltas) {
-  const n = {};
-  // (what is up on an upper floor, up_…, together with the ground's: world/storey.js)
-  for (const [, d] of deltas) for (const k in d || {}) { const f = splitUp(k)[1]; if (COUNT.includes(f) && typeof d[k] === 'object' && d[k]) n[f] = (n[f] || 0) + Object.keys(d[k]).length; }
-  return n;
+// What is the character's own and goes on as it is: what they are, know and carry, and how they like to play
+const MINE = ['money', 'xp', 'skills', 'stats', 'achievements', 'collected', 'collectPaid', 'storyPages', 'groups', 'steps', 'guide', 'fishRecords', 'fishLog', 'seen', 'taught', 'forgot', 'planos', 'lessons',
+  'housePlans', 'licences', 'firearms', 'pharm', 'cold', 'mind', 'hyg', 'nutri', 'wounds', 'med', 'hp', 'hunger', 'exhaust', 'thirst', 'dry', 'rest', 'restAt', 'napAt', 'rested', 'body', 'fair', 'tattoo', 'remarks', 'playMs', 'can',
+  'friends', 'rep', 'nature', 'hunt', 'recap', 'pala', 'hammer', 'retouch', 'gamemode', 'admin', 'cam3d', 'ui', 'lang', 'volumes', 'v', 'fishShift', 'wearTip', 'savedAt'];
+// What is of everybody in it, and of no place: the calendar and the rules
+const WORLDS = ['clock', 'dayBase', 'timeShift', 'seenDay', 'frozenHour', 'rules', 'weatherLock', 'difficulty', 'defaultGamemode', 'family'];
+const take = (from, keys) => { const out = {}; for (const k of keys) if (from[k] !== undefined && from[k] !== null) out[k] = structuredClone(from[k]); return out; };
+const map = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), num = Number.isFinite;
+
+// The house: whoever had one has it again, as it was sold; the others go on lodging at the inn
+const houseOf = h => (map(h).built && !map(h).lodger ? { big: false, family: false, built: false, v: 4 } : { big: false, family: false, built: false, v: 4, lodger: true });
+// The pets, and the horses with what is in their bags: by the house, side by side. The rest of the farm lived in what is no more
+function petsOf(list) {
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    const K = ANIMALS[a?.type];
+    if (!K || !(K.ride || K.pet) || a.wild) continue;
+    const n = out.length, x = DOOR.x - 3 + (n % 5) * 1.6, y = DOOR.y + 4 + Math.floor(n / 5) * 1.6;
+    const { lead: _l, bagsBy: _b, callBy: _c, callAt: _t, halt: _h, drove: _d, home: _o, grazeHome: _g, tx: _x, ty: _y, ...own } = structuredClone(a);
+    out.push({ ...own, x, y, at: [x, y] });
+  }
+  return out;
 }
-// (a treasure map that will point again is the one thing of the backpack that changes)
-const said = v => JSON.stringify(v, (k, q) => (q && q.id === 'treasure_map' ? { id: q.id, n: q.n } : q));
-function check(a, b) {
-  const p = countOf(a.deltas), q = countOf(b.deltas);
-  if (b.report?.rowed) p.boats = (p.boats || 0) + b.report.rowed;   // (the one its player was rowing, moored now)
-  for (const f of COUNT) if ((p[f] || 0) !== (q[f] || 0)) throw new Error(`${f}: ${p[f] || 0} → ${q[f] || 0}`);
-  const back = b.report?.houses ? { money: (a.save.money || 0) + b.report.refund, hamletHouses: b.save.hamletHouses } : {};   // (houses of hamlets that are no more, paid back)
-  if (b.report?.houses && b.save.hamletHouses.list.length + b.report.houses !== a.save.hamletHouses.list.length) throw new Error('hamletHouses');
-  for (const f of SAME) if (said(f in back ? back[f] : a.save[f]) !== said(b.save[f])) throw new Error(f);
-  if ((a.save.animals || []).length !== (b.save.animals || []).length) throw new Error('animals');
-  if ((a.save.groundDrops || []).length !== (b.save.groundDrops || []).length) throw new Error('groundDrops');
+export function cleanSave(old) {
+  const p = map(old.player), owned = map(old.house).built && !map(old.house).lodger;
+  const inventory = structuredClone(map(old.inventory));
+  // (a treasure map points at another place the next time it is held, and a drawn map is blank again)
+  (function look(v) { if (!v || typeof v !== 'object') return; if (v.id === 'treasure_map') { delete v.at; delete v.from; } if (v.id === 'mapa') { v.id = 'mapa_vacio'; delete v.map; } for (const q of Object.values(v)) look(q); })(inventory);
+  const refund = (Array.isArray(map(old.hamletHouses).list) ? old.hamletHouses.list : []).reduce((n, h) => n + (num(h?.pr) && h.pr > 0 ? Math.round(h.pr) : 0), 0);   // (the houses bought in hamlets)
+  const save = { world: WORLD, seed: WORLD_SEED, ...take(old, MINE), ...take(old, WORLDS), inventory, house: houseOf(old.house), animals: petsOf(old.animals), innFix: 2, worldNews: { refund } };
+  save.money = (num(save.money) ? save.money : 0) + refund;
+  save.player = { name: p.name, look: structuredClone(p.look), x: SPAWN.x, y: SPAWN.y, inside: !!owned, view: 'front' };
+  save.fromBefore = { savedAt: old.savedAt || 0, at: Date.now(), world: worldOfSave(old) };
+  return save;
+}
+export const cleanShared = old => ({ ...take(old, WORLDS), house: houseOf(old.house), animals: petsOf(old.animals), world: WORLD });
+
+// What is told the first time a game of an older world is played here (ui/menus.js tellNews), and which copy it came from
+// (accounts.js, slots.js). game.worldNews; reset(save), save(out)
+export class WorldNews {
+  constructor() { this.from = this.news = null; }
+  reset(save) { this.from = save.fromBefore || null; this.news = save.worldNews || null; }
+  save(out) { if (this.from) out.fromBefore = this.from; if (this.news) out.worldNews = this.news; }
 }

@@ -9,7 +9,6 @@
 // first; here only the meshes are made (a few per frame) and the textures uploaded. Without separate threads, it is
 // worked out here little by little. The computed relief is saved in the browser (groundcache.js) and on coming back it
 // comes from there at once.
-import { keptRaw } from '../world/keptland.js';
 import { roadList } from '../world/roads.js';
 import * as THREE from 'three';
 import { CHUNK } from '../world/gen.js';
@@ -137,7 +136,7 @@ export class Terrain {
     this.gen = gen;
     this.season = gen.season; this.roadsV = gen.roadsV;
     // (owner: the first thread is the one that cleans what was saved from other versions of the relief)
-    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), kept: keptRaw(), owner: i === 0 }));
+    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), owner: i === 0 }));
   }
   dispose(b) { this.group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.tex.dispose(); if (b.waterMesh) { this.water.group.remove(b.waterMesh); b.waterMesh.geometry.dispose(); } this.dropPit(b); }
   dropAll() {

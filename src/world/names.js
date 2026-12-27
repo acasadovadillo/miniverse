@@ -1,55 +1,39 @@
 // Who a place is (docs/planes/realismo/PLAN-R7-mundo.md §3.2): its name, its state and its history, always the same for
-// the same site. Pure, like sites.js. The names are toponyms, the same in every language: a root from the land round it and
-// a qualifier. Two sites of a tier less than 3 km apart never share one (see nameOf). What is said of it (the title, the
-// line of its history) is texts of the language files: place.title.*, place.story.*, place.builder.*, place.state.*
+// the same site. Pure, like sites.js. The names are the real ones of the land, the same in every language: a town's, its own
+// (localities.js); a tower's or a lighthouse's that stands there, its own (greatplaces.js); any other place is called after what is
+// nearest to it of its kind: a peak, a spring, a cave, a beach (toponyms.js). What is said of it (the title, the line of its
+// history) is texts of the language files: place.title.*, place.story.*, place.builder.*, place.state.*
 import { ihash } from '../util.js';
-import { CHUNK } from './gen.js';
 import { B } from './biomes.js';
-import { SITE_TIERS, TIER_OF } from './sites.js';
+import { townOf } from './placed.js';
+import { TOPONYMS } from './toponyms.js';
 
-// The roots by what the land is like, each with its gender (m, f), and the qualifiers: adjectives ([m, f]) or of something
-const R = s => s.split(' ').map(w => (w.endsWith('*') ? [w.slice(0, -1), 1] : [w, 0]));   // (*: feminine)
-const ROOTS = {
-  high: R('Peña* Alto Cerro Cuesta* Mirón Otero Loma* Cabezo Teso Collado Cumbre* Picón Tozal Muela* Sierra* Viso Cerral'),
-  woods: R('Robledo Encinar Olmeda* Quejigal Fresneda* Castañar Acebeda* Hayedo Soto Carrascal Alameda* Monte Arboleda* Dehesa* Rebollar Bosque Saúco'),
-  pines: R('Pinar Pineda* Sabinar Enebral Tejeda* Abetal Pinarejo Retamar Piornal Brezal Helechal Umbría* Solana* Majada* Braña* Cañada* Robledillo'),
-  meadow: R('Prado Pradera* Vega* Campo Llano Ejido Nava* Era* Haza* Majuelo Barbecho Trigal Pastizal Dehesilla* Valle Hoya* Vallejo'),
-  water: R('Vado Fuente* Arroyo Laguna* Molino Ribera* Poza* Charca* Remanso Regato Puente Caño Isla* Junquera* Aceña* Tablada* Chorro'),
-  coast: R('Punta* Cala* Ensenada* Cabo Playa* Bajo Concha* Roca* Puntal Caleta* Ancón Bahía* Costa* Duna* Varadero Peñón Marina*'),
-  rock: R('Nevero Ventisquero Lastra* Pedregal Canto Canchal Risco Peñasco Roquedo Breña* Quebrada* Barranco Garganta* Hoz* Sima* Cueto Peñote Tajo Cantera* Llambria* Morra* Berrocal Grieta* Hondonada* Helero Cascajal Galayo'),
-  desert: R('Secano Arenal Aljibe Páramo Yesar Salina* Rambla* Erial Ramblizo Espartal Calvero Cárcava* Llanada* Albero Saladar Barrera* Tomillar'),
-};
-const QUALS = [
-  ['Alto', 'Alta'], ['Hondo', 'Honda'], ['Viejo', 'Vieja'], ['Nuevo', 'Nueva'], ['Rubio', 'Rubia'], ['Negro', 'Negra'], ['Blanco', 'Blanca'], ['Grande', 'Grande'], ['Chico', 'Chica'],
-  ['Largo', 'Larga'], ['Frío', 'Fría'], ['Claro', 'Clara'], ['Seco', 'Seca'], ['Escondido', 'Escondida'], ['Quemado', 'Quemada'], ['Redondo', 'Redonda'], ['Dorado', 'Dorada'], ['Pardo', 'Parda'],
-  ...['del Cuervo', 'del Lobo', 'de la Corza', 'del Abad', 'de la Reina', 'del Ermitaño', 'de la Viuda', 'del Pastor', 'de los Frailes', 'del Molinero', 'del Santo', 'de la Cruz', 'del Rey',
-    'de las Ánimas', 'de la Zorra', 'del Águila', 'del Buitre', 'de las Brujas', 'del Carbonero', 'de la Liebre', 'de la Miel', 'del Trueno', 'del Viento'].map(q => [q, q]),
-];
-const LANDS = Object.keys(ROOTS);
-// The land a site is named after
+// What of the land a site is named after
 export function featureOf(s) {
   if (s.kind === 'faro' || s.kind === 'barco') return 'coast';
-  if (s.biome === B.DESERT) return 'desert';
-  if (s.biome === B.ROCKY || s.biome === B.SNOW || s.kind === 'cueva') return 'rock';
-  if (s.kind === 'torre') return 'high';
+  if (s.kind === 'cueva') return 'cave';
+  if (s.kind === 'manantial') return 'water';
+  if (s.kind === 'torre' || s.kind === 'risco' || s.kind === 'mina' || s.biome === B.ROCKY || s.biome === B.SNOW) return 'high';
   if (s.biome === B.BEACH || s.sea) return 'coast';
-  if (s.water) return 'water';
-  return s.biome === B.FOREST ? 'woods' : s.biome === B.PINES ? 'pines' : s.biome === B.MEADOW ? 'meadow' : 'high';
+  return s.water ? 'water' : 'land';
 }
-const gcd = (a, b) => (b ? gcd(b, a % b) : a), mod = (a, n) => ((a % n) + n) % n;
-// The name: the cells of a tier go over a block of n × n cells, 3 km or more across, each with its own number, and the
-// number goes one to one to a pair of root and qualifier (scrambled, so that next cells do not share a root): no two sites
-// of a tier less than 3 km apart (and named after the same land) have the same name
-export function nameOf(s) {
-  const tier = s.tier || TIER_OF[s.kind] || 'minor', land = featureOf(s), roots = ROOTS[land], total = roots.length * QUALS.length;
-  const cell = SITE_TIERS[tier].cell, span = s.legacy ? CHUNK : cell * CHUNK, n = s.legacy ? 24 : Math.ceil(3000 / span) + 1;
-  const ix = s.legacy ? Math.floor(s.x / CHUNK) : s.ix, iy = s.legacy ? Math.floor(s.y / CHUNK) : s.iy;
-  let step = Math.floor(total * 0.382);
-  while (gcd(step, total) !== 1) step++;
-  const at = mod((mod(ix, n) + n * mod(iy, n)) * step + (tier === 'hamlet' ? 0 : tier === 'major' ? 97 : 211) + LANDS.indexOf(land) * 131, total);
-  const [root, f] = roots[at % roots.length];
-  return `${root} ${QUALS[Math.floor(at / roots.length)][f]}`;
+const B90 = c => (c > 92 ? c - 36 : c - 35), lists = {};
+// (a list of names, opened when first asked for: x and y of each, and its name)
+function listOf(land) {
+  let L = lists[land];
+  if (L) return L;
+  const all = TOPONYMS[land].split('~'), at = new Float64Array(all.length * 2);
+  const names = all.map((q, i) => { for (const k of [0, 1]) at[i * 2 + k] = (B90(q.charCodeAt(k * 2)) * 90 + B90(q.charCodeAt(k * 2 + 1))) * 17 - 65992; return q.slice(4); });
+  return (lists[land] = { at, names });
 }
+// The name of the land nearest to (x, y), of a kind ('high', 'water', 'coast', 'cave', 'tower', 'land'): { name, d (m) }
+export function toponymAt(land, x, y) {
+  const { at, names } = listOf(land);
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < names.length; i++) { const dx = at[i * 2] - x, dy = at[i * 2 + 1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+  return { name: names[best], d: Math.sqrt(bd) };
+}
+export function nameOf(s) { return s.name || (s.kind === 'aldea' && townOf(s.key)?.name) || toponymAt(featureOf(s), s.x, s.y).name; }
 const pick = (s, salt, list) => list[Math.floor(ihash(s.id, salt, 7177) * list.length)];
 // lived (someone lives there), kept (looked after, nobody inside), empty (left behind, intact) or null (nature's, a cave).
 // hamlet: how far the nearest hamlet is (metres)
@@ -71,5 +55,3 @@ export function storyOf(s, hamletName = null) {
   const list = (BUILDERS[s.kind] || ['unknown']).filter(q => q !== 'people' || hamletName);
   return { year: a + Math.floor(ihash(s.id, 12, 7177) * (b - a)), builder: pick(s, 13, list), hamlet: hamletName, line: 1 + Math.floor(ihash(s.id, 14, 7177) * (STORIES_OF[s.kind] || STORIES)) };
 }
-export const ROOT_COUNT = Object.fromEntries(Object.entries(ROOTS).map(([k, v]) => [k, v.length]));
-export const QUAL_COUNT = QUALS.length;

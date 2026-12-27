@@ -34,7 +34,7 @@
 //        impassable (deep water riding, a cave, a building): the path goes to the nearest open tile and its last segment,
 //        to the pin, is KIND.unknown (a gap). seen (debug only): Int32Array [x0,y0,…] of the tiles expanded, at most 20000
 import { WorldGen, WORLD_SEED, CHUNK } from './gen.js';
-import { readyKept, useKept } from './keptland.js';
+import { needLand, fetchLand } from './city.js';
 import { setVillage, setFamilyHouse, BOUNDS } from './village.js';
 import { roadsFor } from './roads.js';
 import { NORTH, SOUTH, wrapIndex } from './planet.js';
@@ -71,20 +71,13 @@ const lru = (map, k, max, make) => {
 const record = (cx, cy) => lru(records, num(cx, cy), RECORDS, () => chunkRecord(gen, cx, cy));
 const coarseOf = (cx, cy) => lru(coarse, num(cx, cy), COARSE, () => { const c = new Uint8Array(3); chunkCost(gen, cx, cy, 'walk', c); return c; });
 
-let hold = null;   // (while the land of before the Earth loads: keptland.js, as genworker.js)
 onmessage = e => {
   const m = e.data;
   if (!m) return;
-  if (hold) { hold.push(e); return; }
-  if (m.t === 'init' && m.kept && !m.ready) {
-    hold = [];
-    readyKept(m.kept).then(() => { const q = hold; hold = null; onmessage({ data: { ...m, ready: true } }); for (const x of q) onmessage(x); }, err => setTimeout(() => { throw err; }, 0));
-    return;
-  }
   try {
     if (m.t === 'init') {
       setVillage(m.village); setFamilyHouse(m.family);
-      if (useKept(m.kept || null) || ((m.seed | 0) !== gen.seed && Number.isFinite(m.seed))) { gen = new WorldGen(Number.isFinite(m.seed) ? m.seed : gen.seed); records.clear(); coarse.clear(); }
+      if ((m.seed | 0) !== gen.seed && Number.isFinite(m.seed)) { gen = new WorldGen(Number.isFinite(m.seed) ? m.seed : gen.seed); records.clear(); coarse.clear(); }
       dropVillage(); useRoads(m.roads);
     } else if (m.t === 'roads') useRoads(m.roads);
     else if (m.t === 'village') { dropVillage(); setVillage(m.village); setFamilyHouse(m.family); gen.fields.clear(); dropVillage(); }
@@ -129,6 +122,9 @@ function start(m) {
 }
 // One try in the box of `margin` chunks round from and to (the first, and the wider one when nothing reached the pin)
 function begin(j, margin) {
+  // (the towns' ground of all that box first: city.js)
+  const need = needLand(Math.min(j.from.x, j.to.x) - margin * CHUNK - 32, Math.min(j.from.y, j.to.y) - margin * CHUNK - 32, Math.max(j.from.x, j.to.x) + margin * CHUNK + 32, Math.max(j.from.y, j.to.y) + margin * CHUNK + 32);
+  if (need) { fetchLand(need).then(() => { if (job !== j) return; gen.fields.clear(); gen.biomes.clear(); records.clear(); coarse.clear(); begin(j, margin); }); return; }
   j.box = { cx0: Math.min(j.fcx, j.tcx) - margin, cx1: Math.max(j.fcx, j.tcx) + margin, cy0: Math.max(CY0, Math.min(j.fcy, j.tcy) - margin), cy1: Math.min(CY1, Math.max(j.fcy, j.tcy) + margin) };
   j.grids.clear(); j.corridor = null; j.coarseCells = null; j.retried = false; j.cgoal = null; j.memo = -1; j.memoGrid = null;
   if (j.dist <= LIMITS.short) askMasks(j);

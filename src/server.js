@@ -76,13 +76,13 @@ export async function runServer() {
   if (!world) world = await stored(log, live);
   if (!world || restoring) return;
   // (wherever it came from: whoever ran it, GitHub, this computer or a restored copy. Nothing is opened, so nothing is saved over it)
-  // (one of before the Earth: a copy of it is kept first, in this browser, in backups/ and on GitHub; what is opened is the new one)
+  // (one of an older world: a copy of it is kept first, in this browser, in backups/ and on GitHub; what is opened is the new one, clean)
   if (!emptyShared(world)) {
     const before = !oursShared(world);
-    if (before) log('El mundo guardado es el de antes de la Tierra: se guarda una copia y se pasa a la Tierra…');
-    try { world = await openShared(world, { keep: () => Profile.keepWorldBefore(world, bytes => live.backup(bytes, 'antes-de-la-tierra')) }); }
-    catch (e) { log(`✗ El mundo de antes no se ha podido pasar a la Tierra (${e.message}). Sigue guardado como estaba: no se abre ni se guarda nada encima.`); return; }
-    if (before) log(`El mundo ya es la Tierra: ${world.report.chunks} trozos con cambios, ${world.report.patches} zonas con su suelo de antes. El de antes queda en backups/fijas/ como antes-de-la-tierra.`);
+    if (before) log('El mundo guardado es de una versión anterior: se guarda una copia y se empieza limpio en la nueva…');
+    try { world = await openShared(world, { keep: () => Profile.keepWorldBefore(world, bytes => live.backup(bytes, 'antes-de-los-pueblos-reales')) }); }
+    catch (e) { log(`✗ El mundo de antes no se ha podido renovar (${e.message}). Sigue guardado como estaba: no se abre ni se guarda nada encima.`); return; }
+    if (before) log('El mundo empieza limpio. El de antes queda en backups/fijas/ como antes-de-los-pueblos-reales.');
   }
   if (restoring) return;
   live.extraShared = unknownShared(world.shared);   // (what is from a newer version: it is saved again as it is)

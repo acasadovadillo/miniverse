@@ -9,7 +9,6 @@
 import { vnoise, smoothstep } from '../util.js';
 import { STREAMS } from './riverdata.js';
 import { WATER_Y } from './planet.js';
-import { keptLand } from './keptland.js';
 
 const PIECES = 6, REACH = 420, BEND = 70, CELL = 512;
 const ax = [], ay = [], dx = [], dy = [], ll = [], la = [], drop = [], steps = [], part = [], sa = [], sd = [], of = [];
@@ -70,17 +69,7 @@ export function riverRaw(x, y) {
   return out;
 }
 
-// The same, as it is in this game: one brought from the world before the Earth keeps land of then (keptland.js), and a river goes down to the
-// level of that land's waters over its rim, and ends where it begins (as oldland.js blend has it in the ground)
-const mine = { ...out };
-export function riverAt(x, y) {
-  const r = riverRaw(x, y), K = r && keptLand(), k = K ? K.weight(x, y) : 0;
-  if (!(k > 0)) return r;
-  const gone = K.ends(k);
-  if (gone >= 1) return null;
-  Object.assign(mine, r); mine.lv *= K.falls(k); mine.hw *= 1 - gone; mine.bed *= 1 - gone; mine.fast *= K.falls(k);
-  return mine;
-}
+export const riverAt = (x, y) => riverRaw(x, y);
 
 // The ground h that is there without the river, with its bed and its valley in it: the gravel, a low bank at its edges, and from there
 // on as high, or as low, as the land is, but no steeper than a valley side

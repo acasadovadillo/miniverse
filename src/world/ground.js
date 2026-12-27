@@ -6,7 +6,8 @@
 import { CHUNK, RES } from './gen.js';
 import { chunkInCity, streetsIn, cityPaint } from './city.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, riverAt, lookSeason, bareSeason, snowRound, landCode } from './biomes.js';
-import { keptTag } from './keptland.js';
+import { inCountry } from './city.js';
+import { TOWNS_V } from './townindex.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -238,9 +239,9 @@ export function groundTag(gen) {
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);
   for (const [x, z] of [[village.POND.x, village.POND.y], [16, -9], [-63, -5], [39.5, 21.5], [60, -24], [150, 24], [-120, 40], [400, -300], [-900, 1200], [2000, -1500]]) P.push([x, z]);
   for (let k = 0; k < 64; k++) P.push([((k * 2654435761) % 4001) - 2000 + 0.25, ((k * 40503) % 3001) - 1500 + 0.75]);
-  for (const [x, z] of P) { f[0] = groundOf(gen, x, z); mix(u[0]); mix(biomeAt(x, z, gen.seed)); }
+  inCountry(() => { for (const [x, z] of P) { f[0] = groundOf(gen, x, z); mix(u[0]); mix(biomeAt(x, z, gen.seed)); } });   // (the same whatever has come of the towns)
   mix(BLOCK);
-  return `s${gen.seed}.v${RELIEF_V}.${(h >>> 0).toString(36)}${keptTag() && `.${keptTag()}`}`;
+  return `s${gen.seed}.v${RELIEF_V}.${(h >>> 0).toString(36)}.t${TOWNS_V}`;
 }
 
 // The colour of the deep bed at (x, y), e metres below the shelf (deepOf); lake: a lake's (its mud, mud). The sea: sand

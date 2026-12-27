@@ -13,8 +13,7 @@ import { CENTER, homeDist } from './village.js';
 import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
-import { cragAt, CRAG } from './placed.js';
-import { cityGround, inCity, landAt } from './city.js';
+import { cityGround, inCity, landAt, inCountry } from './city.js';
 
 // The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
@@ -166,7 +165,6 @@ export function climate(x, y, seed, out = {}) {
   // (rock: the limestone that shows on the high ground, in patches)
   out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H)) * f;
   if (out.G > 0) out.K = Math.max(out.K, out.G * 0.95);
-  { const k = cragAt(x, y, true); if (k > 0) out.K = Math.max(out.K, k * 0.95); }
   if (isle) out.K = Math.max(out.K, 0.66 + 0.1 * vnoise(x * 0.02, y * 0.02, seed + 1553));
   out.P = 0.5;
   out.f = f;
@@ -188,7 +186,7 @@ export function reliefOf(c, u, x, y, seed) {
   // (the land comes out of the sea with the beach's low bank)
   h = Math.max(0, h) * smoothstep(0, 60, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
   // (the towns bring the ground's true shape: city.js; and the village of the start, by the sea, is level)
-  return cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h) + cragAt(x, y) * CRAG.h, x, y, () => landHeight(x, y)) * smoothstep(3, 80, homeDist(x, y));
+  return cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h), x, y, () => landHeight(x, y)) * smoothstep(3, 80, homeDist(x, y));
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));
@@ -249,7 +247,7 @@ function orchardOf(i, j, seed) {
   let o = 0;
   if (d > 300 && q < (H < 30 ? 0.74 : H < 80 ? 0.6 : H < 450 ? 0.44 : H < 750 ? 0.12 : 0) && Math.hypot(x - CENTER.x, y - CENTER.y) > 170) {
     // (no terraces are built: only where the ground is gentle)
-    const h = (a, b) => reliefOf(FLAT, 0, x + a, y + b, seed), steep = H < 30 ? 0 : Math.max(Math.abs(h(26, 0) - h(-26, 0)), Math.abs(h(0, 22) - h(0, -22))) / 48;
+    const h = (a, b) => reliefOf(FLAT, 0, x + a, y + b, seed), steep = H < 30 ? 0 : inCountry(() => Math.max(Math.abs(h(26, 0) - h(-26, 0)), Math.abs(h(0, 22) - h(0, -22)))) / 48;
     if (steep < 0.2) o = H < 45 ? (w < 0.84 ? 1 : w < 0.94 ? 2 : 3) : H < 130 ? (w < 0.3 ? 1 : w < 0.62 ? 2 : w < 0.82 ? 3 : 4) : w < 0.5 ? 2 : w < (H < 300 ? 0.66 : 0.5) ? 3 : 4;
   }
   if (fields.size > 6000) fields.clear();

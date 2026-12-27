@@ -1,6 +1,7 @@
 """The towns as places of the game, and the net of roads between them: src/world/localities.js and src/world/roadnet.js. Their names and points are
 those of the Nomenclator Geografico Basico de Espana (IGN), their houses the Catastro's, the roads those of links.py; all worked out here.
-Run: python tools/towns/places.py <data folder> [--net]   (--net: the roads too, slower)"""
+And the names of the land round them, with the towers, castles, lighthouses, mines and hermitages where they are: src/world/toponyms.js.
+Run: python tools/towns/places.py <data folder>"""
 import os, sys, glob, pickle, math, time, collections, heapq, random
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, to, CITY
@@ -117,12 +118,145 @@ for sc, k, x, y, nm, c in cand:
     cells.add(cell); out.append(dict(x=px, y=py, tx=tx, ty=ty, cx=cx, cy=cy, name=nm, kind=k, n=len(near(x, y, 700)), spots=spots, doors=doors, u=u))
 print(len(cand), 'candidates', len(out), 'towns; without room:', len(miss), miss[:12], round(time.time() - t0, 1), 's'); pickle.dump(out, open(D + '/lugares.pickle', 'wb'))
 q = lambda v: round(v * 2)   # (half metres from its middle)
-txt = lambda s: s.replace('\\', '').replace("'", '’')
-def names(nm):   # (the article that the register puts behind, in its place: «Barraques, les»)
+txt = lambda s: s.replace('\\', '').replace("'", '’').replace('|', ' ').replace(';', ',')
+def named(nm):   # (the article that the register puts behind, in its place: «Barraques, les»)
     if ', ' in nm: a, b = nm.rsplit(', ', 1); nm = b[0].upper() + b[1:] + ('' if b.endswith(("'", '’')) else ' ') + a if len(b) < 5 else nm
-    return nm
+    return txt(nm[0].upper() + nm[1:])
+SRC = "Made by tools/towns/places.py: do not edit. Derived work of data of the Instituto Geografico Nacional (Nomenclator\n// Geografico Basico de Espana, Redes de Transporte) and of the Direccion General del Catastro, CC BY 4.0 scne.es: assets/LICENCIAS.md.\n"
 rows = []
 for o in out:
-    S = o['spots'][:8]; rows.append(f"'{o['cx']},{o['cy']}|{o['tx'] - o['cx'] * 16:g},{o['ty'] - o['cy'] * 16:g}|{o['kind']}|{o['n']}|{txt(names(o['name']))}|" + ';'.join(f"{q(a - o['x'])},{q(b - o['y'])},{round(c * 10)}" for a, b, c in S) + '|' + ';'.join(','.join(str(q(v)) for v in (a - o['x'], b - o['y'], c - o['x'], d - o['y'])) for a, b, c, d in o['doors']) + "'")
-open(OUT + '/localities.js', 'w').write("// The towns of the land one can go to, as places: made by tools/towns/places.py, do not edit. Derived work of data of the Nomenclator Geografico\n// Basico de Espana (Instituto Geografico Nacional) and of the Direccion General del Catastro (CC BY 4.0 scne.es): assets/LICENCIAS.md. Each: its\n// chunk | where in it | 0 a municipality's main town, 1 a town, 2 a hamlet, 3 a quarter | how many houses | its name | open spots of its street\n// (half metres from its middle, and where they look, tenths of a radian) | doors of its houses (and the middle of their wall)\nexport const LOCALITIES = [\n" + ',\n'.join(rows) + '\n];\n')
-print(os.path.getsize(OUT + '/localities.js'), 'bytes')
+    S = o['spots'][:8]; rows.append(f"'{o['cx']},{o['cy']}|{o['tx'] - o['cx'] * 16:g},{o['ty'] - o['cy'] * 16:g}|{o['kind']}|{o['n']}|{named(o['name'])}|{round(math.degrees(math.atan2(o['u'][0], o['u'][1])))}|" + ';'.join(f"{q(a - o['x'])},{q(b - o['y'])},{round(c * 10)}" for a, b, c in S) + '|' + ';'.join(','.join(str(q(v)) for v in (a - o['x'], b - o['y'], c - o['x'], d - o['y'])) for a, b, c, d in o['doors']) + "'")
+open(OUT + '/localities.js', 'w').write("// The towns of the land one can go to, as places (placed.js). " + SRC + "// Each: its chunk | where in it | 0 a municipality's main town, 1 a town, 2 a hamlet, 3 a quarter | how many houses | its name | which way its\n// street goes (degrees, as a yaw) | open spots of the street (half metres from its middle, and where they look, tenths of a radian) | doors of its\n// houses (and the middle of their wall)\nexport const LOCALITIES = [\n" + ',\n'.join(rows) + '\n];\n')
+print('localities.js', os.path.getsize(OUT + '/localities.js'), 'bytes')
+# --- the names of the land, by what they are of
+import re
+URB = pickle.load(open(D + '/urban.pk', 'rb')); GRP = {k: [] for k in ('high', 'water', 'coast', 'cave', 'tower', 'land')}; GREAT = {}; free = []
+for typ, lon, lat, nms in pickle.load(open(D + '/nombres.pickle', 'rb')):
+    if not nms: continue
+    x, y = to(np.array([lon]), np.array([lat])); x, y = float(x[0]), float(y[0]); nm = nms[0][1].strip()
+    if math.hypot(x, y) > LIM or len(nm) > 34 or not nm: continue
+    g = None; ed = typ.startswith(('Edific', 'Constr'))
+    if re.match(r"(la |el |les |las )?(cov(a|es|eta)|cuevas?|avenc|sima)\b", nm, re.I) and not typ.startswith(('Camino', 'Curso', 'Núc', 'Bar', 'Ent')): g = 'cave'
+    elif ed and re.match(r"(la )?(torre|torreta|castell?|castillo)\b", nm, re.I): g = 'tower'
+    elif typ.startswith(('Mont', 'Paso', 'Aline')): g = 'high'
+    elif typ.startswith(('Hidr', 'Masa', 'Curso natural')): g = 'water'
+    elif typ.startswith(('Playa', 'Saliente', 'Entrante')): g = 'coast'
+    elif typ.startswith(('Paraje', 'Llan', 'Depre', 'Vert')) and not typ.startswith('Vértice'): g = 'land'
+    if g: GRP[g].append((x, y, named(nm)))
+    k = 'faro' if typ.startswith('Edif') and re.match(r'(faro|far)\b', nm, re.I) else 'torre' if g == 'tower' else 'mina' if ed and re.match(r'mina\b', nm, re.I) else 'templo' if ed and re.match(r'(la )?ermita\b', nm, re.I) else None
+    if k: free.append((('faro', 'mina', 'torre', 'templo').index(k), k, x, y, named(nm)))
+LINKW = lambda x, y: any(np.hypot(*(L[k] - (x - CX, y - CY)).T).min() < 9 for k in links(x - CX, y - CY, 30))
+nt = 0
+for _, k, x, y, nm in sorted(free, key=lambda f: (f[0], f[2])):
+    c = (int(x // 1024), int(y // 1024))
+    if c in GREAT or math.hypot(x, y) < 140 or any(math.hypot(x - CX - o['x'], y - CY - o['y']) < 90 for o in out): continue
+    if k == 'templo':   # (one of every four hermitages: those that are ruins of something older in the game)
+        nt += 1
+        if nt % 4: continue
+    # (beside the real building, on the nearest open ground: off the houses and the roads)
+    best = None
+    for r in range(0, 90, 4):
+        for a in range(0, 360, 30):
+            px, py = x + math.cos(math.radians(a)) * r, y + math.sin(math.radians(a)) * r; hs = near(px - CX, py - CY, 45)
+            if (int((px - CX) // 64), int((py - CY) // 64)) in URB or int(px // 1024) != c[0] or int(py // 1024) != c[1]: continue
+            if hs and min(float(walls_dist(*edges(h), np.array([[px - CX, py - CY]]))[0]) if len(edges(h)[0]) else 99 for h in hs) < 9: continue
+            if LINKW(px, py): continue
+            best = (px, py); break
+        if best: break
+    if best: GREAT[c] = (k, *best, nm)
+print('great', collections.Counter(g[0] for g in GREAT.values()))
+CH = [chr(c) for c in range(35, 126) if c not in (92,)]; b90 = lambda v: CH[v // 90] + CH[v % 90]; lines = []
+for g, l in GRP.items():
+    keep = []; cell = {}; step = {'land': 900, 'water': 700, 'high': 500}.get(g, 1)
+    for x, y, nm in sorted(l, key=lambda n: (len(n[2]), n[2])):
+        c = (int(x // step), int(y // step))
+        if c in cell: continue
+        cell[c] = 1; keep.append((x, y, nm))
+    lines.append(f'  {g}: "' + '~'.join(b90(int((x + 66000) // 17)) + b90(int((y + 66000) // 17)) + nm for x, y, nm in sorted(keep)) + '",'); print(g, len(keep))
+m = lambda v: f'{math.floor(v) + .5:g}'
+open(OUT + '/toponyms.js', 'w').write("// The names of the land, by what they are of, each with where it is (two letters a number, base 90, squares of 17 m from -66000): names.js.\n// " + SRC + "export const TOPONYMS = {\n" + '\n'.join(lines) + '\n};\n')
+open(OUT + '/greatplaces.js', 'w').write("// The lighthouses, towers, castles, mines and hermitages of the land, one a square of 1024 m: what it is in the game, where, its name. " + SRC + "export const GREAT = {\n" + '\n'.join(f"  '{a},{b}': ['{k}', {m(x)}, {m(y)}, '{nm}']," for (a, b), (k, x, y, nm) in sorted(GREAT.items())) + '\n};\n')
+print('toponyms.js', os.path.getsize(OUT + '/toponyms.js'), 'bytes', round(time.time() - t0, 1), 's')
+# --- the net: the real roads from each town to those round it, joined where they meet
+T = [('home', -CX + 15, -CY + 4.6), ('city', 0, 0)] + [(f"{o['cx']},{o['cy']}", o['x'], o['y']) for o in out]; MID = {}
+for t, x, y in T:   # (a street is cut in two at the middle of its town, so that the roads meet there)
+    best = None
+    for r in (30, 150, 420):
+        for k in links(x, y, r):
+            l = L[k].astype(float); e = l[1:] - l[:-1]; u = np.clip((((x, y) - l[:-1]) * e).sum(1) / np.maximum((e ** 2).sum(1), 1e-9), 0, 1); q_ = l[:-1] + e * u[:, None]; d = np.hypot(q_[:, 0] - x, q_[:, 1] - y); i = int(d.argmin())
+            if best is None or d[i] < best[0]: best = (float(d[i]), k, i, q_[i])
+        if best: break
+    d, k, i, m_ = best; l = L[k].astype(float); MID[t] = m_
+    if np.hypot(*(l[0] - m_)) < 1.5: MID[t] = l[0]; continue
+    if np.hypot(*(l[-1] - m_)) < 1.5: MID[t] = l[-1]; continue
+    L[k] = np.vstack([l[:i + 1], m_[None]]); L.append(np.vstack([m_[None], l[i + 1:]]))
+    for g in GL.values():
+        if k in g: g.add(len(L) - 1)
+ends = {}; nd = lambda p: ends.setdefault((round(float(p[0])), round(float(p[1]))), len(ends)); E = []; ADJ = collections.defaultdict(list)
+for k, l in enumerate(L): a, b = nd(l[0]), nd(l[-1]); w = float(np.hypot(*(l[1:] - l[:-1]).T).sum()); E.append((a, b, w)); ADJ[a].append((b, w, k)); ADJ[b].append((a, w, k))
+XY = np.array(list(ends)); comp = [-1] * len(ends); size = []
+for s in range(len(ends)):
+    if comp[s] >= 0: continue
+    st = [s]; comp[s] = len(size); n = 0
+    while st:
+        u = st.pop(); n += 1
+        for v, w, k in ADJ[u]:
+            if comp[v] < 0: comp[v] = comp[s]; st.append(v)
+    size.append(n)
+comp = np.array(comp); main = comp == int(np.argmax(size)); print('graph', len(ends), 'nodes; the main part', int(main.sum()))
+at = {}; idx = np.where(main)[0]
+for t, (x, y) in MID.items():
+    d = np.hypot(XY[idx, 0] - x, XY[idx, 1] - y); i = int(d.argmin())
+    if d[i] < 400: at[t] = int(idx[i])
+P2 = {t: (x, y) for t, x, y in T}; used = set(); K = 5; pairs = set(); who = collections.defaultdict(list)
+for t, n in at.items(): who[n].append(t)
+for t, s in at.items():
+    dist = {s: 0}; back = {}; h = [(0, s)]; done = set(); got = 0
+    while h and got < K + 1:
+        d, u = heapq.heappop(h)
+        if u in done: continue
+        done.add(u)
+        if d > 26000: break
+        if u in who and u != s:
+            got += 1; v = u
+            while v != s: v, k = back[v]; used.add(k)
+        for v, w, k in ADJ[u]:
+            if v not in dist or d + w < dist[v]: dist[v] = d + w; back[v] = (u, k); heapq.heappush(h, (d + w, v))
+deg = collections.Counter(); UA = collections.defaultdict(list)
+for k in used: a, b, w = E[k]; deg[a] += 1; deg[b] += 1; UA[a].append(k); UA[b].append(k)
+hubs = set(who) | {n for n, c in deg.items() if c != 2}; seen = set(); NETS = []; name = {n: who[n][0] for n in who}; jn = 0
+for h in sorted(hubs):
+    if h not in name: name[h] = f'j{jn}'; jn += 1
+def thin(l, tol=2.2):
+    keep = [0, len(l) - 1]; st = [(0, len(l) - 1)]
+    while st:
+        a, b = st.pop()
+        if b - a < 2: continue
+        v = l[b] - l[a]; d = np.hypot(*v); w = l[a + 1:b] - l[a]; e = np.abs(v[0] * w[:, 1] - v[1] * w[:, 0]) / d if d > .1 else np.hypot(w[:, 0], w[:, 1]); k = int(e.argmax())
+        if e[k] > tol: keep.append(a + 1 + k); st += [(a, a + 1 + k), (a + 1 + k, b)]
+    keep = sorted(set(keep)); r = [l[keep[0]]]
+    for a, b in zip(keep, keep[1:]):   # (no step over what the packing holds)
+        n = int(np.abs(l[b] - l[a]).max() // 1900) + 1; r += [l[a] + (l[b] - l[a]) * i / n for i in range(1, n + 1)]
+    return np.array(r)
+for h in sorted(hubs):
+    for k0 in UA[h]:
+        if k0 in seen: continue
+        pts = []; u = h; k = k0
+        while True:
+            seen.add(k); a, b, w = E[k]; l = L[k].astype(float); fw = a == u and (a != b or True)
+            if not (abs(l[0][0] - XY[u][0]) < 1.5 and abs(l[0][1] - XY[u][1]) < 1.5): l = l[::-1]
+            pts.append(l if not pts else l[1:]); u = b if a == u else a
+            if u in hubs: break
+            n = [q for q in UA[u] if q != k]
+            if not n or n[0] in seen: break
+            k = n[0]
+        NETS.append((name[h], name.get(u, f'j{jn}'), thin(np.concatenate(pts))))
+for n in who:   # (two towns on one node of the streets: the same place on the net)
+    for t in who[n][1:]: NETS.append((who[n][0], t, np.array([XY[n], [XY[n][0] + 1, XY[n][1]]], float)))
+def pack(p):
+    s = ''; a, b = round(p[0][0] * 2), round(p[0][1] * 2)
+    for x, y in p: u, v = round(x * 2), round(y * 2); s += b90(u - a + 4050) + b90(v - b + 4050); a, b = u, v
+    return s
+rows = [f"  ['{a}', '{b}', {round((p[0][0] + CX) * 2) / 2:g}, {round((p[0][1] + CY) * 2) / 2:g}, \"{pack(p + (CX, CY))}\"]," for a, b, p in NETS]; km = sum(float(np.hypot(*(p[1:] - p[:-1]).T).sum()) for a, b, p in NETS) / 1000
+open(OUT + '/roadnet.js', 'w').write("// The net of the real roads between the towns: each stretch from a town (its key; 'home' the village, 'city' Castello) or a crossing ('j…')\n// to the next: [from, to, x, y, its points: placed.js unpackPoints]. " + SRC + "export const NET = [\n" + '\n'.join(rows) + '\n];\n')
+print('net:', len(T) - len(at), 'towns without a road;', len(NETS), 'stretches', round(km), 'km', sum(len(p) for a, b, p in NETS), 'points', os.path.getsize(OUT + '/roadnet.js'), 'bytes', round(time.time() - t0, 1), 's')

@@ -14,12 +14,12 @@ import { satPixels, thumbPixels, farPixels, satHeights, satTrees, SAT_N } from '
 import { globeStart, globeRows } from './globepixels.js';
 import { sitesFor, TIERS } from './sites.js';
 import { opcion, apagada } from '../opciones.js';
-import { readyKept, useKept, keptTag } from './keptland.js';
+import { needLand, fetchLand, landVersion } from './city.js';
 
 // (?relieve=0 in the thread's address: saving nothing; ?relieve-max=N: how many blocks at most. See terrain.js and
 // opciones.js)
 const CACHE = !apagada('relieve'), MAX = +opcion('relieve-max') || 1024;
-let gen = null, tag = '', genKept = '';
+let gen = null, tag = '';
 let cache = null, cacheDb = null, cacheTag = '', cleaned = false;   // (cache: the promise of opening the database; cacheDb: already open)
 const queue = [];   // trabajos pendientes: { t: 'block' | 'paint' | …, id, pri, … }
 // (at equal priority, first the shape, then the painting and then the rest: terrain.js gives the blocks needed
@@ -42,33 +42,41 @@ function keepPaint(m, pixels) { const k = paintKey(m); paints.delete(k); paints.
 // without waiting for anything
 useSeed(WORLD_SEED);
 
-// (a game of before the Earth: its old generator is loaded first, and what is asked meanwhile waits its turn)
-let hold = null;
+// What a job needs of the towns' ground (city.js): the square of the world it works out, with some to spare; null: none (the pictures from
+// afar know of the towns by themselves). It waits till that has come
+const ROOM = 64, parked = new Map();   // (parked: a job's id → it)
+function squareOf(m) {
+  if (m.t === 'block') return [m.bx * BLOCK, m.bz * BLOCK, BLOCK];
+  if (m.t === 'satmesh') return [m.x0, m.y0, m.s * m.n];
+  return m.t === 'paint' || m.t === 'sat' || m.t === 'thumb' || m.t === 'sattrees' ? [m.cx * CHUNK, m.cy * CHUNK, CHUNK] : null;
+}
+const wants = m => { const q = squareOf(m); return q && needLand(q[0] - ROOM, q[1] - ROOM, q[0] + q[2] + ROOM, q[1] + q[2] + ROOM); };
+function admit(m) {
+  const need = wants(m);
+  if (!need) { take(m); return; }
+  parked.set(m.id, m);
+  fetchLand(need).then(() => { if (landVersion() !== landV) { landV = landVersion(); gen?.fields.clear(); gen?.biomes.clear(); } if (parked.delete(m.id)) take(m); });
+}
+let landV = 0;
+function take(m) {
+  if (m.t === 'block' && cache) { waiting.set(m.id, m); if (!batching) { batching = true; setTimeout(readBatch, 0); } }
+  else { queue.push(m); pump(); }
+}
+
 onmessage = e => {
   const m = e.data;
-  if (hold) { hold.push(e); return; }
-  if (m.t === 'init' && m.kept && !m.ready) {
-    hold = [];
-    const go = ready => { const q = hold; hold = null; onmessage({ data: { ...m, kept: ready ? m.kept : null, ready: true } }); for (const x of q) onmessage(x); };
-    readyKept(m.kept).then(() => go(true), err => { console.warn('Suelo: la tierra de antes no se ha cargado', err); setTimeout(() => { throw err; }, 0); });
-    return;
-  }
   if (m.t === 'init') {
-    useKept(m.kept || null);
     setVillage(m.village); setFamilyHouse(m.family);
     useSeed(m.seed); useRoads(m.roads);
     // (the first thread cleans up what is saved from other relief versions, once and after a few seconds: see cleanLater)
     if (m.owner && !cleaned && cache) { cleaned = true; cache.then(c => c?.cleanLater()).catch(() => {}); }
   } else if (m.t === 'village') { setVillage(m.village); setFamilyHouse(m.family); gen?.fields.clear(); gen?.satTrees?.clear(); paints.clear(); }
   else if (m.t === 'roads') useRoads(m.roads);
-  else if (m.t === 'block') {
-    if (cache) { waiting.set(m.id, m); if (!batching) { batching = true; setTimeout(readBatch, 0); } }
-    else { queue.push(m); pump(); }
-  } else if (m.t in RANK) { queue.push(m); pump(); }
+  else if (m.t in RANK) admit(m);
   else if (m.t === 'drop') {
     const ids = new Set(m.ids);
     for (let i = queue.length - 1; i >= 0; i--) if (ids.has(queue[i].id)) queue.splice(i, 1);
-    for (const id of ids) { waiting.delete(id); if (reading.has(id)) gone.add(id); }
+    for (const id of ids) { waiting.delete(id); parked.delete(id); if (reading.has(id)) gone.add(id); }
   }
 };
 
@@ -81,8 +89,8 @@ function useRoads(kept) {
 // The generator and the relief's fingerprint for a seed, and its open database (one per fingerprint: the menu and the
 // game have the same world and share it)
 function useSeed(seed) {
-  if (gen?.seed === (seed | 0) && genKept === keptTag()) return;
-  genKept = keptTag(); gen = new WorldGen(seed); tag = groundTag(gen); paints.clear();
+  if (gen?.seed === (seed | 0)) return;
+  gen = new WorldGen(seed); tag = groundTag(gen); paints.clear();
   if (!CACHE || cacheTag === tag) return;
   cache?.then(c => c?.close());
   cacheTag = tag; cacheDb = null;

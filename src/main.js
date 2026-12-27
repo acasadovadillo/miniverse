@@ -9,6 +9,8 @@ import { initBuildBar } from './ui/buildbar.js';
 import { initChat } from './ui/chat.js';
 import { initDebug } from './ui/debug.js';
 import { Settings } from './settings.js';
+import { landFor } from './worldversion.js';
+import { SPAWN } from './world/village.js';
 import { freePlace } from './gather.js';
 import { useSmartHud } from './ui/smarthud.js';
 import { LawHud } from './ui/lawhud.js';
@@ -41,6 +43,7 @@ const MODE = new URLSearchParams(location.search).get('modo');
 const DIVING = !apagada('buceo');   // (?buceo=0: Shift crouches while swimming, and so sinks a little, as before)
 // (a phone held upright: the game waits until it is turned sideways, mobile.js)
 if (MODE !== 'servidor') await waitLandscape();
+await landFor(SPAWN);   // (the real towns' ground by home, before anything stands on it: world/city.js)
 if (MODE === 'servidor') import('./server.js').then(m => m.runServer());
 else if (new URLSearchParams(location.search).has('banco')) import('./banco.js').then(m => m.runBench(play(false)));
 else if (MODE === 'pruebas' && ['127.0.0.1', 'localhost'].includes(location.hostname)) import('./pruebas.js').then(m => m.runTests(play()));   // (only on this computer)

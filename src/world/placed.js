@@ -1,30 +1,23 @@
-// What was put on the Earth once and for all, as the planet is one and the same for every game: the hamlets, each with the height of its
-// ground, and the roads between them (placesdata.js, made by tools/places.sh from the land itself). Pure, and it reads nothing of the
-// land: earth.js asks it for the level ground of the hamlets.
-import { HAMLETS, ROADS } from './placesdata.js';
-import { CITY_ROADS } from './cityroads.js';
+// What is on the Earth once and for all, as the planet is one and the same for every game: its towns and hamlets, the real ones of the land
+// (localities.js, made by tools/towns/places.py), as the places the game has people in. Pure, and it reads nothing of the land.
+import { LOCALITIES } from './localities.js';
 
 export const HOME_WORLD = 20261216;    // gen.js WORLD_SEED, the seed they are made for (written out: gen.js would close a cycle)
 export const HAMLET_CELL = 40;         // the side of a cell of hamlets, in chunks (sites.js): one a cell at most
-const SIDE = HAMLET_CELL * 16, HALF = 128, FLAT = 27, SKIRT = 35;
-// (a cell → its hamlet: { i: its number, cx, cy: its chunk, z: how high its ground is, m })
-const cells = new Map(), list = [];
-for (const q of HAMLETS ? HAMLETS.split(';') : []) {
-  const [cx, cy, z] = q.split(',').map(Number), h = { i: list.length, cx, cy, z: z / 4, x: cx * 16 + 8.5, y: cy * 16 + 8.5 };
-  list.push(h);
-  cells.set((Math.floor(cx / HAMLET_CELL) + HALF) * 1024 + Math.floor(cy / HAMLET_CELL) + HALF, h);
-}
-export const HAMLET_LIST = list;
+const HALF = 128;
+// A town: { i: its number, key: its chunk's, cx, cy, x, y (its middle, in a street), rank (0 a municipality's main town, 1 a town, 2 a hamlet, 3 a
+// quarter), n (houses round it), name, yaw (which way its street goes), spots: [[x, y, yaw]…] open places by the street, doors: [[x, y (before
+// it), x, y (the middle of its wall)]…] }
+const cells = new Map(), byKey = new Map();
+export const HAMLET_LIST = LOCALITIES.map((q, i) => {
+  const [at, off, rank, n, name, deg, spots, doors] = q.split('|'), [cx, cy] = at.split(',').map(Number), [ox, oy] = off.split(',').map(Number), x = cx * 16 + ox, y = cy * 16 + oy;
+  const list = s => s.split(';').map(o => o.split(',').map(Number));
+  const h = { i, key: at, cx, cy, x, y, rank: +rank, n: +n, name, yaw: deg * Math.PI / 180, spots: list(spots).map(([a, b, r]) => [x + a / 2, y + b / 2, r / 10]), doors: list(doors).map(([a, b, c, d]) => [x + a / 2, y + b / 2, x + c / 2, y + d / 2]) };
+  cells.set((Math.floor(cx / HAMLET_CELL) + HALF) * 1024 + Math.floor(cy / HAMLET_CELL) + HALF, h); byKey.set(at, h);
+  return h;
+});
 export const hamletIn = (ix, iy) => cells.get((ix + HALF) * 1024 + iy + HALF);
-// The ground h with the level ground of the hamlet near (x, y) in it: flat under its houses, and gently back to the land round them
-export function terrace(h, x, y) {
-  const q = cells.get((Math.floor(x / SIDE) + HALF) * 1024 + Math.floor(y / SIDE) + HALF);
-  if (!q) return h;
-  const ex = Math.max(0, Math.abs(x - q.x) - FLAT), ey = Math.max(0, Math.abs(y - q.y) - FLAT);
-  if (ex >= SKIRT || ey >= SKIRT) return h;
-  const t = Math.sqrt(ex * ex + ey * ey) / SKIRT;
-  return t >= 1 ? h : q.z + (h - q.z) * t * t * (3 - 2 * t);
-}
+export const townOf = key => byKey.get(key) || null;
 
 // The outcrop of the cave nearest the village, put by hand: the plain is wide and the rock of the real hills starts some 6 km off. A hump
 // of limestone with a steep side to the south, where the mouth is (sites.js). How much of it there is at (x, y), from 0 to 1 (rock: the
@@ -39,10 +32,8 @@ export function cragAt(x, y, rock = false) {
 }
 
 // ---------- the roads ----------
-// Each as it is kept: [end, end, the points, the bridges, the stretches that are not there]. An end: the number of a hamlet, or the id
-// of another node (roads.js: 'home', a landmark's). Points: two letters a number (base 90, from '#' on, without the backslash), half metres from the
-// one before, x and y, the first from the end's own middle (of 'home' or a landmark, from HOME_AT or its own)
-export const PACKED = ROADS.concat(CITY_ROADS);   // (and those that come into the city: cityroads.js)
+// Their points as they are kept (roadnet.js): two letters a number (base 90, from '#' on, without the backslash), half metres from the one
+// before, x and y, the first from (x, y)
 const B90 = c => (c > 92 ? c - 36 : c - 35);
 export function unpackPoints(s, x, y) {
   const n = s.length / 4, out = new Float64Array(n * 2);

@@ -8,7 +8,9 @@
 // Everything in it can be built by the players: pieces (pieces.js), or the things of B › Outside (buildables.js); the rest is land.
 import { ihash } from '../util.js';
 import { apagada } from '../opciones.js';
-import { B } from './biomes.js';
+import { B, realHeight } from './biomes.js';
+import { toCoast } from './earth.js';
+import { townOf } from './placed.js';
 import { homeRoom, homeWays, turnWays, ROOMS_ON } from './rooms.js';
 import { HOMES, STYLES, homeBlueprint, shedBlueprint, shopShedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
 import { waterLift } from './rivers.js';
@@ -154,175 +156,26 @@ export function deckColliders(d) {
   return out;
 }
 
-// ---------- the hamlets: their road along x, the square in the middle ----------
-function square(P, { big = false, X = 22 } = {}) {
-  P.path(-X, -1, X, 0).path(-4, -4, 4, 3);
-  if (big) P.set('big_well', -1, -4); else P.set('pozo', -2, -3);
-  P.put('signpost:90-270-200', 3.6, -1.9).put('stone_bench', -2.2, 2.9, Math.PI);
-  P.trader = [1.5, 1.8];
-}
-// (the gardens: the light crops of the cold season, some 600 triangles a plant: three/wintercrops.js)
-const GARDEN = ['potato', 'cabbage', 'broad_bean', 'garlic'];
-// ROADMAP «Entrar en todos los edificios» (?puertas=0: the traders in the square, the sheds open and bare, as before): in the
-// smithy, the timber yard and the barn, the hamlet's trader keeps shop behind a counter (shop: post and counter, explore.js)
-const SHOPS_IN = !apagada('puertas');
-const HAMLET = {
-  // (by the water, which is to the south, from y = shore on)
-  fishing(P, S, { shore = 15 }) {
-    square(P, { X: 21 });
-    P.home('small', S, -19, -14).home('porched', S, -5, -14).home('long', S, 7, -12);
-    if (shore >= 13) P.home('cottage', S, -15, 3, 2);
-    P.path(-13, -4, -12, -2).path(0, -5, 0, -5).path(14, -4, 14, -2);
-    P.path(-1, 4, 0, shore - 1);
-    P.deck('jetty', 0, shore - 0.5, 0, 8);
-    for (const [x, y, a] of [[-6.5, shore - 3.2, 0.2], [-10, shore - 2.8, -0.15], [5.5, shore - 3.4, 0.1]]) P.put('net_rack', x, y, a);
-    P.put('fish_rack', 9.5, shore - 3.2, 0.05).put('fish_rack', 12.6, shore - 3.3, -0.1);
-    P.put('beached:up:1', -4.4, shore - 1.6, 0.3, { r: 0.5 }).put('beached:up:2', 4.2, shore - 1.4, -0.35, { r: 0.5 }).put('beached:trestle:1', 8.2, shore - 6.2, 1.2);
-    P.put('barril', 1.6, shore - 1.9).put('barril', 2.3, shore - 2.5, 0.5).put('firewood', -17.5, 1.9).put('stone_trough', 6.2, 3.2).put('log', 11, 2, 0.3).put('stone_bench', 12.5, 4.2, Math.PI).put('signpost:180', 3.8, shore - 4);
-    P.work(-6.5, shore - 2.1, Math.PI).work(9.5, shore - 2.1, Math.PI).work(6.8, shore - 5, 1);
-    P.boats = [[1.75, shore + 4, 0.05], [-1.75, shore + 5.2, 3.1]];
-  },
-  shepherds(P, S) {
-    square(P, { X: 18 });
-    P.home('small', S, -17, -14).home('cottage', S, -2, -14).home('long', S, -18, 4, 2);
-    P.path(-11, -4, -11, -2).path(2, -6, 2, -5);
-    // The fold, with its hay barn and its trough, the rick outside
-    P.pen(8, -13, 21, -4, 'valla_piedra', [[13, -4], [14, -4]]);
-    P.add(turnBlueprint(shedBlueprint('north', 8, 4), 0, 13, -12, [8, 4]), { more: ROOMS_ON ? { '14,-11': 'lampara@0' } : null });   // (more: a lamp, for the lambing nights)
-    P.put('hay_pile', 15.3, -10.4).put('hay_pile', 18.6, -10.2, 1.2).put('stone_trough', 10.2, -10.5, Math.PI / 2).put('comedero', 10.5, -6);
-    P.path(13, -3, 14, -2);
-    P.put('hayrick', 5, 8).put('hayrick', 9.3, 9.2, 1).put('firewood', -6.6, -5.4).put('hide_rack:goat', 13.5, 4.5, 0.5).put('chop_block', -3.2, -5).put('spring:trough', -6.5, 9.5, Math.PI * 0.85, { r: 2 });
-    P.pen(13, 7, 20, 12, 'valla', [[13, 9]]);
-    P.work(11.5, -8, -1.5).work(13.2, 5.8, Math.PI).work(6.8, 6.6, 0.4);
-  },
-  woodcutters(P, S) {
-    square(P, { X: 18 });
-    P.home('small', S, -17, -14).home('porched', S, 4, -13).home('porched', S, -16, 3, 2);
-    P.path(-11, -4, -11, -2).path(8, -2, 8, -2).path(-12, 1, -12, 2);
-    // The yard: the saw, the logs that come in and the boards that go out
-    // (?puertas=0: the open shed as before. With it, the yard's counter across its front, the trader behind it: walked into
-    // by the gaps between its posts. Its pieces in the shed's own tiles, so the hamlet is laid and turned as before)
-    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('woods', 9, 5, { floor: 'suelo_madera', placed: [[6, 4, 'barra'], [7, 4, 'barra'], [1, 3, 'lampara']] }), 2, 5, 12, [9, 5]), { shopPart: true }); P.shop = { post: [7, 13.5], counter: [7, 11.6] }; }
-    else P.add(turnBlueprint(shedBlueprint('woods', 9, 5), 2, 5, 12, [9, 5]));
-    P.put('plank_stack', 7.2, 14.7).put('plank_stack', 9.5, 14.8).put('plank_stack', 11.7, 14.6, 0.05);
-    P.put('sawpit', 9, 7, 0.06).put('log_pile:3', 14.5, 4.2, 1.5).put('log_pile:2', 14.2, 7.4, 1.65).put('log_pile:3', 15.8, 10.4, 1.5).put('log', 5.6, 8.6, 0.7).put('log', 5.2, 7.9, 0.5).put('chop_block', 3.4, 11.2).put('firewood', -0.5, -11.5).put('firewood', -8.4, -5.2, Math.PI / 2 + 0.02);
-    // The burners', off to one side
-    P.put('charcoal_clamp:lit', -7.5, 16.5, 0, { r: 1.6 }).put('charcoal_heap', -3.6, 18).put('log_pile:2', -11, 17.4, 0.3).put('tent:grey:open', -8.5, 12.2, 0.25).put('campfire:laid', -5.6, 13.4);
-    P.work(9.5, 8.6, Math.PI).work(3.4, 12.3, Math.PI).work(-5.4, 16, -1.6);
-  },
-  miners(P, S) {
-    square(P, { X: 20 });
-    P.home('cottage', S, -18, -12).home('cottage', S, -8, -12).home('long', S, -18, 4, 2).home('cottage', S, 11, 4, 2);
-    P.path(-14, -4, -14, -2).path(-4, -4, -4, -4);
-    // The mine at the foot of the slope, its rails, the tips; the smithy
-    P.put('mine_mouth', 9.5, -15.5, 0, { r: 2.5 });
-    for (let y = -13.5; y < -5; y++) P.put('rail', 9.5, y, 0, { r: 0 });
-    P.put('ore_cart:full', 9.5, -10.2).put('ore_cart:empty', 9.5, -6.1).put('spoil_heap', 14.6, -8.6, 0.4).put('spoil_heap', 5, -11.5, 1.4).put('log_pile:2', 14.5, -13.2, 1.3).put('signpost:180', 6.6, -5.4);
-    // (the smithy: with ?puertas on, its floor of stone, the counter by the forge with the smith's shelf and lamp behind it)
-    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('north', 8, 5, { floor: 'suelo_piedra', placed: [[5, 2, 'barra'], [6, 2, 'barra'], [4, 1, 'alacena@0'], [3, 1, 'lampara']] }), 2, 0, 5, [8, 5]), { shopPart: true }); P.shop = { post: [2.4, 8.5], counter: [2, 6.6] }; }
-    else P.add(turnBlueprint(shedBlueprint('north', 8, 5), 2, 0, 5, [8, 5]));
-    P.set('horno@2', 1, 8).set('yunque', 3, 6);
-    P.put('barril', 6.3, 8.4).put('charcoal_heap', 5.8, 7.0, 0.5);
-    P.path(9, -4, 10, -2).path(3, 1, 4, 4);
-    P.put('firewood', -7.4, 4.6, Math.PI / 2).put('stone_trough', 9.3, 5.4, Math.PI / 2);
-    P.work(8, -9.6, 1.6).work(3.6, 5.2, 0).work(12.6, -8, 1.2);
-    P.mine = [9.5, -14.6];
-  },
-  farmers(P, S, { salt = 0 } = {}) {
-    square(P, { big: true, X: 22 });
-    P.home('long', S, -19, -12).home('small', S, 7, -14).home('porched', S, -17, 3, 2).home('cottage', S, 8, 4, 2);
-    P.path(-12, -4, -12, -2).path(13, -4, 13, -2);
-    const g = i => GARDEN[(i + salt) % GARDEN.length];
-    P.pen(-17, 15, -8, 20, 'valla', [[-13, 15]]).field(-16, 16, -14, 18, g(0)).field(-11, 16, -9, 18, g(1));
-    P.pen(-3, 12, 5, 17, 'valla', [[1, 12]]).field(-2, 13, 0, 14, g(2)).field(2, 16, 4, 16, g(3)).field(-2, 16, -1, 16, g(0), 2);
-    // (the barn: with ?puertas on, boarded, with the counter in its east bay, beside the hay, and a lamp)
-    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('meadow', 10, 5, { floor: 'suelo_madera', placed: [[7, 3, 'barra'], [8, 3, 'barra'], [8, 1, 'lampara']] }), 0, 10, 16, [10, 5]), { shopPart: true }); P.shop = { post: [18.5, 18.2], counter: [18, 20.35] }; }
-    else P.add(turnBlueprint(shedBlueprint('meadow', 10, 5), 0, 10, 16, [10, 5]));
-    P.put('hay_pile', 12.5, 17.8).put('hay_pile', 16.2, 17.6, 1).put('wheelbarrow', 15, 21.4, 0.6).put('hayrick', 21.4, 10.6).put('hayrick', 8, 13.6, 2).put('firewood', -4.8, -8, Math.PI / 2).put('stone_trough', 8.6, 22.2).put('colmena', -20.6, 1.8, 2.6).put('colmena', -19.3, 2.3, 2.9).put('barril', 5.8, -5.2);
-    P.work(-13, 13.8, 0).work(1, 10.8, 0).work(14, 21.6, 2.8);
-  },
-};
-// How far the water is to the south of the middle, along the middle of the turned plan, or 0: where the jetty would start
-function shoreOf(cx, cy, q, land) {
-  const wet = (x, y) => { const [a, b] = turnP(x, y, q); return land.wet(a + cx, b + cy); };
-  for (let y = 5; y <= 15; y++) {
-    if (!wet(0, y + 0.5)) continue;
-    if (y < 9) return 0;
-    for (const [i, j] of [[0, 2], [0, 3.5], [0, 5], [0, 6.5], [-1.5, 4], [1.5, 4]]) if (!wet(i, y + j)) return 0;
-    return y;
-  }
-  return 0;
-}
-// What a hamlet lives on and how it is laid, always the same for the same site. land: { wet(x, y), height(x, y) } of the world itself;
-// mine: is there one near (world/sites.js)? scattered: the houses' old spots ([x, y] from the middle), for where none of the four turns
-// has room for two houses
-export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
-  const cx = Math.floor(p.x), cy = Math.floor(p.y), salt = Math.floor(ihash(p.id, 31, 7177) * 4);
-  // (the land, every three tiles: the four turns are compared on it; the one chosen, tile by tile)
-  const N = 17, G = 3, high = new Float32Array(N * N), raw = land.probe || ((x, y) => (land.wet(x, y) ? -1 : land.height(x, y)));
-  // (heights from that of its own ground, p.z: level there, and the houses stand at it)
-  const z = p.z || 0, probe = (x, y) => { const h = raw(x, y); return h < 0 ? h : Math.abs(h - z); };
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) high[j * N + i] = probe(cx - HALF + i * G + 0.5, cy - HALF + j * G + 0.5);
-  const at = (x, y) => { const i = Math.max(0, Math.min(N - 1, Math.round((x - 0.5 - cx + HALF) / G))), j = Math.max(0, Math.min(N - 1, Math.round((y - 0.5 - cy + HALF) / G))); return j * N + i; };
-  const rough = { wet: (x, y) => high[at(x, y)] < 0, height: (x, y) => high[at(x, y)] }, wets = new Map();
-  // (tile by tile: the water as it is in the world, each asked once; the height, as above)
-  const exact = { wet: (x, y) => { const k = Math.floor(x) * 100003 + Math.floor(y); let v = wets.get(k); if (v === undefined) wets.set(k, (v = land.wet(x, y))); return v; }, height: rough.height };
-  let best = null, bs = -1;
-  const made = new Map(), plan = (sp, o) => { const k = sp + (o.shore || ''); let P = made.get(k); if (!P) { P = new Plan(sp); HAMLET[sp](P, styleOf(sp, p.biome), { salt, ...o }); made.set(k, P); } return P; };
-  const take = (sp, q, o, bonus) => { const P = plan(sp, o); const L = lay(P, cx, cy, q, rough, false), s = L.homes.length < 2 ? -1 : L.score + bonus + ihash(p.id, 40 + q, 7177); if (s > bs) { bs = s; best = { sp, q, P }; } };
-  for (let q = 0; q < 4; q++) { const shore = shoreOf(cx, cy, q, land); if (shore) take('fishing', q, { shore }, 30); }
-  if (!best) {
-    const r = ihash(p.id, 30, 7177);
-    const sp = mine ? 'miners' : p.biome === B.PINES ? 'shepherds' : p.biome === B.FOREST ? (r < 0.75 ? 'woodcutters' : 'farmers') : r < 0.65 ? 'farmers' : r < 0.85 ? 'shepherds' : 'woodcutters';
-    for (let q = 0; q < 4; q++) take(sp, q, {}, 0);
-    if (!best) best = { sp, q: 0, P: null };
-  }
-  let L = best.P && lay(best.P, cx, cy, best.q, exact);
-  if (!L || L.homes.length < 2) {
-    const P = new Plan(best.sp), S = styleOf(best.sp, p.biome);
-    P.path(-4, -4, 4, 3); P.set('pozo', -2, -3); P.trader = [1.5, 1.8];
-    for (const [x, y] of scattered) P.home('small', S, x, y, 0);
-    P.put('signpost:90-270-200', 3.6, -1.9).put('stone_bench', -2.2, 2.9, Math.PI).put('firewood', 0, 4.8).work(0.5, 4, 0);
-    L = lay(P, cx, cy, 0, { wet: land.wet, height: () => 0 });
-  }
-  L.lvl = z || null;
-  L.specialty = best.sp;
-  L.style = styleOf(best.sp, p.biome);
-  // (one house in five is empty: nothing in it, and it can be taken apart; never all of them)
-  L.homes.forEach((h, i) => {
-    h.empty = i > 0 && ihash(p.id, 50 + i, 7177) < 0.2;
-    if (!h.empty) return;
-    for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) { const k = `${x},${y}`, v = L.placed[k]; if (v && TURNS.has(v.split('@')[0]) || v === 'candelabro') delete L.placed[k]; }
-  });
-  // (nor in the one for sale, nobody's home: the empty one or the first past its residents', hamlethouses.js saleOf)
-  const full = L.homes.filter(h => !h.empty), sale = full.length === L.homes.length ? full[Math.min(3, full.length, L.work.length, 1 + Math.floor(ihash(p.id, 51, 7177) * 3))] : null;
-  if (sale) L.rooms = L.rooms.filter(r => L.homes[r.home] !== sale);
-  furnish(L);
-  L.mine = L.specialty === 'miners' && L.props.some(o => o.m === 'mine_mouth') ? L.mine : null;
+// ---------- the towns ----------
+// What a town has of the game's (its streets and its houses are the real ones, city.js): who trades there and where, and some things of
+// its trade, in the open places by its middle street that tools/towns/places.py found; and the houses its people come out of. A plan
+// like the others: homes (door: before it, x, y, w, h: the front), work, trader, square, trade (specialty). land: height(x, y)
+const THINGS = { fishing: ['net_rack', 'barril'], shepherds: ['hide_rack:goat', 'stone_trough'], woodcutters: ['firewood', 'chop_block'], miners: ['barril', 'log'], farmers: ['stone_trough', 'barril'] };
+export function hamletPlan(p, land, { mine = false } = {}) {
+  const T = townOf(p.key), r = ihash(p.id, 30, 7177), H = realHeight(p.x, p.y), z = p.z || 0, S = T.spots;
+  const sp = H < 40 && toCoast(p.x, p.y, 0) < 900 ? 'fishing' : mine ? 'miners' : H > 650 ? (r < 0.55 ? 'shepherds' : 'woodcutters') : H > 250 ? (r < 0.35 ? 'shepherds' : r < 0.6 ? 'woodcutters' : 'farmers') : 'farmers';
+  const L = { placed: {}, floor: {}, roof: {}, props: [], nature: [], crops: [], decks: [], work: [], homes: [], boats: [], rooms: [], box: [p.x - 24, p.y - 24, p.x + 24, p.y + 24], q: 0, lvl: null, mine: null, chest: null, shop: null, town: true, specialty: sp, style: styleOf(sp, p.biome) };
+  const put = (m, [x, y, yaw]) => L.props.push({ m, x, y, yaw, z: Math.round((land.height(x, y) - z) * 100) / 100 });
+  L.trader = [S[0][0], S[0][1]];
+  put('signpost:90-270-200', S[1]);
+  if (S[6]) put('stone_bench', S[6]);
+  if (S[7]) put(THINGS[sp][Math.floor(r * 97) % 2], S[7]);
+  for (const k of [2, 3, 4, 5]) if (S[k]) L.work.push(S[k]);
+  const u = [Math.sin(T.yaw), Math.cos(T.yaw)];
+  L.square = [[2.2, 0.5], [-2.4, -0.4], [4.6, 0.2]].map(([a, b], i) => [p.x + u[0] * a + u[1] * b, p.y + u[1] * a - u[0] * b, i === 1 ? T.yaw : T.yaw + Math.PI]);
+  L.homes = T.doors.map(([x, y, wx, wy]) => ({ x: wx, y: wy, w: 0, h: 0, door: [x, y] }));
   return L;
 }
-// The ends of a hamlet's street, as roads.js portsOf finds them (the farthest gravel each way, along its middle): [{ i, j, a, ox,
-// oy }]: its way out, how far from the middle, and a point of the street's middle line. For the coach's stop (coach.js), the
-// guard's round (hamletguard.js) and the name signs (roadside.js)
-const DIR4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-export function streetEnds(L, poi) {
-  const out = [];
-  for (const [i, j] of DIR4) {
-    let best = null, far = 6;
-    for (const [k, id] of Object.entries(L.floor || {})) {
-      if (id !== 'camino') continue;
-      const c = k.indexOf(','), x = +k.slice(0, c) + 0.5 - poi.x, y = +k.slice(c + 1) + 0.5 - poi.y, a = x * i + y * j, o = Math.abs(x * j - y * i);
-      if (o < 1.6 && a > far) { far = a; best = a; }
-    }
-    if (best === null) continue;
-    const side = i ? [0, L.q & 1 ? 0 : -0.5] : [L.q & 1 ? -0.5 : 0, 0];
-    out.push({ i, j, a: best, ox: poi.x + side[0], oy: poi.y + side[1] });
-  }
-  return out;
-}
-// The same, of a trade one asks for, with nothing in its way (the test pages)
-export function hamletLayout(sp, { land = null, shore = 14 } = {}) { const P = new Plan(sp); HAMLET[sp](P, land || DRY[sp], { shore }); return furnish(lay(P, 0, 0, 0, null)); }
-
 // ---------- the camps ----------
 // Whose a camp is: fishers by the water, hunters and charcoal burners in the woods, shepherds in the open
 export function campOf(p) {

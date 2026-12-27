@@ -102,7 +102,10 @@ function open(S, k, i, j) {
   }
   return b;
 }
-const blockAt = (x, y) => block(Math.floor((x - CITY.x) / BLOCK), Math.floor((y - CITY.y) / BLOCK));
+// What fn says of the land as if there were no town on it: the same at any time, whatever has come of the files (the sites, sites.js)
+let bare = 0;
+export function inCountry(fn) { bare++; try { return fn(); } finally { bare--; } }
+const blockAt = (x, y) => bare ? null : block(Math.floor((x - CITY.x) / BLOCK), Math.floor((y - CITY.y) / BLOCK));
 function off(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0; return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
 // Has the block (i, j) houses (a file of its own)? false too while its region is not here
 export const blockHouses = (i, j) => !!block(i, j)?.houses;

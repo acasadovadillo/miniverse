@@ -14,6 +14,7 @@ import { FLAT, FLAT_ON, flatGroundBlueprint, flatUpperBlueprint } from './flat.j
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, bakeryBlueprint, pharmacyBlueprint, notaryBlueprint, byChunk } from './blueprints.js';
 
+export const VILLAGE_NAME = 'Torre de la Sal';
 export const HOUSE = { x0: -70, y0: -12, x1: -58, y1: -2 };      // footprint of your house (12×10 tiles)
 export const HOUSE_BIG = { x0: -72, y0: -14, x1: -56, y1: -2 };   // the enlarged house (16×12), with the door in the same place
 export const HOUSE_FAMILY = { x0: -73, y0: -15, x1: -55, y1: -1 }; // the family house (18×14), with its rooms: it takes almost all the garden

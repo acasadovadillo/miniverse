@@ -6,7 +6,6 @@
 // getaway costs nothing more. In a shared game each player's own game moves him after that player only. He fights back if he is
 // hit (brawl.js, gruff). No law (no office yet, peaceful, ?law=0) or ?recompensaregion=0: he only walks about.
 import { Person } from './entities.js';
-import { streetEnds } from './world/hamlets.js';
 import { dxOf, nearX } from './world/planet.js';
 import { levelOf, minsOf } from './lawrules.js';
 import { reportFault } from './faults.js';
@@ -14,7 +13,7 @@ import { hud } from './ui/hud.js';
 import { t, tList, formatMessage } from './i18n.js';
 
 export const ON_DUTY = [7, 21];                       // the hamlet's hours he walks about
-const WALK = 1.15, PAUSE_S = 7, INSET = 2.5;          // m/s; a stop at each end; m from the street's end
+const WALK = 1.15, PAUSE_S = 7, LEGS = [2, 4, 6];       // m/s; a stop at each end; the points of a street he goes by (one every 4 m)
 const SIGHT = { fined: 5, wanted: 11, hunted: 16 };   // (Ramiro's: 6, 14, 24)
 const SPEED = { wanted: 4.0, hunted: 4.3 };           // (Ramiro's: 4.7, 5.0)
 const CATCH_R = 1.1, CATCH_S = 1.2, LOST_S = 8, CHASE_S = 40, ASK_R = 1.6, ASK_FAR = 9, ANSWER_S = 30;
@@ -25,8 +24,9 @@ const any = k => { const l = tList(k); return l[Math.floor(Math.random() * l.len
 export function makeGuard(poi, L, q) {
   const home = L.homes.find(h => !h.empty);   // (the first: never the one for sale, hamlethouses.js)
   if (!home) return null;
-  const mid = [Math.floor(poi.x) + 0.5, Math.floor(poi.y)], round = [];
-  for (const e of streetEnds(L, poi)) round.push([e.ox + e.i * (e.a - INSET), e.oy + e.j * (e.a - INSET), Math.atan2(e.i, e.j)], [...mid, null]);
+  const mid = [poi.x, poi.y], round = [];
+  // (up each street that leaves its middle, some 25 m, and back)
+  for (const e of L.exits || []) { const l = LEGS.filter(k => k < e.pts.length).map(k => e.pts[k]); if (!l.length) continue; l.forEach((q, i) => round.push([q[0], q[1], i === l.length - 1 ? e.yaw : null])); for (const q of l.slice(0, -1).reverse()) round.push([q[0], q[1], null]); round.push([...mid, null]); }
   if (!round.length) round.push([...mid, null], [mid[0] + 3, mid[1], null]);
   const who = new Person({ x: mid[0], y: mid[1], look: { ...q.look, cloth: '#3c4a3a', pants: '#2e2a2a', outfit: 'larga', armband: true } });
   return Object.assign(who, { name: q.name === 'Ramiro' ? 'Gonzalo' : q.name, trade: 'guard', temper: 'gruff', guard: true, stops: { work: mid, home: home.door, square: mid, mid }, here: false, resident: true, place: poi.key, fid: `hf:${poi.key}:g`, at: null, path: [], hold: 0, duty: { st: 'patrol', round, i: 0, wait: 0, stuck: 0, t: 0, lost: 0, near: 0, lookT: 0, ask: 0, rest: 0 } });

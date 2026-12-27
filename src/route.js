@@ -37,7 +37,6 @@
 // holds), in idle slices (1 ms, 4 while a search waits for them, more while the browser is idle), sent as they are
 // built, cached by the chunk's d.v and village changes. A search that had to go on without all of them is made again,
 // quietly, once they are all there.
-import { keptRaw } from './world/keptland.js';
 import { Profile } from './accounts.js';
 import { inPlanet, nearX, wrapIndex } from './world/planet.js';
 import { CHUNK } from './world/gen.js';
@@ -131,7 +130,6 @@ export class Route {
 
   reset(save) {
     this.clear('load');
-    if (keptRaw() !== this.keptOf) { this.keptOf = keptRaw(); this.stopWorker(); }   // (another land: world/keptland.js)
     if (this.pins.size) { this.pins.clear(); this.pinsVersion++; }
     const r = save?.route;
     this.kept = this.off && r ? r : null;
@@ -468,7 +466,7 @@ export class Route {
       const w = new Worker(url, { type: 'module' });
       w.onmessage = e => { try { this.onWorker(e.data); } catch (err) { reportFault(err, 'Route.onWorker'); } };
       w.onerror = e => { console.warn('Route: the worker failed; straight lines meanwhile', e?.message || ''); e?.preventDefault?.(); this.workerFailed(); };
-      w.postMessage({ t: 'init', seed: this.game.world?.seed, village: getVillage(), family: familyHouse(), roads: roadList(this.game.world?.gen), kept: keptRaw() });
+      w.postMessage({ t: 'init', seed: this.game.world?.seed, village: getVillage(), family: familyHouse(), roads: roadList(this.game.world?.gen) });
       this.roadsV = this.game.world?.gen?.roadsV; this.linesOf = undefined;   // (a new worker knows no lines)
       this.worker = w;
     } catch (e) { console.warn('Route: no worker', e?.message || e); this.failures = 2; return null; }

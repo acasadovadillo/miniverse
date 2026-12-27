@@ -326,10 +326,10 @@ export function initMenus(game) {
   // the world, whoever runs it saves it for everyone.
   // (why a game of before the Earth could not be brought here, in plain words)
   const notBrought = e => (e.toEarth ? t(`world.failed.${e.toEarth}`, { why: e.message }) : e.message);
-  // Your own game as it has to be opened (land: the old land the world you enter keeps). The copy of the old one first
-  async function bringMine(solo, land) {
+  // Your own game as it has to be opened. The copy of the old one first
+  async function bringMine(solo) {
     if (!oursSave(solo.save)) { $('menu-msg').textContent = t('world.bringing'); loading.say(() => t('world.bringing')); await sleep(40); }
-    const r = await openSave(solo.save, solo.deltas, { land, keep: () => Profile.keepBefore('account', solo.save, solo.deltas) });
+    const r = await openSave(solo.save, solo.deltas, { keep: () => Profile.keepBefore('account', solo.save, solo.deltas) });
     $('menu-msg').textContent = '';
     return { save: r.save, deltas: r.deltas };
   }
@@ -378,7 +378,7 @@ export function initMenus(game) {
         if (stale()) return;
         if (!oursShared(world)) throw new Error(t('world.before_shared'));
         await openShared(world);
-        solo = await bringMine(solo, world.shared?.oldLand);
+        solo = await bringMine(solo);
         if (stale()) return;
         const { save, deltas } = live.enter(solo, world);
         play(save, deltas, solo, 'guest');
@@ -387,7 +387,7 @@ export function initMenus(game) {
       doing('opening');
       const world = await sharedWorld(solo);
       if (left()) return;
-      solo = await bringMine(solo, world?.shared?.oldLand);
+      solo = await bringMine(solo);
       if (left()) return;
       if (on && live.status !== 'on') throw new Error(live.error || t('gui.menu.enter.lost'));
       if (stale()) return;
@@ -1032,7 +1032,7 @@ export function initMenus(game) {
     // then they uncover; see Game.coverJump)
     const mine = game.covers;
     // (what it waits for always ends; and if it went wrong, uncovered all the same)
-    (async () => game.view3d.whenReady?.(2000))().catch(e => reportFault(e, 'menus.whenReady')).then(() => loading.ready(ticket, () => { if (game.covers === mine) hud.fade(false); offerRetouch(); tellEarth(); }));
+    (async () => game.view3d.whenReady?.(2000))().catch(e => reportFault(e, 'menus.whenReady')).then(() => loading.ready(ticket, () => { if (game.covers === mine) hud.fade(false); offerRetouch(); tellNews(); }));
     if (role && live.net) live.join(solo, role);
     if (role === 'host' || (!role && Profile.admin) || localMode) save({ upload: true });   // (so the world is saved for the others as soon as possible)
   }
@@ -1088,16 +1088,16 @@ export function initMenus(game) {
   function resume() { game.mode = 'play'; show(null); wins?.placeAll(); }
   // Plan CR P6: a character of before has its new face and body (game.js); once, as it comes in, it may retouch them (not in the
   // automatic tests). Whatever the answer, it is not asked again
-  // (the first time a game of before the Earth is played here: what has happened to its world. Once, and after any other question)
-  function tellEarth(tries = 0) {
-    const O = game.oldLandGame;
+  // (the first time a game of an older world is played on this one: what has happened to it. Once, and after any other question)
+  function tellNews(tries = 0) {
+    const O = game.worldNews;
     if (!O?.news || Profile.server) return;
     setTimeout(async () => {
       if (O.news === null || game.mode !== 'play' || !game.player) return;
-      if (game.busy || hud.dialogOpen) { if (tries < 60) tellEarth(tries + 1); return; }
-      const v = O.news, n = ['boats', 'vehicles', 'animals', 'things'].reduce((q, k) => q + (Number(v[k]) || 0), 0);
+      if (game.busy || hud.dialogOpen) { if (tries < 60) tellNews(tries + 1); return; }
+      const v = O.news;
       game.busy = true;
-      try { await hud.ask(t('world.news.title'), [t('world.news.text'), v.player && t('world.news.player'), n && t('world.news.moved', { n }), v.houses && t('world.news.refund', { n: v.refund || 0 }), t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
+      try { await hud.ask(t('world.news.title'), [t('world.news.text'), v.refund > 0 && t('world.news.refund', { n: v.refund }), t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
       finally { game.busy = false; }
       O.news = null;
       save();

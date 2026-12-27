@@ -37,7 +37,6 @@
 import { CITY } from './world/city.js';
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
-import { streetEnds } from './world/hamlets.js';
 import { along } from './world/travel.js';
 import { dxOf, nearX, wrapX } from './world/planet.js';
 import { obb, bounds, distTo } from './world/fit.js';
@@ -197,16 +196,9 @@ export class Coach {
   }
   // (destinations) The lighthouses and wrecks you have found: by their track, or to the hamlet you know nearest and then on foot
   coast(from, fx, fy, fromStop, out) {
-    const g = this.game, P = g.places, R = g.world?.gen?.roads, known = P?.knownPlaces?.() || [];
+    const g = this.game, P = g.places, known = P?.knownPlaces?.() || [];
     const C = known.filter(p => COAST.has(p.kind)).map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, COAST_MAX);
     for (const { p, d } of C) {
-      let r = null;
-      if (R && p.kind === 'faro') try { r = R.track(p); } catch (e) { reportFault(e, 'Coach.coast'); }
-      if (r && r.n >= 2) {   // (set down where the track meets its door, the point before its last: world/roads.js traceTrack)
-        const i = r.n - 2, x = wrapX(r.pts[i * 2]), y = r.pts[i * 2 + 1];
-        out.push({ name: P.title(p), d, x, y, go: () => ({ from: fromStop(), to: null }) });
-        continue;
-      }
       let best = null, bd = Infinity;
       for (const h of known) { if (h.kind !== 'aldea') continue; const q = Math.hypot(dxOf(h.x, p.x), h.y - p.y); if (q < bd) { bd = q; best = h; } }
       if (!best || best.key === from.poi?.key) continue;   // (none, or this very hamlet: walk from here)
@@ -427,18 +419,20 @@ export class Coach {
     for (const st of S) { const k = st.end.i * vx + st.end.j * vy; if (k > bk) { bk = k; best = st; } }
     return best;
   }
-  // (hamletStop) The stop at each end of its street where one fits, looked for again every 30 s
+  // (hamletStop) The stop by each road out of its middle, where one fits: on the road itself, turned outwards; looked for again every 30 s.
+  // end: { i, j (which way it goes), a (how far along), ox, oy }
   hamletStops(poi) {
     if (!poi) return [];
     const had = this.hStops.get(poi.key), g = this.game;
     if (had !== undefined && g.time - had.at < 30) return had.stops;
     const stops = [], L = g.places?.planOf?.(poi);
-    if (L) for (const e of streetEnds(L, poi)) {
-      const yaw = Math.atan2(e.i, e.j);
-      for (const a of [e.a - COACH.FRONT + 0.2, e.a - COACH.FRONT - 1.5, e.a - COACH.FRONT + 2, e.a + 3, e.a + 6]) {
-        if (a < 2) continue;
-        const x = e.ox + e.i * a, y = e.oy + e.j * a;
-        if (this.fits(x, y, yaw, L)) { stops.push({ key: `h:${poi.key}`, home: false, poi, x, y, yaw, end: e, a }); break; }
+    if (L) for (const e of L.exits || []) {
+      const line = lineOf(e.pts);
+      for (const a of [9, 11, 13, 7, 16, 19, 22, 26, 30, 34]) {
+        if (a > line.len - 1) continue;
+        along(line, a, this.tmp);
+        const { x, y, ux, uy } = this.tmp, yaw = Math.atan2(ux, uy);
+        if (this.fits(x, y, yaw, L)) { stops.push({ key: `h:${poi.key}`, home: false, poi, x, y, yaw, end: { i: ux, j: uy, a, ox: x - ux * a, oy: y - uy * a }, a }); break; }
       }
     }
     this.hStops.set(poi.key, { stops, at: g.time });
@@ -570,33 +564,17 @@ export class Coach {
     this.whyNot = null;
     if (!R?.trip || !R.baked || !from || !to || from.key === to.key) return null;
     const P = villagePaths()[0], head = from.home ? this.outOfVillage(from, P) : [[from.x, from.y]];
-    if (!from.home && from.end.a + 0.6 > from.a + 1) head.push(this.mouthOf(from.end, 0.6));   // (out of its street, as pathFrom)
     const A = head[head.length - 1], B = to.home ? P[P.length - 1] : [to.poi.x, to.poi.y], joins = [];
     const tr = R.trip(A[0], A[1], nearX(B[0], A[0]), B[1], joins);
     if (!tr || tr.length < 4) return null;
-    // (the roads' points, and through each node it goes from one road onto the next)
-    // (from a hamlet: if its road leaves by another end, through its streets to it first (round a loop out of this one, loops);
-    // if by this one, the road's first points in its street, or behind the coach, left out)
+    // (the roads' points: they meet at the middle of each town. From one, those behind the coach or under it, left out)
     let i0 = 0;
-    const lead = [];
-    if (!from.home) {
-      const e = from.end, eo = this.endNear(from.poi, [tr[0], tr[1]]);
-      if (eo && (eo.i !== e.i || eo.j !== e.j)) { const via = this.through(R, from.poi.key, A, [tr[0], tr[1]]); if (!via) return this.why('through', from.poi.key); for (const v of via) { v.pin = true; lead.push(v); } }
-      else while (i0 + 4 < tr.length) { const u = (tr[i0] - e.ox) * e.i + (tr[i0 + 1] - e.oy) * e.j, w = Math.abs((tr[i0] - e.ox) * e.j - (tr[i0 + 1] - e.oy) * e.i); if (w < 4 && u < Math.max(e.a, from.a + COACH.FRONT) + 1) i0 += 2; else break; }
-    }
+    if (!from.home) { const e = from.end; while (i0 + 4 < tr.length) { const u = (tr[i0] - from.x) * e.i + (tr[i0 + 1] - from.y) * e.j, w = Math.abs((tr[i0] - from.x) * e.j - (tr[i0 + 1] - from.y) * e.i); if (w < 3 && Math.abs(u) < COACH.FRONT + 1) i0 += 2; else break; } }
     // (to a hamlet: up to where the roads reach it, the rest its own streets: arrival)
     let n = tr.length;
     if (!to.home) for (const [id, i] of joins) if (id === to.poi.key && i >= 2) { n = i; break; }
-    const at = new Map(joins.map(([id, i]) => [i, id])), mid = [...lead];
-    for (let i = i0; i < n; i += 2) {
-      const id = i > i0 ? at.get(i) : undefined;
-      if (id !== undefined) {
-        const q = mid[mid.length - 1];
-        if (Math.hypot(tr[i] - q[0], tr[i + 1] - q[1]) > 3) { const via = this.through(R, id, q, [tr[i], tr[i + 1]]); if (!via) return this.why('through', id); for (const v of via) { v.pin = true; mid.push(v); } }
-      }
-      const q = mid[mid.length - 1];
-      if (!q || Math.hypot(tr[i] - q[0], tr[i + 1] - q[1]) > 0.3) mid.push([tr[i], tr[i + 1]]);
-    }
+    const mid = [];
+    for (let i = i0; i < n; i += 2) { const q = mid[mid.length - 1]; if (!q || Math.hypot(tr[i] - q[0], tr[i + 1] - q[1]) > 0.3) mid.push([tr[i], tr[i + 1]]); }
     // (into the other end: arrival)
     const end = to.home ? null : this.arrival(to.poi, mid);
     if (!to.home && !end) return this.why('arrival');
@@ -636,43 +614,23 @@ export class Coach {
   }
   // (route) Why there is no way (kept for the tests: g.coach.whyNot), null
   why(k, at = null) { if (!this.whyNot) this.whyNot = at ? [k, at] : [k]; return null; }
-  // (route) Into a hamlet, its road's points mid ending in it (the last are at or in its street's end): the end they come in by
-  // (that nearest their last point); its stop if there is one, the coach pulled in turned the way it came (turned: parkOf), from
-  // straight out along that street (its points that far in left out); if not, on through its streets to a stop at another end,
-  // standing as at it. { stop, park, tail, turned } or null
+  // (route) Into a town, its road's points mid ending at its middle: it stands on that road, short of the middle, turned the way it came.
+  // { stop, park, tail, turned } or null
   arrival(poi, mid) {
-    const L = this.game.places?.planOf?.(poi);
-    if (!L) return null;
-    const ends = streetEnds(L, poi), S = this.hamletStops(poi), last = mid[mid.length - 1];
-    if (!ends.length || !S.length || !last) return null;
-    let ein = null, bd = Infinity;
-    for (const e of ends) { const m = this.mouthOf(e, 0.6), d = Math.hypot(m[0] - last[0], m[1] - last[1]); if (d < bd) { bd = d; ein = e; } }
-    const proj = (e, q) => [(q[0] - e.ox) * e.i + (q[1] - e.oy) * e.j, Math.abs((q[0] - e.ox) * e.j - (q[1] - e.oy) * e.i)];
-    const here = S.find(st => st.end.i === ein.i && st.end.j === ein.j);
-    if (here) {
-      const park = this.parkOf(here), ap = here.a + COACH.BACK + COACH.FRONT;
-      // (the road's points that far in, or past where it stands, out; then in straight along the street, from APPROACH m out)
-      while (mid.length > 1) { const [u, w] = proj(ein, mid[mid.length - 1]); if (w < 4 && u < ap + APPROACH + 0.5) mid.pop(); else break; }
-      const tail = [[ein.ox + ein.i * (ap + APPROACH), ein.oy + ein.j * (ap + APPROACH)], [park.x, park.y]];
-      return { stop: here, park, tail, turned: true };
+    const last = mid[mid.length - 1], S = this.hamletStops(poi);
+    if (mid.length < 2) return null;
+    for (const back of [COACH.FRONT + 3, COACH.FRONT + 6, COACH.FRONT + 9, COACH.FRONT + 13, COACH.FRONT + 18]) {
+      let left = back, k = mid.length - 1;
+      while (k > 0) { const l = Math.hypot(mid[k][0] - mid[k - 1][0], mid[k][1] - mid[k - 1][1]); if (l >= left) break; left -= l; k--; }
+      if (k < 1) break;
+      const a = mid[k - 1], b = mid[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, x = b[0] - ux * left, y = b[1] - uy * left;
+      if (!this.fits(x, y, Math.atan2(ux, uy), this.game.places?.planOf?.(poi))) continue;
+      mid.length = k;
+      const yaw = Math.atan2(ux, uy), park = { x, y, yaw, home: false, poi };
+      const stop = S.slice().sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0] || { key: `h:${poi.key}`, home: false, poi, x, y, yaw: wrapA(yaw + Math.PI), end: { i: -ux, j: -uy, a: 9, ox: last[0], oy: last[1] }, a: 9 };
+      return { stop, park, tail: [[x, y]], turned: true };
     }
-    // (no stop at that end: in along its street, round the corner into another and up to its stop, the horses outwards)
-    const st = S[0], e = st.end;
-    while (mid.length > 1) { const [u, w] = proj(ein, mid[mid.length - 1]); if (w < 4 && u < ein.a + 1) mid.pop(); else break; }
-    const tail = [this.mouthOf(ein, 0.6), this.mouthOf(ein, -1)];
-    if (ein.i * e.i + ein.j * e.j > -0.5) { const h = ein.i ? ein : e, v = ein.i ? e : ein; tail.push([v.ox, h.oy]); }
-    tail.push([st.x, st.y]);
-    let q = tail[0];
-    for (const w of tail) {
-      const l = Math.hypot(w[0] - q[0], w[1] - q[1]);
-      if (l > 0.01) for (let k = 0; k <= l; k += 0.5) {
-        const x = q[0] + (w[0] - q[0]) * k / l, y = q[1] + (w[1] - q[1]) * k / l;
-        if (this.way(x, y)) return this.why('built in', [x, y]);
-        if (L.props) for (const o of L.props) if (Math.hypot(o.x - x, o.y - y) < COACH.HALF + 0.4) return this.why('prop in', [x, y, o.m]);
-      }
-      q = w;
-    }
-    return { stop: st, park: { x: st.x, y: st.y, yaw: st.yaw, home: false, poi }, tail, turned: false };
+    return null;
   }
   // (route) Along the roads, its whole width clear of what is built beside them (a road may go past a house's corner, the
   // village's south one, closer than a coach is wide): a point that is not, moved off to the side, up to CLEAR_M, the points
@@ -840,43 +798,6 @@ export class Coach {
     const a = P[stop.seg], b = P[stop.seg + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, s1 = stop.s + COACH.BACK + COACH.FRONT + 7;
     if (s1 < L - 0.5) out.push([a[0] + ux * s1, a[1] + uy * s1]);
     out.push([park.x, park.y]);
-    return out;
-  }
-  // (route) The end of a hamlet's street (streetEnds) whose mouth is nearest q, within 12 m, or null
-  endNear(poi, q) {
-    const L = this.game.places?.planOf?.(poi);
-    let best = null, bd = 12;
-    if (L) for (const e of streetEnds(L, poi)) { const m = this.mouthOf(e, 0.6), d = Math.hypot(m[0] - q[0], m[1] - q[1]); if (d < bd) { bd = d; best = e; } }
-    return best;
-  }
-  // (route) A street's end (streetEnds: e), out past its last tile by out m
-  mouthOf(e, out) { return [e.ox + e.i * (e.a + out), e.oy + e.j * (e.a + out)]; }
-  // (route) From one road onto the next through node id, from a (where the one ends) to b (where the next begins): through a
-  // hamlet, along its streets (they cross at its middle: the corner where the two meet), with nothing of it in the way; another
-  // node (the village's end, a landmark), straight on. null: no way through
-  through(R, id, a, b) {
-    const n = R.node?.(id);
-    if (!n || n.kind !== 'aldea') return [];
-    const poi = this.game.places?.poiOf?.(id), L = poi && this.game.places.planOf?.(poi);
-    if (!L) return this.why('no plan', id);
-    const ends = streetEnds(L, poi), near = q => { let best = null, bd = 12; for (const e of ends) { const m = this.mouthOf(e, 0.6), d = Math.hypot(m[0] - q[0], m[1] - q[1]); if (d < bd) { bd = d; best = e; } } return best; };
-    const ea = near(a), eb = near(b);
-    if (!ea || !eb) return this.why('no end', [id, a, b, ends.map(e => this.mouthOf(e, 0.6))]);
-    if (ea === eb) return [];   // (in by an end and out by the same: no need to go in)
-    const out = [this.mouthOf(ea, -1)];
-    if (ea !== eb && ea.i * eb.i + ea.j * eb.j > -0.5) { const h = ea.i ? ea : eb, v = ea.i ? eb : ea; out.push([v.ox, h.oy]); }   // (a turn from one street into the other)
-    if (ea !== eb) out.push(this.mouthOf(eb, -1));
-    // (nothing built, grown or set out on the way, the plan's own things too)
-    let q = a;
-    for (const w of [...out, b]) {
-      const l = Math.hypot(w[0] - q[0], w[1] - q[1]);
-      if (l > 0.01) for (let k = 0; k <= l; k += 0.5) {
-        const x = q[0] + (w[0] - q[0]) * k / l, y = q[1] + (w[1] - q[1]) * k / l;
-        if (this.way(x, y)) return this.why('built', [x, y]);
-        if (L.props) for (const o of L.props) if (Math.hypot(o.x - x, o.y - y) < COACH.HALF + 0.4) return this.why('prop', [x, y, o.m]);
-      }
-      q = w;
-    }
     return out;
   }
   // Each step of the drive

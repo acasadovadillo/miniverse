@@ -91,10 +91,9 @@ export function residentsOf(places, poi) {
     const homes = L.homes.filter(h => !h.empty), n = Math.min(3, homes.length, L.work.length, 1 + Math.floor(ihash(poi.id, 51, 7177) * 3));
     list = [];
     for (let i = 0; i < n; i++) {
-      const sq = [[-2.4, 1.6], [3.2, 1.2], [0.4, 3.2]][i], q = L.q || 0, [a, b] = q === 1 ? [sq[1], -sq[0]] : q === 2 ? [-sq[0], -sq[1]] : q === 3 ? [-sq[1], sq[0]] : sq;
-      const who = make(i, L.specialty, { work: L.work[i], home: homes[i].door, square: [Math.floor(poi.x) + a, Math.floor(poi.y) + b, 0], mid: [Math.floor(poi.x) + 0.5, Math.floor(poi.y)] });
+      const who = make(i, L.specialty, { work: L.work[i], home: homes[i].door, square: L.square[i], mid: [poi.x, poi.y] });
       // (their day with more in it: a meal at the doorstep, the market at the stall; hamletlife.js)
-      if (LIVELY) { Object.assign(who.stops, lifeStops(i, homes[i], L.trader, who.stops.mid)); who.mday = marketDay(poi); }
+      if (LIVELY) { Object.assign(who.stops, lifeStops(i, homes[i], L.trader, who.stops.mid)); who.byMid = true; who.mday = marketDay(poi); }
       list.push(moveIn(who, homes[i].ways));
     }
     // (and its guard, the last of them: hamletguard.js; ?aldeasvivas=0: none, as before)
@@ -131,7 +130,7 @@ export function updateResidents(places, dt) {
       const from = who.at === 'bed' || who.at === 'seat' ? who.room[who.at] : null, a = from ? who.stops.home : who, b = inside ? who.stops.home : to;
       getUp(who);
       who.at = want; who.here = true; who.lookT = 0;
-      who.path = [...(from ? from.out : []), ...(who.stops.mid && far9(a, b) ? [who.stops.mid] : []), ...(inside ? who.room[want].way : [to])];
+      who.path = [...(from ? from.out : []), ...(who.stops.mid && (who.byMid || far9(a, b)) ? [who.stops.mid] : []), ...(inside ? who.room[want].way : [to])];
     }
     if (who.hold > 0) {   // (stopped a moment to answer you: social.js reply; then back to how they stood: at a stop, its way, if not as before)
       who.hold -= dt; who.vx = who.vy = 0;

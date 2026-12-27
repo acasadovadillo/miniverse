@@ -69,7 +69,7 @@ export class CityShops {
   // A shop's floor, by the chunks it is in
   put(o, b) {
     const P = [at(o, 0, 0), at(o, o.w, 0), at(o, 0, o.d), at(o, o.w, o.d)], X = P.map(p => Math.floor(p[0] / CHUNK)), Y = P.map(p => Math.floor(p[1] / CHUNK));
-    for (let cy = Math.min(...Y); cy <= Math.max(...Y); cy++) for (let cx = Math.min(...X); cx <= Math.max(...X); cx++) { this.city.put(b, this.floors, this.city.key(cx, cy), o);
+    for (let cy = Math.min(...Y); cy <= Math.max(...Y); cy++) for (let cx = Math.min(...X); cx <= Math.max(...X); cx++) { this.city.put(b, this.floors, this.city.key(cx, cy), o); }
   }
   // The shop whose floor (x, y) is on, or null (m: that much in from its walls)
   shopAt(x, y, m = 0) {

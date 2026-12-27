@@ -250,7 +250,7 @@ export class Landmarks {
       else if (q.kind === 'faro') lighthouse(S, q.livery);
       else if (q.kind === 'templo' && q.form) templeNow(S, null, places.planOf(q).columns);
       else if (q.kind === 'templo') temple(S);
-      else if (q.form) { const L = places.planOf(q); hamletNow(S, q, L); if (L.homes.length && this.homes.length < SMOKES) this.homes.push([x + L.homes[0].x + L.homes[0].w / 2 - q.x, 5.2, L.homes[0].y + L.homes[0].h / 2]); }
+      else if (q.form) { if (q.kind !== 'aldea') hamletNow(S, q, places.planOf(q)); }   // (a town's houses are drawn from afar by city3d.js)
       else { const slots = this.slotsOf(places, q), { w, h } = houseSize(false); hamlet(S, slots); if (slots.length && this.homes.length < SMOKES) this.homes.push([x + slots[0][0] + w / 2, 5.2, q.y + slots[0][1] + h / 2]); }
     }
     const g = new THREE.BufferGeometry();

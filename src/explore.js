@@ -20,7 +20,7 @@ import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote, villageItemBuyK, v
 import { tradeWith, TRADE_ON, LINK_R } from './hamlettrade.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
-import { keptLand } from './world/keptland.js';
+import { needLand, landAt, wayBits } from './world/city.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
 import { nameOf, stateOf, storyOf } from './world/names.js';
 import { roadsFor } from './world/roads.js';
@@ -102,7 +102,7 @@ export class Explore {
   reset(save) {
     this.sites = sitesFor(this.world.seed);
     const gen = this.world.gen;
-    this.legacy = new LegacyPlaces(keptLand()?.seed ?? this.world.seed, (x, y) => gen.biomeAt(x, y));
+    this.legacy = new LegacyPlaces(this.world.seed, (x, y) => gen.biomeAt(x, y));
     this.found = new Set(save.found || []);
     this.oldFound = new Set(Array.isArray(save.oldFound) ? save.oldFound : save.placesV === 2 ? [] : save.found || []);
     this.foundAt = save.foundAt && typeof save.foundAt === 'object' ? { ...save.foundAt } : {};
@@ -195,7 +195,7 @@ export class Explore {
   entry(cx, cy) {
     cx = wrapIndex(cx, CHUNK);   // (the chunk, within the planet)
     const k = `${cx},${cy}`, hit = this.cache.get(k);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined && !(hit?.far && !needLand(hit.x - 70, hit.y - 70, hit.x + 70, hit.y + 70))) return hit;
     let p = null;
     if (!this.places1) p = this.legacy.at(cx, cy);
     else {
@@ -211,9 +211,18 @@ export class Explore {
     if (p?.kind === 'ruinas') p = { ...p, pad: true };
     // (a lighthouse left behind is not lit; those of before, always, as they were)
     if (p?.kind === 'faro' && !p.legacy) { p = { ...p, lit: p.hito === 'faro' || stateOf(p) !== 'empty' }; if (p.form) p.lived = p.hito === 'faro' || stateOf(p) === 'lived'; }
+    if (p && !p.legacy) p = this.grounded(p);
     if (this.cache.size > 30000) this.cache.clear();
     this.cache.set(k, p);
     return p;
+  }
+  // A site on the ground as it is, with its towns and its roads (sites.js knows only the country): its height there; and none of the small ones
+  // on a road or against a house. far: that ground has not come yet (city.js): looked at again when it has
+  grounded(p) {
+    if (needLand(p.x - 70, p.y - 70, p.x + 70, p.y + 70)) return { ...p, far: true };
+    if (p.kind !== 'aldea' && p.tier !== 'major' && !p.hito) { const r = Math.ceil(sizeOf(p)); for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) if (landAt(p.x + i, p.y + j) || wayBits(Math.floor(p.x + i), Math.floor(p.y + j))) return null; }
+    const gen = this.world?.gen;
+    return gen ? { ...p, z: Math.max(0, Math.round(gen.groundAt(p.x, p.y) * 100) / 100) } : p;
   }
   // A site with what it has been since R7-3: form, how much it takes up (size) and what tells it from the others. A landmark that
   // was the spot of a small place (the oak, the fold, the sanctuary) is of its own kind: 'hito'
@@ -242,7 +251,7 @@ export class Explore {
     if (!(READY.has(s.kind) || (now && LATER.has(s.kind) && mark !== '-')) || nearFrozen(s, this.marks, this.legacy)) return null;
     const hito = (now && mark !== 'o' && this.sites.hitos?.get(k)?.id) || null;
     const p = !hito ? s : hito === 'roble' || hito === 'majada' || hito === 'santuario' ? { ...s, kind: 'hito', hito } : { ...s, hito };
-    return { x: p.x, y: p.y, kind: p.kind, key: k, name: this.title(p), legend: placeKind(p.kind), site: now && mark !== 'o' && p.kind === 'aldea' ? s : null };
+    return { x: p.x, y: p.y, kind: p.kind, key: k, name: this.title(p), legend: placeKind(p.kind), site: null };
   }
   // …and the places that are of no cell: those that stay from before, and the stone bridge
   keptMarks() {
@@ -291,12 +300,13 @@ export class Explore {
   planOf(p) {
     if (!p.form) return null;
     let L = this.plans.get(p.key);
-    if (L !== undefined) return L;
+    if (L !== undefined && (!L?.far || p.far)) return L;
     const S = this.sites, wet = (x, y) => !!this.world.natWater(x, y), gen = this.world.gen, land = { wet, height: (x, y) => Math.max(0, gen.groundAt(x, y)), probe: (x, y) => { S.probe(x, y); return S.u > 0 ? -1 : Math.max(0, S.h); } };
     L = null;
     if (p.kind === 'aldea') {
-      const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
-      L = hamletPlan(p, land, { mine: this.sites.near(p.x, p.y, 420, ['mina']).length > 0, scattered: hamletSlots(cx, cy, wet) });
+      L = hamletPlan(p, { height: (x, y) => gen.groundAt(x, y) }, { mine: this.sites.near(p.x, p.y, 1500, ['mina']).length > 0 });
+      const R = roadsFor(this.world.seed), n = R.node(p.key);
+      L.exits = n ? R.exitsOf(n) : [];
     }
     else if (p.kind === 'campamento') { L = campPlan(p, this.stateOfCamp(p)); L.lvl = p.z || null; }
     else if (p.kind === 'barco') { L = wreckPlan(p); L.lvl = p.z || null; }
@@ -312,7 +322,7 @@ export class Explore {
       L ||= this.empty(p);
       L.nature = [{ wild, x: p.x, y: p.y, k }];
     } else if (p.kind === 'risco') { L = this.empty(p); L.nature = [{ wild: p.snow ? 'snowTor' : 'tor', x: p.x, y: p.y, k: 1.05 + ihash(p.id, 39, 7177) * 0.2 }]; }
-    if (L) this.finish(p, L);
+    if (L) { L.far = !!p.far; this.finish(p, L); }
     this.plans.set(p.key, L);
     return L;
   }
