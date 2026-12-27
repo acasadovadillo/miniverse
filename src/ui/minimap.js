@@ -18,7 +18,7 @@
 //   Up on an upper floor (game.floorPlan.up(), ui/floorplan.js: its overlay draws the storey's floor plan) it is closer in
 //   (UP_K) and shown under a roof too (body.upstairs), as in a cave
 //   minimap.heading   the bearing of the camera in degrees (0 north, 90 east)
-import { UP } from '../heading.js';
+import { UP, NORTH_YAW } from '../heading.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, wrapX, nearX } from '../world/planet.js';
 import { CAM } from '../camera.js';
@@ -211,9 +211,9 @@ export class Minimap {
     if (yi !== this.nAt) {
       this.nAt = yi;
       let s = this.nPos[yi];
-      if (!s) { const q = yi * 2 * Math.PI / STEPS, [x, y] = this.rim(Math.sin(q), -Math.cos(q), 11); s = this.nPos[yi] = `${x.toFixed(1)}px ${y.toFixed(1)}px`; }
+      if (!s) { const q = yi * 2 * Math.PI / STEPS + NORTH_YAW, [x, y] = this.rim(Math.sin(q), -Math.cos(q), 11); s = this.nPos[yi] = `${x.toFixed(1)}px ${y.toFixed(1)}px`; }
       this.n.style.translate = s;
-      const hi = ((Math.round(-yi * 8 / STEPS) % 8) + 8) % 8;
+      const hi = ((Math.round((UP / (2 * Math.PI) - yi / STEPS) * 8) % 8) + 8) % 8;
       if (hi !== this.hi) { this.hi = hi; this.head.textContent = t(`minimap.heading.${HEADINGS[hi]}`); }
     }
     const f = p.face, fi = CAM.first || !f ? 0 : (stepOf(Math.atan2(f.x, -f.y)) + yi) % STEPS;

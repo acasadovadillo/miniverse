@@ -63,7 +63,7 @@ const minorOf = b => (MINOR ||= {
   [B.BEACH]: [['manantial', 0.1]],
 })[b] || [];
 // Its landmarks (hunt finds these same ones, in some seconds of the idle time: tools/places.mjs says so if it is no longer true)
-export const HOME_HITOS = { '-14,5': 'majada', '13,22': 'roble', '-146,-57': 'santuario', '39,46': 'faro', '-295,-99': 'atalaya', '-32,14': { kind: 'hito', x: -508.5, y: 229.5, key: '-32,14', id: 716434, z: 0, snow: false, yaw: 1.5707963267948966, len: 9, biome: 1 } };
+export const HOME_HITOS = { '8,-18': 'majada', '-29,-29': 'roble', '-146,-57': 'santuario', '210,-161': 'atalaya', '-357,88': 'faro' };   // (no river near is as narrow as the bridge)
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const DIR8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
 const DIR16 = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239], [0, 1], [-0.3827, 0.9239], [-0.7071, 0.7071], [-0.9239, 0.3827], [-1, 0], [-0.9239, -0.3827], [-0.7071, -0.7071], [-0.3827, -0.9239], [0, -1], [0.3827, -0.9239], [0.7071, -0.7071], [0.9239, -0.3827]];   // (written out: the same in every engine)
@@ -178,7 +178,7 @@ export class Sites {
   }
   // A site that stands at (x, y), if nothing forbids it
   site(tier, ix, iy, kind, x, y, extra) {
-    if (kind !== 'aldea' && AROUND.some(([i, j]) => townAt(x + i * 40, y + j * 40))) return null;   // (not among the houses of a town)
+    if (kind !== 'aldea' && !(kind === 'faro' && extra?.name) && AROUND.some(([i, j]) => townAt(x + i * 40, y + j * 40))) return null;   // (not among the houses of a town; the real lighthouses have their own ground: tools/towns/home.json)
     // (a cell cut by the seam has only its part on this side: what is beyond is another cell's)
     if (!inPlanet(x, y) || distOf(x, y, CENTER.x, CENTER.y) < HOME_CLEAR) return null;
     const cx = wrapIndex(Math.floor(x / CHUNK), CHUNK), cy = Math.floor(y / CHUNK), h = Math.max(0, this.probe(x, y));

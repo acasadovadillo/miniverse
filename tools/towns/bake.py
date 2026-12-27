@@ -23,8 +23,8 @@ def coarse():
             else: H[o] = p = q; o += 1
     return H.reshape(n, n), x, y, st
 def land_height(x, y):   # (tiles)
-    H, X, Y, st = LANDH; a, b = (x - X) / st, (y - Y) / st; i, j = np.floor(a).astype(int), np.floor(b).astype(int); c = lambda t: ((2 * t * t - t - t ** 3) / 2, (3 * t ** 3 - 5 * t * t + 2) / 2, (4 * t * t + t - 3 * t ** 3) / 2, (t ** 3 - t * t) / 2); u, v = c(a - i), c(b - j)
-    return np.maximum(0, sum(v[r] * u[k] * H[j + r - 1, i + k - 1] for r in range(4) for k in range(4)))
+    H, X, Y, st = LANDH; a, b = (x - X) / st, (y - Y) / st; i, j = np.floor(a).astype(int), np.floor(b).astype(int); n = H.shape[0]; out = (i < 1) | (j < 1) | (i > n - 3) | (j > n - 3); a, b, i, j = np.where(out, 1, a), np.where(out, 1, b), np.where(out, 1, i), np.where(out, 1, j); c = lambda t: ((2 * t * t - t - t ** 3) / 2, (3 * t ** 3 - 5 * t * t + 2) / 2, (4 * t * t + t - 3 * t ** 3) / 2, (t ** 3 - t * t) / 2); u, v = c(a - i), c(b - j)
+    return np.where(out, 0, np.maximum(0, sum(v[r] * u[k] * H[j + r - 1, i + k - 1] for r in range(4) for k in range(4))))   # (off the table: 0, as in the game)
 # --- where it is a town: squares of 64 m with ten houses or more in the nine round them
 def urban():
     C = collections.Counter()
@@ -311,6 +311,8 @@ def sea_near(bi, bj): x, y = np.meshgrid(np.linspace(0, B, 9) + bi * B + CITY[0]
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); t = time.time(); W = int(sys.argv[2]) if len(sys.argv) > 2 else 2; pickle.dump(urban(), open(D + '/urban.pk', 'wb')); print('urban', round(time.time() - t, 1), flush=True); init()
     L = [tuple(map(int, a.split('_'))) for a in sys.argv[3:]] or sorted({tuple(map(int, os.path.basename(f).split('.')[0].split('_'))) for f in glob.glob(D + '/bloques/*.pk')} | set(NEAR))
+    if os.environ.get('SINCE'):   # (going on with a run cut short: not those made after that file)
+        s0 = os.path.getmtime(os.environ['SINCE']); L = [b for b in L if not (os.path.exists(f := f'{OUT}/{b[0]}_{b[1]}.bin') and os.path.getmtime(f) > s0)]; print(len(L), 'left', flush=True)
     tot = np.zeros(7); n = 0
     if W < 2: it = map(bake, L)
     else: pool = Pool(W, init); it = pool.imap_unordered(bake, L, 4)

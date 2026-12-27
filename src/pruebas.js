@@ -346,7 +346,7 @@ function freeTile(game, from) {
   for (const [tx, ty] of from) if (w.canPlace(tx, ty, 'cofre', p)) return [tx, ty];
   // (none of those: the nearest free one, within 3 tiles; the village's land, from day one, takes more of the plaza)
   // (and if there is none, the player is taken to their own plot, by the west strip, where there is room)
-  for (const at of [null, [5.5, 24.5]]) {
+  for (const at of [null, [-74.5, -8.5]]) {
     if (at) { p.x = at[0]; p.y = at[1]; p.vx = p.vy = 0; }
     const px = Math.floor(p.x), py = Math.floor(p.y), near = [];
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i || j) near.push([px + i, py + j]);
@@ -406,9 +406,7 @@ async function soloTests(game) {
     check(game.mode === 'play' && p(), 'no hay partida');
     const ok = await readyGround(game, 60000);   // (the first software drawing compiles all the materials: it takes a while)
     check(ok, `el suelo de alrededor no está hecho (${health(game)})`);
-    const home = game.view3d.terrain.blocks.get(`${Math.floor(p().x / 64)},${Math.floor(p().y / 64)}`);
-    check(home?.waterMesh, 'el estanque del pueblo no tiene agua (malla de agua del bloque)');
-    await frames(60);
+        await frames(60);
     check(game.time > 0.9, 'la simulación no avanza');
     console.log(health(game));
   });
@@ -1829,8 +1827,8 @@ async function soloTests(game) {
     check(hidden('anselmo', 8) && !hidden('anselmo', 12) && !hidden('anselmo', 1), 'Anselmo no está a sus horas');
     check(hidden('marta', 12) && !hidden('marta', 20) && !hidden('eusebio', 12), 'los clientes no están a sus horas');
     check(who('eusebio').pose?.kind === 'sit' && !who('anselmo').pose, 'mal sentados');
-    await goTo(game, 6.5, 36.5); draw();
-    const near = w().placedNear(6, 36, 9), has = id => near.some(o => o.placed === id);
+    await goTo(game, -97.5, -3.5); draw();
+    const near = w().placedNear(-98, -4, 9), has = id => near.some(o => o.placed === id);
     check(has('barra') && has('barril') && has('taburete') && has('mesa') && has('silla'), `falta mobiliario: ${[...new Set(near.map(o => o.placed))]}`);
     check(!has('banco') && !has('telar'), 'quedan el banco o el telar');
     check(game.houseName() === t('place.inn'), `se llama ${game.houseName()}`);

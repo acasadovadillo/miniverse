@@ -283,7 +283,7 @@ export class Explore {
   }
   // ---------- who they are ----------
   nameOf(p) { return nameOf(p); }
-  title(p) { return p.hito ? t(`landmark.${p.hito}`) : titleOf(p, t); }
+  title(p) { return p.hito && !p.name ? t(`landmark.${p.hito}`, { name: nameOf(p) }) : titleOf(p, t); }
   // { title, kind, state (its name, or null), story, at (the real day, or undefined) }: for the journal and the maps
   describe(p) {
     const C = (this.described ||= new Map());
@@ -306,7 +306,7 @@ export class Explore {
     if (p.kind === 'aldea') {
       L = hamletPlan(p, { height: (x, y) => gen.groundAt(x, y) }, { mine: this.sites.near(p.x, p.y, 1500, ['mina']).length > 0 });
       const R = roadsFor(this.world.seed), n = R.node(p.key);
-      L.exits = n ? R.exitsOf(n) : [];
+      L.exits = n ? R.exitsOf(n, 110) : [];
     }
     else if (p.kind === 'campamento') { L = campPlan(p, this.stateOfCamp(p)); L.lvl = p.z || null; }
     else if (p.kind === 'barco') { L = wreckPlan(p); L.lvl = p.z || null; }

@@ -428,7 +428,7 @@ export class Coach {
     const stops = [], L = g.places?.planOf?.(poi);
     if (L) for (const e of L.exits || []) {
       const line = lineOf(e.pts);
-      for (const a of [9, 11, 13, 7, 16, 19, 22, 26, 30, 34]) {
+      for (const a of [9, 11, 13, 7, 16, 19, 22, 26, 30, 34, 40, 46, 52, 60, 68, 76, 85, 95]) {
         if (a > line.len - 1) continue;
         along(line, a, this.tmp);
         const { x, y, ux, uy } = this.tmp, yaw = Math.atan2(ux, uy);
