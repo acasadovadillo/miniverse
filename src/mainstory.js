@@ -86,7 +86,7 @@ const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   
 const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4, JOB_GRACE = 3;   // (epilogue: his hours at the jetty; the rotating lines at each place)
 const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }, { id: 'oar', item: 'oar', n: 1, pay: 85 }];
 // (his boat on its trestles: tried from this near the jetty (m), at the first of these spots [x, y, yaw] that is free)
-const TRESTLE_NEAR = 40, TRESTLE_SPOTS = [[24.4, 32.8, 0], [24.4, 28.2, 0], [22.8, 30.5, Math.PI / 2], [22.6, 33.2, Math.PI / 2]];
+const TRESTLE_NEAR = 40, TRESTLE_SPOTS = [[33.4, -27.2, 0], [47.4, -31.8, 0], [34.8, -26.6, Math.PI / 2], [46.6, -28.8, Math.PI / 2]];
 const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);
 const okJob = v => isMap(v) && Number.isFinite(v.w) && JOBS.some(J => J.item === v.item) && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.pay) && v.pay >= 0
   && (v.item !== 'oar' || (okPlace(v.to) && typeof v.to.key === 'string'));   // (the oar: with the hamlet it goes to)

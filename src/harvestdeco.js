@@ -6,7 +6,7 @@
 // what is built round about changes, it is laid out again (the next time it is asked). And the pumpkin contest of the evening
 // at its table (HarvestContest, run by shows.js): the biggest pumpkin you grew against the neighbours', for a prize.
 // Drawing and a local prize only: nothing of it is saved in the world nor sent. ?harvestdeco=0: none of it
-import { WALK_NODES, PLAZA, FOUNTAIN, STALL, NILO, BOARD, HOUSES, TAVERN, houseStands, doorOf, hasBuilding, siteOf, townDigWhy, getVillage, inPlot, PUMP } from './world/village.js';
+import { WALK_NODES, PLAZA, FOUNTAIN, STALL, NILO, BOARD, HOUSES, TAVERN, houseStands, doorOf, hasBuilding, siteOf, townDigWhy, getVillage, inPlot, PUMP, SIGN, LAMP, MAILBOX } from './world/village.js';
 import { CHUNK } from './world/gen.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { Profile } from './accounts.js';
@@ -32,7 +32,7 @@ function staticPart(w) {
   if (fixed?.sig === sig) return fixed;
   const [px, py] = WALK_NODES.plaza, sx = px, sy = py - 1.6;   // (the show's performer: shows.js; the crowd, south of it)
   const rects = [STALL, ...['market_a', 'market_b'].map(id => siteOf(id)?.rect).filter(Boolean)];
-  const discs = [[BOARD.x, BOARD.y, 1], [17.5, 26.5, 0.8], [19.5, 20.5, 0.8], [22.5, 20.5, 0.8], [NILO.x, NILO.y, 1.4], [PUMP.x + 0.5, PUMP.y + 0.5, 1.2]];
+  const discs = [[BOARD.x, BOARD.y, 1], ...[SIGN, LAMP, MAILBOX].map(o => [o.x, o.y, 0.8]), [NILO.x, NILO.y, 1.4], [PUMP.x + 0.5, PUMP.y + 0.5, 1.2]];
   if (hasBuilding('fountain')) discs.push([FOUNTAIN.x, FOUNTAIN.y, 2.1]);
   // (and every other thing the village stands about, as its colliders say: the tavern's sign, the law office's and the
   // clinic's, Bruno's anvil, the garden's trees...)

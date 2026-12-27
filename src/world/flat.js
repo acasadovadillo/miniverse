@@ -1,17 +1,16 @@
 // The flat to let over Bruno's house (ROADMAP «Mercado inmobiliario › Pisos», src/rent.js; ?alquiler=0: none, the house as it
-// was). His house (village.js HOUSES.bruno, 12×10 from (2, 44)) gets an upper floor over all of it, built of the game's own
-// pieces as the inn's (storey.js: the upper floor, the stairs): the stairs up the east wall inside (tiles 12, 49..51, their foot
-// at y 52, up northwards), and upstairs one open room under a slate roof with a bed, a chest, a lamp, a table and a chair.
+// was). His house (village.js HOUSES.bruno, 12×10) gets an upper floor over all of it, built of the game's own
+// pieces as the inn's (storey.js: the upper floor, the stairs): the stairs up the east wall inside (up northwards), and upstairs one open room under a slate roof with a bed, a chest, a lamp, a table and a chair.
 // Bruno lives downstairs as before. All in world metres; walls on the middle line of their tiles.
 import { apagada } from '../opciones.js';
 
 export const FLAT_ON = !apagada('alquiler');
 export const FLAT = {
   house: 'bruno', owner: 'bruno',
-  x0: 2.5, y0: 44.5, x1: 13.5, y1: 53.5,   // inside the walls
+  x0: 32.5, y0: -9.5, x1: 43.5, y1: -0.5,   // inside the walls
   UP: 2.0,                                  // feet over this: upstairs
-  stairs: [12, 51], foot: [12.5, 52.5],     // the stairs' bottom tile; where one comes down to
-  bed: { x: 3.5, y: 45.6 }, chest: { x: 3.45, y: 48.5, at: [2.91, 48.5] },
+  stairs: [42, -3], foot: [42.5, -1.5],     // the stairs' bottom tile; where one comes down to
+  bed: { x: 33.5, y: -8.4 }, chest: { x: 33.45, y: -5.5, at: [32.91, -5.5] },
 };
 export const inFlat = (x, y, m = 0) => x > FLAT.x0 - m && x < FLAT.x1 + m && y > FLAT.y0 - m && y < FLAT.y1 + m;
 export const flatUp = (x, y, z) => z > FLAT.UP && inFlat(x, y, 0.3);

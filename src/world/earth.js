@@ -9,11 +9,11 @@
 // What is invented, as there is no finer data: all that is smaller than that. The small ravines of the hills (some 170 m apart) and the small
 // undulation of the ground, the beach's width, the rock, the woods, the scrub and the orchards.
 import { vnoise, smoothstep, ihash, lerp } from '../util.js';
-import { CENTER } from './village.js';
+import { CENTER, homeDist } from './village.js';
 import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
-import { terrace, cragAt, CRAG } from './placed.js';
+import { cragAt, CRAG } from './placed.js';
 import { cityGround, inCity, landAt } from './city.js';
 
 // The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
@@ -148,7 +148,7 @@ const COAST_T = 0.56, LAPSE = 6.5 / 60 / 1000;
 // water there stands over the sea's (a river's own level), z: how deep that river is, from 0 to 1, G: the gravel of its bed, from 0 to 1.
 // A dry mild coast: no frost, no desert, and no lake yet
 export function climate(x, y, seed, out = {}) {
-  const { d, H } = look(x, y, seed), f = smoothstep(45, 100, Math.hypot(x - CENTER.x, y - CENTER.y)), g = hilly(H), top = Math.max(0, H);
+  const { d, H } = look(x, y, seed), f = smoothstep(4, 60, homeDist(x, y)), g = hilly(H), top = Math.max(0, H);
   // (the coast: C is 0.36 at the water's edge, the sand ends at 0.41, and the sea goes down from there)
   const r = at.r, isle = at.isle;
   const sand = isle ? 0.5 : BEACH_W * (0.75 + 0.5 * vnoise(x * 0.006, y * 0.006, seed + 1510));
@@ -187,8 +187,8 @@ export function reliefOf(c, u, x, y, seed) {
   h += Math.max(0, vnoise(x * 0.028, y * 0.028, seed + 830) * 0.75 + vnoise(x * 0.075, y * 0.075, seed + 831) * 0.25 - 0.32) * (0.9 + 3.1 * g);
   // (the land comes out of the sea with the beach's low bank)
   h = Math.max(0, h) * smoothstep(0, 60, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
-  h *= smoothstep(0, 0.6, c.f) * smoothstep(70, 260, Math.hypot(x - CENTER.x, y - CENTER.y));
-  return cityGround(terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y) + cragAt(x, y) * CRAG.h, x, y);
+  // (the towns bring the ground's true shape: city.js; and the village of the start, by the sea, is level)
+  return cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h) + cragAt(x, y) * CRAG.h, x, y, () => landHeight(x, y)) * smoothstep(3, 80, homeDist(x, y));
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));

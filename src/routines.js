@@ -273,7 +273,7 @@ export const SEATS = 6, BAR_FROM = 3;   // (how many, and from which one on they
 const seatsNow = () => (innUp ? SEATS + 2 : SEATS);   // (with the hall upstairs, its two chairs too)
 export const tavernSpot = (i, meal = true) => spot(`tavern:${i}:${meal ? 1 : 0}`, () => { const q = tavernSeats()[i]; return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', room: 'taberna', meal, ...q, via: [...TD, ...q.via] }; });
 // Their own place there (PEOPLE seat): the way to it
-const SEAT_VIA = { anselmo: [[6.5, 36.6], [8.5, 36.3], [8.5, 33.45]], eusebio: [[5.4, 36.4], [3.5, 36.3]], ines: [[6.5, 36.5], [7.5, 36.3]], marta: [[5.4, 36.4], [2.6, 36.5]], paco: [[6.6, 37.6]] };
+const SEAT_VIA = { anselmo: [[-96.5, -3.4], [-94.5, -3.7], [-94.5, -6.55]], eusebio: [[-97.6, -3.6], [-99.5, -3.7]], ines: [[-96.5, -3.5], [-95.5, -3.7]], marta: [[-97.6, -3.6], [-100.4, -3.5]], paco: [[-96.4, -2.4]] };
 const seatSpot = id => spot(`seat:${id}`, () => {
   const d = PEOPLE[id], [x, y, yaw] = d.seat, keeper = !!d.shop && !d.sits;
   return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', via: [...TD, ...(SEAT_VIA[id] || []), [x, y]], yaw, pose: d.sits ? sit(yaw, d.sits) : null, tile: d.sits ? [Math.floor(x), Math.floor(y)] : null, room: 'taberna', work: d.work === 'taberna', meal: !keeper && !d.mends, seat: true, keeper };

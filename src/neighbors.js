@@ -113,7 +113,7 @@ const PEOPLE = {
 const STOOL_H = 0.27, CHAIR_H = 0.14, TO_N = Math.PI, TO_E = Math.PI / 2, TO_W = -Math.PI / 2;
 Object.assign(PEOPLE, {
   anselmo: {
-    name: 'Anselmo', temper: 'wry', weather: { likes: ['lluvia'] }, seat: [6.5, 33.45, 0], hours: [10, 26], work: 'taberna', shop: 'anselmo',
+    name: 'Anselmo', temper: 'wry', weather: { likes: ['lluvia'] }, seat: [-96.5, -6.55, 0], hours: [10, 26], work: 'taberna', shop: 'anselmo',
     look: { sex: 'chico', skin: '#e8b07a', hair: '#7a4a2a', eyes: '#3a2a1e', cloth: '#efe6d4', pants: '#3a2c22', hairStyle: 'calvo', outfit: 'delantal', beard: 'completa' },
     loves: ['miel', 'filete', 'manzana_asada'], likes: ['trigo', 'manzana', 'queso'], hates: ['calavera'],
     events: {
@@ -123,14 +123,14 @@ Object.assign(PEOPLE, {
   },
   eusebio: {
     // (the barber, Plan E §4.3: while he is in, 'Get a haircut'; a service, not a shop: he sells nothing)
-    name: 'Eusebio', temper: 'gruff', weather: { likes: ['lluvia'] }, seat: [3.5, 35.5, TO_N], sits: STOOL_H, hours: [11, 23], service: 'barber',
+    name: 'Eusebio', temper: 'gruff', weather: { likes: ['lluvia'] }, seat: [-99.5, -4.5, TO_N], sits: STOOL_H, hours: [11, 23], service: 'barber',
     routine: { sun: [[0, '@away'], [11.5, '@chapel'], [12.75, 'seat'], [23, '@away']] },
     look: { sex: 'chico', skin: '#f6c9a0', hair: '#a8a4ac', eyes: '#7a7a8a', cloth: '#5a6a4a', pants: '#3a3a3e', hairStyle: 'corto', outfit: 'chaleco', beard: 'bigote' },
     loves: ['pan_bellota', 'pinones'], likes: ['pan', 'queso'], hates: ['anguila'],
     events: { 3: { gift: [['manzana', 4]] } },
   },
   ines: {
-    name: 'Inés', temper: 'shy', weather: { likes: ['sol'], hates: ['niebla'] }, seat: [7.5, 35.5, TO_N], sits: STOOL_H, hours: [12, 22], service: 'tattoo',   // (she draws on skin too: tattooist.js)
+    name: 'Inés', temper: 'shy', weather: { likes: ['sol'], hates: ['niebla'] }, seat: [-95.5, -4.5, TO_N], sits: STOOL_H, hours: [12, 22], service: 'tattoo',   // (she draws on skin too: tattooist.js)
     routine: { sat: [[0, '@away'], [10.25, '@browse'], [12, 'seat'], [22, '@away']], sun: [[0, '@away'], [11.5, '@chapel'], [12.75, 'seat'], [22, '@away']] },
     look: { sex: 'chica', skin: '#a86a42', hair: '#2a1e1e', eyes: '#3a2a1e', cloth: '#3a6ab8', pants: '#3a2c22', hairStyle: 'trenza', outfit: 'tunica' },
     loves: ['amatista', 'mapa_vacio'], likes: ['sidra', 'manzana'], hates: ['calavera'],
@@ -138,14 +138,14 @@ Object.assign(PEOPLE, {
   },
   marta: {
     // (the tailor, Plan E §4.4: her clothes in SHOPS.marta, seasonal, and mending for coins; shopOpt: her option's label)
-    name: 'Marta', temper: 'kind', weather: { likes: ['nieve'] }, seat: [2.62, 37.5, TO_E], sits: CHAIR_H, hours: [17, 26], work: 'taberna', shop: 'marta',
+    name: 'Marta', temper: 'kind', weather: { likes: ['nieve'] }, seat: [-100.38, -2.5, TO_E], sits: CHAIR_H, hours: [17, 26], work: 'taberna', shop: 'marta',
     routine: { sat: [[0, 'seat'], [2, '@away'], [10.5, '@browse'], [13, '@away'], [17, 'seat']], sun: [[0, 'seat'], [2, '@away'], [11.5, '@chapel'], [12.75, 'plaza'], [13.5, '@away'], [17, 'seat']] }, shopOpt: 'npc.opt.clothes', mends: true,
     look: { sex: 'chica', skin: '#ffe0c4', hair: '#a8442a', eyes: '#3a8a4a', cloth: '#7a4a8a', pants: '#2a2a3a', hairStyle: 'melena', outfit: 'tunica' },
     loves: ['fresa', 'mermelada_fresa'], likes: ['pan', 'hidromiel'], hates: ['carbon'],
     events: { 3: { gift: [['gorro', 1]] } },
   },
   paco: {
-    name: 'Paco', temper: 'gruff', weather: { likes: ['nieve'], hates: ['tormenta'] }, seat: [7.62, 37.5, TO_E], sits: CHAIR_H, hours: [19, 26],
+    name: 'Paco', temper: 'gruff', weather: { likes: ['nieve'], hates: ['tormenta'] }, seat: [-95.38, -2.5, TO_E], sits: CHAIR_H, hours: [19, 26],
     routine: { sun: [[0, 'seat'], [2, '@away'], [13, 'seat'], [15.5, '@away'], [19, 'seat']] },
     look: { sex: 'chico', skin: '#c98a5a', hair: '#2a1e1e', eyes: '#7a4a24', cloth: '#a8442a', pants: '#4a3a2a', hairStyle: 'rizado', outfit: 'tunica', beard: 'perilla' },
     loves: ['filete', 'jabali_asado'], likes: ['cerveza', 'carpa'], hates: ['nabo'],

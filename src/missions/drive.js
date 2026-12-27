@@ -28,7 +28,7 @@ const CALM = 3.2, LEAD_R = 10, LEAD_BACK = 3;       // m/s and tiles: a rider th
 const KEEP_GOING = 5, NEAR = 45, STRAY = 9, TOLD = 15, TORCH_R = 6, MOB_R = 6, STUCK_S = 6;
 const STEP = 0.1, IDLE_WALK = 0.45, WALK = 0.95, RUSH = 1.15, SWIM_K = 0.5, DEEP = 2.6;
 const GATHERED = 6, GATHER_S = 2, HAY = 15, SETTLE_S = 25, KEPT_MS = 864e5, LEFT_S = 40;
-const GATE = [21, 20.9], IN = [21, 18.7];           // before the yard's gap, and inside
+const GATE = [-64, 1.9], IN = [-64, -0.3];           // before the yard's gap, and inside
 const TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 const me = () => Profile.id || 'me';
 const r2 = v => Math.round(v * 100) / 100;

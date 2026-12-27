@@ -11,7 +11,6 @@ import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
 import { wrapNoise, wrapX } from './planet.js';
-import { OUT_Y } from './roads.js';
 import { PAL, SUELO_V2 } from '../arte.js';
 import { apagada } from '../opciones.js';
 
@@ -70,7 +69,7 @@ function gravelOf(x, y, S) {
 // sand shore, with the mud bottom
 function villageGround(x, y, col, S) {
   const n1 = vnoise(x * 0.6, y * 0.6, S + 14), n2 = vnoise(x * 2.1, y * 2.1, S + 15);
-  const p = village.distToPath(x, y) + (n1 - 0.5) * 0.35, door = Math.hypot((x - 21.5) / 1.6, (y - 17.6) / 0.8);
+  const p = village.distToPath(x, y) + (n1 - 0.5) * 0.35, door = Math.hypot((x - village.DOOR.x) / 1.6, (y - village.DOOR.y - 0.1) / 0.8);
   const t = Math.max(1 - ss(0.62, 0.95, p), 1 - ss(0.85, 1.1, door));
   if (t > 0) col = mix3(col, mix3(DIRT, DIRT_D, n2 * 0.9), t);
   const pd = village.pondDist(x, y) + (n1 - 0.5) * 0.14;
@@ -84,8 +83,7 @@ function villageGround(x, y, col, S) {
 const RUT = rgbOf('#5d4c3a'), STONE = rgbOf('#8b8478'), PACKED = rgbOf('#a3895f'), SLUSH = rgbOf('#9c968c');
 function roadGround(x, y, col, S, q, biome) {
   const n1 = vnoise(x * 0.7, y * 0.7, S + 8811), n2 = vnoise(x * 2.4, y * 2.4, S + 8812), n3 = vnoise(x * 5.3, y * 5.3, S + 8813), n4 = vnoise(x * 0.16, y * 0.16, S + 8814);
-  // (out of the village it begins as its path, and widens)
-  const out = y < 68 && x > 6 && x < 26 ? ss(59.5, 67, y) : 1, half = q.cart ? 0.86 + (q.half - 0.86) * out : q.half;
+  const half = q.half;
   const d = q.d + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.18, lum = (col[0] * 0.3 + col[1] * 0.59 + col[2] * 0.11) / 255, ch = (Math.max(col[0], col[1], col[2]) - Math.min(col[0], col[1], col[2])) / 255, snow = ss(0.62, 0.78, lum) * (1 - ss(0.06, 0.14, ch));
   if (d > half + 0.75) return col;
   let dirt = mix3(DIRT, DIRT_D, 0.15 + n2 * 0.6);
@@ -98,9 +96,9 @@ function roadGround(x, y, col, S, q, biome) {
     return mix3(col, mix3(dirt, RUT, 0.22 * (1 - ss(0, 0.3, d))), t * 0.9);
   }
   // (its verge, half trodden; the ruts; and the strip between them, where the grass holds here and there)
-  const t = 1 - ss(half - 0.28, half + 0.16, d), verge = (1 - ss(half, half + 0.75, d)) * 0.3 * n1, a = Math.abs(q.side) + (n1 - 0.5) * 0.12, w = a - 0.63, rut = Math.exp(-w * w / 0.045) * out;
+  const t = 1 - ss(half - 0.28, half + 0.16, d), verge = (1 - ss(half, half + 0.75, d)) * 0.3 * n1, a = Math.abs(q.side) + (n1 - 0.5) * 0.12, w = a - 0.63, rut = Math.exp(-w * w / 0.045);
   let road = mix3(dirt, snow > 0 ? mix3(RUT, SLUSH, 0.25) : RUT, rut * (0.5 + 0.3 * n2));
-  const strip = (1 - ss(0.16, 0.42, a)) * ss(0.3, 0.6, n4 * 0.5 + n1 * 0.5) * 0.75 * out;
+  const strip = (1 - ss(0.16, 0.42, a)) * ss(0.3, 0.6, n4 * 0.5 + n1 * 0.5) * 0.75;
   if (strip > 0) road = mix3(road, col, strip);
   const f = 1 + (n3 - 0.5) * 0.1;
   return mix3(col, [road[0] * f, road[1] * f, road[2] * f], Math.max(t, verge));
@@ -238,7 +236,7 @@ export function groundTag(gen) {
   // (test points: all over the planet, around the village and its pond, and a few random ones nearby)
   const P = [];
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);
-  for (const [x, z] of [[31.5, 27], [20, 30], [0.5, 1.5], [39.5, 61.5], [60, 24], [150, 24], [-120, 80], [400, -300], [-900, 1200], [2000, -1500]]) P.push([x, z]);
+  for (const [x, z] of [[village.POND.x, village.POND.y], [16, -9], [-63, -5], [39.5, 21.5], [60, -24], [150, 24], [-120, 40], [400, -300], [-900, 1200], [2000, -1500]]) P.push([x, z]);
   for (let k = 0; k < 64; k++) P.push([((k * 2654435761) % 4001) - 2000 + 0.25, ((k * 40503) % 3001) - 1500 + 0.75]);
   for (const [x, z] of P) { f[0] = groundOf(gen, x, z); mix(u[0]); mix(biomeAt(x, z, gen.seed)); }
   mix(BLOCK);
@@ -359,7 +357,7 @@ export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
     }
     const sh = 1 + (h - 0.5) * 0.08;
     if (near && village.inBounds(gx, gy)) col = villageGround(gx, gy, col, S);
-    if (tiles && u < -0.05 && tiles[(j >> 2) * CHUNK + (i >> 2)] && !(near && gy < OUT_Y && village.inBounds(gx, gy))) { const q = gen.roads.nearIn(way, wrapX(gx), gy); if (q) col = roadGround(gx, gy, col, S, q, biome); }
+    if (tiles && u < -0.05 && tiles[(j >> 2) * CHUNK + (i >> 2)] && !(near && village.inBounds(gx, gy))) { const q = gen.roads.nearIn(way, wrapX(gx), gy); if (q) col = roadGround(gx, gy, col, S, q, biome); }
     let hard = 255;   // (what is laid, for the detail of terrain.js groundMaterial: 235 slabs, 215 tarmac)
     if (town) { const c = cityPaint(gx, gy, col, lanes); if (c !== col) { col = c; hard = c.tar ? 215 : 235; } }
     const o = (j * N + i) * 4;

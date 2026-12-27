@@ -19,7 +19,7 @@
 // 300-600 coins (half as much more if it was dug up by night, with the guards there), 1-2 gems and an old coin; who started
 // it also keeps the empty box (strongbox_open, a trophy).
 import { B } from '../world/biomes.js';
-import { WALK_NODES } from '../world/village.js';
+import { WALK_NODES, ANVIL as AT } from '../world/village.js';
 import { wrapX, dxOf } from '../world/planet.js';
 import { DIFF } from '../combat.js';
 import { DARK } from '../mobs.js';
@@ -34,7 +34,7 @@ import { t } from '../i18n.js';
 export const WINDOW = 2 * 864e5, RING = [150, 300], DIGS = 3, LOOT = [300, 600], NIGHT_K = 1.5, GEMS = ['amatista', 'esmeralda', 'rubi'];
 export const WAKE_R = 9, EVENT_R = 6, LURE_WAKE = 9;
 export const JOIN_R = 4, CHEST_R = 3, FORGE_R = 2.6, BREAK_S = 3, HELP_R = 2.5, HELP_SLOW = 0.8, THROW = [3, 16];
-export const ANVIL = [12.5, 56.3];   // (Bruno's anvil, before him at his forge: world/village.js)
+export const ANVIL = [AT.x, AT.y];   // (Bruno's anvil, before him at his forge: world/village.js)
 const KINDS_AT = ['campamento', 'torre'], SPAWN_R = 40, FOUND_R = 8, HEAR_EVERY = 0.25, DIG_EVERY = 0.5, GOT_EVERY = 5;
 const TOOLS = new Set(['pala', 'pico', 'hacha', 'azada', 'hammer']);
 const SOIL = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), STEEP = 0.4;   // (where the shovel digs, as world/scenes.js digWhy: earth and grass, not too steep)

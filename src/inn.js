@@ -15,7 +15,7 @@ import { STEP_CTX } from './steps.js';
 
 export const LODGE = { HOUSE: 600, RENT: 12, NIGHT: 15, BATH: 3, MEAL: 8, GRACE: 2, LIMIT: 3, CAP: 7, CHEST: 18, REACH: 1.2 };
 // (where one comes down to: by the foot of the stairs, inside the tavern; for the respawn and «home» of a lodger)
-export const INN_FOOT = [9.5, 38.55];
+export const INN_FOOT = [-93.5, -1.45];
 // (the wake spot set by sleeping at a foot of stairs, back to the default once that bed is no longer yours; true if it was)
 export function unwake(p, foot) {
   const s = p?.spawn;

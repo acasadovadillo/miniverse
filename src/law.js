@@ -77,8 +77,8 @@ const inRect = (x, y, m = 0) => x > C.x0 - m && x < C.x1 + m && y > C.y0 - m && 
 // The stalls: where they are, whose, and what there is on them (one thing a day each, with nobody at it)
 export const STALLS = {
   rosa: { x: STALL.x0 + 1, y: STALL.y0 + 0.5, owner: 'rosa', goods: ['tomate', 'zanahoria', 'manzana', 'nabo', 'fresa'] },
-  market_a: { x: 25, y: 27.5, owner: 'bruno', need: 'market_a', node: 'market_a', goods: ['carbon', 'cobre', 'carbon', 'hierro'] },
-  market_b: { x: 13, y: 31.5, owner: 'lia', need: 'market_b', node: 'market_b', goods: ['sardina', 'carpa', 'perca', 'sardina'] },
+  market_a: { x: 22, y: -5.5, owner: 'bruno', need: 'market_a', node: 'market_a', goods: ['carbon', 'cobre', 'carbon', 'hierro'] },
+  market_b: { x: 10, y: -4.5, owner: 'lia', need: 'market_b', node: 'market_b', goods: ['sardina', 'carpa', 'perca', 'sardina'] },
 };
 const stallNow = key => (own(STALLS, key) && (!STALLS[key].need || hasBuilding(STALLS[key].need)) ? STALLS[key] : null);
 

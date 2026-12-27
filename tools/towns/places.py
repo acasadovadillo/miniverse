@@ -42,69 +42,71 @@ for k, x, y, nm, names in rows:
     cand.append(({0: 5000, 1: 1500, 2: 0, 3: -40}[k] + min(1200, len(near(x, y, 700))), k, x, y, nm, len(ks)))
 cand.sort(reverse=True); taken = []; cells = set()
 R = random.Random(7)
-def seg_free(polys, a, b):   # (does the line from a to b cross no wall?)
-    for A, Bv in polys:
-        d1 = (b[0] - a[0]) * (A[:, 1] - a[1]) - (b[1] - a[1]) * (A[:, 0] - a[0]); d2 = (b[0] - a[0]) * (Bv[:, 1] - a[1]) - (b[1] - a[1]) * (Bv[:, 0] - a[0])
-        e = Bv - A; d3 = e[:, 0] * (a[1] - A[:, 1]) - e[:, 1] * (a[0] - A[:, 0]); d4 = e[:, 0] * (b[1] - A[:, 1]) - e[:, 1] * (b[0] - A[:, 0])
-        if ((d1 * d2 < 0) & (d3 * d4 < 0)).any(): return False
-    return True
-def inside(polys, x, y):
-    n = 0
-    for A, Bv in polys: k = (A[:, 1] > y) != (Bv[:, 1] > y); n += int((x < (Bv[k, 0] - A[k, 0]) * (y - A[k, 1]) / (Bv[k, 1] - A[k, 1]) + A[k, 0]).sum())
-    return n % 2 == 1
-def walls_dist(polys, x, y):
-    d = 99.
-    for A, Bv in polys: e = Bv - A; l = (e ** 2).sum(1) + 1e-9; t = np.clip(((x - A[:, 0]) * e[:, 0] + (y - A[:, 1]) * e[:, 1]) / l, 0, 1); d = min(d, float(np.hypot(x - A[:, 0] - t * e[:, 0], y - A[:, 1] - t * e[:, 1]).min()))
-    return d
+def edges(k, memo={}):   # (the walls of a house: from, to)
+    if k not in memo:
+        rs = [r / 10 for p in H[k][2][3] for r in p[1] if len(r) > 2]; memo[k] = (np.concatenate(rs), np.concatenate([np.roll(r, -1, 0) for r in rs])) if rs else (np.zeros((0, 2)), np.zeros((0, 2)))
+    return memo[k]
+def seg_free(A, Bv, a, b):   # (does the line from a to b cross no wall?)
+    d1 = (b[0] - a[0]) * (A[:, 1] - a[1]) - (b[1] - a[1]) * (A[:, 0] - a[0]); d2 = (b[0] - a[0]) * (Bv[:, 1] - a[1]) - (b[1] - a[1]) * (Bv[:, 0] - a[0])
+    e = Bv - A; d3 = e[:, 0] * (a[1] - A[:, 1]) - e[:, 1] * (a[0] - A[:, 0]); d4 = e[:, 0] * (b[1] - A[:, 1]) - e[:, 1] * (b[0] - A[:, 0])
+    return not ((d1 * d2 < 0) & (d3 * d4 < 0)).any()
+def walls_dist(A, Bv, q):   # (of many points: the nearest wall of each)
+    e = Bv - A; l = (e ** 2).sum(1) + 1e-9; d = q[:, None] - A[None]; t = np.clip((d * e[None]).sum(2) / l, 0, 1); return np.sqrt(((d - t[..., None] * e[None]) ** 2).sum(2)).min(1)
+def inside(A, Bv, own, q):   # (of many points: in any house? each house's walls by themselves)
+    k = (A[None, :, 1] > q[:, None, 1]) != (Bv[None, :, 1] > q[:, None, 1]); dy = Bv[:, 1] - A[:, 1]; dy = np.where(dy == 0, 1e-9, dy); x = (Bv[:, 0] - A[:, 0])[None] * (q[:, None, 1] - A[None, :, 1]) / dy + A[None, :, 0]; c = k & (q[:, None, 0] < x)
+    n = np.zeros((len(q), int(own.max()) + 1), int)
+    for i in range(len(q)): n[i] = np.bincount(own[c[i]], minlength=n.shape[1])
+    return (n % 2 == 1).any(1)
 def lay(x, y):
-    # the middle: a point of a street with houses round it, the nearest to that of the name; everything of it in sight from there
-    ks = near(x, y, 330); best = []
+    # the middle: a point of a street with houses round it, near that of the name; everything of it in sight from there
+    pts = []
     for k in links(x, y, 260):
         l = L[k]
         for a, b in zip(l, l[1:]):
-            e = math.hypot(*(b - a)); 
+            e = math.hypot(*(b - a))
             for s in np.linspace(0, 1, max(2, int(e // 12) + 1)):
                 p = a + (b - a) * s; d = math.hypot(p[0] - x, p[1] - y)
-                if d < 260: best.append((float(p[0]), float(p[1]), d, (float(b[0] - a[0]) / max(e, .01), float(b[1] - a[1]) / max(e, .01))))
-    if not best or not ks: return None
-    Q = P[ks]; sc = []
-    for px, py, d, u in best: r = np.hypot(Q[:, 0] - px, Q[:, 1] - py); n = int((r < 45).sum()); sc.append((min(n, 10) * 14 - d * .5, px, py, u))
-    sc.sort(key=lambda q: -q[0]); tried = []
-    for v, px, py, u in sc:
-        if any(math.hypot(px - a, py - b) < 9 for a, b in tried): continue
-        tried.append((px, py))
-        if len(tried) > 26: break
-        hs = near(px, py, 95); one = []
-        for k in hs:
-            rs = [r / 10 for p in H[k][2][3] for r in p[1]]; one.append((k, [(r, np.roll(r, -1, 0)) for r in rs if len(r) > 2]))
-        polys = [q for k, r in one for q in r]
-        if not polys or any(inside(r, px, py) for k, r in one): continue
-        gap = walls_dist(polys, px, py)
-        if gap < 2.4: continue
-        clear = lambda a, b, m: not any(inside(r, a, b) for k, r in one) and walls_dist(polys, a, b) >= m
-        # the doors: the middle of the longest front in sight of the nearest houses
-        doors = []
-        for k, r in sorted(one, key=lambda q: (P[q[0], 0] - px) ** 2 + (P[q[0], 1] - py) ** 2)[:24]:
-            w = []
-            for A, Bv in r:
-                e = Bv - A; l = np.hypot(e[:, 0], e[:, 1]); m = (A + Bv) / 2
-                for i in np.argsort(-l)[:5]:
-                    if l[i] < 2.4: continue
-                    for s in (1, -1):
-                        q = m[i] + np.array([e[i, 1], -e[i, 0]]) / l[i] * s * 1.1
-                        if math.hypot(q[0] - px, q[1] - py) < 42 and clear(q[0], q[1], .7) and seg_free(polys, (px, py), q): w.append((math.hypot(q[0] - px, q[1] - py) - l[i], float(q[0]), float(q[1]), m[i], l[i]))
-            if w and all(math.hypot(min(w, key=lambda z: z[0])[1] - d[0], min(w, key=lambda z: z[0])[2] - d[1]) > 4 for d in doors): z = min(w, key=lambda z: z[0]); doors.append((z[1], z[2], float(z[3][0]), float(z[3][1])))
-            if len(doors) == 5: break
-        if len(doors) < 2: continue
-        n = (-u[1], u[0]); spots = []
-        for side in (1, -1):
-            for off in (3.2, 2.4, 4.4, 5.6):
-                for al in (0, 4, -4, 8, -8, 12, -12, 16, -16, 20):
-                    q = (px + n[0] * off * side + u[0] * al, py + n[1] * off * side + u[1] * al)
-                    if clear(q[0], q[1], .9) and seg_free(polys, (px, py), q) and all(math.hypot(q[0] - a, q[1] - b) > 3 for a, b, _ in spots): spots.append((q[0], q[1], math.atan2(-n[0] * side, -n[1] * side)))
+                if d < 260: pts.append((float(p[0]), float(p[1]), d, float(b[0] - a[0]) / max(e, .01), float(b[1] - a[1]) / max(e, .01)))
+    ks = near(x, y, 330)
+    if not pts or not ks: return None
+    pts = np.array(pts); Q = P[ks]; n = (np.hypot(Q[:, 0][None] - pts[:, 0][:, None], Q[:, 1][None] - pts[:, 1][:, None]) < 45).sum(1)
+    pts = pts[np.argsort(-(np.minimum(n, 10) * 14 - pts[:, 2] * .5))][:260]; n = (np.hypot(Q[:, 0][None] - pts[:, 0][:, None], Q[:, 1][None] - pts[:, 1][:, None]) < 45).sum(1)
+    W = [edges(k) for k in ks]; A = np.concatenate([w[0] for w in W]); Bv = np.concatenate([w[1] for w in W]); own = np.concatenate([np.full(len(w[0]), i) for i, w in enumerate(W)])
+    gap = np.concatenate([walls_dist(A, Bv, pts[i:i + 20, :2]) for i in range(0, len(pts), 20)]); ok = gap > 2.2
+    v = np.where(ok, np.minimum(n, 10) * 14 - pts[:, 2] * .4 + np.minimum(gap, 10) * 12, -1e9); tried = []
+    for i in np.argsort(-v):
+        if v[i] < -1e8 or len(tried) > 40: break
+        px, py, _, ux, uy = pts[i]
+        if any(math.hypot(px - a, py - b) < 7 for a, b in tried): continue
+        tried.append((px, py)); mid = (A + Bv) / 2; m = np.hypot(mid[:, 0] - px, mid[:, 1] - py) < 75; a_, b_, o_ = A[m], Bv[m], own[m]
+        if not len(a_) or inside(A, Bv, own, np.array([[px, py]]))[0]: continue
+        # the open spots beside the street, on both sides, and the doors: a front in sight of each of the nearest houses
+        c = [(px + s * o * -uy + ux * al, py + s * o * ux + uy * al, math.atan2(uy * s, -ux * s)) for al in (0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24) for s in (1, -1) for o in (3.2, 2.2, 4.4, 5.6, 1.4)]; q = np.array(c)
+        g = (walls_dist(a_, b_, q[:, :2]) > .85) & ~inside(a_, b_, o_, q[:, :2]); spots = []
+        for z, k in zip(c, g):
+            if k and all(math.hypot(z[0] - s[0], z[1] - s[1]) > 2.7 for s in spots) and seg_free(a_, b_, (px, py), z): spots.append(z)
         if len(spots) < 6: continue
-        return px, py, u, spots, doors
+        doors = []
+        for h in sorted(set(o_.tolist()), key=lambda h: (P[ks[h], 0] - px) ** 2 + (P[ks[h], 1] - py) ** 2)[:26]:
+            w = []; k = np.where(o_ == h)[0]; e = b_[k] - a_[k]; l = np.hypot(e[:, 0], e[:, 1])
+            for t in np.argsort(-l)[:6]:
+                if l[t] < 2.2: continue
+                md = (a_[k[t]] + b_[k[t]]) / 2
+                for s in (1, -1):
+                    z = md + np.array([e[t, 1], -e[t, 0]]) / l[t] * s
+                    if math.hypot(z[0] - px, z[1] - py) < 45 and seg_free(a_, b_, (px, py), z) and not inside(a_, b_, o_, z[None])[0] and walls_dist(a_, b_, z[None])[0] > .6: w.append((math.hypot(z[0] - px, z[1] - py) - l[t], float(z[0]), float(z[1]), float(md[0]), float(md[1])))
+            if w:
+                z = min(w)
+                if all(math.hypot(z[1] - d[0], z[2] - d[1]) > 4 for d in doors): doors.append(z[1:])
+            if len(doors) == 5: break
+        if len(doors) >= 2: return px, py, (ux, uy), spots, doors
     return None
+if '--why' in sys.argv:
+    for c in [c for c in cand if c[4] in ('Vinaròs', 'Nules', 'Onda', 'Benassal')][:5]:
+        sc, k, x, y, nm, n = c; ks = near(x, y, 330); L_ = links(x, y, 260); print(nm, x, y, len(ks), 'links', len(L_), 'near 160', len(near(x, y, 160)))
+        W = [edges(k) for k in ks]; A = np.concatenate([w[0] for w in W]); Bv = np.concatenate([w[1] for w in W]); own = np.concatenate([np.full(len(w[0]), i) for i, w in enumerate(W)])
+        pts = np.array([p for k in L_ for p in L[k] if math.hypot(p[0] - x, p[1] - y) < 260]); print('points', len(pts)); g = np.concatenate([walls_dist(A, Bv, pts[i:i + 20]) for i in range(0, len(pts), 20)]) if len(pts) else np.zeros(1); print('gap', np.percentile(g, [0, 10, 50, 90, 100]).round(1), 'inside', inside(A, Bv, own, pts).mean() if len(pts) else 0)
+    sys.exit()
 out = []; miss = []
 for sc, k, x, y, nm, c in cand:
     if any(math.hypot(x - o['x'], y - o['y']) < (560 if k < 2 else 640) for o in out): continue

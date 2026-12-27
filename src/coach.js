@@ -387,7 +387,7 @@ export class Coach {
     if (M) M.set(k, v);
     return v;
   }
-  // The village's stop: beside the street (south of the plaza), parallel to it, the first of a few places where it fits.
+  // The village's stop: in the street before the square and its shelter, along it, the first of a few places where it fits.
   // Looked for again every 20 s (something may have been built there), or null
   villageStop() {
     const g = this.game;
@@ -396,7 +396,7 @@ export class Coach {
     const P = villagePaths()[0];
     let found = null;
     // ([which stretch of the street, how far along it, how far to its side]: + east of it, - west)
-    for (const [i, s, off] of [[4, 3, 2.1], [4, 3, -2.1], [4, 2, 2.5], [5, 3, 2.1], [5, 3, -2.1], [5, 6.5, 2.1], [5, 6.5, -2.1], [5, 9, 2.3], [5, 9, -2.3], [4, 1.5, 2.1]]) {
+    for (const [i, s, off] of [124.5, 120, 129, 115, 134, 108, 140, 100].flatMap(s => [-2.1, -1.4].map(off => [0, s, off]))) {
       const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
       const x = a[0] + ux * s + uy * off, y = a[1] + uy * s - ux * off, yaw = Math.atan2(ux, uy);
       if (this.fits(x, y, yaw)) { found = { key: 'v', home: true, x, y, yaw, seg: i, s, off }; break; }

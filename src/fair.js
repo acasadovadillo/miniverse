@@ -18,7 +18,7 @@ export const GAMES = {
 };
 export const PRIZES = [['pelota', 3], ['lazo', 4], ['sidra', 5], ['rattle', 6], ['tarta_calabaza', 8], ['lasso', 12]];
 // Where the four go, round the plaza (the first ones with room, the nearest that fits to each of these): [x, y]
-const SPOTS = [[13.5, 27], [29.5, 27.5], [15, 31.5], [28, 32], [14, 20], [29, 20.5], [21.5, 34]];
+const SPOTS = [[7.5, -8], [26, -8], [6, -12.5], [27, -12.5], [6, -2], [22, -13.5], [11, -14]];
 // A booth's tiles along its counter (the stalls: 2, like the market's; the hammer: 1). Each stands on whole tiles, its front
 // to the plaza, and is solid there (world.fairColliders, scenes.js collidersNear) while the fair is on
 const SIZE = { shoot: 2, shoes: 2, hammer: 1, prizes: 2 };
