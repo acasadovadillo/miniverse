@@ -2,39 +2,65 @@
 // who asks for the climate, the biome, the height or the water, on the main thread and in the workers alike. Pure: the seed and the data,
 // no game and no DOM, and only sums, products and roots, so that every machine has the same ground.
 //
-// What is real (earthdata.js): the height and the sea bed of every square of 1 arc minute (1.4 × 1.85 km: ETOPO 2022, NOAA, CC0),
-// joined by a smooth surface that goes through every one of them; and the coast line (Natural Earth 10 m, public domain: here a
-// point every 1.3 to 12 km, so straight stretches in between).
-// The rivers (rivers.js): the Mijares (Natural Earth 10 m) and the streams where that relief drains, each with its water at its own level.
-// What is invented, as there is no finer data: all that is smaller than that. The spurs and ravines of the hills (from 170 m to
-// 1 km apart), the small undulation of the ground, the beach's width and its small curves, the rock, the woods, the scrub and the orchards.
-// Their strength follows the real relief: next to nothing on the coastal plain, a lot where the real land is high.
+// What is real (earthdata.js): the height of the land up to 66 km from home, a point every 128 m (worked out from the MDT25 of the Instituto
+// Geografico Nacional, CC BY 4.0 scne.es), and its coast line, from the same; past that and under the sea, the squares of 1 arc minute of
+// ETOPO 2022 (NOAA, CC0). Both joined by a smooth surface. The towns bring a finer ground of their own (towns.js).
+// The rivers (rivers.js): where that relief drains, each with its water at its own level.
+// What is invented, as there is no finer data: all that is smaller than that. The small ravines of the hills (some 170 m apart) and the small
+// undulation of the ground, the beach's width, the rock, the woods, the scrub and the orchards.
 import { vnoise, smoothstep, ihash, lerp } from '../util.js';
 import { CENTER } from './village.js';
 import { B } from './biomes.js';
-import { GRID, COAST } from './earthdata.js';
+import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
 import { terrace, cragAt, CRAG } from './placed.js';
 import { cityGround, inCity, landAt } from './city.js';
 
-// The real height at (x, y), metres (below 0: the sea bed): the cubic B-spline of earthdata.js
+// The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
 const weights = (o, t) => { const u = 1 - t; o[0] = u * u * u / 6; o[1] = (3 * t * t * t - 6 * t * t + 4) / 6; o[2] = (3 * u * u * u - 6 * u * u + 4) / 6; o[3] = t * t * t / 6; };
 // (a polynomial in two: a row of terms for each power of x)
 // (by index, not destructured: the pattern walks the array's iterator, an object made at each of the thousands of calls a chunk asks)
 const poly = (P, x, y) => P[0] + y * (P[1] + y * (P[2] + y * (P[3] + y * P[4]))) + x * (P[5] + y * (P[6] + y * (P[7] + y * P[8])) + x * (P[9] + y * (P[10] + y * P[11]) + x * (P[12] + y * P[13] + x * P[14])));
-export function realHeight(x, y) {
-  const X = x / 1e5, Y = (y - 30) / 1e5, fx = Math.max(1, Math.min(GW - 2.001, poly(GRID.col, X, Y))), fy = Math.max(1, Math.min(GH - 2.001, poly(GRID.row, X, Y))), i = Math.floor(fx), j = Math.floor(fy);
+export function farHeight(x, y) {
+  const X = x / 1e5, Y = y / 1e5, fx = Math.max(1, Math.min(GW - 2.001, poly(GRID.col, X, Y))), fy = Math.max(1, Math.min(GH - 2.001, poly(GRID.row, X, Y))), i = Math.floor(fx), j = Math.floor(fy);
   weights(WX, fx - i); weights(WY, fy - j);
   let s = 0;
   for (let b = 0; b < 4; b++) { const q = (j + b - 1) * GW + i - 1; s += WY[b] * (WX[0] * GC[q] + WX[1] * GC[q + 1] + WX[2] * GC[q + 2] + WX[3] * GC[q + 3]); }
   return s;
 }
 
+// The heights of the land every STEP m, metres. As they are kept: 90 signs, each a step from the one before (-43 to 44), or 88 and so many
+// zeros (the sea) in two signs, or 89 and a height in two
+const { n: LN, step: STEP, x: LX, y: LY } = LAND, LH = new Int16Array(LN * LN), B90 = c => (c > 92 ? c - 36 : c - 35);
+for (let k = 0, z = 0, p = 0, S = LAND.z; k < S.length;) {
+  const v = B90(S.charCodeAt(k++));
+  if (v < 88) LH[z++] = p += v - 43; else { const q = B90(S.charCodeAt(k)) * 90 + B90(S.charCodeAt(k + 1)); k += 2; if (v === 88) { z += q; p = 0; } else LH[z++] = p = q; }
+}
+const cubic = (o, t) => { const u = t * t, v = u * t; o[0] = (2 * u - t - v) / 2; o[1] = (3 * v - 5 * u + 2) / 2; o[2] = (4 * u + t - 3 * v) / 2; o[3] = (v - u) / 2; };   // (Catmull-Rom: it goes through every point)
+const RIM = 65200, RIM2 = 66200;   // (m from home, from where the land goes over to ETOPO's)
+export function landHeight(x, y) {
+  const a = (x - LX) / STEP, b = (y - LY) / STEP, i = Math.floor(a), j = Math.floor(b);
+  if (i < 1 || j < 1 || i > LN - 3 || j > LN - 3) return 0;
+  cubic(WX, a - i); cubic(WY, b - j);
+  let s = 0;
+  for (let r = 0; r < 4; r++) { const q = (j + r - 1) * LN + i - 1; s += WY[r] * (WX[0] * LH[q] + WX[1] * LH[q + 1] + WX[2] * LH[q + 2] + WX[3] * LH[q + 3]); }
+  return s > 0 ? s : 0;
+}
+// The real height at (x, y), metres: of the land, or below 0, the sea bed
+export function realHeight(x, y) {
+  const r = Math.sqrt(x * x + y * y);
+  if (r >= RIM2) return farHeight(x, y);
+  const h = landHeight(x, y);
+  if (r > RIM) { const t = (r - RIM) / (RIM2 - RIM); return h + (farHeight(x, y) - h) * t; }
+  return h > 0.3 ? h : Math.min(h, farHeight(x, y));
+}
+
 // Metres to the coast line (more than 0 on land, less in the sea), up to FAR. Its stretches are looked for by squares, big ones first
 // and then small ones, put together the first time one asks of it: far from the coast there is only the side
 const FAR = 1600, CELL = 512, BIG = 16, N = COAST.length / 2 - 1, AX = new Float64Array(N), AY = new Float64Array(N), DX = new Float64Array(N), DY = new Float64Array(N), LL = new Float64Array(N);
-for (let i = 0; i < N; i++) { AX[i] = COAST[i * 2]; AY[i] = COAST[i * 2 + 1]; DX[i] = COAST[i * 2 + 2] - AX[i]; DY[i] = COAST[i * 2 + 3] - AY[i]; LL[i] = DX[i] * DX[i] + DY[i] * DY[i]; }
+let CX = COAST[0] / 2, CY = COAST[1] / 2;
+for (let i = 0; i < N; i++) { AX[i] = CX; AY[i] = CY; CX += DX[i] = COAST[i * 2 + 2] / 2; CY += DY[i] = COAST[i * 2 + 3] / 2; LL[i] = DX[i] * DX[i] + DY[i] * DY[i]; }
 const ALL = Array.from({ length: N }, (_, i) => i), big = new Map(), near = new Map(), LAND_ = Object.freeze([]), SEA_ = Object.freeze([]);
 // How far stretch i is (squared), and which side of the line: the land on the right hand going from north to south. At a corner, the side
 // of the two stretches that meet there together (that of one alone would be wrong in a wedge of the other's)
@@ -70,7 +96,7 @@ export function toCoast(x, y, seed) {
   if (d > FAR + 60) return FAR;
   if (d < -FAR - 60) return -FAR;
   // (invented: the shore's small curves, a few metres, for it not to be drawn with a ruler)
-  const bend = (vnoise(x * 0.0021, y * 0.0021, seed + 1501) - 0.5) * 60 + (vnoise(x * 0.011, y * 0.011, seed + 1502) - 0.5) * 13 + (vnoise(x * 0.05, y * 0.05, seed + 1503) - 0.5) * 2.6;
+  const bend = (vnoise(x * 0.011, y * 0.011, seed + 1502) - 0.5) * 7 + (vnoise(x * 0.05, y * 0.05, seed + 1503) - 0.5) * 2.6;
   return Math.max(-FAR, Math.min(FAR, d + bend));
 }
 
@@ -88,7 +114,7 @@ function look(x, y, seed) {
 // the shoal they stand on. By hand, from their known place (39.90° N, 0.68° E; here in tiles by sheets.js) and their known size: Illa
 // Grossa, what is left of a crater's rim, a ring 600 m across open to the north-east, 67 m high in the north and 44 in the south; and three
 // rocks to the south. (x, y, radius, half the rim's width: 0 for a plain rock; height)
-const ISLES = [[42808, 28250, 290, 85, 67], [42305, 29861, 85, 0, 44], [41460, 30862, 75, 0, 34], [41303, 33298, 45, 0, 32]];
+const ISLES = [[-1228, 51298, 290, 85, 67], [-2879, 51646, 85, 0, 44], [-4165, 51397, 75, 0, 34], [-6368, 52448, 45, 0, 32]];
 let peak = 0;   // (the height of the one isleAt found)
 // Metres to their shore (more than 0 on them), or -FAR away from them
 function isleAt(x, y) {
@@ -99,8 +125,8 @@ function isleAt(x, y) {
     const l = Math.hypot(ex, ey), wob = (vnoise(x * 0.012, y * 0.012, 1551) - 0.5) * 50 + (vnoise(x * 0.04, y * 0.04, 1552) - 0.5) * 14;
     let d = R - l + wob, top = h;
     if (rim) {   // (the rim: an arc, its two ends where the crater is open to the sea, 80° of it)
-      const open = (ex * 0.82 - ey * 0.57) / (l || 1), px = open > 0.77 ? Math.hypot(l - R * open, R * 0.64 - l * Math.sqrt(Math.max(0, 1 - open * open))) : Math.abs(l - R);
-      d = rim - px + wob * 0.8; top = h * (0.66 + 0.34 * smoothstep(0.5, -0.9, ey / R) - 0.3 * smoothstep(0.3, 0.8, open));
+      const open = (ex * 0.90 + ey * 0.44) / (l || 1), px = open > 0.77 ? Math.hypot(l - R * open, R * 0.64 - l * Math.sqrt(Math.max(0, 1 - open * open))) : Math.abs(l - R);
+      d = rim - px + wob * 0.8; top = h * (0.66 + 0.34 * smoothstep(0.5, -0.9, (ey * 0.49 - ex * 0.87) / R) - 0.3 * smoothstep(0.3, 0.8, open));
     }
     if (d > best) { best = d; peak = top; }
   }
@@ -154,24 +180,23 @@ export function reliefOf(c, u, x, y, seed) {
   if (isle) return isleH(x, y, d, seed);
   const g = hilly(H) * (r ? hillsBy(r) : 1);
   let h = top;
-  if (g > 0) {   // (ridges and the ravines between them; on the whole they add nothing: the square keeps its real height)
+  if (g > 0) {   // (small ravines and their ridges, smaller than the real heights can show; on the whole they add nothing)
     const wx = x + (vnoise(x * 0.0031, y * 0.0031, seed + 1523) - 0.5) * 220, wy = y + (vnoise(x * 0.0031, y * 0.0031, seed + 1524) - 0.5) * 220;
-    const a = crest(wx, wy, 0.00095, seed + 1521, 0.743, 0.669), b = crest(wx, wy, 0.0023, seed + 1522, 0.946, -0.324), e = crest(wx, wy, 0.0058, seed + 1525, 0.5, 0.866);
-    h += g * ((a - 0.68) * Math.min(80, top * 0.36) + (b - 0.68) * Math.min(44, top * 0.2) * (0.4 + a * 0.8) + (e - 0.68) * Math.min(15, top * 0.07) * (0.3 + b * 0.9));
+    h += g * (crest(wx, wy, 0.0058, seed + 1525, 0.5, 0.866) - 0.68) * Math.min(13, top * 0.06) * (0.35 + vnoise(x * 0.0023, y * 0.0023, seed + 1522));
   }
   h += Math.max(0, vnoise(x * 0.028, y * 0.028, seed + 830) * 0.75 + vnoise(x * 0.075, y * 0.075, seed + 831) * 0.25 - 0.32) * (0.9 + 3.1 * g);
-  // (the land comes out of the sea slowly, with the beach's low bank; and it is level at the village, whose streets stand at 0)
-  h = Math.max(0, h) * smoothstep(0, 320, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
-  h *= smoothstep(0, 0.6, c.f) * smoothstep(40, 420, Math.hypot(x - CENTER.x, y - CENTER.y));
+  // (the land comes out of the sea with the beach's low bank)
+  h = Math.max(0, h) * smoothstep(0, 60, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
+  h *= smoothstep(0, 0.6, c.f) * smoothstep(70, 260, Math.hypot(x - CENTER.x, y - CENTER.y));
   return cityGround(terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y) + cragAt(x, y) * CRAG.h, x, y);
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));
 // What the sea goes down past its first 2.2 m (biomes.js depthOfWet): to the real bed, at no more than 2 in 100 from the shore
 export function deepOf(c, x, y, seed) {
-  const { d, H } = look(x, y, seed), off = -d - 30;
+  const { d } = look(x, y, seed), off = -d - 30;
   if (off <= 0) return 0;
-  const e = Math.min(off * 0.02, Math.max(off * 0.004, -H - 2.2));
+  const e = Math.min(off * 0.02, Math.max(off * 0.004, -farHeight(x, y) - 2.2));
   return Math.max(0, e + (vnoise(x * 0.06, y * 0.06, seed + 850) - 0.5) * 1.6 * smoothstep(1, 4, e));
 }
 

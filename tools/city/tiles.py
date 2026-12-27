@@ -1,14 +1,14 @@
-# From UTM 30N to the game's tiles, as metres from ORIGIN (x east, y south). The same formulas as src/world/sheets.js
+# From UTM 30N to the game's tiles, as metres from ORIGIN (x along the Torre de la Sal's street, 29.2 degrees east of north; y to its sea). The same formulas as src/world/sheets.js
 import math
-RAD=math.pi/180; R=6371008.8; S=R*.9945; HX,HY=0,30
+RAD=math.pi/180; R=6371008.8; S=R*.9945; HX,HY=0,0; HLON,HLAT=0.165365,40.134417
 dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 def unit(p): l=math.sqrt(dot(p,p)); return [v/l for v in p]
 C=unit([0.763873103,-0.040032893,0.64412363]); L=math.hypot(C[0],C[1]); E=[-C[1]/L,C[0]/L,0]
-D=[C[2]*E[1],-C[2]*E[0],C[1]*E[0]-C[0]*E[1]]; V=unit([0.764315781474,0.002421186683,0.644837595092])
+D=[C[2]*E[1],-C[2]*E[0],C[1]*E[0]-C[0]*E[1]]; V=unit([math.cos(HLAT*RAD)*math.cos(HLON*RAD),math.cos(HLAT*RAD)*math.sin(HLON*RAD),math.sin(HLAT*RAD)]); NA=unit([.8729,-.4879,0])
 def sh(p): t=S/dot(p,C); return dot(p,E)*t,dot(p,D)*t
 def north(p):
     q=unit([-p[2]*p[0],-p[2]*p[1],1-p[2]*p[2]]); w=dot(p,C); t=dot(q,C); u=dot(q,E)*w-dot(p,E)*t; v=dot(q,D)*w-dot(p,D)*t; l=math.hypot(u,v); return u/l,v/l
-hu,hv=sh(V); nu,nv=north(V); c,s=-nv,-nu; X=HX-(c*hu-s*hv); Y=HY-(s*hu+c*hv)
+hu,hv=sh(V); nu,nv=north(V); c,s=nu*NA[0]+nv*NA[1],nu*NA[1]-nv*NA[0]; X=HX-(c*hu-s*hv); Y=HY-(s*hu+c*hv)
 def fromLonLat(lon,lat):
     a,b=lon*RAD,lat*RAD; k=math.cos(b); u,v=sh([k*math.cos(a),k*math.sin(a),math.sin(b)]); return c*u-s*v+X,s*u+c*v+Y
 def lonlat(e,n,l0=-3):
