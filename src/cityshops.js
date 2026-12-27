@@ -6,7 +6,8 @@ import { CITY } from './world/city.js';
 import { CHUNK } from './world/gen.js';
 import { dxOf, nearX } from './world/planet.js';
 import { bounds, obb } from './world/fit.js';
-import { KINDS } from './citylook.js';
+import { KINDS, PORTAL } from './citylook.js';
+import { CityFlats } from './cityflats.js';
 import { at, yawOf, doorSpan, roomOf } from './cityrooms.js';
 import { SHOPS } from './economy.js';
 import { BUYS } from './bizrules.js';
@@ -40,6 +41,7 @@ export const shopId = kind => `city_${KINDS[kind]}`;
 export const hoursOf = kind => HOURS[KINDS[kind]] || USUAL;
 export const opensNow = (kind, h) => hoursOf(kind).some(([a, b]) => h >= a && h < b);
 for (const [i, k] of KINDS.entries()) {
+  if (i === PORTAL) continue;
   const id = `city_${k}`; let S = null;
   // (its stock is looked up when it is first asked for: the other shops' lists it takes from are finished by then)
   SHOPS[id] = { get title() { return t(`shop.title.${id}`); }, hours: [hoursOf(i)[0][0], hoursOf(i).at(-1)[1]], get stock() { return (S ||= STOCK[k]()); } };
@@ -52,7 +54,7 @@ const NEAR = 8.5, KEEP = 11, LOOK = 0.2, FOLK = 6;   // m from its door a shop i
 const NAMES = { chica: ['Carme', 'Empar', 'Lledó', 'Amparo', 'Neus', 'Rosana'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste'] };
 const SKIN = ['#f0c8a8', '#e8b07a', '#f6c9a0', '#c98a5a'], HAIR = ['#2a1e1e', '#5a3a24', '#8a8480', '#a8442a'], CLOTH = ['#3a5ab8', '#2e8a8a', '#7a3a4a', '#4a4a5a', '#5c6b48', '#8a5a34'];
 export class CityShops {
-  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; }
+  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); }
   get game() { return this.city.game; }
   // A shop's floor, by the chunks it is in
   put(o) {
@@ -66,9 +68,13 @@ export class CityShops {
     return null;
   }
   // (their ceilings, for the camera: three/engine.js camHits)
-  ceilings() { return this.open.length ? this.open.map(o => (o.over ||= (() => { const [x, y] = at(o, o.w / 2, o.d / 2), b = obb(x, y, o.w / 2, o.d / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.top }; })())) : null; }
-  nameAt(x, y) { const o = this.city.ready && this.shopAt(x, y); return o ? SHOPS[shopId(o.kind)].title : null; }
-  isOpen(o) { return this.game.gamemode === 'creative' || opensNow(o.kind, ((this.game.days?.hour ?? 12) + 24) % 24); }
+  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.map(o => (o.over ||= (() => { const [x, y] = at(o, o.w / 2, o.d / 2), b = obb(x, y, o.w / 2, o.d / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.top }; })())) : null; }
+  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); return o ? o.kind === PORTAL ? this.flats.address(o) : SHOPS[shopId(o.kind)].title : null; }
+  // The height of the floor at (x, y), over the sea: a shop's, a hall's, or the house's whose flat one is in; null: none
+  floorAt(x, y) { const U = this.flats.up; return U && this.flats.holds(U, x, y, 0.9) ? U.P.h.y : this.shopAt(x, y)?.f ?? null; }
+  // What is over tile (tx, ty) on storey n, as a roof: the floor of the flat one is in, or a ceiling
+  roofAt(tx, ty, n) { const U = this.flats.up; if (U) return this.flats.holds(U, tx + 0.5, ty + 0.5, 0.8) ? (n < U.n ? 'upper_floor' : 'tejado_gris') : null; return !n && this.shopAt(tx + 0.5, ty + 0.5) ? 'tejado_gris' : null; }
+  isOpen(o) { return o.kind === PORTAL || this.game.gamemode === 'creative' || opensNow(o.kind, ((this.game.days?.hour ?? 12) + 24) % 24); }
   doorOf(o) { const [a, b] = doorSpan(o); return at(o, (a + b) / 2, 0); }
   // The walls that take the place of its front (city.js wall's, put out of the way: 'lid')
   lid(o, on) { for (const c of o.lid || []) { if (!on && !c.was) { c.was = [c.x0, c.x1, c.obb.x]; c.x0 = c.x1 = c.obb.x = 1e9; } else if (on && c.was) { [c.x0, c.x1, c.obb.x] = c.was; c.was = null; } } }
@@ -78,7 +84,9 @@ export class CityShops {
   get most() { return this.game.view3d?.low ? 2 : 4; }
   update(dt) {
     const g = this.game, p = g.player;
-    if (!this.city.ready || !p || g.scene !== g.world || !this.city.near(p, 20)) { if (this.open.length) this.clear(); return; }
+    if (!this.city.ready || !p || g.scene !== g.world || !this.city.near(p, 20)) { if (this.open.length) this.clear(); if (this.flats.up) this.flats.leave(); return; }
+    this.flats.update(dt);
+    if (this.flats.up) { if (this.open.length) this.clear(); this.here = null; return; }
     this.here = this.shopAt(p.x, p.y);
     if ((this.lookT -= dt) > 0 && !(this.here && !this.open.includes(this.here))) return;
     this.lookT = LOOK;
@@ -103,6 +111,7 @@ export class CityShops {
   staff(p) {
     this.people.length = 0;
     for (const o of this.open) {
+      if (o.kind === PORTAL) continue;
       const [x, y] = this.doorOf(o);
       if (!(o === this.here || (Math.hypot(dxOf(x, p.x), y - p.y) < 6 && this.people.length < 2))) continue;
       const k = o.n % FOLK; let w = this.folk.get(k);
@@ -120,6 +129,8 @@ export class CityShops {
   // What is aimed at: who serves and their counter, the seats, and from the street the door of what is shut
   aimables(p, sc, box) {
     if (!this.city.ready || sc !== this.game.world) return null;
+    const F = this.flats.aimables(p, this.here);
+    if (F) return F;
     const out = [], o = this.here;
     if (o?.on) {
       const R = roomOf(o), w = this.people.find(q => q.shop === o), yaw = yawOf(o), B = (s, q, hs, hq, y0, y1) => { const [x, y] = at(o, s, q); return { ...obb(nearX(x, p.x), y, hs, hq, yaw), y0, y1 }; };

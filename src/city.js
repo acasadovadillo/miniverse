@@ -29,21 +29,24 @@ export class City {
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
       blocks: (tx, ty) => cityOwn(tx, ty),
-      baseAt: (layer, tx, ty) => (layer === 'roof' && this.ready && this.rooms.shopAt(tx + 0.5, ty + 0.5) ? 'tejado_gris' : null),   // (under a roof, in a shop: no rain, no sun)
-      lvlAt: (x, y, tx, ty) => this.rooms.shopAt(x, y)?.f ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
+      inner: (tx, ty) => this.ready && !!this.rooms.roofAt(tx, ty, 0),
+      baseAt: (layer, tx, ty) => (layer === 'roof' && this.ready ? this.rooms.roofAt(tx, ty, 0) : null),   // (under a roof, in a shop: no rain, no sun)
+      lvlAt: (x, y, tx, ty) => this.rooms.floorAt(x, y) ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
       far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
     };
   }
   get world() { return this.game.world; }
-  join(w) { if (!w.layers.includes(this.layer)) w.layers.push(this.layer); w.ceilings = () => this.rooms.ceilings(); }
+  join(w) { if (!w.layers.includes(this.layer)) { w.layers.push(this.layer); this.rooms.flats.join(w); } w.ceilings = () => this.rooms.ceilings(); }
   entities(sc) { return this.rooms.entities(sc); }
   aimables(p, sc, box) { return this.rooms.aimables(p, sc, box); }
   near(p, m) { return !!p && Math.abs(dxOf(p.x, CITY.x)) < CITY.half + m && Math.abs(p.y - CITY.y) < CITY.half + m; }
+  save(out) { this.rooms.flats.save(out); }
+  reset(save) { this.rooms.flats.reset(save); }
   update(dt) {
     this.rooms.update(dt || 0);
     // (whoever lands inside a house, by a /tp or an old save, is put out on the nearest street, unless it is in a shop)
     const p = this.game.player;
-    if (this.ready && p && this.game.scene === this.world && (!this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && !this.rooms.shopAt(p.x, p.y) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
+    if (this.ready && p && this.game.scene === this.world && (!this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && !this.rooms.flats.up && !this.rooms.shopAt(p.x, p.y) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
     if (this.ready && p) (this.was ||= [0, 0])[0] = p.x, this.was[1] = p.y;
     if (this.ready || !this.near(this.game.player, ASK)) return;
     if (!this.asked) { this.asked = 1; this.fetch().catch(e => { this.asked = 0; this.retry = performance.now() + 15000; reportFault(e, 'City.fetch'); }); }
@@ -65,7 +68,7 @@ export class City {
       if (k === H.getUint32(12 + i * 4, true)) continue;
       const cell = { houses: [], x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, ox = ((i % CELLS) * SIDE - EDGE) * 10, oy = (Math.floor(i / CELLS) * SIDE - EDGE) * 10;
       for (let n = vi(); n > 0; n--) {
-        const h = { y: vi() / 10, year: 1700 + vi() * 5, use: vi(), seed: (i * 131 + n * 17) | 0, parts: [], own: OWN[`${i}/${n}`] || null };
+        const h = { y: vi() / 10, year: 1700 + vi() * 5, use: vi(), seed: (i * 131 + n * 17) | 0, id: `${i}/${n}`, parts: [], own: OWN[`${i}/${n}`] || null };
         if (h.own) this.monuments.set(`${i}/${n}`, h);
         let px = ox, py = oy;
         for (let m = vi(); m > 0; m--) {
@@ -80,7 +83,7 @@ export class City {
         }
         this.shopN = shopsOf(h, (x, y) => this.world.gen.groundAt(CITY.x + x, CITY.y + y), this.shopN);
         for (const o of h.shops) { this.shops.set(o.n, o); this.rooms.put(o); }
-        h.parts.forEach((p, pi) => p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi)); }));
+        h.parts.forEach((p, pi) => p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi).sort((a, b) => a.b0 - b.b0)); }));
         cell.houses.push(h);
       }
       this.cells[i] = cell;
@@ -109,7 +112,7 @@ export class City {
     if (at > 0.05) this.wall(ax, ay, bx, by, l, 0, at, h, p.up);
   }
   // The shops by the chunk of their door
-  doorAt(o) { const q = (o.at + 0.8) * o.bay, k = this.key(Math.floor((CITY.x + o.x + o.ux * q) / CHUNK), Math.floor((CITY.y + o.y + o.uy * q) / CHUNK)), L = this.doors.get(k); if (L) L.push(o); else this.doors.set(k, [o]); }
+  doorAt(o) { const q = (o.at + (o.gate ? 0.5 : 0.8)) * o.bay, k = this.key(Math.floor((CITY.x + o.x + o.ux * q) / CHUNK), Math.floor((CITY.y + o.y + o.uy * q) / CHUNK)), L = this.doors.get(k); if (L) L.push(o); else this.doors.set(k, [o]); }
   // A stretch of it, from s0 to s1 m from a: turned boxes just inside its line, by the chunk each is in (thin where a shop is behind)
   wall(ax, ay, bx, by, l, s0, s1, h, up, lid) {
     const L1 = s1 - s0, n = Math.ceil(L1 / PIECE), ux = (bx - ax) / l, uy = (by - ay) / l, vx = -uy, vy = ux, hx = L1 / n / 2 + (lid ? 0 : 0.04), made = [];
@@ -127,6 +130,7 @@ export class City {
     const k = this.key(cx, cy), W = this.walls.get(k), T = this.trees.get(k), L = this.lamps.get(k);
     if (W) for (const c of W) out.colliders.push(c);
     for (const o of this.doors.get(k) || []) for (const c of roomWalls(o)) out.colliders.push(c);
+    this.rooms.flats.add(cx, cy, out);
     if (T) for (const o of T) if (d?.removed?.[o.key] === undefined) { out.objects.push(o); out.colliders.push(o.col); }
     if (L) {
       const placed = {}, pos = {};

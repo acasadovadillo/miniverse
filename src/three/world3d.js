@@ -975,7 +975,7 @@ export class World3D {
       if (r && scene.levelAt && r.level !== undefined && r.level !== this.regionLevel(scene, r.tiles)) { this.dropRegion(r); r.dirty = true; }
       return key;
     }
-    if (!scene.roofAt(tx, ty)) return '';
+    if (!scene.roofAt(tx, ty) || scene.innerAt?.(tx, ty)) return '';   // (in a house of the city, its ceiling is its own: three/cityrooms3d.js)
     const tiles = [], seen = new Set([`${tx},${ty}`]), todo = [[tx, ty]];
     while (todo.length && seen.size <= 900) {
       const [x, y] = todo.pop();

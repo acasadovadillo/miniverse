@@ -8,13 +8,13 @@ import { getModel, modelMat } from './models.js';
 import { Builder } from './geo.js';
 import { Build } from './city3d.js';
 import { L, FRONT, frontLayer, windowLayer } from '../citylook.js';
-import { roomOf, fitOf, doorSpan, windowSpans, yawOf } from '../cityrooms.js';
+import { roomOf, fitOf, doorSpan, windowSpans, yawOf, flatRoom } from '../cityrooms.js';
 
-const T = 0.2, SWING = 1.5, KEPT = 6;   // m: how thick the front is; how far its door opens; how many are kept made, to come back to
+const NONE = [], T = 0.2, SWING = 1.5, KEPT = 6;   // m: how thick the front is; how far its door opens; how many are kept made, to come back to
 let LAMP = null;
 // The shell of a shop: { geometry, leaf (its door's) }
 function shell(o) {
-  const B = new Build(), H = o.top - o.f, W = o.w, D = o.d, F = fitOf(o), s = o.bay, N = o.n % 977, y1 = FRONT.lintel * H, yf = FRONT.foot * H;
+  const B = new Build(), H = o.top - o.f, W = o.w, D = o.d, F = fitOf(o), s = o.bay, N = o.n % 977, y1 = (o.gate ? o.gate.top : FRONT.lintel) * H, yf = FRONT.foot * H;
   const q = (a, b, c, d, n, uv, lay) => B.quad(a, b, c, d, n, uv, [lay, 1, N, 0]);
   // (the front: the same picture the house has there, less the glass of its window and its door; and its back, plastered)
   const front = (x0, x1, y0, yt, X, lay) => {
@@ -29,7 +29,8 @@ function shell(o) {
     q([x0, yt, 0], [x0, yt, -T], [x1, yt, -T], [x1, yt, 0], [0, -1, 0], [0, 0, 0.5, T], l); if (sill) q([x0, y0, -T], [x0, y0, 0], [x1, y0, 0], [x1, y0, -T], [0, 1, 0], [0, 0, 0.5, T], l);
   };
   for (let e = 0; e < o.bays; e++) {
-    const X = e * s, door = e === o.at, lay = door ? frontLayer(o.kind) : windowLayer(o.kind), a = X + s * (door ? FRONT.A : 8 / 128), b = X + s * (door ? FRONT.B : 120 / 128), c = X + s * FRONT.C, d = X + s * FRONT.D;
+    const X = e * s, door = e === o.at, lay = o.layer ?? (door ? frontLayer(o.kind) : windowLayer(o.kind)), a = X + s * (door ? FRONT.A : 8 / 128), b = X + s * (door ? FRONT.B : 120 / 128), c = X + s * (o.gate || FRONT).C, d = X + s * (o.gate || FRONT).D;
+    if (o.gate) { front(X, X + s, y1, H, X, lay); front(X, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); continue; }
     front(X, X + s, y1, H, X, lay); front(X, a, 0, y1, X, lay); front(a, b, 0, yf, X, lay); reveal(a, b, yf, y1, true);
     if (door) { front(b, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); } else front(b, X + s, 0, y1, X, lay);
   }
@@ -55,12 +56,44 @@ function shell(o) {
 }
 const geo = B => B.geometry ? B.geometry() : B.build();
 
+// A flat: its floor, its walls (the front with its windows, those between its rooms with their ways through), its ceiling and its door.
+// From its own floor up; the house's front, outside, is seen from out there only
+function flatShell(P) {
+  const B = new Build(), H = 2.98, W = P.w, D = P.d, R = flatRoom(P), q = (a, b, c, d, n, uv, lay) => B.quad(a, b, c, d, n, uv, [lay, 1, 7, 0]), wall = '#efeae0', wood = '#6a4c34';
+  const ps = L.paint, t4 = v => v / 4;
+  B.tint('#e2c49c'); q([0, 0, 0], [W, 0, 0], [W, 0, -D], [0, 0, -D], [0, 1, 0], [0, 0, W / 2.4, D / 2.4], L.planks);
+  B.tint('#f6f4ee'); q([0, H, -D], [W, H, -D], [W, H, 0], [0, H, 0], [0, -1, 0], [0, 0, W / 4, D / 4], ps);
+  // (a face of wall from (x0, z0) to (x1, z1), as it is seen, from its left; and its skirting)
+  const face = (x0, z0, x1, z1, y0, y1, tint = wall) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.01) return; const n = [-(z1 - z0) / l, 0, (x1 - x0) / l]; B.tint(tint); q([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], n, [0, t4(y0), t4(l), t4(y1)], ps); if (y0 === 0 && y1 > 0.5) { B.tint('#cfc4b2'); const e = 0.012; q([x0 + n[0] * e, 0, z0 + n[2] * e], [x1 + n[0] * e, 0, z1 + n[2] * e], [x1 + n[0] * e, 0.09, z1 + n[2] * e], [x0 + n[0] * e, 0.09, z0 + n[2] * e], n, [0, 0, t4(l), 0.03], ps); } };
+  face(0.1, 0, 0.1, -D, 0, H); face(W - 0.1, -D, W - 0.1, 0, 0, H); face(0.1, -D + 0.1, W - 0.1, -D + 0.1, 0, H);
+  // (the front, seen from inside: its left is the greater x)
+  let x = W; const Z = -T;
+  for (const [a, b, y0, y1] of [...R.wins].reverse()) {
+    face(x, Z, b, Z, 0, H); face(b, Z, a, Z, 0, y0); face(b, Z, a, Z, y1, H); x = a;
+    B.tint(wood); q([a, y0, 0.02], [a, y0, Z], [a, y1, Z], [a, y1, 0.02], [1, 0, 0], [0, 0, 0.1, 0.5], ps); q([b, y0, Z], [b, y0, 0.02], [b, y1, 0.02], [b, y1, Z], [-1, 0, 0], [0, 0, 0.1, 0.5], ps);
+    q([a, y1, 0.02], [a, y1, Z], [b, y1, Z], [b, y1, 0.02], [0, -1, 0], [0, 0, 0.5, 0.1], ps); q([a, y0, Z], [a, y0, 0.02], [b, y0, 0.02], [b, y0, Z], [0, 1, 0], [0, 0, 0.5, 0.1], ps);
+  }
+  face(x, Z, 0, Z, 0, H);
+  const slab = (x0, z0, x1, z1, y0, y1) => { face(x0, z1, x1, z1, y0, y1); face(x1, z0, x0, z0, y0, y1); face(x1, z1, x1, z0, y0, y1); face(x0, z0, x0, z1, y0, y1); };
+  for (const [a, b, c, d] of R.walls) slab(Math.min(a, c) - (a === c ? 0.06 : 0), -Math.max(b, d) - (a === c ? 0 : 0.06), Math.max(a, c) + (a === c ? 0.06 : 0), -Math.min(b, d) + (a === c ? 0 : 0.06), 0, H);
+  for (const [a, b, c, d] of R.ways) { slab(a - 0.06, -d, c + 0.06, -b, 2.1, H); B.tint(wall); q([a - 0.06, 2.1, -d], [c + 0.06, 2.1, -d], [c + 0.06, 2.1, -b], [a - 0.06, 2.1, -b], [0, -1, 0], [0, 0, 0.1, 0.3], ps); }
+  // (the windows' frames and glass; its door, shut, with its frame and its knob)
+  const F = new Builder(), G = new Builder(), K = new Builder(), Q = new Builder(), bar = (x0, x1, y0, y1) => F.box(x0, y0, -0.13, x1, y1, -0.08);
+  for (const [a, b, y0, y1] of R.wins) { const m = (a + b) / 2; bar(a, a + 0.06, y0, y1); bar(b - 0.06, b, y0, y1); bar(m - 0.05, m + 0.05, y0, y1); bar(a, b, y0, y0 + 0.07); bar(a, b, y1 - 0.06, y1); G.quad([a, y0, -0.1], [b, y0, -0.1], [b, y1, -0.1], [a, y1, -0.1], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  const z = -R.exit[1]; Q.box(0.1, 0, z - 0.46, 0.145, 2.06, z + 0.46); for (const [e, f, g, h] of [[-0.54, -0.46, 0, 2.14], [0.46, 0.54, 0, 2.14], [-0.46, 0.46, 2.06, 2.14]]) Q.box(0.1, g, z + e, 0.17, h, z + f);
+  for (const [y0, y1] of [[0.18, 0.92], [1.08, 1.9]]) for (const c of [-0.21, 0.21]) Q.box(0.145, y0, z + c - 0.15, 0.16, y1, z + c + 0.15);
+  K.box(0.145, 1, z + 0.36, 0.2, 1.06, z + 0.42);
+  return { main: B.geometry(), frame: geo(F), glass: geo(G), door: geo(Q), knob: geo(K) };
+}
+
 export class RoomsView {
   constructor(view, parent) { this.view = view; this.parent = parent; this.made = new Map(); this.lights = []; this.ms = 0; }
   // Each frame: those of cityrooms.js open, made and shown; openN: whose fronts the houses do not draw. → true if a shadow has changed
   update(game, rooms, mat, openN) {
-    const list = rooms?.open || [];
+    const list = rooms?.flats.up ? NONE : rooms?.open || NONE, U = rooms?.flats.up || null;
     let made = 0, k = 0, changed = false;
+    if (this.up !== U) { if (this.flat) { this.parent.remove(this.flat); this.flat.traverse(q => q.geometry?.dispose()); this.flat = null; } this.up = U; if (U && mat) { this.flat = this.makeFlat(U, mat); this.lights = this.flat.lights; } else this.n = -1; changed = true; }
+    if (U && !this.flat && mat) this.up = null;
     for (const o of list) {
       let g = this.made.get(o);
       if (!g) { if (made++ || !mat) continue; const t0 = performance.now(); g = this.make(o, mat); this.made.set(o, g); this.ms = performance.now() - t0; }
@@ -70,7 +103,7 @@ export class RoomsView {
       this.swing(game, o, g);
     }
     while (k < openN.length) openN[k++] = -9;
-    if (this.n !== list.length || changed) { this.n = list.length; this.lights = list.filter(o => o.drawn).map(o => this.made.get(o).light); }
+    if (!U && (this.n !== list.length || changed)) { this.n = list.length; this.lights = list.filter(o => o.drawn).map(o => this.made.get(o).light); }
     for (const [o, g] of this.made) if (g.visible && !list.includes(o)) { g.visible = false; o.drawn = false; changed = true; this.n = -1; }
     if (this.made.size > KEPT) for (const [o, g] of this.made) if (!g.visible) { this.drop(o, g); break; }
     return changed;
@@ -106,6 +139,15 @@ export class RoomsView {
     this.parent.add(g); g.updateMatrixWorld(true);
     return g;
   }
+  makeFlat(U, mat) {
+    const P = U.P, S = flatShell(P), g = new THREE.Group(), M = (geometry, m, cast = false) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; g.add(q); };
+    g.position.set(CITY.x + P.x, P.h.y + U.n * 3, CITY.y + P.y); g.rotation.y = yawOf(P); g.updateMatrix(); g.matrixAutoUpdate = false;
+    M(S.main, mat); M(S.frame, modelMat('white')); M(S.glass, modelMat('shopGlass')); M(S.door, modelMat('wood')); M(S.knob, modelMat('brass'));
+    const c = Math.cos(yawOf(P)), n = Math.sin(yawOf(P)), R = flatRoom(P), [w] = R.ways, at = (x, z, range) => ({ x: g.position.x + x * c + z * n, y: g.position.y + 2.7, z: g.position.z - x * n + z * c, color: '#fff0d6', range, intensity: 3 });
+    g.lights = R.ways.length > 1 ? [at(w[0] / 2, -P.d / 2, 8), at((w[0] + P.w) / 2, -w[1] / 2, 6), at((w[0] + P.w) / 2, -P.d + 1.2, 4)] : [at(P.w / 2, -P.d * 0.4, 8), at((w[0] + P.w) / 2, -P.d + 1.1, 4)];
+    this.parent.add(g); g.updateMatrixWorld(true);
+    return g;
+  }
   drop(o, g) { this.parent.remove(g); g.traverse(q => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); o.drawn = false; this.made.delete(o); }
-  clear() { for (const [o, g] of [...this.made]) this.drop(o, g); this.lights = []; this.n = -1; }
+  clear() { for (const [o, g] of [...this.made]) this.drop(o, g); if (this.flat) this.parent.remove(this.flat); this.flat = this.up = null; this.lights = []; this.n = -1; }
 }

@@ -32,7 +32,8 @@ export function lookOf(h) {
 // ---------- the ground floors ----------
 // The kinds of shop, as SIGNS: 0 clothes, 1 bakery, 2 books, 3 pharmacy, 4 wine, 5 fruit, 6 shoes, 7 optician, 8 watches, 9 hardware,
 // 10 café, 11 flowers, 12 tattooist. Its front (with the door), and the bay beside it (a window)
-export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo'];
+export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal'];
+export const PORTAL = 13;   // (not a shop: the hall of a house, in by its street door)
 export const frontLayer = k => (k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.tattoo), windowLayer = k => L.window + k;
 // Where a shop's front has its things, in parts of the bay with the door: its window from A to B, its door from C to D; and, in parts of
 // its height, the foot of the window, the lintel and the sign (S0 to S1)
@@ -55,6 +56,41 @@ function fits(rings, ox, oy, ux, uy, vx, vy, w, d) {
   return true;
 }
 export function within(rings, x, y) { let odd = false; for (const r of rings) for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2) if ((r[a + 1] > y) !== (r[b + 1] > y) && x < (r[b] - r[a]) * (y - r[a + 1]) / (r[b + 1] - r[a + 1]) + r[a]) odd = !odd; return odd; }
+// The hole of a street door in its picture (L.door, L.portal): from C to D of its bay, up to its top
+export const GATE = { old: { C: 38 / 128, D: 90 / 128, top: 110 / 128 }, new: { C: 26 / 128, D: 102 / 128, top: 104 / 128 } };
+const HALL = 5, HALL_LEAST = 2.4;   // m: how deep a hall is at most and at least
+// The hall behind the street door of a part (as a shop: shopsOf), or null
+function hallOf(h, p, pi, D, ground) {
+  const K = lookOf(h), [i, b] = D, [, , ax, ay, bx, by] = p.walls[i], l = Math.hypot(bx - ax, by - ay), nb = Math.max(1, Math.round(l / K.bay)), s = l / nb;
+  if (s < 2.4 || p.up < 2) return null;
+  const ux = (ax - bx) / l, uy = (ay - by) / l, vx = -(by - ay) / l, vy = (bx - ax) / l, gate = K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? GATE.old : GATE.new;
+  const o = { n: 0, kind: PORTAL, part: pi, wall: i, b0: b, bays: 1, at: 0, x: bx + ux * b * s, y: by + uy * b * s, ux, uy, vx, vy, w: s, d: 0, bay: s, f: 0, top: h.y + GROUND, gate, layer: gate === GATE.old ? L.door : L.portal, h, up: p.up };
+  return settle(o, p, ground, HALL, HALL_LEAST) ? o : null;
+}
+// How deep it goes, clear of the rest of the house's, and its floor. false: it does not fit
+function settle(o, p, ground, deep, least) {
+  const h = o.h, { ux, uy, vx, vy } = o, m = o.gate ? (o.gate.C + o.gate.D) / 2 : (FRONT.C + FRONT.D) / 2, q = (o.at + m) * o.bay, g = ground(o.x + ux * q - vx * 0.4, o.y + uy * q - vy * 0.4);
+  if (g < h.y - DROP || g > h.y + RISE) return false;
+  o.f = g;
+  for (o.d = deep; o.d >= least; o.d -= STEP) if (fits(p.rings, o.x, o.y, ux, uy, vx, vy, o.w, o.d + WALL) && !h.shops.some(z => meet(o, z))) break;
+  if (o.d < least) return false;
+  for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03);
+  return o.f - g <= STEP_IN && o.f <= h.y + RISE;
+}
+// A flat of a house: the one of floor n (1: over the ground floor), the widest that fits behind the front its street door is in, by
+// whole bays. The same for all the floors of it: { x, y, ux… w, d, bay, bays, b0 } (as a shop)
+export function flatPlan(h, o) {
+  if (h.flat !== undefined) return h.flat;
+  const p = h.parts[o.part], K = lookOf(h), [, , ax, ay, bx, by] = p.walls[o.wall], l = Math.hypot(bx - ax, by - ay), nb = Math.max(1, Math.round(l / K.bay)), s = l / nb;
+  let best = null;
+  for (let b = 0; b < nb; b++) for (let k = Math.min(nb - b, Math.max(1, Math.floor(11 / s))); k > 0; k--) for (let d = 11; d >= 4.5; d -= 0.5) {
+    const w = s * k;
+    if (w < 3.6 || (best && Math.min(w * d, 90) <= best.a + 0.5)) continue;
+    const x = bx + o.ux * b * s, y = by + o.uy * b * s;
+    if (fits(p.rings, x, y, o.ux, o.uy, o.vx, o.vy, w, d + WALL)) best = { x, y, w, d, b0: b, bays: k, a: Math.min(w * d, 90) };
+  }
+  return (h.flat = best && { ...best, ux: o.ux, uy: o.uy, vx: o.vx, vy: o.vy, bay: s, st: K.st, h, floors: p.up - 1 });
+}
 // Do two of them (corner, axes, width, depth) overlap?
 export function meet(a, b) {
   for (const [p, q] of [[a, b], [b, a]]) for (const [ex, ey, n] of [[p.ux, p.uy, p.w], [p.vx, p.vy, p.d]]) {
@@ -79,7 +115,9 @@ export function doorOf(h, p) {
 export function shopsOf(h, ground, n0) {
   h.shops = [];
   const K = lookOf(h);
-  if (!K.shop || h.own) return n0;
+  if (h.own) return n0;
+  h.parts.forEach((p, pi) => { const D = doorOf(h, p), o = D && hallOf(h, p, pi, D, ground); if (o) { o.n = ++n0; h.shops.push(o); } });
+  if (!K.shop) return n0;
   h.parts.forEach((p, pi) => {
     const D = doorOf(h, p);
     p.walls.forEach(([from, kind, ax, ay, bx, by], i) => {
@@ -91,15 +129,9 @@ export function shopsOf(h, ground, n0) {
         if (b === door) { b++; continue; }
         const r = ihash(K.seed, i * 64 + b, 7), two = b + 1 < nb && b + 1 !== door && s < 3.7 ? 2 : 1;
         if (r < 0.2) { b += 1; continue; }   // (to let: its shutter down)
-        const at = two === 2 && ihash(K.seed, i * 64 + b, 8) < 0.5 ? 1 : 0, o = { n: 0, kind: 0, part: pi, wall: i, b0: b, bays: two, at, x: bx + ux * b * s, y: by + uy * b * s, ux, uy, vx, vy, w: s * two, d: 0, bay: s, f: 0, top: h.y + GROUND };
+        const at = two === 2 && ihash(K.seed, i * 64 + b, 8) < 0.5 ? 1 : 0, o = { n: 0, kind: 0, part: pi, wall: i, b0: b, bays: two, at, x: bx + ux * b * s, y: by + uy * b * s, ux, uy, vx, vy, w: s * two, d: 0, bay: s, f: 0, top: h.y + GROUND, h };
         b += two;
-        const q = (at + (FRONT.C + FRONT.D) / 2) * s, g = ground(o.x + ux * q - vx * 0.4, o.y + uy * q - vy * 0.4);
-        if (g < h.y - DROP || g > h.y + RISE) continue;
-        o.f = g;
-        for (o.d = DEEP; o.d >= LEAST; o.d -= STEP) if (fits(p.rings, o.x, o.y, ux, uy, vx, vy, o.w, o.d + WALL) && !h.shops.some(z => meet(o, z))) break;
-        if (o.d < LEAST) continue;
-        for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03);
-        if (o.f - g > STEP_IN || o.f > h.y + RISE) continue;
+        if (!settle(o, p, ground, DEEP, LEAST)) continue;
         o.n = ++n0; o.kind = ihash(K.seed, i * 64 + b, 9) < 0.025 ? 12 : Math.floor(ihash(K.seed, i * 64 + b, 10) * 12);
         h.shops.push(o);
       }

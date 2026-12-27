@@ -4,7 +4,7 @@
 // metres: s along its front, from its left as it is seen from the street, and q in from it.
 import { CITY } from './world/city.js';
 import { solidsOf, hull, placeBoxes, bounds, obb } from './world/fit.js';
-import { KINDS, FRONT } from './citylook.js';
+import { KINDS, FRONT, PORTAL } from './citylook.js';
 
 // By kind: along the side walls, at the back, the counter (as many as fit, up to n), in the window, and in the middle where there is room
 const FIT = {
@@ -20,19 +20,22 @@ const FIT = {
   hardware: { side: ['display_shelf', 'tool_bench'], back: ['display_shelf'], counter: 'shop_counter', window: ['goods_crate'], mid: 'goods_crate', wall: '#ddd8cc', floor: ['slab', '#b9b4aa'] },
   cafe: { side: [], back: ['display_shelf', 'alacena'], counter: 'barra', n: 5, window: [], wall: '#ead9bd', floor: ['tile', '#ffffff'] },
   flowers: { side: ['maceta'], back: ['display_shelf'], counter: 'shop_counter', window: ['maceta'], mid: 'maceta', wall: '#e6ecdf', floor: ['slab', '#d9d4c8'] },
+  portal: { side: [], back: [], counter: null, window: [], wall: '#e9e3d6', floor: ['slab', '#e6ddcc'] },
   tattoo: { side: ['cuadro_noche', 'cuadro_flores', 'cuadro_mar', 'cuadro_valle'], back: ['estanteria'], counter: 'desk', window: ['sillon'], mid: 'tattoo_chair', wall: '#3b3d45', floor: ['slab', '#6d6d72'] },
 };
 export const fitOf = o => FIT[KINDS[o.kind]];
+const LOW = 2.3;   // m: what is on a floor stops nobody of the one over it
 const DIR = { out: 0, right: Math.PI / 2, left: -Math.PI / 2 }, PIER = 0.2;   // (which way it faces, in the shop's own turn: to the street, or across it)
-const boxOf = id => { const h = hull(solidsOf(id)); return isFinite(h[0]) ? h : [-0.45, 0, -0.45, 0.45, 0.5, 0.45]; };
+export const boxOf = id => { const h = hull(solidsOf(id)); return isFinite(h[0]) ? h : [-0.45, 0, -0.45, 0.45, 0.5, 0.45]; };
 const HUNG = id => id.startsWith('cuadro_');
-export const doorSpan = o => [(o.at + FRONT.C) * o.bay, (o.at + FRONT.D) * o.bay];
-export const windowSpans = o => { const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; if (o.bays > 1) l.push([(1 - o.at + 8 / 128) * o.bay, (1 - o.at + 120 / 128) * o.bay]); return l; };
+export const doorSpan = o => { const g = o.gate || FRONT; return [(o.at + g.C) * o.bay, (o.at + g.D) * o.bay]; };
+export const windowSpans = o => { if (o.gate) return []; const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; if (o.bays > 1) l.push([(1 - o.at + 8 / 128) * o.bay, (1 - o.at + 120 / 128) * o.bay]); return l; };
 export const yawOf = o => Math.atan2(-o.vx, -o.vy);   // (as furniture is turned: its front to the street)
 export const at = (o, s, q) => [CITY.x + o.x + o.ux * s + o.vx * q, CITY.y + o.y + o.uy * s + o.vy * q];
 // Its things: { items: [{ id, s, q (its own origin), a (its turn in the shop's) }], seats, post: [s, q] (who serves), counter: [s, q, half width] }
 export function roomOf(o) {
   if (o.room) return o.room;
+  if (o.kind === PORTAL) return (o.room = hallRoom(o));
   const F = fitOf(o), W = o.w, D = o.d, items = [], seats = [], [d0, d1] = doorSpan(o), doorRight = d0 > W / 2;
   // (put by the middle of what it takes up, from s, q)
   const put = (id, s, q, a = 0) => { const b = boxOf(id), cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, c = Math.cos(a), n = Math.sin(a), it = { id, s: s - cx * c - cz * n, q: q - (cx * n - cz * c), a }; items.push(it); return it; };
@@ -70,15 +73,54 @@ export function roomOf(o) {
 // What one runs into there: its walls (the party ones, thin), what is on the floor and the front beside the window and the door
 export function roomWalls(o) {
   if (o.cols) return o.cols;
-  const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top }); };
+  const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top, zmax: LOW }); };
   wall(-0.1, 0.1, 0, o.d); wall(o.w - 0.1, o.w + 0.1, 0, o.d); wall(-0.1, o.w + 0.1, o.d - 0.05, o.d + 0.15);
   if (d0 > 0.02) wall(-0.05, d0, 0, PIER);
   if (o.w - d1 > 0.02) wall(d1, o.w + 0.05, 0, PIER);
   for (const it of roomOf(o).items) {
     if (HUNG(it.id)) continue;
     const [x, y] = at(o, it.s, it.q);
-    if (it.id === 'silla' || it.id === 'maceta' || it.id === 'taburete') { L.push({ x, y, r: it.id === 'maceta' ? 0.2 : 0.24 }); continue; }
-    const b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, free: true });
+    if (it.id === 'silla' || it.id === 'maceta' || it.id === 'taburete') { L.push({ x, y, r: it.id === 'maceta' ? 0.2 : 0.24, zmax: LOW }); continue; }
+    const b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, free: true, zmax: LOW });
   }
   return (o.cols = L);
+}
+
+// ---------- the halls and the flats ----------
+// (a hall: its lift at the back, the stairs beside it where there is room, and a plant. way: where one stands to go up)
+function hallRoom(o) {
+  const items = [], W = o.w, D = o.d, lift = boxOf('elevator'), lw = lift[3] - lift[0], ld = lift[5] - lift[2], tall = o.up > 3 || D < 3.6;
+  const put = (id, s, q, a = 0) => { const b = boxOf(id), cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, c = Math.cos(a), n = Math.sin(a); items.push({ id, s: s - cx * c - cz * n, q: q - (cx * n - cz * c), a }); };
+  let way;
+  if (tall) { put('elevator', W / 2, D - 0.14 - ld / 2); way = [W / 2, D - 0.14 - ld, lw / 2, 0.12]; } else { put('stairs', W / 2, D - 0.12 - 1.5, Math.PI); way = [W / 2, D - 3.1, 0.5, 0.2]; }
+  if (W > 2.9) put('maceta', 0.4, 0.55);
+  return { items, seats: [], way };
+}
+// A flat's rooms, from its plan (citylook.js flatPlan): walls: [[s0, q0, s1, q1]…] between them, each with its openings cut; the bath
+// and the kitchen, along the back; exit: [s, q], its door, in its left wall. Its windows, one a bay: wins: [[s0, s1, y0, y1]…]
+export function flatRoom(P) {
+  if (P.room) return P.room;
+  const W = P.w, D = P.d, walls = [], items = [], big = W >= 6.4 && D >= 6.4, sm = big ? Math.max(W * 0.52, W - 4.4) : Math.max(2.2, W - 2.3), qm = D - (big ? 2.5 : 2.1), low = P.st === 'old' || P.st === 'modern' || P.st === 'long' || P.st === 'today';
+  // (a wall between rooms from a to b, along s or along q, with a way through from o0 to o1)
+  const cut = (x0, y0, x1, y1, o0, o1) => { const alongQ = x0 === x1; if (alongQ) { if (o0 - y0 > 0.05) walls.push([x0, y0, x0, o0]); if (y1 - o1 > 0.05) walls.push([x0, o1, x0, y1]); } else { if (o0 - x0 > 0.05) walls.push([x0, y0, o0, y0]); if (x1 - o1 > 0.05) walls.push([o1, y0, x1, y0]); } };
+  const ways = [];
+  if (big) { cut(sm, 0, sm, qm, qm - 1.5, qm - 0.5); ways.push([sm, qm - 1.5, sm, qm - 0.5]); }
+  cut(sm, qm, sm, D, qm + 0.35, qm + 1.3); ways.push([sm, qm + 0.35, sm, qm + 1.3]);
+  walls.push([sm, qm, W, qm]);
+  const put = (id, s, q, a = 0) => { const b = boxOf(id), cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, c = Math.cos(a), n = Math.sin(a); items.push({ id, s: s - cx * c - cz * n, q: q - (cx * n - cz * c), a }); };
+  const wide = id => { const b = boxOf(id); return b[3] - b[0] + 0.03; }, deep = id => { const b = boxOf(id); return b[5] - b[2]; };
+  // (the kitchen on the back wall, up to the bath; the bath's things on its own)
+  let s = sm - 0.1; for (const id of ['encimera', 'fregadero', 'cocina']) { if (s - wide(id) < 0.9) break; put(id, s - wide(id) / 2, D - 0.12 - deep(id) / 2); s -= wide(id); }
+  s = W - 0.12; for (const id of ['inodoro', 'lavabo']) { if (s - wide(id) < sm + 0.1) break; put(id, s - wide(id) / 2, D - 0.12 - deep(id) / 2); s -= wide(id); }
+  if (W - sm > 2.9) put('banera', W - 0.12 - wide('banera') / 2, qm + 0.1 + deep('banera') / 2, Math.PI);
+  const wins = []; for (let b = 0; b < P.bays; b++) { const c = (b + 0.5) * P.bay, w = low ? 0.55 : 0.72; if (big && Math.abs(c - sm) < w + 0.1) { const m = c < sm ? sm - w - 0.12 : sm + w + 0.12; if (m - w > b * P.bay && m + w < (b + 1) * P.bay) wins.push([m - w, m + w, low ? 0.06 : 0.95, 2.25]); continue; } wins.push([c - w, c + w, low ? 0.06 : 0.95, 2.25]); }
+  return (P.room = { walls, ways, items, wins, exit: [0.1, Math.max(1, D - 1.5)] });
+}
+// What one runs into in it, on its floor n: its walls, for whoever is up there
+export function flatWalls(P, n) {
+  const L = [], yaw = yawOf(P), z = { zmin: n * 3 - 0.6, zmax: n * 3 + LOW, wall: true, city: true, tall: P.h.y + n * 3 + 3, up: n };
+  const wall = (s0, s1, q0, q1) => { const [x, y] = at(P, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, ...z }); };
+  wall(-0.3, 0.1, -0.1, P.d); wall(P.w - 0.1, P.w + 0.3, -0.1, P.d); wall(-0.1, P.w + 0.1, P.d - 0.1, P.d + 0.4); wall(-0.1, P.w + 0.1, -0.3, 0.2);
+  for (const [a, b, c, d] of flatRoom(P).walls) wall(Math.min(a, c) - 0.06, Math.max(a, c) + 0.06, Math.min(b, d) - (a === c ? 0 : 0.06), Math.max(b, d) + (a === c ? 0 : 0.06));
+  return L;
 }

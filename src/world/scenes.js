@@ -189,6 +189,12 @@ const NO_VILLAGE = { built: {}, colliders: [] };
 // waterwheel) nor what rolls (the wheelbarrow, the cart)
 const upFits = id => !!ITEMS[id] && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
 // W: the world, or a storey of it (one goes on top of another: storey.js STOREYS). G: the ground's; isUp: how many floors up
+// Is there anything in that chunk on a storey over this one? (in the flats of the city there may be nothing on those between)
+function builtOver(W, key) {
+  const d = (W._ground || W).deltas.get(key), up = 'up_'.repeat((W.isUp || 0) + 1);
+  for (const f in d) if (f.startsWith(up)) return true;
+  return false;
+}
 function makeUpper(W) {
   const up = Object.create(W), views = new WeakMap(), G = W._ground || W;
   Object.assign(up, { _upper: null, _ground: G, _below: W, isUp: (W.isUp || 0) + 1, stairCache: new WeakMap(), lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
@@ -201,7 +207,7 @@ function makeUpper(W) {
     if (own !== cx) return shifted(this.contentFor(own, cy), (cx - own) * CHUNK);
     const key = `${own},${cy}`, real = G.deltas.get(key), m = this.merged.get(key);
     if (m && m.v === (real?.v ?? -1)) return m.data;
-    const V = real && this.delta(own, cy), data = (V && (V.placed || V.roof)) || this.village.built[key] ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
+    const V = real && this.delta(own, cy), data = (V && (V.placed || V.roof)) || this.village.built[key] || (real && (this.layers.length || builtOver(this, key))) ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
     this.merged.set(key, { v: real?.v ?? -1, data });
     if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
     return data;
@@ -1042,7 +1048,7 @@ export class Overworld {
     for (const layer of this.layers) layer.add(cx, cy, d, out);
     // (the storey over an upper floor: its things, marked upper and keyed apart, drawn by world3d.js one floor up; its colliders
     // stop only whoever is up there (zmin, as the railings; up: nothing put below minds them)
-    if ((d && (d.up_placed || d.up_roof)) || this.village.upBuilt?.[key]) {
+    if ((d && (d.up_placed || d.up_roof)) || this.village.upBuilt?.[key] || (d && builtOver(this, key))) {
       const U = this.upper.contentFor(cx, cy);
       for (const c of U.colliders) colliders.push(liftCollider(c));
       for (const o of U.objects) objects.push({ ...o, upper: (o.upper || 0) + 1, key: 'up:' + o.key });
@@ -1758,6 +1764,8 @@ export class Overworld {
   note(cx, cy) { cx = wrapIndex(cx, CHUNK); const k = `${cx},${cy}`; this.dirty.add(k); this.onTouch?.(k); }
   // Is this tile under a roof? (to hide the roof when the player goes indoors)
   roofAt(tx, ty) { return !!this.at('roof', tx, ty); }
+  // Is that roof only the inside of a house of the city (nothing drawn for it here: city.js)?
+  innerAt(tx, ty) { for (const l of this.layers) if (l.inner?.(tx, ty)) return true; return false; }
   // … of glass? (only what players build is: greenhouse.js)
   glassRoofAt(tx, ty) { return this.ownAt('roof', tx, ty) === GLASS_ROOF; }
   // What is placed near a point (to use stations and pick up furniture), nearest first
