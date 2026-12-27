@@ -3639,7 +3639,12 @@ async function soloTests(game) {
   // ---------- greeting, provoking and the village's reputation (social.js, reputation.js) ----------
   const So = () => game.social, Rp = () => game.rep, Nb = () => game.neighbors, nb = id => Nb().people.find(n => n.id === id);
   const keyY = (type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code: 'KeyY', key: 'y', bubbles: true, cancelable: true }));
-  const aimAtE = (e, h = 1) => { const v = new THREE.Vector3(e.x, game.view3d.groundY(w(), e.x, e.y) + h, e.y).project(game.view3d.camera); game.mouse = { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, in: true }; };
+  const aimAtE = (e, h = 1) => {
+    const at = () => new THREE.Vector3(e.x, game.view3d.groundY(w(), e.x, e.y) + h, e.y).project(game.view3d.camera);
+    let v = at();
+    for (let k = 0; k < 8 && !(Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.95 && v.z < 1); k++) { CAM.yaw += Math.PI / 4; draw(); v = at(); }   // (out of sight: the camera turns to it)
+    game.mouse = { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, in: true };
+  };
   // A neighbor stopped at (x, y), out (their schedule would walk them off: hold keeps them still)
   const put = (id, x, y) => { const n = nb(id); n.x = x; n.y = y; n.hidden = n.atHome = n.asleep = false; n.pose = null; n.path = []; n.hold = 1e6; return n; };
   const cand = id => So().candidates().find(c => c.id === id);
@@ -7265,7 +7270,8 @@ async function soloTests(game) {
     const ids = Object.keys(ITEMS).filter(id => !ITEMS[id].wear && !ITEMS[id].hide && !BULKY[id] && !ITEMS[id].place && ITEMS[id].stack > 1).slice(0, 50);
     check(ids.length === 50, `${ids.length} ids`);
     const W = new WeightInventory(); W.equip.espalda = { id: 'mochila', color: ITEMS.mochila.dye };
-    for (const id of ids) W.add(id, 3);
+    W.slots.length = 0; for (const id of ids) W.slots.push({ id, n: 3 });   // (put there, not added: more than the litres of a small backpack take, as a game of before could have)
+    W.changed();
     W.armsItem = { id: 'log', day: null };
     const save = JSON.parse(JSON.stringify(W.toSave()));
     check(save.slots.length === 36 && save.keep.length === 50 - 36 + 1 && save.keep.at(-1).arms === 1 && save.w === 1, `slots ${save.slots.length}, keep ${save.keep?.length}`);
@@ -7275,13 +7281,15 @@ async function soloTests(game) {
     check(S.add('log', 1) === 0 && S.count('madera') >= 4, 'in slot mode a log is not its wood');
     const back = new WeightInventory(JSON.parse(JSON.stringify(S.toSave())));
     const want = id => (id === 'madera' ? 7 : 3);   // (the wood: the log's 4 too)
-    check(ids.every(id => back.count(id) === want(id)) && !back.kept.length, `back: ${ids.filter(id => back.count(id) !== want(id))}`);
+    const tot = (I, id) => I.count(id) + (I.overflow || []).reduce((t, o) => t + (o.id === id ? o.n : 0), 0);   // (what is over the litres of the backpack waits for its sack: overflow)
+    check(ids.every(id => tot(back, id) === want(id)) && !back.kept.length, `back: ${ids.filter(id => tot(back, id) !== want(id)).map(id => `${id} ${tot(back, id)}`)}`);
     const again = new WeightInventory(save);
-    check(ids.every(id => again.count(id) === 3) && again.armsSaved?.id === 'log', 'weight → weight loses something');
+    check(ids.every(id => tot(again, id) === 3) && again.armsSaved?.id === 'log', 'weight → weight loses something');
     // (what goes in keep is the end of the list: it comes back there, not to the hotbar's holes)
+    const gone = [6, 7, 8].map(k => again.slots[k]?.id), rest = ids.filter(id => !gone.includes(id));
     again.slots[6] = again.slots[7] = again.slots[8] = null; again.changed();
     const holes = new WeightInventory(JSON.parse(JSON.stringify(again.toSave())));
-    check([6, 7, 8].every(k => !holes.slots[k]) && ids.slice(6, 9).every(id => !holes.count(id)) && ids.slice(9).every(id => holes.count(id) === 3), `keep went to the hotbar: ${holes.slots.slice(6, 9).map(x => x?.id)}`);
+    check([6, 7, 8].every(k => !holes.slots[k]) && gone.every(id => !id || !tot(holes, id)) && rest.every(id => tot(holes, id) === tot(again, id)), `keep went to the hotbar: ${holes.slots.slice(6, 9).map(x => x?.id)}; lost ${rest.filter(id => tot(holes, id) !== tot(again, id))}`);
     check(Object.keys(new Inventory({ slots: [{ id: 'pan', n: 1 }] }).toSave()).sort().join() === 'equip,selected,slots,wardrobe', 'the slot save changed');
   });
   await test('peso partida vieja (old save): an overweight slot save keeps everything and walks slower', async () => {
@@ -8784,11 +8792,12 @@ async function soloTests(game) {
       hook(G, 'turnStart', 'rotate'); hook(G, 'nextSize', 'size'); hook(game, 'altAction', 'erase'); hook(game, 'toss', 'drop'); hook(I, 'select', 'select'); hook(game.rest, 'posture', 'posture'); hook(game.wheel, 'press', 'wheel');
       const sel = I.selected, rot = G.rot;
       for (const k in spy) delete spy[k];
-      for (const c of ['KeyR', 'KeyV', 'KeyX', 'Delete', 'KeyQ', 'KeyB', 'KeyF', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'Digit1', 'Digit3', 'ShiftLeft']) { keyEv(c, 'keydown'); keyEv(c, 'keyup'); }
+      for (const c of ['KeyR', 'KeyV', 'KeyX', 'Delete', 'KeyQ', 'KeyB', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'Digit1', 'Digit3', 'ShiftLeft']) { keyEv(c, 'keydown'); keyEv(c, 'keyup'); }   // (F, no: it gets out)
       document.getElementById('c').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
       check(!Object.keys(spy).length && I.selected === sel && G.rot === rot && !game.build.on && !game.wheel.open && V.seat && p().pose?.vehicle, `a key got through: ${JSON.stringify(spy)}, selected ${I.selected}, build ${game.build.on}`);
-      // (V tapped in the passenger's seat wound its window (carcabin.js); X standing still, nothing: wound back)
-      { const wn1 = V.ctlOf('village', 'wn'); V.ctl('village', 'wn', wn0); check(wn1 === (wn0 ^ WINDOW.FR) && V.ctlOf('village', 'wn') === wn0 && !game.prompts?.held, `V seated: window ${wn0} → ${wn1} → ${V.ctlOf('village', 'wn')}`); }
+      // (J held winds the window of your seat (carcabin.js; Shift moved over); X standing still, nothing: wound back)
+      keyEv('KeyJ', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyJ', 'keyup');
+      { const wn1 = V.ctlOf('village', 'wn'); V.ctl('village', 'wn', wn0); check(wn1 === (wn0 ^ (V.seat.seat ? WINDOW.FR : WINDOW.FL)) && V.ctlOf('village', 'wn') === wn0 && !game.prompts?.held, `J held seated: window ${wn0} → ${wn1} → ${V.ctlOf('village', 'wn')}`); }
       check(seatedKeys.owns('KeyR') && seatedKeys.owns('Digit5') && !seatedKeys.owns('KeyW') && !seatedKeys.owns('Space'), 'what the router owns');
       // The arrows: the camera, never the throttle; + −: the chase camera, never CAM.dist
       keyEv('ArrowUp', 'keydown'); check(!keys.up && CAM.tilt === 1, `ArrowUp seated: up ${keys.up}, tilt ${CAM.tilt}`); keyEv('ArrowUp', 'keyup'); check(CAM.tilt === 0, 'ArrowUp let go');
@@ -8830,8 +8839,8 @@ async function soloTests(game) {
       check(!V.seat && !p().pose && CAM.first === false, `a tap of E: seat ${JSON.stringify(V.seat)}, pose ${p().pose?.kind}, first ${CAM.first}`);
       // In again: the vehicle's last view (the cabin); out by the game: the one on foot
       await V.getIn('village', 1); check(CAM.first === true, 'getting in again: not the cabin'); V.getOut(true); check(CAM.first === false, 'out: not the view on foot');
-      // On foot, as before: C opens crafting at its keydown, R turns
-      keyEv('KeyC', 'keydown'); check(W.isOpen('s-craft'), 'C on foot does not open crafting at its keydown'); keyEv('KeyC', 'keyup'); W.close('s-craft');
+      // On foot: a tap of C opens crafting, R turns
+      keyEv('KeyC', 'keydown'); await sleep(40); keyEv('KeyC', 'keyup'); check(W.isOpen('s-craft'), 'a tap of C on foot does not open crafting'); W.close('s-craft');
       const rot2 = G.rot; keyEv('KeyR', 'keydown'); keyEv('KeyR', 'keyup'); check(spy.rotate === 1 || G.rot !== rot2, `R on foot: ${spy.rotate}, rot ${G.rot}`);
       // Two in the passenger's seat: the lower id stays, the other gets out
       await V.getIn('village', 1);
@@ -10832,8 +10841,9 @@ async function soloTests(game) {
       check(!P.recAt(key('placed')) && !P.recAt(key('floor', 1)) && W.at('placed', x, y) === 'muro_piedra', 'the plan stays under it');
       check(game.gather.drops.filter(q => q.id === 'tablas').length === 2, `its materials: ${game.gather.drops.length}`);
       // And an old game keeps the field it does not know: it goes with the chunk (diffChunk, applyOps) and is saved
-      drawAt(B, 'valla', [x + 2, y]); const before = structuredClone(d()), far = { v: 0 }; applyOps(far, diffChunk({}, before)); check(far.plan[key('placed', 2)].id === 'valla', 'the plan does not travel');
-      check(JSON.parse(JSON.stringify(d())).plan[key('placed', 2)].w === 0, 'it is not saved');
+      const [fx, fy] = [[2, 0], [0, 2], [-2, 0], [0, -2]].find(q => ckey(x + q[0], y + q[1]) === k); drawAt(B, 'valla', [x + fx, y + fy]);   // (in the same chunk)
+      const before = structuredClone(d()), far = { v: 0 }; applyOps(far, diffChunk({}, before)); check(far.plan[key('placed', fx, fy)].id === 'valla', 'the plan does not travel');
+      check(JSON.parse(JSON.stringify(d())).plan[key('placed', fx, fy)].w === 0, 'it is not saved');
       // What it does not know (a newer game's) is left alone
       d().plan[key('placed', -1)] = { id: 'from_the_future', r: 0, by: 'x', w: 2, p: 'x' }; W.planV++; P.refresh(); check(!P.byKey.has(key('placed', -1)) && d().plan[key('placed', -1)], 'a plan of a newer game'); delete d().plan[key('placed', -1)];
     });
@@ -13118,10 +13128,10 @@ async function soloTests(game) {
     const m0 = game.money; await keyE();
     for (let i = 0; i < 60 && !j.done; i++) { await frames(4); M_run(0.1); }
     M.look();
-    const L = SB.roll(game, j);
+    const L = SB.roll(game, j), trophy = () => inv().count('strongbox_open') + game.gather.drops.filter(q => q.id === 'strongbox_open').length;   // (in the hands, or at the feet when they are full)
     check(j.done?.outcome === 'ok' && JSON.stringify(j.done.loot) === JSON.stringify(L) && L.coins >= 450 && L.coins <= 900, `opened: ${JSON.stringify(j.done)}`);
-    check(game.money - m0 === L.coins && L.items.every(([id]) => inv().count(id) >= 1) && inv().count('strongbox_open') === 1 && !game.carry.held, `paid ${game.money - m0}; ${inv().count('strongbox_open')} trophy; held ${game.carry.held}`);
-    const o = {}; M.save(o); M.reset(JSON.parse(JSON.stringify(o))); M.look(); M_run(0.6); check(game.money - m0 === L.coins && inv().count('strongbox_open') === 1, 'a second load pays nothing');
+    check(game.money - m0 === L.coins && L.items.every(([id]) => inv().count(id) >= 1) && trophy() === 1 && !game.carry.held, `paid ${game.money - m0}; ${trophy()} trophy; held ${game.carry.held}`);
+    const o = {}; M.save(o); M.reset(JSON.parse(JSON.stringify(o))); M.look(); M_run(0.6); check(game.money - m0 === L.coins && trophy() === 1, 'a second load pays nothing');
     check(!inv().count('map_half_a') && !inv().count('map_half_b'), 'the halves are gone');
     console.log(`strongbox solo: site ${d0.toFixed(0)} tiles off, ${j.data.posts.length} guards, loot ${JSON.stringify(L)}`);
     // Peaceful: no guards, by night either

@@ -168,7 +168,7 @@ function seatedKey(e) {
   if ((c === 'KeyE' || c === 'Enter' || isDigit(c)) && handlers.talking?.()) return false;
   if (CAMKEYS[c]) { held.set(c, CAMKEYS[c]); camAxes(); e.preventDefault(); return true; }
   if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.chaseZoom?.(zoomOf(e)); return true; }
-  if ((e.metaKey || e.ctrlKey) && (CAR_KEYS.has(c) || isDigit(c) || c === 'KeyC' || c === 'KeyE')) return true;   // (Cmd+R, Cmd+F, Cmd+L, Cmd+C: the browser's, and nothing in the car)
+  if ((e.metaKey || e.ctrlKey) && (CAR_KEYS.has(c) || isDigit(c) || c === 'KeyC' || c === 'KeyE' || c === 'KeyF' || c === 'KeyJ')) return true;   // (Cmd+R, Cmd+F, Cmd+L, Cmd+C: the browser's, and nothing in the car)
   if (c === 'KeyC' || c === 'KeyE' || c === 'KeyJ') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : c === 'KeyJ' ? CAR_J : CAR_E; K.touch = !e.isTrusted; K.press(evTime(e)); K.arm(); } return true; }
   if (c === 'KeyF') { e.preventDefault(); if (!e.repeat) handlers.getOn?.(); return true; }   // (F: off)
   if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true, evTime(e)); return true; }
