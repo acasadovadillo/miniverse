@@ -311,6 +311,9 @@ export const RECIPES = [
   R('banco', 'desk', 1, [['tablas', 8], ['lingote_cobre', 1]]),
   R('banco', 'shop_counter', 1, [['tablas', 10], ['lingote_cobre', 1]]),
   R('banco', 'display_shelf', 1, [['tablas', 8]]),
+  // (what a town's premises have: three/localpieces3d.js)
+  R('banco', 'meat_counter', 1, [['lingote_hierro', 4], ['glass', 3], ['tablas', 2]]), R('banco', 'gondola', 1, [['lingote_hierro', 3], ['tablas', 2]]), R('banco', 'drinks_fridge', 1, [['lingote_hierro', 4], ['glass', 2], ['lingote_cobre', 1]]),
+  R('banco', 'mirror_station', 1, [['tablas', 4], ['glass', 2]]), R('banco', 'exam_couch', 1, [['lingote_hierro', 2], ['cuero', 2], ['tela', 1]]), R('banco', 'dentist_chair', 1, [['lingote_hierro', 5], ['cuero', 3], ['lingote_cobre', 1]]), R('banco', 'cash_machine', 1, [['lingote_hierro', 8], ['glass', 1], ['lingote_cobre', 2]]),
   R('banco', 'goods_crate', 1, [['tablas', 4]]),
   // (table games, tablegames.js)
   R('banco', 'game_table', 1, [['tablas', 8], ['tela', 1]]),

@@ -23,6 +23,7 @@ import { carLift, toolBench, GARAGE_MATS } from './garage3d.js';
 import { carport } from './carport3d.js';
 import { gunCounter } from './gunshop3d.js';
 import { clothesCounter } from './clothesshop3d.js';
+import { meatCounter, gondola, drinksFridge, mirrorStation, examCouch, dentistChair, cashMachine } from './localpieces3d.js';
 import { pew } from './chapel3d.js';
 import { desk } from './law3d.js';
 import { shopCounter, displayShelf, goodsCrate } from './shop3d.js';
@@ -1464,6 +1465,7 @@ Object.assign(BUILD, {
   car_lift: carLift, tool_bench: toolBench,   // (the mechanic's workshop: garage3d.js, workshop.js)
   carport,   // (the home garage, 'carport:shut|open[:in]': carport3d.js, garage.js)
   gun_counter: gunCounter,   // (the gun counter: gunshop3d.js, firearms.js)
+  meat_counter: meatCounter, gondola, drinks_fridge: drinksFridge, mirror_station: mirrorStation, exam_couch: examCouch, dentist_chair: dentistChair, cash_machine: cashMachine,   // (the premises of a town: localpieces3d.js)
   clothes_counter: clothesCounter,   // (the clothes shop: clothesshop3d.js, clothesshop.js)
   // (the village bakery, bakery.js: the brick bread oven, a dome on a stone base with its iron door, embers and a flue; a shelf
   // of loaves and rolls)

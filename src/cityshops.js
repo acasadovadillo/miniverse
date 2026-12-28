@@ -6,7 +6,8 @@ import { CITY } from './world/city.js';
 import { CHUNK } from './world/gen.js';
 import { dxOf, nearX } from './world/planet.js';
 import { bounds, obb } from './world/fit.js';
-import { KINDS, PORTAL } from './citylook.js';
+import { KINDS, PORTAL, HOME } from './citylook.js';
+import { CityTrades, TRADE_ACTS } from './citytrades.js';
 import { CityFlats } from './cityflats.js';
 import { LOOKS, COPS } from './passers.js';
 import { CityHalls } from './cityhalls.js';
@@ -25,7 +26,8 @@ import { t, tList } from './i18n.js';
 
 // ---------- what they sell ----------
 const ids = (...l) => l.map(e => (typeof e === 'string' ? { id: e } : e)), of = (shop, but = []) => (SHOPS[shop]?.stock || []).filter(e => e.id && !but.includes(e.id));
-const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]], dealer: [[9, 21]] }, USUAL = [[9, 14], [17, 20.5]];
+const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]], dealer: [[9, 21]],
+  supermarket: [[9, 21]], sweets: [[8, 14.5], [17, 21]], bank: [[8.5, 14.5]], hairdresser: [[9.5, 14], [16.5, 20.5]], restaurant: [[12.5, 17], [20, 24]], hostel: [[0, 24]], clinic: [[8, 22]], garage: [[8.5, 14], [16, 19.5]], metalwork: [[8.5, 14], [16, 19]], builders: [[8, 14], [16, 19.5]], bazaar: [[9.5, 21.5]], tobacconist: [[8.5, 14], [17, 20.5]] }, USUAL = [[9, 14], [17, 20.5]];
 const FEET = new Set(['botas', 'lined_boots', 'trainers', 'calcetines', 'wool_socks']);
 const STOCK = {
   clothes: () => of('clothier').filter(e => !FEET.has(e.id)),
@@ -45,16 +47,39 @@ const STOCK = {
   cheese: () => ids('leche', 'leche_cabra', 'queso', 'queso_cabra', 'mantequilla', 'nata', 'huevo', 'miel'),
   spices: () => ids('salt', 'garlic', { id: 'chamomile' }, { id: 'mint' }, 'pinones', 'bellota', 'harina', 'miel', 'apple_juice'),
   post: () => ids({ id: 'paper_map' }, 'cuerda', 'frasco', 'tela', { id: 'phone' }, 'rural_mailbox'),
+  // (a real town's other premises: citylook.js LOCAL)
+  grocery: () => ids({ id: 'pan' }, { id: 'leche' }, 'huevo', 'queso', 'queso_cabra', 'miel', 'manzana', 'tomate', 'potato', 'garlic', 'harina', 'salt', 'mermelada', { id: 'apple_juice' }, { id: 'cerveza' }),
+  supermarket: () => ids({ id: 'pan' }, { id: 'bread_roll' }, { id: 'leche' }, 'huevo', 'mantequilla', 'nata', 'queso', 'harina', 'salt', 'manzana', 'tomate', 'potato', 'zanahoria', 'cabbage', 'carne_ave', 'carne_cerdo', 'sardina', 'mermelada', { id: 'apple_juice' }, { id: 'cerveza' }, { id: 'sidra' }, { id: 'soap' }, 'vela'),
+  sweets: () => ids({ id: 'palomitas' }, { id: 'sponge_cake' }, { id: 'bread_roll' }, { id: 'pan' }, 'mermelada_fresa', 'miel', 'queso', { id: 'apple_juice' }, { id: 'paper_map' }),
+  butcher: () => ids('carne_ave', 'carne_conejo', 'carne_cerdo', 'carne_cordero', 'carne_cabra', 'carne_vaca', 'manteca', 'queso_cabra', { id: 'pollo_asado' }),
+  bank: () => [], lottery: () => ids({ id: 'paper_map' }),
+  hairdresser: () => ids({ id: 'soap' }, 'horquillas', 'diadema', 'flor_pelo'),
+  restaurant: () => ids({ id: 'garlic_soup' }, { id: 'bean_stew' }, { id: 'sopa_verduras' }, { id: 'potato_omelette' }, { id: 'filete' }, { id: 'chuleta' }, { id: 'cordero_asado' }, { id: 'cabra_asada' }, { id: 'pescado_asado' }, { id: 'tarta_calabaza' }, { id: 'apple_juice' }, { id: 'cerveza' }, { id: 'sidra' }),
+  hostel: () => ids({ id: 'tostada_miel' }, { id: 'bread_roll' }, 'chamomile_tea', { id: 'apple_juice' }, { id: 'soap' }, { id: 'paper_map' }),
+  clinic: () => of('pharmacy'), dentist: () => ids('painkiller', { id: 'disinfectant' }, { id: 'soap' }), physio: () => ids('painkiller', 'splint', 'poultice', { id: 'bandage' }),
+  garage: () => ids('spare_tyre', 'engine_parts', 'lamp_unit', 'fuel_can', 'wrench', { id: 'lamp_oil' }),
+  metalwork: () => ids('lingote_hierro', 'lingote_cobre', 'hammer', 'wrench', 'ladder', 'candelabro', 'horquillas'),
+  builders: () => ids({ id: 'brick' }, 'piedra', 'clay', 'glass', 'tablas', 'cuerda', 'hammer', 'sledgehammer', { id: 'pala_hierro' }, 'ladder', 'lavabo', 'inodoro', 'fregadero'),
+  timber: () => ids({ id: 'tablas' }, 'madera', 'ladder', 'hacha_hierro', 'hammer', 'silla', 'mesa', 'estanteria', 'barril'),
+  feed: () => ids({ id: 'heno' }, 'straw', 'trigo', 'maiz', { id: 'abono' }, 'manure', 'comedero', 'trough', 'cepillo', 'semilla_tomate', 'semilla_fresa', { id: 'regadera' }, 'cuerda'),
+  pottery: () => ids({ id: 'maceta' }, 'frasco', 'water_jug', 'clay', 'brick'),
+  frames: () => ids('cuadro_valle', 'cuadro_mar', 'cuadro_flores', 'cuadro_noche', 'glass', 'tablas'),
+  sewing: () => ids({ id: 'tela' }, 'lana', 'lana_fina', 'angora', 'fieltro', 'delantal', 'scarf', 'dress', 'long_skirt'),
+  tobacconist: () => ids('tinderbox', { id: 'soap' }, { id: 'paper_map' }, 'lamp_oil', 'vela', 'frasco', 'phone'),
+  stationer: () => ids({ id: 'paper_map' }, 'mapa_vacio', { id: 'soap' }, 'vela', 'dice', 'tile_box', 'cuadro_flores'),
+  appliances: () => ids('phone', 'lampara', 'cocina', 'ice_box', 'drinks_fridge', 'wash_tub', 'oil_lamp', 'sofa', 'sillon', 'cama'),
+  bazaar: () => ids('vela', 'frasco', { id: 'soap' }, 'maceta', 'cuerda', 'hammer', 'pelota', 'dice', 'silla', 'taburete', 'canteen', 'mochila', 'scarf', 'cap', 'alfombra', { id: 'paper_map' }),
+  mill: () => ids('harina', 'broad_bean', 'garlic', 'salt', 'pinones', 'miel', 'queso', { id: 'sidra' }, 'trigo'),
   tattoo: () => ids('tattoo_kit', 'tattoo_ink', { id: 'soap' }),
 };
-const TAKES = { clothes: ['cloth', 'wear'], bakery: ['dairy'], cellar: ['drink'], fruit: ['fruit', 'crop'], shoes: ['cloth'], watches: ['gem'], hardware: ['tool', 'ore'], cafe: ['dish', 'drink'], flowers: ['flower'], fish: ['fish', 'bait'], meat: ['meat'], cheese: ['dairy'] };
+const TAKES = { grocery: ['crop', 'fruit', 'dairy'], butcher: ['meat'], restaurant: ['dish'], metalwork: ['ore', 'tool'], sewing: ['cloth'], feed: ['crop'], clothes: ['cloth', 'wear'], bakery: ['dairy'], cellar: ['drink'], fruit: ['fruit', 'crop'], shoes: ['cloth'], watches: ['gem'], hardware: ['tool', 'ore'], cafe: ['dish', 'drink'], flowers: ['flower'], fish: ['fish', 'bait'], meat: ['meat'], cheese: ['dairy'] };
 export const shopId = kind => `city_${KINDS[kind]}`;
 export const hoursOf = kind => HOURS[KINDS[kind]] || USUAL;
 // Its name, and who attends in it: { s, q, fs, fq (where they look), shop (what they sell) or act, c: its counter }
 export const titleOf = o => (o.grand ? t(`city.place.${KINDS[o.kind]}`) : SHOPS[shopId(o.kind)].title);
-const postsOf = o => { const R = roomOf(o); if (o.home) return R.posts; return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : undefined, c: [...R.counter] }]); };
+const postsOf = o => { const R = roomOf(o); if (o.home) return R.posts; return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : TRADE_ACTS[KINDS[o.kind]], c: [...R.counter] }]); };
 export const opensNow = (kind, h) => hoursOf(kind).some(([a, b]) => h >= a && h < b);
-for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...['fish', 'meat', 'cheese', 'spices', 'post'].map(k => [KINDS.indexOf(k === 'post' ? 'post' : 'market'), k])]) {
+for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...KINDS.slice(HOME + 1).map((k, i) => [HOME + 1 + i, k]), ...['fish', 'meat', 'cheese', 'spices', 'post'].map(k => [KINDS.indexOf(k === 'post' ? 'post' : 'market'), k])]) {
   const id = `city_${k}`; let S = null;
   // (its stock is looked up when it is first asked for: the other shops' lists it takes from are finished by then)
   SHOPS[id] = { get title() { return t(`shop.title.${id}`); }, hours: [hoursOf(i)[0][0], hoursOf(i).at(-1)[1]], get stock() { return (S ||= STOCK[k]()); } };
@@ -68,7 +93,7 @@ const NAMES = { chica: ['Carme', 'Empar', 'Lledó', 'Amparo', 'Neus', 'Rosana'],
 const NAMES_ES = { chica: ['Pilar', 'Teresa', 'Rosario', 'Carmen', 'Milagros', 'Isabel'], chico: ['Julián', 'Félix', 'Andrés', 'Tomás', 'Eugenio', 'Marcelino'] };
 const SKIN = ['#f0c8a8', '#e8b07a', '#f6c9a0', '#c98a5a'], HAIR = ['#2a1e1e', '#5a3a24', '#8a8480', '#a8442a'], CLOTH = ['#3a5ab8', '#2e8a8a', '#7a3a4a', '#4a4a5a', '#5c6b48', '#8a5a34'];
 export class CityShops {
-  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); }
+  constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); this.trades = new CityTrades(this); }
   get game() { return this.city.game; }
   // A shop's floor, by the chunks it is in
   put(o, b) {
@@ -193,6 +218,7 @@ export class CityShops {
   serve(o, P, w) {
     if (!w || w.post !== P) return null;
     if (P.act === 'home') return { text: t('city.shop.talk', { name: w.name }), run: () => { this.greet(o, w); } };
+    if (TRADE_ACTS[KINDS[o.kind]] && P.act) return this.trades.serve(o, P, w);
     if (P.act && P.act !== 'tattoo') return this.halls.serve(o, P, w);
     const tattoo = P.act === 'tattoo';
     return { text: t(tattoo ? 'city.shop.tattoo' : 'city.shop.talk', { name: w.name }), run: () => { this.buy(o, w, tattoo); }, alt: tattoo ? { text: t('city.shop.things', { name: w.name }), run: () => { this.buy(o, w, false); } } : undefined };

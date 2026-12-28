@@ -22,7 +22,7 @@ garlic_soup 6 2.5|bean_stew 8.5 3.5|bread_roll .6 .25|sponge_cake 9 4|pollo_asad
 sidra 2.8 1.2|cerveza 2 .8|hidromiel 4 2|apple_juice 2 .8|chamomile .16 .04|mint .16 .04|willow_bark .3 .08|chamomile_tea 1.6 .5|mint_tea 1.6 .5|willow_tea 1.6 .5|poultice 6 2.5
 banco 90 35|cantero 120 45|horno 250 90|yunque 380 150|telar 450 180|cocina 650 240|silla 45 16|mesa 110 40|mesa_grande 240 90|cama 190 70|estanteria 75 28|maceta 9 3|lampara 35 14|candelabro 120 50|cofre 95 35|regadera 14 5|aspersor 28 10|gallinero 320 120|establo 2800 900|colmena 85 35|comedero 40 15
 barra 380 140|barril 140 55|taburete 28 10|silo 1900 700|cuadra 3200 1100|conejera 110 45|caseta 120 45|cojin 14 5|palomar 380 140|incubadora 140 60|quesera 260 100|alambique 290 120|noria 2600 900|pozo 1400 400|big_well 4200 1400|wheelbarrow 75 28|cart 950 380|stagecoach 14000 5500
-barber_chair 420 170|tattoo_chair 480 190|pew 190 75|shop_counter 420 160|display_shelf 160 60|goods_crate 14 5|desk 230 90|game_table 180 70|dice 4 1|tile_box 25 10|watchtower 28000 9000|watchtower_tall 42000 14000|bell_tower 380000 120000
+barber_chair 420 170|tattoo_chair 480 190|pew 190 75|shop_counter 420 160|display_shelf 160 60|meat_counter 1450 600|gondola 180 60|drinks_fridge 690 260|mirror_station 260 90|exam_couch 220 80|dentist_chair 4200 1800|cash_machine 5500 2200|goods_crate 14 5|desk 230 90|game_table 180 70|dice 4 1|tile_box 25 10|watchtower 28000 9000|watchtower_tall 42000 14000|bell_tower 380000 120000
 arco 160 60|flecha 6 1.5|cana 45 18|cana_fibra 140 60|cepillo 9 3|herraduras 45 15|alforjas 110 45|pelota 10 3|lasso 25 9|rattle 6 2|canteen 16 6|water_jug 18 6|worm .15 .03|cut_bait 1 .3|spoon 4 1.5|jig 5.5 2|landing_net 22 8|fish_trap 28 10|rod_rest 12 4|deer_call 28 12|hunting_horn 60 25|red 14 5|mapa_vacio 3 1|mapa 5 1|paper_map 9 3|compass_north 22 8
 legend_stag_hide 400 180|legend_stag_head 900 400|legend_stag_mount 1600 750|legend_stag_rug 900 420|legend_boar_hide 300 130|legend_boar_head 700 300|legend_boar_mount 1200 550|legend_boar_rug 700 320
 espada 190 70|espada_oro 1500 600|barca 1400 500|caballo 2800 900|mariposa 2 .5|mariquita 2 .5|saltamontes 2 .5|libelula 2 .5|luciernaga 2 .5|escarabajo 2 .5|grillo 2 .5|polilla 2 .5|vitrina 260 95
@@ -56,3 +56,7 @@ export const BEASTS = { gallina: eur(14), pato: eur(18), conejo: eur(15), cabra:
 // A saved game from before the euro (its money, and what else it had in coins, was in whole coins): each coin is one euro. save.eur: done
 export const moneyOf = save => { const n = Number.isFinite(save?.money) ? save.money : START; return save?.eur || !Number.isFinite(save?.money) ? n : n * 100; };
 export const START = eur(1200);   // what one comes with: some savings, a month of the minimum wage
+// What is asked in a town for what is done for one (citytrades.js): a day's menu, a hostel's room, a cleaning at the dentist's, a massage, and a
+// scratch card with what it may give ([how likely, cents]: some two thirds of what is paid comes back)
+export const FARE = { menu: eur(14), room: eur(45), teeth: eur(60), massage: eur(35), scratch: eur(2) };
+export const SCRATCH = [[0.0002, eur(500)], [0.005, eur(20)], [0.04, eur(5)], [0.2, eur(2)]];

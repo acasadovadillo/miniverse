@@ -7,7 +7,7 @@ import { CITY } from '../world/city.js';
 import { getModel, modelMat } from './models.js';
 import { Builder } from './geo.js';
 import { Build } from './city3d.js';
-import { L, FRONT, frontLayer, windowLayer } from '../citylook.js';
+import { L, FRONT, GATE, frontLayer, windowLayer } from '../citylook.js';
 import { grandShell, stained, dayGlass } from './citygrand3d.js';
 import { Showroom } from './showroom3d.js';
 import { homeShell, upperShell } from './homes3d.js';
@@ -34,6 +34,7 @@ function shell(o) {
   };
   for (let e = 0; e < o.bays; e++) {
     const X = e * s, door = e === o.at, lay = o.layer ?? (door ? frontLayer(o.kind) : windowLayer(o.kind)), a = X + s * (door ? FRONT.A : 8 / 128), b = X + s * (door ? FRONT.B : 120 / 128), c = X + s * (o.gate || FRONT).C, d = X + s * (o.gate || FRONT).D;
+    if (o.gate && !door) { front(X, X + s, 0, H, X, lay); continue; }   // (beside a workshop's gate: shut)
     if (o.gate) { front(X, X + s, y1, H, X, lay); front(X, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); continue; }
     front(X, X + s, y1, H, X, lay); front(X, a, 0, y1, X, lay); front(a, b, 0, yf, X, lay); reveal(a, b, yf, y1, true);
     if (door) { front(b, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); } else front(b, X + s, 0, y1, X, lay);
@@ -131,7 +132,7 @@ export class RoomsView {
     g.position.set(CITY.x + o.x, o.f, CITY.y + o.y); g.rotation.y = yawOf(o); g.updateMatrix(); g.matrixAutoUpdate = false;
     M(S.main, mat); if (S.frame) M(S.frame, modelMat('dark'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); if (S.stained) M(S.stained, stained(), g, false); if (S.lamps) M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
     // (its leaves: one, or a great building's two)
-    g.leaves = (S.leaves || [{ ...S, sign: 1 }]).map(l => {
+    g.leaves = (S.leaves || (o.gate === GATE.works ? NONE : [{ ...S, sign: 1 }])).map(l => {
       const leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.userData.sign = l.sign; leaf.position.set(l.hinge, 0, -(o.T || T) + (o.grand ? 0.12 : 0.06)); leaf.updateMatrix(); g.add(leaf);
       M(l.wood, modelMat(o.home ? 'wood' : 'dark'), leaf); if (l.pane) M(l.pane, modelMat('shopGlass'), leaf, false); M(l.knob, modelMat('brass'), leaf, false);
       return leaf;

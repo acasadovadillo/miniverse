@@ -34,6 +34,7 @@
 import { t } from './i18n.js';
 import { Audio } from './audio.js';
 import { CLAIMS } from './claims.js';
+import { garageBy } from './citytrades.js';
 import { matText } from './build.js';
 import { specOf } from './drive.js';
 import { pointOf } from './vehicles.js';
@@ -117,7 +118,7 @@ CLAIMS.vehicle_part = (g, c, d, k, extra) => {
 };
 CLAIMS.vehicle_mechanic = (g, c, d, k, extra) => {
   const r = recIn(d, c.id);
-  if (!r || !workshopAt(g.world, r.x, r.y)) return false;
+  if (!r || !(workshopAt(g.world, r.x, r.y) || garageBy(r.x, r.y))) return false;
   extra.n = mechanicPrice(r);
   const ok = fixAll(r);
   if (ok) g.vehicles?.touched();

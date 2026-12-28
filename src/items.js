@@ -399,6 +399,11 @@ defineNames(CLOTHIER_ITEMS, 'item');
 const BAKERY_ITEMS = { bread_roll: { food: 12 }, sponge_cake: { food: 55 }, bread_oven: { place: 'station' }, bread_shelf: { place: 'furniture' } };
 Object.assign(ITEMS, BAKERY_ITEMS);
 defineNames(BAKERY_ITEMS, 'item');
+// What a town's premises have (three/localpieces3d.js; B › Business): a butcher's counter, a supermarket's shelves, a fridge of drinks, a
+// hairdresser's mirror, a surgery's couch, a dentist's chair and a cash machine. Names from the language files
+const LOCAL_ITEMS = { meat_counter: { place: 'furniture' }, gondola: { place: 'furniture' }, drinks_fridge: { place: 'furniture' }, mirror_station: { place: 'furniture' }, exam_couch: { place: 'furniture' }, dentist_chair: { place: 'furniture' }, cash_machine: { place: 'furniture' } };
+Object.assign(ITEMS, LOCAL_ITEMS);
+defineNames(LOCAL_ITEMS, 'item');
 // The pharmacy's shelf of jars (pharmacy.js; B › Business). Always known, so a save with one loads with ?medico=0 too
 const PHARMACY_ITEMS = { jar_shelf: { place: 'furniture' } };
 Object.assign(ITEMS, PHARMACY_ITEMS);

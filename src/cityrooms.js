@@ -23,6 +23,33 @@ const FIT = {
   cafe: { side: [], back: ['display_shelf', 'alacena'], counter: 'barra', n: 5, window: [], wall: '#ead9bd', floor: ['tile', '#ffffff'] },
   flowers: { side: ['maceta'], back: ['display_shelf'], counter: 'shop_counter', window: ['maceta'], mid: 'maceta', wall: '#e6ecdf', floor: ['slab', '#d9d4c8'] },
   portal: { side: [], back: [], counter: null, window: [], wall: '#e9e3d6', floor: ['slab', '#e6ddcc'] },
+  // (the premises of a real town: citylook.js LOCAL. aisles: rows of it down the middle, and the till by the door; tables, as a café; salon: its mirrors
+  // each with its chair; wait: chairs against the wall by the door)
+  grocery: { side: ['display_shelf', 'drinks_fridge', 'goods_crate'], back: ['display_shelf', 'jar_shelf'], counter: 'shop_counter', window: ['goods_crate', 'apple_basket'], mid: 'goods_crate', wall: '#eef0dc', floor: ['tile', '#ffffff'] },
+  supermarket: { side: ['drinks_fridge', 'display_shelf', 'drinks_fridge', 'gondola'], back: ['drinks_fridge'], counter: 'shop_counter', window: [], aisles: 'gondola', wall: '#f4f4ee', floor: ['slab', '#eceae4'] },
+  sweets: { side: ['jar_shelf', 'display_shelf', 'bread_shelf'], back: ['jar_shelf', 'estanteria'], counter: 'shop_counter', window: ['goods_crate'], wall: '#f6e3ea', floor: ['tile', '#ffffff'] },
+  butcher: { side: ['jar_shelf', 'ice_box'], back: ['drinks_fridge', 'jar_shelf'], counter: 'meat_counter', n: 4, window: ['maceta'], wall: '#f3f3f0', floor: ['tile', '#ffffff'] },
+  bank: { side: ['cash_machine', 'maceta', 'estanteria'], back: ['estanteria'], counter: 'desk', n: 2, window: ['maceta'], mid: 'sofa', wall: '#e8ecef', floor: ['slab', '#dcdcd8'] },
+  hairdresser: { side: [], back: ['jar_shelf', 'mueble_bano'], counter: 'desk', window: ['maceta'], salon: true, wall: '#efe8f2', floor: ['slab', '#d8d4da'] },
+  restaurant: { side: [], back: ['alacena', 'display_shelf'], counter: 'barra', n: 5, window: [], tables: true, wall: '#ecdcc0', floor: ['tile', '#ffffff'] },
+  hostel: { side: ['estanteria', 'maceta', 'comoda'], back: ['armario', 'estanteria'], counter: 'desk', window: ['maceta'], mid: 'sofa', wall: '#efe4cf', floor: ['planks', '#b98d62'] },
+  clinic: { side: ['jar_shelf', 'maceta'], back: ['jar_shelf', 'armario'], counter: 'desk', window: ['maceta'], mid: 'exam_couch', wait: 3, wall: '#eef5f2', floor: ['slab', '#eef0ee'] },
+  dentist: { side: ['jar_shelf', 'mueble_bano'], back: ['jar_shelf'], counter: 'desk', window: ['maceta'], mid: 'dentist_chair', wait: 2, wall: '#e9f3f7', floor: ['slab', '#eef0f0'] },
+  physio: { side: ['maceta', 'estanteria'], back: ['armario'], counter: 'desk', window: ['maceta'], mid: 'exam_couch', wait: 2, wall: '#eaf2ee', floor: ['planks', '#d0b48e'] },
+  garage: { side: ['tool_bench', 'display_shelf'], back: ['tool_bench', 'display_shelf'], counter: 'desk', window: [], mid: 'car_lift', wall: '#cfcdc6', floor: ['slab', '#8f8d88'] },
+  metalwork: { side: ['tool_bench', 'yunque', 'display_shelf'], back: ['tool_bench'], counter: 'desk', window: [], mid: 'site_pile', wall: '#cbc8c0', floor: ['slab', '#8f8d88'] },
+  builders: { side: ['site_pile', 'goods_crate', 'display_shelf'], back: ['display_shelf'], counter: 'shop_counter', window: [], mid: 'site_pile', wall: '#d8d2c4', floor: ['slab', '#a5a29a'] },
+  timber: { side: ['banco', 'site_pile'], back: ['display_shelf', 'banco'], counter: 'shop_counter', window: [], mid: 'site_pile', wall: '#d9cdb8', floor: ['slab', '#a89f90'] },
+  feed: { side: ['sack', 'goods_crate', 'sack', 'barril'], back: ['display_shelf', 'sack'], counter: 'shop_counter', window: [], mid: 'sack', wall: '#d9d2bd', floor: ['slab', '#a8a294'] },
+  pottery: { side: ['jar_shelf', 'maceta', 'display_shelf'], back: ['jar_shelf'], counter: 'shop_counter', window: ['maceta'], mid: 'maceta', wall: '#f0e2cf', floor: ['slab', '#c9a88a'] },
+  frames: { side: ['cuadro_noche', 'cuadro_flores', 'cuadro_mar', 'cuadro_valle'], back: ['estanteria'], counter: 'desk', window: ['mesita'], mid: 'mesa', wall: '#eee9df', floor: ['planks', '#b98d62'] },
+  sewing: { side: ['armario', 'telar'], back: ['armario', 'estanteria'], counter: 'shop_counter', window: ['maceta'], mid: 'clothes_counter', wall: '#f1e4e6', floor: ['planks', '#c9a47c'] },
+  tobacconist: { side: ['display_shelf', 'jar_shelf'], back: ['jar_shelf'], counter: 'shop_counter', window: ['goods_crate'], wall: '#eadfca', floor: ['slab', '#cbbfa8'] },
+  stationer: { side: ['estanteria', 'display_shelf'], back: ['estanteria'], counter: 'shop_counter', window: ['mesita'], wall: '#e3e8ee', floor: ['planks', '#c2a27e'] },
+  appliances: { side: ['ice_box', 'drinks_fridge', 'lavabo', 'comoda'], back: ['display_shelf'], counter: 'desk', window: ['ice_box'], mid: 'sofa', wall: '#edf0f2', floor: ['slab', '#e2e2de'] },
+  bazaar: { side: ['display_shelf', 'gondola', 'goods_crate'], back: ['display_shelf'], counter: 'shop_counter', window: [], aisles: 'gondola', wall: '#f5efe2', floor: ['slab', '#dedad0'] },
+  lottery: { side: ['maceta'], back: ['estanteria'], counter: 'desk', window: ['maceta'], wait: 2, wall: '#e4eef4', floor: ['slab', '#dfe2e2'] },
+  mill: { side: ['sack', 'barril', 'jar_shelf'], back: ['jar_shelf'], counter: 'shop_counter', window: ['sack'], mid: 'sack', wall: '#ecdcc4', floor: ['slab', '#b98f70'] },
   tattoo: { side: ['cuadro_noche', 'cuadro_flores', 'cuadro_mar', 'cuadro_valle'], back: ['estanteria'], counter: 'desk', window: ['sillon'], mid: 'tattoo_chair', wall: '#3b3d45', floor: ['slab', '#6d6d72'] },
 };
 export const fitOf = o => FIT[KINDS[o.kind]];
@@ -31,7 +58,7 @@ const DIR = { out: 0, right: Math.PI / 2, left: -Math.PI / 2 }, PIER = 0.2;   //
 export const boxOf = id => { const h = hull(solidsOf(id)); return isFinite(h[0]) ? h : [-0.45, 0, -0.45, 0.45, 0.5, 0.45]; };
 const HUNG = id => id.startsWith('cuadro_');
 export const doorSpan = o => { if (o.hole) return o.hole; const g = o.gate || FRONT; return [(o.at + g.C) * o.bay, (o.at + g.D) * o.bay]; };
-export const windowSpans = o => { if (o.gate || o.grand) return []; const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; if (o.bays > 1) l.push([(1 - o.at + 8 / 128) * o.bay, (1 - o.at + 120 / 128) * o.bay]); return l; };
+export const windowSpans = o => { if (o.gate || o.grand) return []; const l = [[(o.at + FRONT.A) * o.bay, (o.at + FRONT.B) * o.bay]]; for (let e = 0; e < o.bays; e++) if (e !== o.at) l.push([(e + 8 / 128) * o.bay, (e + 120 / 128) * o.bay]); return l; };
 export const yawOf = o => Math.atan2(-o.vx, -o.vy);   // (as furniture is turned: its front to the street)
 export const at = (o, s, q) => [CITY.x + o.x + o.ux * s + o.vx * q, CITY.y + o.y + o.uy * s + o.vy * q];
 // Its things: { items: [{ id, s, q (its own origin), a (its turn in the shop's) }], seats, post: [s, q] (who serves), counter: [s, q, half width] }
@@ -52,25 +79,47 @@ export function roomOf(o) {
     let u = t0 + (t1 - t0 - sum) / 2;
     for (const [id, w] of L) { place(id, u + w / 2); u += w; }
   };
-  const back = Math.max(0, ...F.back.map(deep)), cd = deep(F.counter), cw = wide(F.counter) + 0.01, n = Math.max(1, Math.min(F.n || 1, Math.floor((W - 1) / cw)));
-  const qb = D - 0.1, qc = qb - back - 0.8 - cd / 2, sc = Math.min(W - 0.15 - n * cw / 2, Math.max(0.15 + n * cw / 2, W / 2));
-  row(F.back, 0.15, W - 0.15, (id, s) => put(id, s, qb - 0.02 - deep(id) / 2));
+  const back = Math.max(0, ...F.back.map(deep)), cd = deep(F.counter), cw = wide(F.counter) + 0.01, n0 = Math.max(1, Math.min(F.n || 1, Math.floor((W - 1) / cw)));
+  const single = id => id === 'tattoo_chair' || id === 'dentist_chair' || id === 'exam_couch' || id === 'car_lift' || id === 'mesa';
+  // (where it is wide but goes in little: who serves by one side, and against the back wall by the other what is done there. half: that side's)
+  const own = F.salon ? 'mirror_station' : single(F.mid) && F.mid !== 'car_lift' && F.mid !== 'mesa' ? F.mid : '', half = own && W > 4.6 && D - back - cd - 1.45 <= 2 ? (doorRight ? [0.15, W * 0.55] : [W * 0.45, W - 0.15]) : null, n = half ? 1 : n0, [k0, k1] = half ? (doorRight ? [W * 0.55, W - 0.15] : [0.15, W * 0.45]) : [0.15, W - 0.15];
+  const qb = D - 0.1, qc = qb - back - 0.8 - cd / 2, sc = Math.min(W - 0.15 - n * cw / 2, Math.max(0.15 + n * cw / 2, (k0 + k1) / 2));
+  row(F.back, k0, k1, (id, s) => put(id, s, qb - 0.02 - deep(id) / 2));
   for (let i = 0; i < n; i++) put(F.counter, sc + (i - (n - 1) / 2) * cw, qc);
   const q1 = qc - cd / 2 - 0.55, roomy = q1 > 2;
   if (roomy) {
     const hung = HUNG(F.side[0] || '');
-    row(F.side, doorRight ? 0.9 : 1.6, q1, (id, q) => (hung ? items.push({ id, s: 0.1, q, a: DIR.right }) : put(id, 0.12 + deep(id) / 2, q, DIR.right)));
-    row(F.side, doorRight ? 1.6 : 0.9, q1, (id, q) => (hung ? items.push({ id, s: W - 0.1, q, a: DIR.left }) : put(id, W - 0.12 - deep(id) / 2, q, DIR.left)));
+    row(F.side, F.wait && doorRight ? 0.9 + F.wait * 0.62 : doorRight ? 0.9 : 1.6, q1, (id, q) => (hung ? items.push({ id, s: 0.1, q, a: DIR.right }) : put(id, 0.12 + deep(id) / 2, q, DIR.right)));
+    row(F.side, F.wait && !doorRight ? 0.9 + F.wait * 0.62 : doorRight ? 1.6 : 0.9, q1, (id, q) => (hung ? items.push({ id, s: W - 0.1, q, a: DIR.left }) : put(id, W - 0.12 - deep(id) / 2, q, DIR.left)));
   }
   for (const [a, b] of windowSpans(o)) if (F.window.length) row(F.window, Math.max(0.14, a), Math.min(W - 0.14, b), (id, s) => put(id, s, 0.3 + deep(id) / 2));
-  if (KINDS[o.kind] === 'cafe') {
+  if (half) {
+    const l = half[1] - half[0];
+    if (F.salon) for (let i = 0, k = Math.max(1, Math.floor(l / 1.2)); i < k; i++) { const s = half[0] + (i + 0.5) * l / k; put('mirror_station', s, qb - deep('mirror_station') / 2, 0); if (D > 2.4) seats.push({ id: 'barber_chair', s, q: qb - deep('mirror_station') - 0.72, a: Math.PI }); }
+    else if (l > 2.2) put(own, (half[0] + half[1]) / 2, qb - 0.05 - wide(own) / 2, DIR.right);
+  }
+  if (F.salon && roomy) {
+    // (a mirror against each wall and its chair looking into it, one after another)
+    const far = 0.15 + deep('mirror_station') + 0.62;
+    for (const [side, from] of [[1, doorRight ? 1.1 : 1.9], [-1, doorRight ? 1.9 : 1.1]]) if (side > 0 ? !doorRight || W > 4.2 : doorRight || W > 4.2) for (let q = from; q < q1 - 0.35; q += 1.5) {
+      put('mirror_station', side > 0 ? 0.12 + deep('mirror_station') / 2 : W - 0.12 - deep('mirror_station') / 2, q, side > 0 ? DIR.right : DIR.left);
+      seats.push({ id: 'barber_chair', s: side > 0 ? far + 0.1 : W - far - 0.1, q, a: side > 0 ? DIR.left : DIR.right });
+    }
+  }
+  if (F.wait && roomy) for (let i = 0; i < F.wait; i++) { const q = 0.75 + i * 0.62; if (q < (doorRight ? 1.2 : q1) + 1.4 && q < q1) seats.push({ id: 'silla', s: doorRight ? 0.42 : W - 0.42, q, a: doorRight ? DIR.right : DIR.left }); }
+  if (F.aisles && q1 > 3) {
+    // (its shelves down the middle, lengthwise, leaving a way of over a metre between them)
+    const w = deep(F.aisles), l = wide(F.aisles), gap = 1.45, k = Math.floor((W - 1.8 - gap) / (w + gap)), most = Math.floor((q1 - 2.1) / l), mid = most > 6 ? Math.floor(most / 2) : -1;   // (and a way across, halfway)
+    for (let i = 0; i < k; i++) for (let j = 0; j < most; j++) if (j !== mid && j !== mid + 1 || mid < 0) put(F.aisles, W / 2 + (i - (k - 1) / 2) * (w + gap), 2.1 + (j + 0.5) * l, DIR.right);
+  }
+  if (KINDS[o.kind] === 'cafe' || F.tables) {
     // (tables for two against the walls and by the window, and stools at the bar)
     const table = (s, q, a) => { put('mesa', s, q); for (const [k, r] of [[-1, 0], [1, Math.PI]]) { const [ds, dq, y] = a ? [0, k * 0.72, k < 0 ? Math.PI : 0] : [k * 0.72, 0, k < 0 ? DIR.right : DIR.left]; void r; seats.push({ id: 'silla', s: s + ds, q: q + dq, a: y }); } };
     for (let q = 1.45; q < q1 - 0.5; q += 2.3) { if (doorRight || q > 2) table(0.68, q, true); if (W > 5.4 && (!doorRight || q > 2)) table(W - 0.68, q, true); if (W > 6.4 && q > 2) table(W / 2, q, true); }
     if (qc - cd / 2 > 1.7) for (let i = 0; i < n; i++) if (i % 2 === 0) seats.push({ id: 'taburete', s: sc + (i - (n - 1) / 2) * cw, q: qc - cd / 2 - 0.32, a: Math.PI });
-  } else if (F.mid && q1 > 3.2 && W > (F.mid === 'tattoo_chair' ? 2.8 : 4.6)) {
+  } else if (F.mid && q1 > (single(F.mid) && F.mid !== 'car_lift' ? 2.6 : 3.2) && W > (F.mid === 'car_lift' ? 5.4 : single(F.mid) ? 2.8 : 4.6)) {
     const it = F.mid === 'tattoo_chair' || F.mid === 'sillon' || F.mid === 'sofa', q = Math.min(3.2, q1 - 0.9);
-    if (it) { const m = put(F.mid, W / 2, q); items.pop(); seats.push({ id: F.mid, s: m.s, q: m.q, a: 0 }); } else for (let s = W / 2 - 0.5; s <= W / 2 + 0.6; s += 1) put(F.mid, s, q);
+    if (!it && single(F.mid)) put(F.mid, W / 2, F.mid === 'car_lift' ? Math.min(3.4, q1 - 1) : Math.max(1.5, Math.min(2.9, q1 - 1.1))); else if (it) { const m = put(F.mid, W / 2, q); items.pop(); seats.push({ id: F.mid, s: m.s, q: m.q, a: 0 }); } else for (let s = W / 2 - 0.5; s <= W / 2 + 0.6; s += 1) put(F.mid, s, q);
   }
   return (o.room = { items: [...items, ...seats], seats, post: [sc, qc + cd / 2 + 0.38], counter: [sc, qc, n * cw / 2, cd / 2] });
 }
