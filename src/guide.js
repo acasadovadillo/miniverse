@@ -69,7 +69,7 @@ export const GUIDE = [
     now('journal', () => showing('j-body')), stat('place', 'lugares')] },
   { id: 'body', money: 60, items: [['bandage', 2]], steps: [
     on('drink'), on('eat'), on('canteen', ['canteen', 'fill']), on('wash'), on('toilet'), now('health', () => showing('health-panel')), stat('sleep', 'dormido'),
-    now('coat', g => !!g.inv.equip.outer)] },
+    now('coat', g => !!g.inv.equip.outer), now('vitals', g => !!g.needsBar?.legendOn)] },
   { id: 'people', money: 50, items: [['miel', 1]], steps: [on('greet'), on('talk'), on('ask', ['ask', 'askPlace']), stat('gift', 'regalos')] },
   { id: 'workshop', money: 60, items: [['cuerda', 2]], steps: [on('craft', 'craft', 2), stat('cook', 'cocinados'), stat('sell', 'ventas'), stat('station', 'estaciones')] },
   { id: 'build', money: 80, items: [['tablas', 10]], steps: [now('mode', g => !!g.build?.on), stat('plan', 'obra', 8), stat('pieces', 'piezas', 3), now('hammer', g => ITEMS[g.inv.held?.id]?.tool === 'hammer' || ITEMS[g.inv.held?.id]?.tool === 'martillo')] },
@@ -92,7 +92,7 @@ export const GUIDE = [
 ].map(c => ({ ...c, items: c.items.filter(([id]) => ITEMS[id]) }));   // (an item of another version is left out)
 
 // The keys in the hints: as they are set on the computer; on a phone, its buttons by their names (those of ⋯, with it before)
-const KEYS = { e: 'KeyE', f: 'KeyF', x: 'KeyX', q: 'KeyQ', c: 'KeyC', b: 'KeyB', r: 'KeyR', y: 'KeyY', n: 'KeyN', o: 'KeyO', j: 'KeyJ', m: 'KeyM', i: 'KeyI', k: 'KeyK', l: 'KeyL', v: 'KeyV', w: 'KeyW', tab: 'Tab', space: 'Space', shift: 'ShiftLeft', ctrl: 'ControlLeft' };
+const KEYS = { e: 'KeyE', f: 'KeyF', x: 'KeyX', q: 'KeyQ', c: 'KeyC', b: 'KeyB', r: 'KeyR', y: 'KeyY', n: 'KeyN', o: 'KeyO', j: 'KeyJ', m: 'KeyM', z: 'KeyZ', i: 'KeyI', k: 'KeyK', l: 'KeyL', v: 'KeyV', w: 'KeyW', tab: 'Tab', space: 'Space', shift: 'ShiftLeft', ctrl: 'ControlLeft' };
 const ON_PHONE = { space: 'touch.jump', shift: 'touch.shift', ctrl: 'touch.shift', tab: 'touch.f', i: 'touch.i', m: 'touch.m', c: 'touch.c', f: 'touch.ride' };
 const IN_MORE = { b: 'touch.b', j: 'touch.j', o: 'touch.o', v: 'touch.z', q: 'touch.q', r: 'touch.r', n: 'touch.n' };
 export const onPhone = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');

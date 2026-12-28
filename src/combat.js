@@ -90,6 +90,7 @@ export class Combat {
   exert(n, idle = false) {
     if (!this.survival || this.game.difficulty === 'peaceful') return;
     const was = this.hunger;
+    this.burnt = (this.burnt || 0) + n;   // (all of it, never taken back: how fast hunger goes, ui/vitalicons.js)
     this.exhaust += n * (this.nutri.buff('energy') ? 0.7 : 1);   // (honey or jam: less hunger from the effort, nutrition.js)
     // (the saturation goes first; starving, the body pays: nutrition.js spend)
     while (this.exhaust >= EXHAUST) { this.exhaust -= EXHAUST; if (this.nutri.spend(1, this.hunger) > 0 && this.hunger > 0) this.hunger--; }

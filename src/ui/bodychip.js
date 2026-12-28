@@ -4,6 +4,7 @@
 // docs/planes/gta/PLAN-E-cuerpo-aspecto.md §7.1. No icon: a 3 px edge in the chip's colour.
 //
 // Minimal HUD (game.smartHud), the rules of §7.1, one chip at a time in this order:
+//   (Cold, Freezing and Hot show as the thermometer since 2026-12-28, ui/needsbar.js; the chip says them only with Z held)
 //   Cold / Freezing  cold ≥ 0.35 / ≥ 0.7 (it changes stats): while it holds, and 2 s after it drops below 0.3
 //   Hot              heat ≥ 0.35: while it holds, and 2 s after it drops below 0.3
 //   Soaked           wet ≥ 70 and cold ≥ 0.15 (the wet is making you colder): while both hold
@@ -41,6 +42,7 @@ export const CHIP = {
   fullMin: 0.01,          // (full HUD: a stress this small is noise, not news)
   linger: 2, once: 4, wait: 60,
 };
+const WARMTH = new Set(['cold', 'freezing', 'hot']);
 const ONCE = new Set(['worn', 'torn']);   // (the ids body.chip() gives that this file shows once each)
 const now = () => performance.now() / 1000;
 // "−3", not "-3"; "0", never "−0"
@@ -132,7 +134,7 @@ export class BodyChip {
     // In a dialogue the minimal HUD shows only what is critical: the chip steps aside
     const talking = min && (g.busy || hud.asking);
     // Tab (or, in the full HUD, the mouse over the bars): the felt temperature too
-    const feels = !talking && !b.off?.cold && Number.isFinite(b.feelC) && (min ? !!sh.on?.all : this.tabHeld || !!g.needsBar?.hover);
+    const feels = !talking && !b.off?.cold && Number.isFinite(b.feelC) && (min ? !!sh.on?.all || !!g.needsBar?.peeking?.() : this.tabHeld || !!g.needsBar?.hover);
     if (talking) id = null;
     this.id = id;
     // The text, made again only when what it says changes (the felt temperature in whole degrees)
@@ -142,7 +144,9 @@ export class BodyChip {
       const state = own || (id ? t('body.chip.' + id) : '');
       this.text = !feels ? state : id ? t('body.chip.feels', { state, c: deg(n) }) : t('journal.body.feels', { c: deg(n) });
     }
-    this.paint(id || (feels ? 'none' : null), this.text, !!(id || feels));
+    // (cold and heat are the thermometer's now, ui/needsbar.js: here only with the felt temperature. id still says them, for the tips)
+    const own2 = !!id && !feels && WARMTH.has(id) && !!g.needsBar?.thermo;
+    this.paint(id || (feels ? 'none' : null), this.text, !!(id || feels) && !own2);
   }
 
   // ---------- inside ----------

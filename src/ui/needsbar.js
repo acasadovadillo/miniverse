@@ -1,36 +1,34 @@
 // The status bars at the top left (health, hunger, thirst, energy, air), for both HUDs, as in GTA V and VI. Design:
 // docs/planes/gta/PLAN-D-barras-buceo.md §1 (markup and CSS in index.html, the rules in §1.3 and §1.4).
 //
-// One bar, one job: health (green, red when low) comes back by itself when fed and watered; hunger (orange) is food;
-// thirst (blue) is drink; energy (yellow) is stamina, with the part of the track that low rest takes away drawn as a
-// faint locked tail on the right; air (pale cyan) shows only under water, in its own row right under health; the horse's
-// stamina (warm tan, Plan F §1.4 and §4.1) shows only while riding, in the next row (air and riding never happen
-// together: a horse does not swim), with a tick at the 40 % it must reach again while it is winded. Your fight health (red,
-// brawl.js hp; plan C6) shows only while your guard is up in a fist fight, right under health: its row is made here (FIGHT_ROW),
-// so no page needs it in its markup. A row
-// takes room only while its bar is in sight (and for the half second it takes to fade out): the bars in sight sit packed
-// from the corner down, and the clock and the first steps under them follow (--nd-end, written here on the page).
+// Since 2026-12-28 (the owner's ask): survival icons that empty, as in DayZ, instead of the bars of GTA: thirst, hunger, warmth,
+// blood and health in one row (ui/vitalicons.js draws them: white, yellow, red and blinking; little arcs for which way each
+// goes). Under them, bars only for what changes in seconds: energy (stamina), a thin line, with the part of the track that
+// low rest takes away drawn as a faint locked tail on the right; your fight health (red, brawl.js hp; plan C6), only while
+// your guard is up in a fist fight; air (pale cyan), only under water; the horse's stamina (warm tan, Plan F §1.4 and §4.1),
+// only while riding, with a tick at the 40 % it must reach again while it is winded. An icon or a row takes room only while
+// it is in sight (and for the half second it takes to fade out): what is in sight sits packed from the corner, and the clock
+// and the first steps under it follow (--nd-end, written here on the page).
 //
 // Contract:
 //   main.js builds it once, before useSmartHud: game.needsBar = new NeedsBar(game) (not on the world server, so
 //   callers use game.needsBar?.…); game.js calls game.needsBar?.frame() every frame, right after smartHud.frame.
-//   NeedsBar is the ONLY writer of the classes nd-on, nd-off, low, zero and nd-gone (on the rows), of #nd-tag,
-//   #nd-legend, of body.uw-low and of --nd-end on the page. windows.js asks bottomAll() where to open the left window.
+//   NeedsBar is the ONLY writer of the classes nd-on, nd-off, low, zero and nd-gone (on the rows), of the
+//   captions (.nd-cap, nd-tab, nd-tag), of body.uw-low and of --nd-end on the page. windows.js asks bottomAll() where to open the left window.
 //   SmartHud never touches them: it calls show(id, secs), crit(id, on) and context(all, quiet), and reset() from its
 //   start() and destroy() (then kick()).
-//   Bar ids: 'hp' | 'air' | 'horse' | 'food' | 'water' | 'en'. Their name key is 'hud.need.' + NEED_KEY[id].
+//   Ids: 'hp' | 'food' | 'water' | 'temp' | 'blood' (icons) | 'en' | 'fight' | 'air' | 'horse' (bars). Their name key is 'hud.need.' + NEED_KEY[id].
 //   Values read in frame(): combat.hp / HP_MAX, combat.hunger / HUNGER_MAX, needs.thirst / THIRST_MAX,
 //   needs.stamina / STAMINA_MAX, needs.cap / STAMINA_MAX, needs.rest / REST_MAX, needs.air / needs.airMax,
 //   horse.stam / STAM_MAX and horse.winded (src/horse.js; the horse row only while player.mount, never with ?vinculo=0).
 //   body.underwater is set by the view (Track C); NeedsBar sets body.uw-low (air ≤ 30 % while the head is under).
 //
-// Full HUD: health, hunger, thirst and energy always in sight, air while under water or not yet full again, the horse
-// whenever you ride; hovering the strip shows the legend. Minimal HUD (body.hud-min): each bar on only while SmartHud
-// keeps it on (show, crit) or while a window or the tool wheel is open (context); Tab shows every row but air, with the
-// legend (the horse, only while riding: it is never in sight on foot). The first 3 times
-// a bar comes on by itself (per device, Settings.v.ndSeen) and whenever it turns critical, its name shows right of its
-// bar for 2 s, so a lone blue bar is known to be thirst. The legend (Tab, or hovering in the full HUD) puts each bar's
-// name and % on its row, right of it.
+// Full HUD: the icons and energy always in sight, air while under water or not yet full again, the horse whenever you ride;
+// hovering the strip shows the captions (each one's name and %). Minimal HUD (body.hud-min): each on only while SmartHud keeps
+// it on (show, crit), while its own rule does (warmth and blood, here: own()) or while a window or the tool wheel is open
+// (context); Z held shows every one but air, with the captions; on a phone, a tap on the corner where they live does, for
+// PEEK s. The first 3 times one comes on by itself (per device, Settings.v.ndSeen) and whenever it turns critical, its name
+// shows by it for 2 s.
 //
 // Nothing here reads the DOM each frame: values are rounded to 1/200 and the page is written only when one changes (the
 // sizes of the rows are read from the CSS only when the rows in sight change, or the window is resized).
@@ -43,22 +41,27 @@ import { apagada } from '../opciones.js';
 import { Settings } from '../settings.js';
 import { Audio } from '../audio.js';
 import { glyph } from './glyphs.js';
+import { ICON_IDS, iconCell, fillIcon, trendIcon, MID, BLOOD_LOW, Trends, warmth, bloodOf, iconsOff } from './vitalicons.js';
 
 // Bar id → its i18n name key suffix (hud.need.health…)
-export const NEED_KEY = { hp: 'health', fight: 'fight', food: 'hunger', water: 'thirst', en: 'energy', air: 'air', horse: 'horse' };
-const GLYPH = { hp: 'heart', fight: 'person', food: 'drumstick', water: 'droplet', en: 'bolt', air: 'bubbles', horse: 'horseshoe' };   // (at its left, ui/glyphs.js)
-const IDS = ['hp', 'fight', 'air', 'horse', 'food', 'water', 'en'];   // (top to bottom, as on the page; horse: Plan F's row, #nd-horse)
+export const NEED_KEY = { hp: 'health', fight: 'fight', food: 'hunger', water: 'thirst', en: 'energy', air: 'air', horse: 'horse', temp: 'temp', blood: 'blood' };
+const GLYPH = { fight: 'person', air: 'bubbles', horse: 'horseshoe' };   // (at its left, ui/glyphs.js; energy's line has none)
+const BARS = ['en', 'fight', 'air', 'horse'];   // (top to bottom, as on the page; horse: Plan F's row, #nd-horse)
+const IDS = [...ICON_IDS, ...BARS], ICON = new Set(ICON_IDS), ASIDE = new Set(['air', 'horse', 'fight']);   // (ASIDE: only when it is their moment, never with Z)
 // The bars that only some pages have: without their element the rest still works (a test page from before them)
 const OPTIONAL = new Set(['horse', 'fight']);
-// (the fight's row, made after health's, and its look: only while it is on, in both HUDs, Tab or not)
+// (the fight's row, made after energy's, and its look: only while it is on, in both HUDs, Tab or not)
 const FIGHT_ROW = '<div class="nd-row nd-gone"><div class="nd nd-fight" id="nd-fight"><i></i></div></div>';
 const FIGHT_CSS = '.nd-fight { --c: #c8553f; transition: opacity .5s ease; } .nd.nd-fight:not(.nd-on) { opacity: 0 !important; } .nd-fight:not(.nd-on) + .gl { visibility: hidden; }';
 // Thresholds (shares of the bar). LOW: the bar pulses; air at LOW also darkens the vignette and beats; the horse at LOW
 // pulses (SmartHud keeps it in sight then: crit)
 export const LOW = { hp: 0.4, food: 0.3, water: 0.3, rest: 0.25, air: 0.3, horse: 0.2 };
+const PEEK = 5, TAP_MS = 350, TAP_PX = 12;   // (a phone: s the captions stay after a tap, and what a tap is)
 const TAG_SECS = 2, TAG_TIMES = 3;   // the name over a bar that comes on: for 2 s, the first 3 times
+const HIT = 0.04;                    // (the share of health a blow takes for the cross to flash)
 const BEAT_EVERY = 1;                // seconds between heartbeats with little air left
-const LEGEND_EVERY = 0.25;           // seconds between legend repaints while it shows
+const LEGEND_EVERY = 0.25;           // seconds between repaints of the captions while they show
+const CHANGE_SECS = 5;               // seconds blood or warmth stays in sight after a change of its state
 // (the horse's: what its bar says beside it, Plan R4-2: a drop, grass, a loose shoe, a bandage)
 const HORSE_MARKS = [['thirst', 'droplet'], ['hunger', 'drumgrass'], ['shoe', 'horseshoe'], ['sore', 'bandage']], MARK_LINGER = 5;
 const FOLD_AFTER = 0.5;              // seconds a bar that goes keeps its row (its fade out, in index.html), before the row folds away
@@ -73,7 +76,9 @@ export class NeedsBar {
     this.critOn = {};        // id → crit(id, on) from SmartHud
     this.all = false;        // context: a window or the tool wheel open (every row but air)
     this.quiet = false;      // context: in a dialogue (only the critical rows)
-    this.hover = false;      // the mouse over the strip (full HUD: the legend)
+    this.hover = false;      // the mouse over the strip (full HUD: the captions)
+    this.peekUntil = 0;      // (a phone: the captions until then, after a tap)
+    this.trends = new Trends();
     this.ids = IDS;          // (the bars this page has: IDS, less an OPTIONAL one without its element; find() sets it)
     this.offLang = onLangChange(() => this.kick());
     addEventListener('resize', () => { this.laySig = ''; });   // (the rows are thicker from 1536 px wide: measured again)
@@ -82,7 +87,7 @@ export class NeedsBar {
 
   // ---------- API (SmartHud and Combat.paint) ----------
   // Force a repaint next frame (Combat.paint, a HUD swap, a language change). The values are read each frame anyway, so
-  // this writes the classes and the legend again, but keeps the timers, the name tag and the ghost of a hit running
+  // this writes the classes and the legend again, but keeps the timers and the name tag running
   // (Combat.paint calls it on every change of health or hunger, many times a second while working or sprinting)
   kick() { this.dirty = true; }
   // (minimal HUD) Keep bar id on for secs from now
@@ -98,8 +103,8 @@ export class NeedsBar {
     this.until = {}; this.critOn = {}; this.all = false; this.quiet = false;
     const el = this.el;
     if (el) {
-      for (const id of this.ids) el.bar[id].classList.remove('nd-on', 'low', 'zero', 'winded');
-      el.tag.classList.remove('on');
+      for (const id of this.ids) el.bar[id].classList.remove('nd-on', 'low', 'zero', 'winded', 'mid', 'cold', 'hot');
+      this.untag();
     }
     document.body.classList.remove('uw-low');
     this.clear();
@@ -109,18 +114,18 @@ export class NeedsBar {
     const keep = { until: this.until, critOn: this.critOn, all: this.all, quiet: this.quiet };
     this.clear();
     Object.assign(this, keep);
-    this.el?.tag.classList.remove('on');
+    this.untag();
     document.body.classList.remove('uw-low');
   }
   // (internal) forget what was written, so the next frame writes everything again
   clear() {
     this.v = {}; this.cls = {}; this.on = {}; this.own = {}; this.wasCrit = {};
-    this.ghost = undefined; this.ghostDue = undefined; this.ghostSnap = false;
-    this.tagUntil = 0; this.tagOn = false; this.uwLow = false; this.beatAt = 0;
-    this.legendOn = false; this.legendSig = ''; this.legendAt = 0; this.lockW = undefined;
+    this.arcs = {}; this.state = {}; this.pct = {};
+    this.tagUntil = 0; this.uwLow = false; this.beatAt = 0;
+    this.legendOn = undefined; this.legendAt = 0; this.lockW = undefined;
     this.dirty = false; this.gm = undefined; this.min = undefined;
     this.capW = undefined; this.hMarks = undefined; this.hMarkAt = {};
-    this.laid = {}; this.goneAt = {}; this.at = {}; this.laySig = ''; this.m = null; this.tagId = null; this.tagMoved = false;
+    this.laid = {}; this.goneAt = {}; this.at = {}; this.laySig = ''; this.tagId = null;
     this.shown = {};         // (reused each frame: the rows in sight)
   }
 
@@ -132,14 +137,16 @@ export class NeedsBar {
     const T = now(), surv = g.gamemode === 'survival', min = !!g.smartHud;
     // (a new game mode or a HUD swap: everything written again, and no name tag left over; kicked: the classes again)
     if (this.gm !== undefined && (g.gamemode !== this.gm || min !== this.min)) this.refresh();
-    else if (this.dirty) { this.dirty = false; this.cls = {}; this.lockW = undefined; this.legendSig = ''; this.legendAt = 0; }
+    else if (this.dirty) { this.dirty = false; this.cls = {}; this.lockW = undefined; this.arcs = {}; this.names(); this.legendAt = 0; }
     this.gm = g.gamemode; this.min = min;
-    if (!surv) { this.setUwLow(false); return; }   // (creative and spectator: the strip is hidden by the CSS)
+    if (!surv) { this.setUwLow(false); this.trends.reset(); return; }   // (creative and spectator: the strip is hidden by the CSS)
 
     const c = g.combat, n = g.needs || {}, H = g.horse;
     const airMax = n.airMax || AIR_MAX, under = !!n.headUnder;
     const cap = Number.isFinite(n.cap) ? n.cap : STAMINA_MAX;
+    const W = warmth(g);
     const val = {
+      temp: W.v, blood: bloodOf(g),
       hp: c.hp / HP_MAX,
       food: c.hunger / HUNGER_MAX,
       water: Number.isFinite(n.thirst) ? n.thirst / THIRST_MAX : 1,
@@ -150,20 +157,22 @@ export class NeedsBar {
     };
     const rest = Number.isFinite(n.rest) ? n.rest / REST_MAX : 1;
     const off = this.offs(), ids = this.ids;
+    off.temp = this.noTemp || !(g.body?.weatherOn || Math.abs(W.core - 37) > 0.5);   // (peaceful, or no weather on the body: no thermometer)
     const riding = !!p.mount && ids === IDS;   // (the horse row: only in the saddle, and only on a page that has it)
     const fighting = !!g.brawl?.stance;   // (the fight's: only with the guard up)
 
-    // The fills (and the ghost of recent damage on health: what the frame before left pending, first)
-    if (this.ghostSnap) { this.ghostSnap = false; this.el.ghost.style.transition = ''; }   // (after an instant rise: the transition back)
-    if (this.ghostDue !== undefined) { this.el.ghost.style.transform = `scaleX(${this.ghostDue})`; this.ghostDue = undefined; }   // (a drop: one frame later, so the delayed shrink plays)
+    // The fills (and a flash of the cross on a blow)
     for (const id of ids) {
       const v = q(val[id]);
       if (v === this.v[id]) continue;
       const was = this.v[id];
       this.v[id] = v;
-      this.el.fill[id].style.transform = `scaleX(${v})`;
-      if (id === 'hp') this.ghostTo(v, was);
+      if (ICON.has(id)) fillIcon(this.el.bar[id], v); else this.el.fill[id].style.transform = `scaleX(${v})`;
+      if (id === 'hp' && was - v >= HIT) this.hit();
     }
+    // Which way each goes: the arcs
+    this.trends.update(g, val, T);
+    for (const id of ICON_IDS) { const a = this.trends.t[id]; if (a !== this.arcs[id]) { this.arcs[id] = a; trendIcon(this.el.bar[id], a); } }
     // The locked tail of energy: what low rest takes away from the stamina cap
     const lock = q(1 - cap / STAMINA_MAX);
     if (lock !== this.lockW) { this.lockW = lock; this.el.lock.style.width = `${(lock * 100).toFixed(1)}%`; }
@@ -176,7 +185,11 @@ export class NeedsBar {
       hSays = this.horseMarks(bits, riding, T);
     }
 
-    // Low (pulses) and zero (empty and hurting: the track flashes)
+    // Mid (yellow), low (red, pulses) and zero (empty and hurting: quicker); the thermometer's: cold, hot, low
+    for (const id of ['hp', 'food', 'water', 'blood']) this.klass(id, 'mid', val[id] <= MID[id]);
+    this.klass('blood', 'low', val.blood <= BLOOD_LOW);
+    this.klass('temp', 'cold', W.cls === 'cold'); this.klass('temp', 'hot', W.cls === 'hot'); this.klass('temp', 'low', W.cls === 'low');
+    if (min) this.own2(g, W, val, T);
     this.klass('hp', 'low', val.hp <= LOW.hp);
     this.klass('food', 'low', val.food <= LOW.food); this.klass('food', 'zero', c.hunger <= 0);
     this.klass('water', 'low', val.water <= LOW.water); this.klass('water', 'zero', val.water <= 0);
@@ -187,7 +200,7 @@ export class NeedsBar {
     for (const id of ids) this.klass(id, 'nd-off', !!off[id]);
 
     // Which are on (and, in the minimal HUD, which Tab shows: every bar but air)
-    const tab = min && !!g.smartHud?.on?.all;
+    const tab = min && (!!g.smartHud?.on?.all || this.peeking(T));
     const airLive = under || (n.air ?? airMax) < airMax - 1e-3;
     for (const id of ids) {
       let on, own = false, critical = false;
@@ -196,9 +209,9 @@ export class NeedsBar {
       else {
         critical = !!this.critOn[id];
         own = critical || (this.until[id] || 0) > T || (id === 'horse' && hSays);
-        // (a window, the tool wheel or Tab: every row but air; the horse's, only here, since the CSS of Tab leaves it out)
-        on = critical || (!this.quiet && (own || (this.all && id !== 'air') || (tab && id === 'horse')));
-        // (its name by its bar: when it turns critical, and the first times it comes on by itself)
+        // (a window, the tool wheel or Z: every one but air; the horse's, only in the saddle: above)
+        on = critical || (!this.quiet && (own || (this.all && !ASIDE.has(id)) || (this.all && id === 'horse') || (tab && id !== 'air')));
+        // (its name by it: when it turns critical, and the first times it comes on by itself)
         if (on && critical && !this.wasCrit[id]) { if (this.critOn[id] !== 'quiet') this.nameTag(id, T); }
         else if (on && own && !this.own[id] && this.seenTimes(id) < TAG_TIMES) { this.countSeen(id); this.nameTag(id, T); }
       }
@@ -207,22 +220,36 @@ export class NeedsBar {
       this.klass(id, 'nd-on', on);
       this.on[id] = on;
     }
-    if (this.tagOn && T > this.tagUntil) this.setTag(false);
+    if (this.tagId && (T > this.tagUntil || !this.on[this.tagId])) this.untag();
+    // The captions: with Z held or after a tap (minimal HUD), or the mouse over the strip (full HUD)
+    const legend = min ? tab : this.hover;
+    if (legend !== this.legendOn) { this.legendOn = legend; this.legendAt = 0; this.el.root.classList.toggle('nd-tab', legend); }
+    if (legend && T >= this.legendAt) { this.legendAt = T + LEGEND_EVERY; this.paintCaps(val, rest, W); }
     const shown = this.shown;
-    for (const id of ids) shown[id] = !off[id] && (this.on[id] || (tab && id !== 'air' && id !== 'horse' && id !== 'fight'));
+    for (const id of ids) shown[id] = !off[id] && this.on[id];
     this.lay(shown, T);
-    if (this.tagMoved) this.placeTag(true);
 
     // Little air left under water: the vignette closes in and a soft heartbeat, once a second
     const uwLow = under && val.air <= LOW.air && !off.air;
     this.setUwLow(uwLow);
     if (uwLow && g.mode === 'play' && T >= this.beatAt) { this.beatAt = T + BEAT_EVERY; heartbeat(); }   // (not over the pause menu)
-
-    // The legend: with Tab held (minimal HUD) or the mouse over the strip (full HUD)
-    const legend = min ? tab : this.hover;
-    if (legend !== this.legendOn) { this.legendOn = legend; this.legendSig = ''; this.legendAt = 0; }
-    if (legend && T >= this.legendAt) { this.legendAt = T + LEGEND_EVERY; this.paintLegend(val, rest, off); }
   }
+
+  // Warmth and blood come into sight by themselves (the others: SmartHud): the thermometer while the cold or the heat changes
+  // what you can do (the body chip's own answer, with its hysteresis: ui/bodychip.js) or the body is off its temperature; the
+  // drop while a wound bleeds, or with much blood lost; and each for a while when its state changes
+  own2(g, W, val, T) {
+    const talk = g.bodyChip, weather = talk?.cond?.cold || talk?.cond?.hot, bleeds = (g.combat?.wounds?.bleeding?.() || 0) > 0.02;
+    this.crit('temp', W.cls === 'low'); this.crit('blood', val.blood <= BLOOD_LOW);
+    if (weather || W.cls) this.show('temp', 1.5);
+    if (bleeds) this.show('blood', 1.5);
+    this.change('temp', W.cls, T); this.change('blood', val.blood <= BLOOD_LOW ? 2 : val.blood <= MID.blood ? 1 : 0, T);
+  }
+  change(id, state) { if (this.state[id] !== undefined && state !== this.state[id]) this.show(id, CHANGE_SECS); this.state[id] = state; }
+  // Does the thermometer say the cold and the heat (then the chip under it need not: ui/bodychip.js)
+  get thermo() { return !!this.el && !this.noTemp; }
+  // (a phone) The captions after a tap
+  peeking(T = now()) { return T < this.peekUntil; }
 
   // The marks on the horse's row: each while what it says holds and MARK_LINGER s after it ends (drawn fainter). Whether any
   // is in sight
@@ -248,25 +275,35 @@ export class NeedsBar {
     if (!root) return false;
     const bar = {}, fill = {}, row = {};
     const ids = [];
-    // (the fight's row: made here, under health's, with its look)
-    if (!$('nd-fight') && $('nd-hp')?.parentElement) {
-      $('nd-hp').parentElement.insertAdjacentHTML('afterend', FIGHT_ROW);
+    const icons = $('nd-icons');
+    if (!icons) return false;   // (a page from before the icons)
+    if (!icons.children.length) icons.innerHTML = ICON_IDS.map(iconCell).join('');
+    // (the fight's row: made here, under energy's, with its look)
+    if (!$('nd-fight') && $('nd-en')?.parentElement) {
+      $('nd-en').parentElement.insertAdjacentHTML('afterend', FIGHT_ROW);
       if (!$('nd-fight-css')) { const st = document.createElement('style'); st.id = 'nd-fight-css'; st.textContent = FIGHT_CSS; document.head.append(st); }
     }
     for (const id of IDS) {
-      bar[id] = $('nd-' + id); fill[id] = bar[id]?.querySelector('i'); row[id] = bar[id]?.parentElement;
+      bar[id] = $('nd-' + id); fill[id] = ICON.has(id) ? bar[id] : bar[id]?.querySelector('i'); row[id] = ICON.has(id) ? bar[id] : bar[id]?.parentElement;
       if (fill[id]) ids.push(id); else if (!OPTIONAL.has(id)) return false;
     }
     this.ids = ids.length === IDS.length ? IDS : ids;
-    for (const id of ids) if (!row[id].querySelector('.gl')) bar[id].insertAdjacentHTML('afterend', glyph(GLYPH[id]));
+    for (const id of ids) if (!ICON.has(id)) {
+      if (GLYPH[id] && !row[id].querySelector('.gl')) bar[id].insertAdjacentHTML('afterend', glyph(GLYPH[id]));
+      if (!row[id].querySelector('.nd-cap')) row[id].insertAdjacentHTML('beforeend', '<span class="nd-cap"><small></small><b></b></span>');
+    }
+    const cap = {};
+    for (const id of ids) cap[id] = { b: row[id].querySelector('.nd-cap b'), name: row[id].querySelector('.nd-cap small') };
     let marks = row.horse?.querySelector('.nd-marks') || null;
     if (row.horse && !marks) { marks = document.createElement('span'); marks.className = 'nd-marks'; row.horse.append(marks); }
     // (a winded horse gallops again at WINDED_CLEAR: its tick goes there, index.html .nd-horse.winded)
     bar.horse?.style.setProperty('--nd-wind', `${WINDED_CLEAR * 100}%`);
-    this.el = { root, bar, fill, row, marks, ghost: bar.hp.querySelector('s'), lock: bar.en.querySelector('u'), tag: $('nd-tag'), legend: $('nd-legend') };
-    if (!this.el.ghost || !this.el.lock || !this.el.tag || !this.el.legend) { this.el = null; return false; }
+    this.el = { root, icons, bar, fill, row, marks, cap, lock: bar.en.querySelector('u') };
+    if (!this.el.lock) { this.el = null; return false; }
+    this.names();
     root.addEventListener('mouseenter', () => { this.hover = true; });
     root.addEventListener('mouseleave', () => { this.hover = false; });
+    this.taps();
     return true;
   }
   // The needs turned off by a URL switch (src/opciones.js): never in sight, their row folded away
@@ -274,7 +311,8 @@ export class NeedsBar {
     if (!this.offCache) {
       const noStam = apagada('aguante'), noRest = apagada('cansancio');
       // (energy shows rest too: it hides only when both stamina and rest are off)
-      this.offCache = { water: apagada('sed'), en: noStam && noRest, air: apagada('buceo'), horse: apagada('vinculo') };
+      this.noTemp = iconsOff().temp;
+      this.offCache = { blood: iconsOff().blood, water: apagada('sed'), en: noStam && noRest, air: apagada('buceo'), horse: apagada('vinculo') };
     }
     return this.offCache;
   }
@@ -285,39 +323,41 @@ export class NeedsBar {
     this.cls[k] = on;
     this.el.bar[id].classList.toggle(cls, on);
   }
-  // The ghost chunk of health: on a drop it stays at the old value and shrinks after a delay (the CSS transition); on a
-  // rise it jumps at once (no transition), hidden under the fill
-  ghostTo(v, was) {
-    const s = this.el.ghost;
-    if (was === undefined || v >= (this.ghost ?? 0)) {
-      s.style.transition = 'none';
-      s.style.transform = `scaleX(${v})`;
-      this.ghostSnap = true; this.ghostDue = undefined;
-    } else this.ghostDue = v;
-    this.ghost = v;
+  // A blow: the cross flashes once
+  hit() {
+    const c = this.el.bar.hp.classList;
+    c.remove('hit'); void this.el.bar.hp.offsetWidth; c.add('hit');   // (one layout a blow: the animation again from its start)
   }
+  // Its name by it, for TAG_SECS: under an icon, right of a bar
   nameTag(id, T) {
-    this.el.tag.textContent = t('hud.need.' + NEED_KEY[id]);
-    this.tagId = id; this.tagMoved = !this.tagOn;   // (put by its bar once this frame's rows are laid out: lay())
-    if (this.tagOn) this.placeTag(false);
+    if (this.tagId !== id) { this.untag(); this.tagId = id; this.el.row[id].classList.add('nd-tag'); }
     this.tagUntil = T + TAG_SECS;
-    this.setTag(true);
   }
-  // The name tag right of its bar, level with the middle of it (where the bar is going, when the rows move); fresh: it is
-  // only now coming into sight, so it goes there at once instead of sliding from where the last one was
-  placeTag(fresh) {
-    this.tagMoved = false;
-    const id = this.tagId, el = this.el.tag, m = this.m;
-    if (!id || !m) return;
-    if (fresh) el.style.transition = 'none';
-    el.style.top = `${this.at[id] + m.h / 2}px`;
-    if (fresh) { void el.offsetWidth; el.style.transition = ''; }   // (one layout, only when a name comes into sight)
+  untag() { if (this.tagId) { this.el?.row[this.tagId].classList.remove('nd-tag'); this.tagId = null; } }
+  // The names of the captions (made once, and again in another language)
+  names() { if (this.el) for (const id of this.ids) this.el.cap[id].name.textContent = t('hud.need.' + NEED_KEY[id]); }
+  // (a phone) A quick tap on the corner where the icons live shows them all with their captions for PEEK s, whether any was in
+  // sight or not. It only listens: a finger that drags from there still turns the camera, and the buttons keep their taps
+  taps() {
+    let at = null;
+    addEventListener('pointerdown', e => {
+      at = null;
+      if (e.pointerType === 'mouse' || !document.body.classList.contains('mobile') || this.game.mode !== 'play' || this.game.gamemode !== 'survival') return;
+      if (e.target.closest?.('button, input, #touch > *, #prompt, .win')) return;
+      const cs = getComputedStyle(document.body), x = this.el.root.getBoundingClientRect().left, px = k => parseFloat(cs.getPropertyValue(k)) || 0;
+      if (e.clientX < x + 5 * px('--vi') + 60 && e.clientY < px('--nd-y') + px('--vi') + 24) at = { x: e.clientX, y: e.clientY, T: e.timeStamp, id: e.pointerId };
+    }, true);
+    addEventListener('pointerup', e => {
+      if (!at || e.pointerId !== at.id) return;
+      if (e.timeStamp - at.T < TAP_MS && Math.hypot(e.clientX - at.x, e.clientY - at.y) < TAP_PX) this.peekUntil = this.peeking() ? 0 : now() + PEEK;   // (again: put away)
+      at = null;
+    }, true);
   }
   // Which rows take room: the bars in sight, and for FOLD_AFTER more the ones fading out, so the bars in sight sit packed
   // from the corner down. Written only on a change: the rows (.nd-gone), where the strip ends (--nd-end, on the page: the
   // clock and the first steps go under it, index.html) and the name tag's place
   lay(shown, T) {
-    let sig = '';
+    let sig = this.legendOn ? 'c' : this.tagId && ICON.has(this.tagId) ? 't' : '';
     for (const id of this.ids) {
       if (shown[id]) { this.laid[id] = true; this.goneAt[id] = undefined; }
       else if (this.laid[id]) { this.goneAt[id] ??= T + FOLD_AFTER; if (T >= this.goneAt[id]) this.laid[id] = false; }
@@ -326,37 +366,35 @@ export class NeedsBar {
     }
     if (sig === this.laySig) return;
     this.laySig = sig;
-    const m = this.m = this.metrics();
+    const m = this.metrics();
     let y = 0;
     for (const id of this.ids) {
       this.el.row[id].classList.toggle('nd-gone', !this.laid[id]);
-      this.at[id] = y;   // (its top in the strip, once the rows have moved)
-      if (this.laid[id]) y += this.rowH(id, m) + m.gap;
+      if (this.laid[id] && !ICON.has(id)) y += this.rowH(id, m) + m.gap;
     }
-    // (no bar in sight: --hud-top, 8 px under it, is the corner)
+    // (the row of icons: with what their captions take while they show)
+    const any = ICON_IDS.some(id => this.laid[id]), cap = this.legendOn ? m.capAll : this.tagId && ICON.has(this.tagId) ? m.capName : 0;
+    this.el.icons.style.height = any ? `${m.icon + cap}px` : '0px';
+    this.el.icons.style.marginBottom = any ? `${m.gap}px` : '0px';
+    if (any) y += m.icon + cap + m.gap;
+    // (nothing in sight: --hud-top, 8 px under it, is the corner)
     document.documentElement.style.setProperty('--nd-end', `${y ? m.y + y - m.gap : m.y - 8}px`);
-    if (this.tagOn) this.placeTag(false);
   }
   // The sizes of the strip, from the CSS (whole pixels: index.html)
   metrics() {
-    const cs = getComputedStyle(document.documentElement), px = k => parseFloat(cs.getPropertyValue(k)) || 0;
-    return { y: px('--nd-y'), h: px('--nd-r') || px('--nd-h'), gap: px('--nd-gap') };
+    const cs = getComputedStyle(document.body), px = k => parseFloat(cs.getPropertyValue(k)) || 0;
+    return { y: px('--nd-y'), h: px('--nd-r') || px('--nd-h'), gap: px('--nd-gap'), en: px('--nd-rl') || 12, icon: (px('--vi') || 28) + 12, capAll: 30, capName: 15 };   // (12: room for the arcs under them)
   }
-  rowH(id, m) { return m.h; }
+  rowH(id, m) { return id === 'en' ? m.en : m.h; }
   // Where the strip ends (page y) with the rows an open window shows (every bar but air and the horse, and those two while
   // they are in sight), or 0 when there is no strip (creative, spectator): windows.js opens the left window under it, and
   // keeps windows off it
   bottomAll() {
     if (this.game.gamemode !== 'survival' || !document.getElementById('needs')) return 0;
     const m = this.metrics(), off = this.offs();
-    let y = 0;
-    for (const id of this.ids) if (!off[id] && ((id !== 'air' && id !== 'horse' && id !== 'fight') || this.on[id] || (id === 'horse' && !!this.game.player?.mount))) y += this.rowH(id, m) + m.gap;
+    let y = m.icon + m.gap;
+    for (const id of BARS) if (this.ids.includes(id) && !off[id] && ((id !== 'air' && id !== 'horse' && id !== 'fight') || this.on[id] || (id === 'horse' && !!this.game.player?.mount))) y += this.rowH(id, m) + m.gap;
     return y ? m.y + y - m.gap : 0;
-  }
-  setTag(on) {
-    if (on === this.tagOn) return;
-    this.tagOn = on;
-    this.el?.tag.classList.toggle('on', on);
   }
   setUwLow(on) {
     if (on === this.uwLow) return;
@@ -369,31 +407,17 @@ export class NeedsBar {
     s[id] = (s[id] || 0) + 1;
     Settings.store();
   }
-  // The legend: the name and the percentage of each bar in sight, each on its bar's row (energy with its rest; the horse
-  // as one line, "Horse 80 %", with the number set like the others')
-  paintLegend(val, rest, off) {
+  // The captions: what each has left (the thermometer: the body's temperature; energy, with its rest)
+  paintCaps(val, rest, W) {
     const pct = v => t('hud.need.pct', { pct: Math.round(Math.max(0, Math.min(1, v)) * 100) });
-    const rows = [];
     for (const id of this.ids) {
-      if (off[id] || (id === 'air' && !this.on.air) || (id === 'horse' && !this.shown.horse) || (id === 'fight' && !this.on.fight)) continue;
-      if (id === 'horse') { rows.push(`<div class="l-horse">${horseLine(val.horse)}</div>`); continue; }
-      const extra = id === 'en' && !apagada('cansancio') ? `<small>${t('hud.need.rest', { pct: Math.round(rest * 100) })}</small>` : '';
-      rows.push(`<div class="l-${id}">${t('hud.need.' + NEED_KEY[id])}<span>${pct(val[id])}</span>${extra}</div>`);
+      if (!this.on[id]) continue;
+      const s = id === 'temp' ? t('hud.need.deg', { c: fmtDeg(W.core) }) : id === 'en' && !apagada('cansancio') ? `${pct(val.en)} · ${t('hud.need.rest', { pct: Math.round(rest * 100) })}` : pct(val[id]);
+      if (s !== this.pct[id]) { this.pct[id] = s; this.el.cap[id].b.textContent = s; }
     }
-    const html = rows.join('');
-    if (html !== this.legendSig) { this.legendSig = html; this.el.legend.innerHTML = html; }
   }
 }
-
-// The horse's legend line: hud.need.horse_pct, with its number (and what follows it, " %") in the span the other rows
-// put their % in, so the numbers line up. The language decides where the number goes
-const PCT_MARK = '\u0001';
-const esc = s => s.replace(/[&<>]/g, c => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'));
-function horseLine(v) {
-  const n = Math.round(Math.max(0, Math.min(1, v)) * 100), line = t('hud.need.horse_pct', { pct: PCT_MARK }), i = line.indexOf(PCT_MARK);
-  if (i < 0) return esc(line);
-  return `${esc(line.slice(0, i).trimEnd())}<span>${n}${esc(line.slice(i + 1))}</span>`;
-}
+const fmtDeg = c => new Intl.NumberFormat(document.documentElement.lang || 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(c);
 
 // A soft heartbeat (lub-dub): low and short filtered noise
 function heartbeat() {

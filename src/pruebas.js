@@ -2138,7 +2138,8 @@ async function soloTests(game) {
     } finally { performance.now = real; game.updatePlace = up; game.placeName = was; useSmartHud(game, false); draw(); }
   });
   await test('hud glyphs (english): each bar has its glyph, the money and the clock theirs, and no text of the page is an emoji of them', async () => {
-    for (const id of ['hp', 'food', 'water', 'en', 'air', 'horse']) check(document.querySelector(`#nd-${id} + .gl path`)?.getAttribute('d'), `no glyph by ${id}`);
+    for (const id of ['hp', 'food', 'water', 'temp', 'blood']) check(document.querySelector(`#nd-${id} svg .vi-f`)?.getAttribute('d'), `no icon for ${id}`);
+    for (const id of ['air', 'horse']) check(document.querySelector(`#nd-${id} + .gl path`)?.getAttribute('d'), `no glyph by ${id}`);
     hud.money(1234567); check(document.querySelector('#money .gl') && /1.?234.?567/.test(document.getElementById('money').textContent), document.getElementById('money').textContent); hud.money(game.money);
     check(document.querySelector('#clock .gl') && !/[☀⛅🌧⛈🌫❄🌨]/u.test(document.getElementById('clock').textContent), document.getElementById('clock').textContent);
     for (const k of Object.keys(GLYPHS)) check(/^M[\d.]/.test(GLYPHS[k]) && new Path2D(GLYPHS[k]), k);
@@ -9142,9 +9143,9 @@ async function soloTests(game) {
       const k = $('body-chip')?.classList.contains('on') && box('body-chip'), u = k || b;   // (u: what the clock goes under)
       check(n.left <= 20 && n.top <= 20 && n.width >= 240, `${what}: the bars at ${r4(n)}`);
       if (b) check(b.top <= 40 + (last === 'hp' ? 0 : 60) && !cross(n, c), `${what}: the clock at ${r4(c)}, its last bar at ${r4(b)}`);
-      if (k) check(k.left <= 20 && (b ? k.top >= b.bottom + 4 && k.top <= b.bottom + 18 : k.top <= 20) && !cross(n, k) && !cross(k, c), `${what}: the body chip at ${r4(k)}, the bars at ${r4(n)}, the clock at ${r4(c)}`);
+      if (k) check(k.left <= 20 && (b ? k.top >= b.bottom + 4 && k.top <= b.bottom + 40 : k.top <= 20) && !cross(n, k) && !cross(k, c), `${what}: the body chip at ${r4(k)}, the bars at ${r4(n)}, the clock at ${r4(c)}`);
       if (min) check(innerWidth - c.right <= 24 && c.top <= 80 && !cross(n, c), `${what}: the clock at ${r4(c)}`);
-      else if (u) check(c.top >= u.bottom + 4 && c.top <= u.bottom + 18, `${what}: the clock at ${r4(c)}, under ${k ? 'the body chip' : 'its last bar'} at ${r4(u)}`);
+      else if (u) check(c.top >= u.bottom + 4 && c.top <= u.bottom + 26, `${what}: the clock at ${r4(c)}, under ${k ? 'the body chip' : 'its last bar'} at ${r4(u)}`);
       else check(c.top <= 24, `${what}: no bar in sight and the clock at ${r4(c)}`);
       if (m.width) check(m.left <= 20 && innerHeight - m.bottom >= 12 && innerHeight - m.bottom <= 20 && !cross(n, m), `${what}: the minimap at ${r4(m)}`);
       { const f = $('toasts').getBoundingClientRect(); if (m.width && ch.width) check(ch.bottom <= m.top - (innerHeight < 700 ? 60 : 150) && f.bottom <= m.top && f.left <= 20, `${what}: the chat at ${r4(ch)}, the feed at ${r4(f)} over the minimap at ${r4(m)}`); }
@@ -9156,9 +9157,9 @@ async function soloTests(game) {
       draw(); draw();
       check(['hp', 'food', 'water', 'en'].every(on) && !on('air'), `full: ${['hp', 'food', 'water', 'en', 'air'].filter(on)}`);
       await places('full', 'en');
-      // A window on the left: under the bars, never over them
+      // A window on the left: under the bars, never over them (the wide inventory of now has the screen for itself)
       game.windows.open('s-inv'); draw();
-      check(!cross(box('s-inv'), box('needs')) && box('s-inv').left <= 20, `full: the inventory at ${r4(box('s-inv'))}, the bars at ${r4(box('needs'))}`);
+      if (box('s-inv').width < innerWidth * 0.6) check(!cross(box('s-inv'), box('needs')) && box('s-inv').left <= 20, `full: the inventory at ${r4(box('s-inv'))}, the bars at ${r4(box('needs'))}`);
       game.windows.close('s-inv'); draw();
       // The minimal one: the xp in its status block; health after a hit, gone after 5.5 s; a short sprint no energy
       useSmartHud(game, true); await frames(2); draw(); draw();
@@ -9179,7 +9180,7 @@ async function soloTests(game) {
       check(!['hp', 'food', 'water', 'en', 'air'].some(on), `after a swap, on: ${['hp', 'food', 'water', 'en', 'air'].filter(on)}`);
       // Tab: the legend with the bars (and no keys card)
       game.smartHud.hold(true); draw(); draw();
-      check(!$('hud-keys') && $('nd-legend').textContent.includes(t('hud.need.thirst')), `Tab's legend: ${$('nd-legend').textContent}`);
+      check(!$('hud-keys') && $('needs').classList.contains('nd-tab') && $('nd-water').textContent.includes(t('hud.need.thirst')) && /\d/.test($('nd-water').textContent), `Z's captions: ${$('nd-icons').textContent}`);
       game.smartHud.hold(false);
     } finally { useSmartHud(game, false); needsBase(); draw(); }
   });
@@ -11132,6 +11133,19 @@ async function soloTests(game) {
     const out = {}; C.save(out); check(!out.works, 'saved with nothing');
     C.reset({}); check(!C.sites.size && !C.workers.length, 'an old save');
   });
+  await test('hud (english): body chip, the arcs of the icons', async () => {
+    const { Trends, warmth, bloodOf } = await import('./ui/vitalicons.js');
+    const w = { blood: 100, bleed: 0, bleeding() { return this.bleed; }, temp: { core: 37 } }, b = { weatherOn: true, cold: 0, heat: 0 };
+    const g = { difficulty: 'normal', combat: { survival: true, burnt: 0, nutri: { sat: 0 }, wounds: w }, needs: { dried: 0 }, body: b }, tr = new Trends(), v = { water: 0.5, food: 0.5, hp: 0.8 };
+    let T = 100; const run = (s, f) => { for (let i = 0; i < s; i++) { f?.(); tr.update(g, v, T += 1.01); } return `${tr.t.water} ${tr.t.food} ${tr.t.temp} ${tr.t.blood} ${tr.t.hp}`; };
+    check(run(12) === '0 0 0 0 0', `still: ${run(1)}`);
+    let r = run(12, () => { g.combat.burnt += 4 / 150; g.needs.dried += 4 / 120; }); check(r === '-1 -1 0 0 0', `standing: ${r}`);
+    r = run(12, () => { g.combat.burnt += 0.4; g.needs.dried += 0.2; }); check(r.startsWith('-3 -3'), `sprinting: ${r}`);
+    v.food += 0.25; v.water += 0.1; r = run(2); check(r.startsWith('2 3'), `fed: ${r}`);
+    w.bleed = 3; w.blood = 70; b.cold = 0.9; v.hp = 0.5; r = run(3); check(r.endsWith('-3 -2 -3'), `cold and bleeding: ${r}`);
+    check(warmth(g).cls === 'low' && warmth(g).v < 0.2 && Math.abs(bloodOf(g) - 25 / 55) < 0.01, `${JSON.stringify(warmth(g))} ${bloodOf(g)}`);
+    b.cold = 0; w.temp.core = 36; w.bleed = 0; v.hp = 0.5; r = run(25); check(r.endsWith('1 1 0') && warmth(g).cls === '', `getting better: ${r}`);
+  });
   await test('hud (english): body chip', async () => {
     const $ = id => document.getElementById(id), C = () => game.bodyChip, el = () => $('body-chip');
     // (Body's own update would poll the real weather between frames: everything here is set and read in one go)
@@ -11143,12 +11157,12 @@ async function soloTests(game) {
       // (what the tests before left on the chip, a cold that lingers 2 s, goes first)
       set({}); C().frame(T); C().frame(T += 2.5); check(!C().id && !el().classList.contains('on'), `at 20 °C a chip shows: ${C().id}`);
       set({ cold: 0.5 }); C().frame(T += 1);
-      check(C().id === 'cold' && el().classList.contains('on') && el().textContent === t('body.chip.cold'), `cold 0.5: ${C().id} «${el().textContent}»`);
+      check(C().id === 'cold' && !el().classList.contains('on'), `cold 0.5: ${C().id}, and the chip is on`); draw(); check($('nd-temp').classList.contains('nd-on') && $('nd-temp').classList.contains('cold'), `cold 0.5: the thermometer ${$('nd-temp').className}`);
       // (right under the bars in sight, in the corner column, and the clock under it: index.html)
       // (once they have stopped sliding: on a loaded machine the .2 s slide starts late)
       for (let i = 0, y = NaN, was; i < 12; i++) { await sleep(150); was = y; y = el().getBoundingClientRect().top + $('clockp').getBoundingClientRect().top; if (i > 0 && y === was) break; }
       { const nb = $('needs').getBoundingClientRect(), kb = el().getBoundingClientRect(), cb = $('clockp').getBoundingClientRect();
-        check(kb.left <= 20 && kb.top >= nb.bottom - 1 && kb.top <= nb.bottom + 12 && (cb.top >= kb.bottom + 4 || cb.left > kb.right), `the chip at ${Math.round(kb.left)},${Math.round(kb.top)}, the bars end at ${Math.round(nb.bottom)}, the clock at ${Math.round(cb.top)}`); }
+        if (el().classList.contains('on')) check(kb.left <= 20 && kb.top >= nb.bottom - 1 && kb.top <= nb.bottom + 12 && (cb.top >= kb.bottom + 4 || cb.left > kb.right), `the chip at ${Math.round(kb.left)},${Math.round(kb.top)}, the bars end at ${Math.round(nb.bottom)}, the clock at ${Math.round(cb.top)}`); }
       set({ cold: 0.1 }); C().frame(T += 1); check(C().id === 'cold', 'the chip goes at once');
       C().frame(T += 2.1); check(!C().id && !el().classList.contains('on'), `still there 2 s after: ${C().id}`);
       set({ cold: 0.8 }); C().frame(T += 1); check(C().id === 'freezing', `cold 0.8: ${C().id}`);

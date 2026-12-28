@@ -308,7 +308,7 @@ export class Needs {
   // Thirst from exertion: n half-units into the dry accumulator (combat.exert calls it with n × DRY_EXERT, non-idle only)
   dryBy(n) {
     if (!(n > 0) || !this.thirstOn) return;
-    this.dry += n;
+    this.dry += n; this.dried = (this.dried || 0) + n;   // (dried: all of it, how fast thirst goes, ui/vitalicons.js)
     while (this.dry >= DRY) { this.dry -= DRY; if (this.thirst > 0) this.thirst = Math.max(0, this.thirst - 1); }
   }
   // One-off stamina spend of n (0..100 scale). move = true for movement spends (jumps), which also delay the refill
