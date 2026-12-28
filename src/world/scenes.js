@@ -810,7 +810,7 @@ export class Overworld {
     const tx = Math.floor(x), ty = Math.floor(y), d = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`);
     const k = d && `${tx},${ty}`, L = d?.lvl?.[k], built = !!d && this.builtAt(d, k);
     // (nothing of the players here: what the places have, a deck or a podium; explore.js)
-    if (L === undefined && !built) { for (const l of this.layers) { const v = l.lvlAt?.(x, y, tx, ty); if (v !== null && v !== undefined) return v; } return null; }
+    if (L === undefined && !built) { for (const l of this.layers) { const v = l.lvlAt?.(x, y, tx, ty); if (v !== null && v !== undefined) return v; } return drawn && inBounds(x, y) ? HOME_H : null; }   // (drawn: the village's own houses, which are no one's things, stand on its ground)
     // (the tiles of a deck of theirs: the bridge's height goes on from one to the next)
     if (L !== undefined && (!built || deckSpec(parsePlaced(d.placed?.[k] || '')[0]))) { const q = this.deckOf(tx, ty); if (q) return deckHeight(q, x, y) ?? L; }
     return !drawn && this.openTile(d, k) ? null : L !== undefined ? L : inBounds(x, y) ? HOME_H : 0;

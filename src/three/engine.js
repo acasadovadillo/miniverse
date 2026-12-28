@@ -22,7 +22,7 @@ import { AnimalMarks } from './animalmarks.js';
 import { CAM, aimCenter, closeView, PITCH, DIST, LOOK, ARCH, SHOULDER } from '../camera.js';
 import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
-import { CENTER } from '../world/village.js';
+import { CENTER, inBounds } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { Settings, GFX, BLOOM_K } from '../settings.js';
 import { paneFrame } from './glass3d.js';
@@ -1237,7 +1237,7 @@ export class View3D {
     if (scene?.kind === 'grid') return scene.floorY ? scene.floorY(x, y) : 0;
     const L = scene?.levelAt?.(x, y);   // (on what is built: at its height; see scenes.js)
     if (L !== null && L !== undefined) return L + (this.world.floorAt(x, y) ? 0.03 : 0);
-    if (this.world.floorAt(x, y)) return 0.03;
+    if (this.world.floorAt(x, y)) return (inBounds(x, y) ? HOME_H : 0) + 0.03;   // (the village's own houses: on its ground)
     const D = scene?.digH?.(Math.floor(x), Math.floor(y));   // (what is dug with the shovel, flat at its height: see scenes.js)
     if (D !== null && D !== undefined) return D;
     return Math.max(this.terrain.heightAt(x, y), waterY(x, y) - 0.3);
