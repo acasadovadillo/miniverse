@@ -3,32 +3,18 @@
 // wheels turn and steer in the shader; the lamps are lit at night, the red ones when it brakes, and the amber ones when it is going to
 // turn. Farther than NEAR m, a plain one with a tenth of the triangles. And the lit lenses of the traffic lights. Metres, y up, +z ahead.
 import * as THREE from 'three';
-import { KINDS, COLOURS } from '../traffic.js';
+import { KINDS, COLOURS, SHAPES as SPEC, lerpAt } from '../carshapes.js';
 import { postsIn, lampOf, clock } from '../world/streetnet.js';
 import { Settings } from '../settings.js';
 import { ihash } from '../util.js';
 
-const CELL = 512, AW = 2048, AH = 1024, NEAR = { performance: 26, balanced: 38, quality: 55 };
-// Of each kind: its outline from the side ([z, y] from the tail to the nose), where its belt line is, its wheels, the bottom of the
-// windscreen and the rear window (z), its side windows ([from, to] with the pillars between), its lamps
-const SPEC = [
-  { top: [[-1.84, 0.8], [-1.77, 1.06], [-1.52, 1.38], [-1.12, 1.46], [0.1, 1.48], [0.5, 1.41], [1.1, 0.99], [1.64, 0.84], [1.84, 0.64]], belt: 0.93, wheels: [-1.17, 1.2], r: 0.3, ws: [0.46, 1.1], rw: [-1.77, -1.48], glass: [[-1.42, -0.42], [-0.34, 0.98]] },
-  { top: [[-2.1, 0.8], [-2.02, 1.03], [-1.7, 1.34], [-1.25, 1.43], [0, 1.45], [0.42, 1.38], [1.17, 0.98], [1.88, 0.82], [2.1, 0.62]], belt: 0.93, wheels: [-1.28, 1.34], r: 0.32, ws: [0.38, 1.17], rw: [-2.02, -1.64], glass: [[-1.62, -0.52], [-0.44, 1.0]] },
-  { top: [[-2.32, 0.78], [-2.27, 1.02], [-1.72, 1.07], [-1.02, 1.38], [-0.5, 1.43], [0.1, 1.42], [0.5, 1.35], [1.28, 0.97], [2.08, 0.81], [2.32, 0.62]], belt: 0.93, wheels: [-1.4, 1.44], r: 0.32, ws: [0.46, 1.28], rw: [-1.7, -1.0], glass: [[-1.42, -0.42], [-0.34, 1.1]] },
-  { top: [[-2.2, 0.9], [-2.12, 1.2], [-1.88, 1.55], [-1.4, 1.63], [0.05, 1.64], [0.45, 1.57], [1.12, 1.12], [1.97, 0.98], [2.2, 0.74]], belt: 1.06, wheels: [-1.32, 1.36], r: 0.36, ws: [0.42, 1.12], rw: [-2.11, -1.84], glass: [[-1.78, -1.3], [-1.24, -0.46], [-0.38, 0.95]], sill: 0.3 },
-  { top: [[-2.45, 1.1], [-2.42, 1.88], [-2.26, 1.94], [0.6, 1.95], [0.95, 1.87], [1.62, 1.16], [2.24, 0.98], [2.45, 0.7]], belt: 1.1, wheels: [-1.52, 1.6], r: 0.33, ws: [0.92, 1.62], rw: [-2.45, -2.4], glass: [[0.3, 1.42]] },
-  null,
-  { top: [[-5.6, 1.1], [-5.56, 2.86], [-5.34, 3.02], [5.24, 3.05], [5.46, 2.9], [5.56, 1.3], [5.6, 0.9]], belt: 1.2, wheels: [-2.85, 2.95], r: 0.48, ws: [5.42, 5.57], rw: [-5.58, -5.5], glass: [[-5.2, -3.6], [-3.5, -1.9], [-1.8, -0.2], [-0.1, 1.5], [1.6, 3.2], [3.3, 5.3]], sill: 0.3 },
-];
-SPEC[5] = SPEC[2];
-const lerpAt = (P, z) => { if (z <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / ((b[0] - a[0]) || 1); } return P[P.length - 1][1]; };
-
+const CELL = 512, AW = 2048, AH = 1536, NEAR = { performance: 26, balanced: 38, quality: 55 };
 // ---------- the pictures ----------
 // In the cell of a kind: its side (nose to the right) above, then its roof, and its front and its back below. In alpha what it is: 1 paint
 // (the colour of the car), ½ its own colour, 0 glass
 const SIDE_H = 190, TOP_H = 170, END_H = CELL - SIDE_H - TOP_H;
 function maps(k) {
-  const K = KINDS[k], cx = (k % 4) * CELL, cy = (k >> 2) * CELL, L = K.l + 0.03, W = K.w + 0.02, H = K.h + 0.05;
+  const K = KINDS[k], n = k < 7 ? k : k + 1, cx = (n % 4) * CELL, cy = (n >> 2) * CELL, L = K.l + 0.03, W = K.w + 0.02, H = K.h + 0.05;
   return {
     side: (z, y) => [cx + (z + L) / (2 * L) * CELL, cy + SIDE_H - 2 - y / H * (SIDE_H - 4)], top: (z, x) => [cx + (z + L) / (2 * L) * CELL, cy + SIDE_H + TOP_H / 2 + x / W * (TOP_H / 2 - 2)],
     front: (x, y) => [cx + CELL / 4 + x / W * (CELL / 4 - 2), cy + CELL - 2 - y / H * (END_H - 4)], back: (x, y) => [cx + CELL * 3 / 4 + x / W * (CELL / 4 - 2), cy + CELL - 2 - y / H * (END_H - 4)],
@@ -64,6 +50,11 @@ function paint() {
       gap(doors[0], B); gap(doors[1], B - 0.06); if (!van) line([M.side(S.glass[S.glass.length - 2][0] + 0.08, B), M.side(S.wheels[0] + S.r + 0.16, 0.66), M.side(S.wheels[0] + S.r + 0.16, sill + 0.1)], 'rgba(12,12,12,.6)', 1.8);
       if (van) { line([M.side(-2.3, 1.72), M.side(0.1, 1.72)], 'rgba(0,0,0,.2)', 1.4, 2); line([M.side(-1.1, 1.72), M.side(-1.1, sill + 0.1)], 'rgba(12,12,12,.55)', 1.6); }
       for (const z of [doors[0] + 0.12, ...(van ? [-0.95] : [S.glass[S.glass.length - 2][0] + 0.2])]) rect(M.side, z, B - 0.1, z + 0.17, B - 0.065, '#2a2b2d', 1);
+      if (K.id === 'police') {
+        // (the band along it, its word on the doors)
+        rect(M.side, -L, 0.74, L - 0.42, 0.56, '#1d3f86', 1); rect(M.side, -L, 0.775, L - 0.42, 0.755, '#d7c23a', 1);
+        g.save(); { const a = M.side(-0.62, 0.585); g.translate(a[0], a[1]); g.fillStyle = '#f4f4f0'; g.font = '700 15px Helvetica, Arial, sans-serif'; g.fillText('POLICIA', 0, 0); } g.restore();
+      }
       if (K.id === 'taxi') { poly([M.side(-0.3, B - 0.08), M.side(0.62, B - 0.08), M.side(0.5, 0.42), M.side(-0.42, 0.42)], '#b3262b', 1); }
     }
     // (the ends of the lamps, round the corner)
@@ -167,12 +158,14 @@ function car(k, far) {
   const pt = CELL8(300, 190), pU = [...pt, ...pt];
   if (!far && !bus) for (const s of [1, -1]) { const z = S.ws[1] - 0.28, x = s * (W + 0.01); G.box(Math.min(x, x + s * 0.17), S.belt + 0.03, z - 0.05, Math.max(x, x + s * 0.17), S.belt + 0.17, z + 0.06, pU); }
   if (K.id === 'taxi') { const a = CELL8(392, 72), b = CELL8(498, 108); G.box(-0.3, 1.43, -0.22, 0.3, 1.6, -0.06, [...a, ...b]); }
+  // (the police's bar on its roof: two blue lamps, lit in turns)
+  if (K.id === 'police') { const d = CELL8(300, 60); G.box(-0.56, 1.42, -0.31, 0.56, 1.455, -0.01, [...d, ...d]); for (const s of [1, -1]) { const n0 = G.w.length / 3, b = CELL8(440, 30); G.box(s > 0 ? 0.12 : -0.55, 1.455, -0.29, s > 0 ? 0.55 : -0.12, 1.56, -0.03, [...b, ...b]); for (let e = n0; e < G.w.length / 3; e++) { G.w[e * 3] = 0; G.w[e * 3 + 1] = 0; G.w[e * 3 + 2] = -5; } } }
   return G.geometry();
 }
 
 // ---------- the material ----------
 // iD of each car: how far its wheels have turned, how much they steer, its brakes (-1: parked, all out), its indicators (-1 left, 1 right)
-const U = { tNight: { value: 0 }, tBlink: { value: 0 }, tSky: { value: new THREE.Color() }, tLow: { value: new THREE.Color() } };
+const U = { tClock: { value: 0 }, tNight: { value: 0 }, tBlink: { value: 0 }, tSky: { value: new THREE.Color() }, tLow: { value: new THREE.Color() } };
 function material(map) {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = sh => {
@@ -186,15 +179,16 @@ function material(map) {
         vLamp = aW.z < 0.0 ? -aW.z : 0.0; vD = iD; vSide = sign(position.x);`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec3 e = normalize(mvPosition.xyz), N = normalize(transformedNormal); vR = (vec4(reflect(e, N), 0.0) * viewMatrix).xyz; vR = vec3(vR.y, 1.0 - abs(dot(e, N)), aW.z > 0.0 ? 0.0 : 1.0); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tNight, tBlink; uniform vec3 tSky, tLow; varying float vLamp; varying vec4 vD; varying vec3 vR; varying float vSide;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tNight, tBlink, tClock; uniform vec3 tSky, tLow; varying float vLamp; varying vec4 vD; varying vec3 vR; varying float vSide;')
       .replace('#include <map_fragment>', `vec4 ct = texture2D(map, vMapUv); float paint = smoothstep(0.6, 0.95, ct.a), pane = 1.0 - smoothstep(0.08, 0.4, ct.a);`)
       .replace('#include <color_fragment>', `diffuseColor.rgb = ct.rgb * mix(vec3(1.0), vColor.rgb, paint);`)
       .replace('#include <emissivemap_fragment>', `
         // (the sky in the paint and in the glass)
         float f = pow(clamp(vR.y, 0.0, 1.0), 3.0), k = vR.z * (paint * (0.03 + 0.3 * f) + pane * (0.07 + 0.5 * f)); vec3 sky = mix(tLow, tSky, smoothstep(-0.12, 0.35, vR.x)); diffuseColor.rgb *= 1.0 - k; totalEmissiveRadiance += sky * k * 0.75;
         float on = step(-0.5, vD.z);
-        if (vLamp > 3.5) totalEmissiveRadiance += vec3(0.9, 0.95, 0.8) * tNight;
-        else if (vLamp > 2.5) { float b = step(0.5, abs(vD.w)) * step(0.0, vD.w * -vSide) * tBlink * on; diffuseColor.rgb = vec3(0.55, 0.2, 0.03); totalEmissiveRadiance += vec3(1.2, 0.36, 0.01) * b; }
+        if (vLamp > 4.5) { float b = step(1.5, abs(vD.w)) * step(0.0, (vSide) * (fract(tClock * 2.6) < 0.5 ? 1.0 : -1.0)) * step(0.35, fract(tClock * 10.4)); diffuseColor.rgb = vec3(0.02, 0.07, 0.35); totalEmissiveRadiance += vec3(0.08, 0.35, 3.2) * b; }
+        else if (vLamp > 3.5) totalEmissiveRadiance += vec3(0.9, 0.95, 0.8) * tNight;
+        else if (vLamp > 2.5) { float b = step(0.5, abs(vD.w)) * step(abs(vD.w), 1.5) * step(0.0, vD.w * -vSide) * tBlink * on; diffuseColor.rgb = vec3(0.55, 0.2, 0.03); totalEmissiveRadiance += vec3(1.2, 0.36, 0.01) * b; }
         else if (vLamp > 1.5) { diffuseColor.rgb = vec3(0.3, 0.02, 0.015); totalEmissiveRadiance += vec3(1.0, 0.012, 0.006) * on * (0.3 * tNight + 0.75 * clamp(vD.z, 0.0, 1.0)); }
         else if (vLamp > 0.5) totalEmissiveRadiance += vec3(2.4, 2.25, 1.9) * on * tNight;`);
   };
@@ -211,7 +205,7 @@ export class TrafficView {
     this.made = true; const map = paint(), mat = (this.mat = material(map)), scene = this.view.scene, many = 170;
     this.group = new THREE.Group(); this.group.name = 'traffic'; scene.add(this.group);
     const inst = (g, n) => { const b = new THREE.InstancedMesh(g, mat, n); b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); b.instanceColor.setUsage(THREE.DynamicDrawUsage); b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const d = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); d.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iD', d); b.frustumCulled = false; b.receiveShadow = true; b.count = 0; b.visible = false; this.group.add(b); return b; };
-    this.sets = KINDS.map((K, i) => { const near = inst(car(i, false), 48), far = inst(car(i, true), K.id === 'bus' ? 24 : many); near.castShadow = true; return [near, far]; });
+    this.sets = KINDS.map((K, i) => { const near = inst(car(i, false), 48), far = inst(car(i, true), K.id === 'bus' || K.id === 'police' ? 24 : many); near.castShadow = true; return [near, far]; });
     const flat = (tex, add, n) => { const b = new THREE.InstancedMesh(plane(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add }), n); b.frustumCulled = false; b.count = 0; b.visible = false; b.renderOrder = 1; this.group.add(b); return b; };
     this.shade = flat(patch((g, w, h) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(16, 16, w - 32, h - 32); }, 96, 160), false, 220);
     this.beam = flat(patch((g, w, h) => { for (const x of [0.36, 0.64]) { const q = g.createRadialGradient(w * x, h * 0.78, 2, w * x, h * 0.6, h * 0.6); q.addColorStop(0, 'rgba(255,240,205,.3)'); q.addColorStop(0.5, 'rgba(255,236,200,.09)'); q.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(w * x - 8, h); g.lineTo(w * (x - 0.36), 0); g.lineTo(w * (x + 0.36), 0); g.lineTo(w * x + 8, h); g.fill(); } }, 96, 160), true, 60);
@@ -222,7 +216,7 @@ export class TrafficView {
     if (!on) { if (this.made) this.group.visible = false; return; }
     if (!this.made) this.make();
     const v = this.view, cam = v.camera, p = game.player, G = this.group, ox = Math.round(p.x / 32) * 32, oz = Math.round(p.y / 32) * 32; G.visible = true; G.position.set(ox, 0, oz);
-    U.tNight.value = v.night || 0; U.tBlink.value = (clock() * 1.5) % 1 < 0.5 ? 1 : 0; if (v.skyU) { U.tSky.value.copy(v.skyU.top.value).lerp(v.skyU.horizon.value, 0.45); U.tLow.value.copy(v.skyU.horizon.value).multiplyScalar(0.22); }
+    U.tNight.value = v.night || 0; U.tClock.value = clock() % 100; U.tBlink.value = (clock() * 1.5) % 1 < 0.5 ? 1 : 0; if (v.skyU) { U.tSky.value.copy(v.skyU.top.value).lerp(v.skyU.horizon.value, 0.45); U.tLow.value.copy(v.skyU.horizon.value).multiplyScalar(0.22); }
     M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(M4);
     const near = (NEAR[Settings.v.people] || 38) ** 2, cx = cam.position.x, cz = cam.position.z, n = this.sets.map(() => [0, 0]); let sh = 0, be = 0, tris = 0;
     const put = (c, parked) => {
@@ -261,5 +255,5 @@ export class TrafficView {
 }
 export const LENS = [3.06, 2.8, 2.54];
 // (which way it is about to turn: the indicators, from some way before)
-function turnOf(c) { if (c.far != null) return c.tb || 0; const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
+function turnOf(c) { if (c.siren) return 2; if (c.far != null) return c.tb || 0; const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
 const M4 = new THREE.Matrix4(), FR = new THREE.Frustum(), SP = new THREE.Sphere(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Q4 = new THREE.Quaternion(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), CO = new THREE.Color();

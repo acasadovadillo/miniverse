@@ -9595,5 +9595,12 @@
   "item.stage_curtain": "Stage curtain",
   "item.stage_curtain.desc": "A metre of red velvet in its folds, hung from its rail.",
   "item.candle_stand": "Candle stand",
-  "item.candle_stand.desc": "Three tiers of candles on an iron frame."
+  "item.candle_stand.desc": "Three tiers of candles on an iron frame.",
+ "street.steal": "Steal the car",
+ "street.steal.police": "Steal the police car",
+ "street.force": "Force the door",
+ "street.forcing": "Forcing the lock… keep still",
+ "street.gave_up": "You let go of the lock",
+ "street.lost": "It got away",
+ "passer.robbed": ["My car!", "Thief! Stop!", "Somebody call the police!", "Please, don't hurt me!"]
 }

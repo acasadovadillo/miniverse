@@ -52,6 +52,7 @@ export class CarPose {
     const L = game.live;
     if (L?.joined) for (const peer of L.peers.values()) { const e = peer.entity, vs = peer.playing && peer.sc === 'world' && e?.vseat; if (vs) one(e, vs); }
     if (game.family?.ents?.size) for (const e of game.family.ents.values()) if (e.vseat) one(e, e.vseat);
+    if (game.passers) for (const e of game.passers.people) if (e.vseat) one(e, e.vseat);   // (a driver about to be pulled out: streettheft.js)
     this.n = n;
     this.ms = performance.now() - t0;
   }

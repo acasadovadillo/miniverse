@@ -21,19 +21,11 @@ import { Audio } from './audio.js';
 import { create as engineVoice, horn as hornVoice, listen, HEAR } from './enginesound.js';
 import { CAM } from './camera.js';
 import { apagada } from './opciones.js';
+import { KINDS, COLOURS } from './carshapes.js';
 
 const OFF = apagada('trafico');
-// The kinds: half its width and its length, its height (m); how common driving, and parked; the colours it comes in (an index of COLOURS), or its own
-export const KINDS = [
-  { id: 'small', w: 0.83, l: 1.84, h: 1.48, go: 5, park: 6 },
-  { id: 'hatch', w: 0.89, l: 2.1, h: 1.45, go: 6, park: 7 },
-  { id: 'sedan', w: 0.9, l: 2.32, h: 1.43, go: 3, park: 3 },
-  { id: 'suv', w: 0.92, l: 2.2, h: 1.64, go: 4, park: 4 },
-  { id: 'van', w: 0.97, l: 2.45, h: 1.95, go: 2, park: 1.4, own: [0, 0, 0, 1, 9] },
-  { id: 'taxi', w: 0.9, l: 2.32, h: 1.6, go: 1.1, park: 0, own: [0] },
-  { id: 'bus', w: 1.25, l: 5.6, h: 3.05, go: 0.55, park: 0, own: [10] },
-];
-export const COLOURS = ['#e9eaea', '#b9bcbf', '#5d6166', '#1d1f22', '#8d1d1f', '#22406e', '#6f8fae', '#7c7a55', '#c9b28a', '#d8b02c', '#b3262b', '#3f5a43'];
+export { KINDS, COLOURS };
+const spotKey = c => `${Math.round(c.x * 2)},${Math.round(c.y * 2)}`;   // (streettheft.js)
 const COMMON = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 5, 6, 7, 8, 10, 11];
 const MOST = { performance: 14, balanced: 24, quality: 36 }, REACH = { performance: 115, balanced: 150, quality: 185 }, PARK_R = { performance: 75, balanced: 105, quality: 140 };
 const level = () => (MOST[Settings.v.people] ? Settings.v.people : 'balanced');
@@ -226,6 +218,7 @@ export class Traffic {
   }
   // How fast it should go now, and doing so
   think(c, dt, p) {
+    if (c.robbed > 0) { c.robbed -= dt; c.v = 0; c.brake = true; return; }   // (somebody at its door: streettheft.js)
     const K = c.K, L = c.l; let vmax = (L.kind === ROAD ? 17 : L.half > 3 ? 11 : L.half > 2.5 ? 8 : 5.2) * c.pace, free = 200, who = null;
     if (!c.next && !c.curve) { c.next = this.choose(c); c.path = null; }
     if (c.curve) { vmax = Math.min(vmax, c.curve.v); }
@@ -414,13 +407,14 @@ export class Traffic {
     return out;
   }
   parks(p, w, R) {
-    const L = [], t0 = performance.now();
+    const L = [], t0 = performance.now(), V = this.game.vehicles, out = new Set();
+    if (V && !V.off) for (const { rec } of V.list) if (rec.sp) out.add(rec.sp);   // (taken from its place: it is a vehicle of the world now, streettheft.js)
     for (let cy = Math.floor((p.y - R) / 16); cy <= Math.floor((p.y + R) / 16); cy++) for (let cx = Math.floor((p.x - R) / 16); cx <= Math.floor((p.x + R) / 16); cx++) {
       if (!this.spots.has(cy * 65536 + cx) && performance.now() - t0 > 3 && this.parked.length) { this.parkT = 0.05; continue; }
       for (const c of this.spotsIn(cx, cy)) {
         const d = Math.hypot(c.x - p.x, c.y - p.y);
         // (not where somebody has built or left something of theirs)
-        if (d < R && !(d < 60 && solid(w, c.tile[0], c.tile[1], true)) && !this.taken(c)) L.push(c);
+        if (d < R && !(d < 60 && solid(w, c.tile[0], c.tile[1], true)) && !this.taken(c) && !(out.size && out.has(spotKey(c)))) L.push(c);
       }
     }
     this.parked = L; this.v++;

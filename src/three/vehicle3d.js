@@ -29,9 +29,13 @@ import { reflective, REFL_ON } from './reflect3d.js';
 import { M } from './shapes.js';
 import { KIT_MAT } from './kit3d.js';
 import { apagada } from '../opciones.js';
+import { STREET_KINDS, KINDS as STREET, COLOURS, kindOf } from '../carshapes.js';
+import { bendStreet } from './streetcar3d.js';
 
 // Each kind of vehicle (its id, as in brands.js) and its file. (The file name is the modeller's; the game shows brandName(id).)
+// (the cars of the streets, 'st_…': the supermini's file, bent to each one's outline, streetcar3d.js)
 export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb', hatch: 'assets/vehicles/hatch.glb' };
+for (const k of STREET_KINDS) VEHICLE_FILES[k] = VEHICLE_FILES.hatch;
 // Ask for the model this far off (metres): well before the fog lets it be seen, so it is there when it is
 export const LOAD_NEAR = 160;
 // m from the camera: past FAR_LOD (± LOD_SLACK, so it does not flicker at the edge) the merged shape; within INNER_NEAR the
@@ -55,6 +59,7 @@ function mats() {
 }
 // A kind's own colours for some names (baked into its parts: no new material): the supermini blue with a black roof
 const KIND_COLORS = { hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8' } };
+for (const k of STREET_KINDS) { const c = COLOURS[STREET[kindOf(k)].own?.[0] ?? 0]; KIND_COLORS[k] = { paint: c, roof: c, rim: '#a9adb1', livery: '#1d3f86', beacon: '#1b55d8', cabin: '#26272a', seat: '#34363a' }; }
 const kindColor = {};
 const colorOf = (kind, n) => { const c = KIND_COLORS[kind]?.[n]; return c ? (kindColor[kind + n] ||= M(c).color) : (mats()[n] || mats().paint).color; };
 const METAL = { chrome: 1, rim: 0.6 };
@@ -136,9 +141,10 @@ const KIND_MOVES = {
   hatch: { ...MOVES, tailgate: { axis: [1, 0, 0], a: 75 * D }, bonnet: { axis: [1, 0, 0], a: -50 * D }, window_rl: { sy: 0.03 }, window_rr: { sy: 0.03 },
     wiper_l: { axis: HATCH_SCREEN_N, a: -80 * D }, wiper_r: { axis: HATCH_SCREEN_N, a: -80 * D } },
 };
-export const movesOf = kind => KIND_MOVES[kind] || MOVES;
+export const movesOf = kind => KIND_MOVES[kind] || (kindOf(kind) >= 0 ? KIND_MOVES.hatch : MOVES);
 // (over this height, m, a dent is pushed down: the roof's; by kind)
 const ROOF_OF = { hatch: 1.3 };
+for (const k of STREET_KINDS) ROOF_OF[k] = STREET[kindOf(k)].h - 0.17;
 // The seats' marks in the order of drive.js SPEC.seats (0 driver, 1 passenger, 2 rear left, 3 rear right, 4 rear middle),
 // and the other empties (points to animate and to put things: doors' handles move with them, the grips with the wheel)
 const SEAT_NODES = ['seat_driver', 'seat_passenger', 'seat_rear_l', 'seat_rear_r', 'seat_rear_m'];
@@ -213,7 +219,8 @@ export function loadVehicle(id) {
   if (!pending.has(id)) {
     const t0 = performance.now(), url = new URL('../../' + VEHICLE_FILES[id], import.meta.url).href;
     pending.set(id, loader().then(L => L.loadAsync(url)).then(async gltf => {
-      const t1 = performance.now(), root = gltf.scene, nodes = new Set((gltf.parser?.json?.nodes || []).map(n => n.name).filter(Boolean));
+      const t1 = performance.now(), root = gltf.scene, st = kindOf(id); if (st >= 0) bendStreet(root, st, id);
+      const nodes = new Set((gltf.parser?.json?.nodes || []).map(n => n.name).filter(Boolean));
       const tris = bake(root, nodes, id), lamps = lampSpots(root), bakeMs = +(performance.now() - t1).toFixed(1);
       const W = await warmVehicle(root);
       ready.set(id, { scene: root, tris, lamps, ms: +(performance.now() - t0).toFixed(1), bakeMs, ...W });

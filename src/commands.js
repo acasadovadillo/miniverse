@@ -58,6 +58,8 @@ export const SUMMON = {
   duck: ['farm', 'pato'], pato: ['farm', 'pato'], rabbit: ['farm', 'conejo'], conejo: ['farm', 'conejo'], goat: ['farm', 'cabra'], cabra: ['farm', 'cabra'],
   // (a motor vehicle, a record of the world: whoever runs it makes it, its fuel full; vehicles.js)
   offroad: ['vehicle', 'offroad'], '4x4': ['vehicle', 'offroad'], car: ['vehicle', 'offroad'], todoterreno: ['vehicle', 'offroad'], coche: ['vehicle', 'offroad'],
+  // (and the cars of the streets, carshapes.js)
+  small_car: ['vehicle', 'st_small'], sedan: ['vehicle', 'st_sedan'], berlina: ['vehicle', 'st_sedan'], suv: ['vehicle', 'st_suv'], van: ['vehicle', 'st_van'], furgoneta: ['vehicle', 'st_van'], taxi: ['vehicle', 'st_taxi'], police_car: ['vehicle', 'st_police'], coche_policia: ['vehicle', 'st_police'],
   hatch: ['vehicle', 'hatch'], hatchback: ['vehicle', 'hatch'], supermini: ['vehicle', 'hatch'], utilitario: ['vehicle', 'hatch'],
 };
 // What /tp takes for the marked route's end (route.js), in English and in Spanish

@@ -10144,5 +10144,12 @@
   "item.stage_curtain": "Telón",
   "item.stage_curtain.desc": "Un metro de terciopelo rojo con sus pliegues, colgado de su barra.",
   "item.candle_stand": "Lampadario",
-  "item.candle_stand.desc": "Tres filas de velas en un armazón de hierro."
+  "item.candle_stand.desc": "Tres filas de velas en un armazón de hierro.",
+ "street.steal": "Robar el coche",
+ "street.steal.police": "Robar el coche de policía",
+ "street.force": "Forzar la puerta",
+ "street.forcing": "Forzando la cerradura… no te muevas",
+ "street.gave_up": "Has dejado la cerradura",
+ "street.lost": "Se te ha escapado",
+ "passer.robbed": ["¡Mi coche!", "¡Ladrón! ¡Quieto!", "¡Que alguien llame a la policía!", "¡No me hagas daño, por favor!"]
 }

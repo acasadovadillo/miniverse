@@ -55,7 +55,7 @@ export class TownShare {
     const pack = (list, of) => {
       const out = [];
       for (const o of list) {
-        if (o.far || o.lost || !this.watched(o.x, o.y, SEE)) continue;
+        if (o.far || o.lost || o.seat || !this.watched(o.x, o.y, SEE)) continue;
         const e = of(o), key = `${o.x.toFixed(2)},${o.y.toFixed(2)},${JSON.stringify(e)}`; now.add(o.id);
         if (!full && this.sent.get(o.id) === key) continue;
         this.sent.set(o.id, key); out.push([id(o.id), o.ver || 0, X(o.x), Y(o.y), ...e]);

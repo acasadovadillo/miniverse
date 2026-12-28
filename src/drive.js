@@ -29,6 +29,7 @@
 //     lower rim, a capped speed and a pull to their side) and the broken lamps (lb), from the hits and the wear here (parts:
 //     how many times they changed, for vehicles.js to write the record)
 import { cityPaved } from './world/city.js';
+import { STREET_KINDS, driveSpec, kindOf } from './carshapes.js';
 import { Physics3D } from './physics3d.js';
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
@@ -75,6 +76,8 @@ export const SPEC = {
       sand: { mu: 0.42, crr: 0.3, vmax: 5 }, mud: { mu: 0.32, crr: 0.24, vmax: 4 }, snow: { mu: 0.34, crr: 0.14, vmax: 8 }, ice: { vmax: 12 } },
   },
 };
+// (the cars of the streets, 'st_small'…: the supermini bent to each of their outlines, carshapes.js)
+for (const k of STREET_KINDS) SPEC[k] = driveSpec(kindOf(k), SPEC.hatch);
 // (each seat's eye: its hips + EYE_UP)
 const EYE_UP = [0, 0.74, 0.02];
 for (const S of Object.values(SPEC)) S.eyes = S.seats.map(s => s.map((v, i) => +(v + EYE_UP[i]).toFixed(3)));

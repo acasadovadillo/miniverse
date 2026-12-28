@@ -13,6 +13,7 @@ import { Person } from './entities.js';
 import { inCity, streetsIn, landAt, WILD, FOOT, ROAD, STREET, onLand } from './world/city.js';
 import { at, linkOf, nodeOf, insetOf, zebraAt, zebraM, lightOf, lampOf, clock, linksNear, postsIn } from './world/streetnet.js';
 import { busy } from './traffic.js';
+import { POLICE } from './carshapes.js';
 import { townSize } from './world/towns.js';
 import { newId, track } from './townshare.js';
 import { titleOf } from './cityshops.js';
@@ -46,8 +47,12 @@ export const LOOKS = [
   HIM('#8a5234', '#1a1412', 'corto', 'no', { ...under(0), torso: w('wool_jumper', '#c8a24a'), piernas: w('jeans', '#28303c'), pies: w('trainers', '#e8e4dc') }),
   HER('#f0c4a0', '#2a1c18', 'melena', { ...under(1), torso: w('wool_jumper', '#d8d0c0'), outer: w('wool_coat', '#8a6a5a'), piernas: w('pantalon', '#2a2c32'), pies: w('botas', '#2c2420') }),
 ].map(L => { for (const [k, it] of Object.entries(L.wear)) if (!own[it.id]) delete L.wear[k]; return fullLook(L); });
+// (and two more, the police: police.js. Nobody comes out with them by chance)
+export const COPS = LOOKS.length;
+const UNIFORM = girl => ({ ...under(girl), cabeza: w('cap', '#121a30'), torso: w('camisa', '#1d2b4a'), piernas: w('cargo_trousers', '#18213a'), pies: w('botas', '#15151a') });
+for (const L of [HIM('#e2b088', '#241a16', 'corto', 'no', UNIFORM(0)), HER('#e8b890', '#2c1c14', 'coleta', UNIFORM(1))]) { for (const [k, it] of Object.entries(L.wear)) if (!own[it.id]) delete L.wear[k]; LOOKS.push(fullLook(L)); }
 export const LOOKS_LOW = 8;
-export const looksNow = () => (Settings.v.people === 'performance' ? LOOKS_LOW : LOOKS.length);
+export const looksNow = () => (Settings.v.people === 'performance' ? LOOKS_LOW : COPS);
 const NAMES = { chica: ['Carme', 'Empar', 'Amparo', 'Neus', 'Rosana', 'Marta', 'Pilar', 'Lucía', 'Aitana', 'Sofía'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste', 'Javi', 'Hugo', 'Manel', 'Toni'] };
 const PT = [0, 0, 0], O = { x: 0, y: 0, ux: 0, uy: 0 }, TEMPERS = ['kind', 'kind', 'kind', 'shy', 'wry', 'gruff'];
 const any = l => l[Math.floor(Math.random() * l.length)];
@@ -66,7 +71,7 @@ export class Passers {
   update(dt) {
     const g = this.game, p = g.player, W = this.world, t0 = performance.now();
     if (this.off || !p || g.scene !== W || g.city?.rooms.flats.up || !(dt >= 0)) { if (this.list.length) this.clear(); return; }
-    const S = this.share_, lv = S ? S.least(this.mine()) : this.mine(), L = Q[lv]; this.many = lv === 'performance' ? LOOKS_LOW : LOOKS.length;
+    const S = this.share_, lv = S ? S.least(this.mine()) : this.mine(), L = Q[lv]; this.many = lv === 'performance' ? LOOKS_LOW : COPS;
     if (this.was && Math.hypot(p.x - this.was[0], p.y - this.was[1]) > 60) { this.clear(); this.lookT = 0; }
     if ((this.lookT = (this.lookT || 0) - dt) <= 0) {
       this.lookT = 0.7; this.on = inCity(p.x, p.y, 60);
@@ -80,6 +85,8 @@ export class Passers {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const P = this.list[i], d = Math.hypot(P.x - p.x, P.y - p.y); P.d = d;
       if (P.far != null) { if (P.lost || d > L.r * 1.4 + 6) this.list.splice(i, 1); else this.follow(P, dt, p, car, L); continue; }
+      if (P.seat) { this.seated(P, dt); continue; }
+      if (P.fallT > 0) { P.fallT -= dt; this.held(P); if (P.fallT <= 0) { P.e.down = null; this.free(P); P.flee = 9; } continue; }
       if (P.e && g.brawl?.drive(P.e, dt)) { this.held(P); if (P.e.dead && P.gone) this.list.splice(i, 1); continue; }
       if (P.held) this.free(P);
       if (P.e?.dead || (d > L.r * 1.15 + 6 && (d > L.r * 2.2 || !S?.watched(P.x, P.y, L.r))) || P.lost) { this.list.splice(i, 1); continue; }
@@ -309,6 +316,28 @@ export class Passers {
     const e = P.e; P.held = P.down = false; if (!e) return;
     if (!e.dead) { e.down = null; e.fight = false; }
     P.x = e.x; P.y = e.y; P.flee = 5; this.settle(P);
+  }
+  // The driver of a car somebody is taking (streettheft.js): sitting in it till its door opens, then out on the ground beside it, up, and away
+  driver(id, c) {
+    const V = this.game.vehicles, many = this.many || looksNow(), P = this.make(newId(), c.k === POLICE ? COPS + Math.floor(Math.random() * 2) : Math.floor(Math.random() * many), c.x, c.y);
+    P.ux = c.ux; P.uy = c.uy; P.seat = [id, 0]; P.seatT = 12; P.held = true; P.d = 0; P.set = true; this.list.push(P);
+    const e = this.wake(P), p = V?.poseOf(id); e.vseat = P.seat; e.pose = { kind: 'sit', yaw: c.yaw, h: 0, vehicle: id, seat: 0 }; e.vx = e.vy = 0;
+    if (p) V.sitAt(e, e.pose, p, V.find(id)?.rec.k, 0);
+    return P;
+  }
+  seated(P, dt) {
+    const g = this.game, V = g.vehicles, e = P.e, id = P.seat[0], q = V.poseOf(id), k = V.find(id)?.rec.k, S = V.carDoors.seq, off = !q || !k || !e;
+    if (!off) V.sitAt(e, e.pose, q, k, 0);
+    // (the door open: out by the arm. Nobody opened it after all: they drive no more, they get out and go)
+    const open = S?.id === id && S.open, late = (P.seatT -= dt) <= 0 || (S?.id !== id && P.seatT < 11);
+    if (!open && !late && !off) return;
+    P.seat = null; if (!e) { P.lost = true; return; }
+    e.vseat = null; e.pose = null;
+    const yaw = q?.yaw ?? 0, lx = Math.cos(yaw), ly = -Math.sin(yaw), w = 1.75;
+    P.x = P.gx = e.x = (q?.x ?? P.x) + lx * w - Math.sin(yaw) * 0.5; P.y = P.gy = e.y = (q?.y ?? P.y) + ly * w - Math.cos(yaw) * 0.5; e.z = 0; P.ux = lx; P.uy = ly;
+    if (open) { e.down = { seq: 5e5 + Math.floor(Math.random() * 1e5), kind: 'ko', v: [lx * 2.2, 0.7, ly * 2.2], hit: 'torso', hv: [lx * 1.6, 0.3, ly * 1.6] }; P.fallT = 2.6; this.say(P, 'passer.robbed'); g.brawl?.grunt?.(e, 1); }
+    else { P.held = false; this.settle(P); P.flee = 6; }
+    this.share_?.hurry();
   }
   // On along the streets from wherever one is
   settle(P) {

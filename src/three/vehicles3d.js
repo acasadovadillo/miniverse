@@ -28,6 +28,7 @@ import { CarCabin3D } from './carcabin3d.js';
 import { CarPose } from './carpose3d.js';
 import { PARTS } from '../cardoors.js';
 import { PARTS_ON, paintOf } from '../carparts.js';
+import { COLOURS } from '../carshapes.js';
 import { Audio } from '../audio.js';
 
 const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
@@ -65,7 +66,7 @@ export class VehiclesView {
     const seen = new Set(), own = V?.drive?.ok ? V.driveId : null;   // (the one this game simulates: at its wheel, or let go of)
     this.lamps.begin(); this.cabin.begin(dt, game.time);
     const rain = !!game.days?.info?.rain && !game.indoors, now = Date.now();   // (its mud wet in the rain: mud.js)
-    for (const { id, k, P, dist, dn, pc, mud, mudAt } of list) {
+    for (const { id, k, P, dist, dn, pc, cc, mud, mudAt } of list) {
       let m = this.models.get(id);
       if (m && m.userData.id !== k) { this.drop(id, m); m = null; }
       if (!m) {
@@ -78,7 +79,7 @@ export class VehiclesView {
       m.visible = true;
       const sig = dentSig(dn), open = this.doors(m, V, id, dt, dist);
       { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z), open || !!sig); }
-      { const c = PARTS_ON ? paintOf(pc) : null; if ((m.userData.paint || null) !== c) { m.userData.paint = c; undentVehicle(m); m.userData.dents = ''; paintVehicle(m, c); } }   // (painted at a workshop)
+      { const c = (PARTS_ON ? paintOf(pc) : null) || (cc ? COLOURS[cc - 1] : null); if ((m.userData.paint || null) !== c) { m.userData.paint = c; undentVehicle(m); m.userData.dents = ''; paintVehicle(m, c); } }   // (painted at a workshop)
       if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
       setVehicleMud(m, mud, mud > 0 ? (rain ? 1 : mudWet(mudAt, now)) : 0);   // (its mud and dust: vehicle3d.js)
       m.position.set(nearX(P.x, p.x), P.h, P.y);
