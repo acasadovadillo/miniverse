@@ -124,14 +124,14 @@ export class CityFlats {
     if (i >= 0 && i < mine.length + L.length) await this.goUp(o, i < mine.length ? mine[i] : L[i - mine.length]);
   }
   async deal(U) {
-    const g = this.game, P = U.P, price = priceOf(P), rent = rentOf(P), free = g.gamemode === 'creative' || g.admin;
-    const i = await this.ask(t('city.flat.for_sale', { n: U.n }), t('city.flat.ask', { m: Math.round(P.w * P.d), price, rent }), [t('city.flat.buy', { price }), t('city.flat.rent', { rent }), t('npc.nilo.not_now')]);
-    if ((i !== 0 && i !== 1) || this.up !== U) return;
-    const cost = i ? rent : price;
+    const g = this.game, P = U.P, price = priceOf(P), rent = rentOf(P), free = g.gamemode === 'creative' || g.admin, T = free ? null : g.loans?.offerOf('home', price);
+    const i = await this.ask(t('city.flat.for_sale', { n: U.n }), t('city.flat.ask', { m: Math.round(P.w * P.d), price, rent }), [t('city.flat.buy', { price }), t('city.flat.rent', { rent }), ...(T ? [g.loans.label(T)] : []), t('npc.nilo.not_now')]);
+    if ((i !== 0 && i !== 1 && !(T && i === 2)) || this.up !== U) return;
+    const cost = i === 1 ? rent : price, L = i === 2 ? g.loans.take('home', `flat ${U.id}`, t('loan.of.flat', { street: this.address(U.o) }), price) : null;
     if (!free && g.money < cost) { hud.toast(t('city.flat.poor', { n: cost })); Audio.error(); return; }
     if (!free) g.addMoney(-cost);
-    this.take(U, i ? 'rent' : 'own');
-    hud.toast(t(i ? 'city.flat.rented' : 'city.flat.bought', { n: U.n, street: this.address(U.o) })); Audio.chime?.();
+    this.take(U, i === 1 ? 'rent' : 'own'); g.loans?.done(L);
+    hud.toast(t(i === 1 ? 'city.flat.rented' : 'city.flat.bought', { n: U.n, street: this.address(U.o) })); Audio.chime?.();
     g.onSave?.();
   }
   take(U, m) { this.mine[U.id] = { m, ...(m === 'rent' && { d: this.game.days?.dayIndex ?? 0 }) }; this.bought++; U.look = false; this.fit(U); this.refresh(U); this.game.updatePlace?.(); }

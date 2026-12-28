@@ -64,7 +64,7 @@ async function sellPlot(g) {
     return;
   }
   if (!L.sellBack(l, !!l.h)) { Audio.error(); return; }
-  g.addMoney(n);
+  g.addMoney(g.loans ? g.loans.sold(`lot ${l.id}`, n) : n);
   g.homes?.forget(l);
   Audio.coin?.();
   hud.toast(t('notary.plot_paid', { n }), 'good');
@@ -79,7 +79,7 @@ export async function openNotary(g) {
   if (!notaryOpen(g) && g.gamemode !== 'creative') { hud.toast(t('notary.closed')); Audio.error(); return false; }
   busy = true;
   try {
-    const sell = !!g.homes?.sellable().length, opts = [[t('notary.buy'), buy], ...(sell ? [[t('notary.sell'), () => g.homes.offerSell(t('place.notary'))]] : []), ...(g.lots.barePlots().length ? [[t('notary.sell_plot'), sellPlot]] : []), [t('notary.deeds'), deeds]];
+    const sell = !!g.homes?.sellable().length, opts = [[t('notary.buy'), buy], ...(sell ? [[t('notary.sell'), () => g.homes.offerSell(t('place.notary'))]] : []), ...(g.lots.barePlots().length ? [[t('notary.sell_plot'), sellPlot]] : []), [t('notary.deeds'), deeds], ...(g.loans ? [[t('loan.mine'), () => g.loans.desk(t('place.notary'))]] : [])];
     const pick = await hud.ask(t('place.notary'), t('notary.hello'), [...opts.map(o => o[0]), t('npc.nilo.not_now')]);
     if (opts[pick]) await opts[pick][1](g);
   } finally { busy = false; }

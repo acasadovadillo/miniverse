@@ -561,20 +561,22 @@ export class Lots {
     const g = this.game, w = this.world;
     if (this.deedOf(l) || this.esc.some(e => e.live)) return;
     if (this.busy(l)) { Audio.error(); hud.toast(t('lots.busy'), 'warn'); return; }
-    const price = l.price, ok = g.money >= price, H = HOUSES_ON ? l.h : null;
+    const price = l.price, ok = g.money >= price, H = HOUSES_ON ? l.h : null, T = this.decides() ? g.loans?.offerOf('home', price) : null;   // (a guest pays it whole: its request may take a while)
     const what = H ? t('homes.offer', { w: H.x1 - H.x0, h: H.y1 - H.y0, lw: l.x1 - l.x0, lh: l.y1 - l.y0, n: price }) : t('lots.offer', { w: l.x1 - l.x0, h: l.y1 - l.y0, n: price });
-    const text = [what, l.view ? t(`lots.view.${l.view}`) : '', l.k === 'village' ? t('lots.offer_village') : '', ok ? '' : t('lots.poor', { n: price })].filter(Boolean).join(' ');
-    const pick = await hud.ask(t('lots.sign'), text, ok ? [t('lots.yes', { n: price }), t('npc.nilo.not_now')] : [t('npc.nilo.later')]);
-    if (!ok || pick !== 0 || this.deedOf(l) || g.money < price || this.byId(l.id)?.price !== price || this.esc.some(e => e.live)) return;
+    const text = [what, l.view ? t(`lots.view.${l.view}`) : '', l.k === 'village' ? t('lots.offer_village') : '', ok ? '' : t('lots.poor', { n: price }), ok || T || !this.decides() ? '' : g.loans?.tell('home', price)].filter(Boolean).join(' ');
+    const opts = [...(ok ? [['pay', t('lots.yes', { n: price })]] : []), ...(T ? [['loan', g.loans.label(T)]] : []), ['', t(ok || T ? 'npc.nilo.not_now' : 'npc.nilo.later')]];
+    const pick = opts[await hud.ask(t('lots.sign'), text, opts.map(o => o[1]))]?.[0];
+    if (!pick || this.deedOf(l) || (pick === 'pay' && g.money < price) || this.byId(l.id)?.price !== price || this.esc.some(e => e.live)) return;
     const key = keyOf(...l.sign), k = chunkKey(...l.sign), q = randomId(), c = { key, id: l.id, nm: g.player?.name || '', pr: price, q };
     if (this.decides()) {
       const [cx, cy] = xyOf(k), d = w.delta(cx, cy, true);
       let done = false;
       try { done = !!CLAIMS.lot_buy(g, { by: me(), k: 'lot_buy', ...c }, d, k, {}); } catch (e) { reportFault(e, 'Lots.buy'); }
+      const L = done && pick === 'loan' ? g.loans.take('home', `lot ${l.id}`, t(H ? 'loan.of.cottage' : 'loan.of.plot'), price) : null;
       if (!done) { hud.toast(t(this.deedOf(l) || !this.busy(l) ? 'lots.taken' : 'lots.busy'), 'warn'); return; }
       w.note(cx, cy);
       g.addMoney(-price);
-      this.bought(l.id);
+      this.bought(l.id); g.loans?.done(L);
       return;
     }
     g.addMoney(-price);

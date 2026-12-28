@@ -78,7 +78,15 @@ export class CarDealer {
   async buy(o, kind, name) {
     const g = this.game, V = g.vehicles, C = CARS[kind], free = g.gamemode === 'creative' || g.admin, nil = t('npc.nilo.not_now');
     if (!C || !V || V.off) return;
-    if (!free && g.money < C.price) { hud.toast(t('city.cars.poor', { car: V.name(kind), price: C.price, n: C.price - g.money })); Audio.error?.(); return; }
+    const T = free ? null : g.loans?.offerOf('car', C.price);
+    if (!free && g.money < C.price && !T) { hud.toast([t('city.cars.poor', { car: V.name(kind), price: C.price, n: C.price - g.money }), g.loans?.tell('car', C.price)].filter(Boolean).join(' ')); Audio.error?.(); return; }
+    // (how it is paid: whole, or by instalments)
+    let loan = false;
+    if (T) {
+      const ways = [...(g.money >= C.price ? [['', t('city.cars.whole', { price: C.price })]] : []), ['loan', g.loans.label(T)]], k = await hud.ask(name || V.name(kind), t('city.cars.how', { car: V.name(kind), price: C.price }), [...ways.map(q => q[1]), nil]);
+      if (!ways[k]) return;
+      loan = ways[k][0] === 'loan';
+    }
     const i = await hud.ask(name || V.name(kind), t('city.cars.colour', { car: V.name(kind), kind: t(`city.cars.kind.${kind}`), price: C.price, top: Math.round(specOf(kind).vmax * 3.6) }), [...C.own.map(c => t(`city.cars.colour.${c}`)), nil]);
     const col = C.own[i];
     if (col === undefined) return;
@@ -86,9 +94,10 @@ export class CarDealer {
     if (!S) { hud.toast(t('city.cars.no_room')); Audio.error?.(); return; }
     const v = await this.claim('car_buy', { kind, col, ...S });
     if (!v?.ok) { hud.toast(t('city.cars.failed')); Audio.error?.(); return; }
+    const L = loan ? g.loans.take('car', `car ${kind}`, V.name(kind), C.price) : null;
     if (!free) g.addMoney(-C.price);
     this.done.buy++; g.stats?.add?.('cars_bought', 1); Audio.chime?.();
-    hud.toast(t('city.cars.yours', { car: V.name(kind) })); g.onSave?.();
+    hud.toast(t('city.cars.yours', { car: V.name(kind) })); g.loans?.done(L); g.onSave?.();
   }
   // Those of yours by the door, and what is given for each
   async sell(o, w) {
@@ -101,7 +110,7 @@ export class CarDealer {
     if (loaded(g.world, v.id, v.rec)) { hud.toast(t('city.cars.empty_it')); return; }
     const r = await this.claim('car_sell', { id: v.id });
     if (!r?.ok) { hud.toast(t('city.cars.failed')); return; }
-    g.addMoney(r.n); this.done.sell++; Audio.chime?.(); hud.toast(t('city.cars.sold', { car: V.name(v.rec.k), n: r.n })); g.onSave?.();
+    g.addMoney(g.loans ? g.loans.sold(`car ${v.rec.k}`, r.n) : r.n); this.done.sell++; Audio.chime?.(); hud.toast(t('city.cars.sold', { car: V.name(v.rec.k), n: r.n })); g.onSave?.();
   }
   // Asked of whoever runs the world: { ok, ... }, or null
   claim(kind, data) {

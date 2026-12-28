@@ -7,7 +7,7 @@
 //   The map zooms (ZOOMS px per tile) with its − and + buttons, the mouse wheel over it or a pinch. The tow app (only with
 // ?garaje on: phone.js towList, tow) lists your vehicles kept in a garage and calls the truck for one left away.
 //   batBar: the battery on the phone's slot (the hotbar and the inventory, ui/inventory.js paint), a small bar as a tool's wear.
-import { t } from '../i18n.js';
+import { t, fmt } from '../i18n.js';
 import { CHUNK } from '../world/gen.js';
 import { nearX, wrapIndex } from '../world/planet.js';
 import { CAM } from '../camera.js';
@@ -20,8 +20,8 @@ import { apagada } from '../opciones.js';
 import { NC, NS, onMap, UP } from '../heading.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const APPS = ['map', 'route', 'compass', 'clock', 'contacts', 'tow'];
-const ICONS = { map: '🗺', route: '📍', compass: '🧭', clock: '🕒', contacts: '📞', tow: '🚚' };
+const APPS = ['map', 'route', 'compass', 'clock', 'contacts', 'tow', 'bank'];
+const ICONS = { map: '🗺', route: '📍', compass: '🧭', clock: '🕒', contacts: '📞', tow: '🚚', bank: '🏦' };
 const MAP_PX = 260, FOG = '#0d1016';   // (the map's canvas; the land not explored)
 const ZOOMS = [0.5, 1, 2, 4, 8], ZOOM0 = 2, PINCH = 1.3;   // (the map's px per tile; the first; how much a pinch spreads or closes for a step)
 const PHONE_ON = !apagada('telefono');
@@ -68,7 +68,7 @@ export function openPhone(game, phone) {
   let el = null, app = 'map', timer = 0, fast = 0, said = '', canvas = null, style = null, shown = [];   // (shown: the places the route app lists)
   let zoom = ZOOM0, pinch = 0;                 // (the map's step in ZOOMS; the fingers' spread a pinch is measured from)
   const touches = new Map();                   // (pointer id → [x, y] of the fingers down on the map)
-  const apps = () => APPS.filter(a => a !== 'tow' || (game.garage && !game.garage.off));
+  const apps = () => APPS.filter(a => (a !== 'tow' || (game.garage && !game.garage.off)) && (a !== 'bank' || game.loans));
   const last = { bar: '', body: '' };   // (what is shown, not to rebuild it the same)
   const heading = () => ((UP - CAM.yaw) * 180 / Math.PI % 360 + 360) % 360;
   function bar() {
@@ -86,6 +86,7 @@ export function openPhone(game, phone) {
           `<div class="ph-dim" style="margin-top:6px;font-size:12px">${esc(t('phone.map.hint'))}</div>` : `<div data-head style="text-align:center;margin-top:6px"></div>`);
     }
     if (app === 'tow') return title + towRows();
+    if (app === 'bank') return title + bankRows();
     if (app === 'route') return title + routeRows();
     if (app === 'clock') return title + clockRows();
     return title + contactRows();
@@ -107,6 +108,12 @@ export function openPhone(game, phone) {
     shown = places;
     places.forEach((q, i) => { out += row(`${esc(q.name)} · <span class="ph-dim">${esc(distText(q.d))}</span>`, `<button data-place="${i}">${esc(t('phone.route.go'))}</button>`); });
     return out;
+  }
+  // (loans.js: what one has, and what is owed to the bank, each to be paid off early)
+  function bankRows() {
+    const B = game.loans; B.seen = true;
+    return row(esc(t('phone.bank.have')), `<b>${esc(fmt.money(game.money))}</b>`) + (B.list.length ? '' : `<div class="ph-dim" style="margin-top:8px">${esc(t('loan.none'))}</div>`) +
+      B.list.map(L => row(`<b>${esc(L.nm)}</b><br><span class="ph-dim">${esc(t(L.o ? 'phone.bank.owed' : 'phone.bank.loan', { left: B.left(L), fee: L.fee, n: L.n, o: L.o, d: Math.max(0, L.due - B.today) }))}</span>`, `<button data-loan="${L.id}"${game.money < B.left(L) ? ' disabled' : ''}>${esc(t('phone.bank.pay'))}</button>`)).join('');
   }
   function clockRows() {
     const T = game.days;
@@ -234,6 +241,7 @@ export function openPhone(game, phone) {
     if (b.dataset.mark != null) { const m = g.marks?.list[+b.dataset.mark]; if (m && R?.set({ x: m.x, y: m.y, kind: 'point', name: m.n || t('map.marker.' + m.g) })) { Audio.blip?.(); app = 'map'; } render(); return; }
     if (b.dataset.place != null) { const q = shown[+b.dataset.place]; if (q && R?.set({ ...q.to, name: q.name })) { Audio.blip?.(); app = 'map'; } render(); return; }
     if (b.dataset.zoom) { zoomBy(+b.dataset.zoom); return; }
+    if (b.dataset.loan) { if (!game.loans.payOff(+b.dataset.loan)) Audio.error?.(); render(); return; }
     if (b.dataset.tow) { const r = phone.tow(b.dataset.tow); said = r.text; if (r.ok) Audio.blip?.(); else Audio.error?.(); render(); return; }
     if (b.dataset.call) { const r = phone.call(b.dataset.call); said = r.ok ? t('phone.call.says', { name: phone.contacts().find(c => c.id === b.dataset.call)?.name || '', line: r.text }) : r.text; if (!r.ok) Audio.error?.(); render(); }
   }

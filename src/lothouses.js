@@ -218,7 +218,7 @@ export class Homes {
       return;
     }
     if (!L.sellBack(l)) { Audio.error(); return; }
-    g.addMoney(n);
+    g.addMoney(g.loans ? g.loans.sold(`lot ${l.id}`, n) : n);
     this.forget(l);
     Audio.coin?.();
     await hud.say(who, [t('homes.sold_back', { n })]);

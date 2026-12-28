@@ -196,6 +196,7 @@ import { PaperMap } from './papermap.js';
 import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
 import { toEuro } from './eurosave.js';
+import { Loans } from './loans.js';
 import { CityShops } from './cityshops.js';   // (the city's shops, inside)
 import { groundName } from './world/names.js';
 import { VILLAGE_NAME } from './world/village.js';
@@ -455,6 +456,7 @@ export class Game {
     this.townshare = this.addSystem(new TownShare(this));   // (the same cars and people for all who play: src/townshare.js; before both)
     this.traffic = this.addSystem(new Traffic(this));   // (the cars of the towns, driving and parked: src/traffic.js)
     this.police = this.addSystem(new Police(this));   // (the police of the towns and how much they want you: src/police.js)
+    this.loans = this.addSystem(new Loans(this));   // (homes and vehicles by instalments: src/loans.js)
     this.dealer = this.addSystem(new CarDealer(this));   // (new cars for coins, in Castelló: src/cardealer.js)
     this.streetTheft = this.addSystem(new StreetTheft(this));   // (taking a car of the street: src/streettheft.js)
     this.passers = this.addSystem(new Passers(this));   // (the people on their pavements: src/passers.js; after the traffic, whose cars they look at)
@@ -803,6 +805,8 @@ export class Game {
     this.money = Math.max(0, this.money + n);
     hud.money(this.money);
     if (n > 0) this.stats?.add('ganado', n);
+    const kept = n > 0 && this.loans?.owed ? this.loans.withhold(n) : 0;   // (an instalment owed: the bank keeps a part, loans.js)
+    if (kept) { this.money -= kept; hud.money(this.money); }
   }
 
   // Is the whole map shown (/map show)? And what the maps take for explored: what is, or all of it. Only to draw: what is explored,
@@ -1515,13 +1519,17 @@ export class Game {
   async buyHouse() {
     if (this.house.built || !this.house.lodger) return;
     const price = LODGE.HOUSE, ok = this.money >= price;
-    const pick = await hud.ask('Nilo', t('inn.house_offer', { n: price }), ok ? [t('inn.house_yes'), t('npc.nilo.not_now')] : [t('npc.nilo.later')]);
-    if (!ok || pick !== 0 || this.house.built || this.money < price) return;
+    const T = this.loans?.offerOf('home', price), opts = [...(ok ? [['pay', t('inn.house_yes')]] : []), ...(T ? [['loan', this.loans.label(T)]] : []), ['', t(ok || T ? 'npc.nilo.not_now' : 'npc.nilo.later')]];
+    const pick = opts[await hud.ask('Nilo', [t('inn.house_offer', { n: price }), ok || T ? '' : this.loans?.tell('home', price)].filter(Boolean).join(' '), opts.map(o => o[1]))]?.[0];
+    if (!pick || this.house.built) return;
+    const L = pick === 'loan' ? this.loans.take('home', 'house', t('loan.of.house'), price) : null;
+    if (this.money < price) return;
     this.addMoney(-price);
     this.layHouse(this.houseSize, true);
     Object.assign(this.house, { built: true, v: 4, lodger: false });
     this.inn?.leave();
     if (this.player) this.player.spawn = null;
+    this.loans?.done(L);
     await hud.say('Nilo', [t('inn.house_done')]);
     this.onSave?.();
   }

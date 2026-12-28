@@ -156,14 +156,17 @@ export class HamletHouses {
   async offer(s, who) {
     const g = this.game;
     if (this.mine(s) || this.owned.size >= MAX) return;
-    const ok = g.money >= s.price;
-    const text = [t('hhouse.offer', { w: s.w, h: s.h, name: s.nm, n: s.price }), t(s.bare ? 'hhouse.offer_bare' : 'hhouse.offer_furnished'), ok ? '' : t('lots.poor', { n: s.price })].filter(Boolean).join(' ');
-    const pick = await hud.ask(who, text, ok ? [t('lots.yes', { n: s.price }), t('npc.nilo.not_now')] : [t('npc.nilo.later')]);
-    if (!ok || pick !== 0 || this.mine(s) || g.money < s.price) return;
+    const ok = g.money >= s.price, T = g.loans?.offerOf('home', s.price);
+    const text = [t('hhouse.offer', { w: s.w, h: s.h, name: s.nm, n: s.price }), t(s.bare ? 'hhouse.offer_bare' : 'hhouse.offer_furnished'), ok ? '' : t('lots.poor', { n: s.price }), ok || T ? '' : g.loans?.tell('home', s.price)].filter(Boolean).join(' ');
+    const opts = [...(ok ? [['pay', t('lots.yes', { n: s.price })]] : []), ...(T ? [['loan', g.loans.label(T)]] : []), ['', t(ok || T ? 'npc.nilo.not_now' : 'npc.nilo.later')]];
+    const pick = opts[await hud.ask(who, text, opts.map(o => o[1]))]?.[0];
+    if (!pick || this.mine(s)) return;
+    const L = pick === 'loan' ? g.loans.take('home', `hh ${s.key}`, t('loan.of.town', { name: s.nm || '' }), s.price) : null;
+    if (g.money < s.price) { g.loans?.undo(L); return; }
     g.addMoney(-s.price);
     this.owned.set(s.key, { k: s.key, x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, at: [...s.at], sx: s.sx, sy: s.sy, pr: s.price, nm: s.nm || '', day: g.days?.realDay ?? 0 });
     Audio.unlock?.();
-    hud.toast(t('hhouse.bought'), 'good');
+    hud.toast(t('hhouse.bought'), 'good'); g.loans?.done(L);
     g.onSave?.();
   }
   async offerSell(o) {
@@ -174,7 +177,7 @@ export class HamletHouses {
     if (this.wake === o.k) this.wake = null;
     const p = g.player;
     if (p?.spawn?.length === 4 && inside(o, p.spawn[2], p.spawn[3])) p.spawn = null;
-    g.addMoney(n);
+    g.addMoney(g.loans ? g.loans.sold(`hh ${o.k}`, n) : n);
     Audio.coin?.();
     hud.toast(t('hhouse.sold', { n }), 'good');
     g.onSave?.();
