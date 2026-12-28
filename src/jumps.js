@@ -12,7 +12,7 @@
 // the fall of always (entities.js onFall → down.js fell) on foot, and thrown from the saddle (horse.js throwOff) riding; a
 // child is never hurt. Each place has a neighbour's record to beat on foot and on horseback, as the courses do.
 //   Console: pueblo.races.jumps.list(), .tp(n), .sim(n, 'foot' | 'horse' | 'car').
-import { HOME_H } from './world/homeat.js';
+import { HX, HY, HOME_H } from './world/homeat.js';
 import { dir8 } from './heading.js';
 import { inBounds } from './world/village.js';
 import { wrapX, dxOf, nearX } from './world/planet.js';
@@ -26,7 +26,7 @@ import { hud } from './ui/hud.js';
 import { t, getLang } from './i18n.js';
 
 const G = 15, JUMP = 5.0;             // (entities.js GRAVITY and JUMP)
-const HOME = [16, 60];                 // (where the roads leave the village: roads.js HOME)
+const COAST = [16, 60];                // (where the roads leave Torre de la Sal: roads.js HOME)
 const REACH = 24000;                   // m from the village: farther road points are not looked at (the coast is flat: the first hills are far away)
 const MAX_SPOTS = 6, SPACING = 160;    // how many, and how far apart
 const ENDS = 45;                       // m: none this near a road's ends (a hamlet, the village, a landmark)
@@ -58,9 +58,9 @@ export function flight(H, x, y, dx, dy, v, vz) {
   return { m: d, s: t, vz };
 }
 
-// The places of a world (Roads of its seed, its gen): searched a road point at a time. The list is the same for a seed, whatever
-// is built (what is built over one only hides it: Jumps.clear)
-function* search(gen, roads, out) {
+// The search the places come from (SPOTS; not run by the game): roads.around(x, y, r) → lines, gen.groundAt, round HOME. What is
+// built over a place only hides it (Jumps.clear)
+export function* search(gen, roads, out, HOME = COAST) {
   const H = (x, y) => (inBounds(wrapX(x), y) ? HOME_H : gen.groundAt(wrapX(x), y));
   // (the Earth's roads are known already, placed.js; another seed's are traced, one a step)
   const makers = roads.around(HOME[0], HOME[1], REACH, false).map(([, make]) => make);
@@ -119,7 +119,22 @@ function* search(gen, roads, out) {
   out.push(...pick);
 }
 
-const BY_SEED = new Map();   // seed → { list, it (the search going on), done }
+// The places, worked out once with search below (the Earth is the same in every save): first Madrigal's, by its tracks, then
+// the hills inland from Torre de la Sal. [x, y, the way over it, m it falls, ramp, the neighbours' records: foot, horse]
+const SPOTS = [
+  [52587.9, 60260, -0.604, 0.797, 2.23, 0.101, ['bruno', 4.8, 0.9], ['dani', 9.8, 1.1]],
+  [53479.8, 60232.7, 0.991, 0.137, 1.92, 0.099, ['bruno', 4.6, 0.9], ['dani', 9.5, 1.1]],
+  [51866.7, 61609.1, -0.993, -0.121, 1.85, 0.033, ['nilo', 4.5, 0.8], ['paco', 9.1, 1.1]],
+  [54514.4, 59265.3, -0.928, 0.372, 2.25, 0, ['lia', 4.4, 0.9], ['bruno', 10.1, 1.2]],
+  [55035.3, 59133.2, 0, 1, 1.86, 0, ['dani', 4.6, 0.8], ['rosa', 10.1, 1.1]],
+  [55810.2, 59973.4, -0.616, 0.788, 1.88, 0, ['lia', 4.3, 0.8], ['paco', 10.5, 1.2]],
+  [5358.3, -8796.5, -0.768, -0.64, 1.83, 0.178, ['bruno', 4.6, 0.8], ['dani', 9.5, 1.1]],
+  [-10188, -5983.8, -0.72, 0.694, 2.55, 0.003, ['bruno', 5.1, 0.9], ['dani', 6.9, 1.1]],
+  [-10636.6, -5255.9, -0.392, -0.92, 2.33, 0, ['nilo', 4.8, 0.9], ['paco', 9.9, 1.2]],
+  [-7672, -9927, -0.966, -0.259, 2.08, 0.004, ['lia', 4.3, 0.8], ['bruno', 9.7, 1.1]],
+  [-11846.3, -6980, -0.669, -0.743, 2.54, 0, ['dani', 5.1, 0.9], ['rosa', 7.4, 1.1]],
+  [1384.4, -13679.5, -0.889, -0.457, 2.25, 0.204, ['lia', 4.5, 0.9], ['paco', 11, 1.2]],
+].map(([x, y, dx, dy, drop, ramp, foot, horse], i) => ({ x, y, dx, dy, drop, ramp, n: i + 1, id: `${Math.round(x)},${Math.round(y)}`, best: { foot, horse } }));
 
 export class Jumps {
   constructor(game, races) {
@@ -133,20 +148,7 @@ export class Jumps {
   get recs() { return (this.races.best.jumps ||= {}); }
 
   // ---------- the places ----------
-  state() {
-    const w = this.game.world, gen = w?.gen, roads = gen?.roads;
-    if (!gen || !roads) return null;
-    let S = BY_SEED.get(gen.seed);
-    if (!S) { S = { list: [], it: null, done: false }; S.it = search(gen, roads, S.list); BY_SEED.set(gen.seed, S); }
-    return S;
-  }
-  // A little more of the search (steps: how many; Infinity: to the end). → the list once it is done, else null
-  spots(steps = 1) {
-    const S = this.state();
-    if (!S) return null;
-    for (let i = 0; i < steps && !S.done; i++) { try { if (S.it.next().done) S.done = true; } catch (e) { S.done = true; console.warn('jumps: search', e); } }
-    return S.done ? S.list : null;
-  }
+  spots() { return this.game.world?.gen?.roads ? SPOTS : null; }
   // Nothing built over its run-up, its edge or where one comes down (looked at again every 10 s)
   clear(s) {
     const g = this.game, w = g.world, now = g.time || 0, had = this.ok.get(s.id);
@@ -159,13 +161,13 @@ export class Jumps {
     this.ok.set(s.id, [ok, now + 10]);
     return ok;
   }
-  usable() { return (this.spots(Infinity) || []).filter(s => this.clear(s)); }
+  usable() { return (this.spots() || []).filter(s => this.clear(s)); }
 
   // ---------- each step (races.js update) ----------
   update(dt) {
     const g = this.game, p = g.player;
     if (!p || !g.world || dt <= 0) return;
-    const list = this.spots(1);
+    const list = this.spots();
     if (this.fly) return this.flying(dt);
     if (!list || g.scene !== g.world || p.inside) {
       this.lx = null;
@@ -275,13 +277,13 @@ export class Jumps {
 
   // ---------- the board (races.js board) ----------
   async board() {
-    const g = this.game, L = this.usable(), name = id => PEOPLE[id]?.name || id;
+    const g = this.game, L = this.usable().filter(s => Math.hypot(dxOf(s.x, HX), s.y - HY) < REACH), name = id => PEOPLE[id]?.name || id;
     if (!L.length) { await hud.say(t('jump.board'), [t('jump.none')]); return false; }
     const rec = (s, m) => { const me = this.recs[s.id]?.[m]; return me ? `${fmt(me[0])} m` : '—'; };
     const text = L.map(s => {
       const lines = ['foot', 'horse'].map(m => t('jump.rec', { mode: t(`race.mode.${m}`), who: name(s.best[m][0]), m: fmt(s.best[m][1]), me: rec(s, m) }));
       if (this.recs[s.id]?.car) lines.push(t('jump.rec_car', { me: rec(s, 'car') }));
-      return `${t('jump.line', { n: s.n, m: Math.round(Math.hypot(dxOf(s.x, HOME[0]), s.y - HOME[1]) / 10) * 10, dir: t(`place.dir.${dirOf8(dxOf(s.x, HOME[0]), s.y - HOME[1])}`) })}: ${lines.join(' · ')}`;
+      return `${t('jump.line', { n: s.n, m: Math.round(Math.hypot(dxOf(s.x, HX), s.y - HY) / 10) * 10, dir: t(`place.dir.${dirOf8(dxOf(s.x, HX), s.y - HY)}`) })}: ${lines.join(' · ')}`;
     }).join('\n');
     const pick = await hud.ask(t('jump.board'), `${t('jump.intro')}\n${text}`, [...L.map(s => t('jump.go', { n: s.n })), t('common.back')]);
     if (pick < 0 || pick >= L.length) return false;
@@ -295,8 +297,8 @@ export class Jumps {
   }
 
   // ---------- the console (pueblo.races.jumps) ----------
-  list() { return (this.spots(Infinity) || []).map(s => ({ n: s.n, id: s.id, x: r1(s.x), y: r1(s.y), dir: [Math.round(s.dx * 100) / 100, Math.round(s.dy * 100) / 100], drop: r1(s.drop), ramp: Math.round(s.ramp * 100) / 100, clear: this.clear(s), foot: s.best.foot.join(' '), horse: s.best.horse.join(' '), mine: this.recs[s.id] || null })); }
-  spot(n) { return (this.spots(Infinity) || []).find(s => s.n === n) || null; }
+  list() { return (this.spots() || []).map(s => ({ n: s.n, id: s.id, x: r1(s.x), y: r1(s.y), dir: [Math.round(s.dx * 100) / 100, Math.round(s.dy * 100) / 100], drop: r1(s.drop), ramp: Math.round(s.ramp * 100) / 100, clear: this.clear(s), foot: s.best.foot.join(' '), horse: s.best.horse.join(' '), mine: this.recs[s.id] || null })); }
+  spot(n) { return (this.spots() || []).find(s => s.n === n) || null; }
   // To its run-up (back metres from the edge), facing it
   tp(n, back = 25) {
     const s = this.spot(n), g = this.game, p = g.player;

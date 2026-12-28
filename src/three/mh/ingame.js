@@ -144,10 +144,18 @@ export function requestShape(look, mh, prio = 0) {
 }
 // The shape of a look made beforehand, kept with nobody wearing it (actors.js prewarm): queued, far behind the seen
 export const prebuildMh = (look, mh) => requestShape(look, mh, 1e6) === false && !!D && !!mh;
+// The clothes the street wears that are cut by code (wardrobe.js; 40-140 ms each, once): made one a call with the screen dark,
+// so that the first passers-by to come into view do not stop the game. true: one was made
+const SEWN = ['jeans', 'trainers', 'jumper', 'denim_jacket', 'rolled_shirt', 'leather_jacket', 'cargo_trousers', 'long_coat', 'dress'];
+export function sewNext() {
+  if (!D) return false;
+  for (let name; (name = SEWN.shift());) if (!D.garments.get(name)) { garment(D, name); return true; }
+  return false;
+}
 // A few ms of making (actors.js, each frame): the pending shapes, most wanted first, until the time is up
-export function runJobs(dark = false) {
+export function runJobs(dark = false, ms = BUDGET_MS) {
   if (!D) return;
-  const t0 = performance.now(), end = t0 + (dark ? DARK_MS : BUDGET_MS);
+  const t0 = performance.now(), end = t0 + (dark ? DARK_MS : ms);
   while (performance.now() < end) {
     let best = null;
     for (const s of SHAPES.values()) if (!s.ready && (!best || s.prio < best.prio)) best = s;
@@ -235,16 +243,20 @@ function smoothNormals(pos, idx) {
 }
 // A grid of points for the nearest one (cells of C metres): add(x, y, z, data), near(x, y, z, reach) → data or null
 function grid(C) {
+  const gap = (i, v) => { const lo = i * C - v - 1e-9, hi = v - i * C - C - 1e-9; return lo > 0 ? lo : hi > 0 ? hi : 0; };
   const cells = new Map(), key = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + (c + 512);
   return {
     add(x, y, z, d) { const k = key(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C)); let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(x, y, z, d); },
     near(x, y, z, reach) {
       let best = reach * reach, out = null;
       const cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C), R = Math.ceil(reach / C);
-      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
+      // (a cell farther than the nearest so far is not opened: gap, metres to a cell on one axis)
+      for (let a = -R; a <= R; a++) { const ga = gap(cx + a, x), qa = ga * ga; if (qa < best) for (let b = -R; b <= R; b++) { const gb = gap(cy + b, y), qb = qa + gb * gb; if (qb < best) for (let c = -R; c <= R; c++) {
+        const gc = gap(cz + c, z);
+        if (qb + gc * gc >= best) continue;
         const l = cells.get(key(cx + a, cy + b, cz + c));
         if (l) for (let j = 0; j < l.length; j += 4) { const dx = l[j] - x, dy = l[j + 1] - y, dz = l[j + 2] - z, dd = dx * dx + dy * dy + dz * dz; if (dd < best) { best = dd; out = l; out.at = j; } }
-      }
+      } } }
       return out && { x: out[out.at], y: out[out.at + 1], z: out[out.at + 2], d: out[out.at + 3], dist: Math.sqrt(best) };
     },
   };
@@ -1167,9 +1179,9 @@ function restOf(b) { const p = new THREE.Vector3(); for (let o = b; o?.isBone; o
 
 // ---- Who is made next (actors.js, each frame): those waiting ask for their shapes by distance, a few ms of making run,
 // and whoever has a shape ready puts it on (that costs about a millisecond)
-export function buildNext(waiting, dark = false) {
+export function buildNext(waiting, dark = false, ms) {
   if (!D) return;
   for (const [P, d] of waiting) requestShape(P.look, P.mhWant, d);
-  runJobs(dark);
+  runJobs(dark, ms);
   for (const [P] of waiting) if (shapeReady(P.look, P.mhWant)) P.wearMh();
 }

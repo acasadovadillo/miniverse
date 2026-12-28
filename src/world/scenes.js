@@ -499,7 +499,7 @@ export class Overworld {
     this.clock = 0;               // seconds of game time
     this.deltas = deltas;         // the player's changes per chunk: { removed: {key: time}, tilled: {tile: time}, placed: {tile: id}, v }; what is removed does not come back
     this.dirty = new Set();       // chunks with unsaved changes
-    this.merged = new Map();
+    this.merged = new Map(); this.mergedN = 0;
     this.wrapped = new Map();     // (the chunks beyond the seam, already shifted)
     this.village = buildVillage();
     this.gen = new WorldGen(seed);
@@ -997,10 +997,10 @@ export class Overworld {
     // same frame, a jolt of some 70 ms every 5 s on the Air)
     const key = `${cx},${cy}`, d = this.delta(cx, cy), bucket = Math.floor(this.clock / 5 + (cx * 0.6180339 + cy * 0.4142136) % 1);
     const m = this.merged.get(key);
-    // (on a hit, the key moves to the end: the cache drops the least used, not the first that came in)
-    if (m && m.v === (d?.v ?? -1) && m.bucket === bucket) { this.merged.delete(key); this.merged.set(key, m); return m.data; }
+    // (on a hit, the key moves to the end, if some have come in since: the cache drops the least used, not the first that came in)
+    if (m && m.v === (d?.v ?? -1) && m.bucket === bucket) { if (this.mergedN - m.n > 60) { m.n = this.mergedN; this.merged.delete(key); this.merged.set(key, m); } return m.data; }
     const data = this.mergeContent(cx, cy, d, this.gen.content(cx, cy).objects, true);
-    this.merged.set(key, { v: d?.v ?? -1, bucket, data });
+    this.merged.set(key, { v: d?.v ?? -1, bucket, data, n: ++this.mergedN });
     if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
     return data;
   }

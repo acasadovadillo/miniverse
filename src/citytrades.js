@@ -12,7 +12,8 @@ import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 
-export const TRADE_ACTS = { bank: 'bank', hairdresser: 'hair', restaurant: 'menu', hostel: 'room', clinic: 'doctor', dentist: 'teeth', physio: 'massage', garage: 'mend', lottery: 'scratch' };
+export const TRADE_ACTS = { bank: 'bank', hairdresser: 'hair', restaurant: 'menu', hostel: 'room', clinic: 'doctor', dentist: 'teeth', physio: 'massage', garage: 'mend', lottery: 'scratch', council: 'council', guards: 'guards' };
+const PLAIN = new Set(['bank', 'council', 'guards']);   // (they sell nothing)
 const BY_GARAGE = 30;   // (m from its door a car may be left to be mended)
 // Is there a garage of a town by (x, y)? (Whoever runs the world asks it too, for a guest's car: workshop.js)
 let garages = null;
@@ -26,9 +27,9 @@ export class CityTrades {
   get game() { return this.shops.city.game; }
   serve(o, P, w) {
     const N = { name: w.name }, act = P.act, S = this.shops;
-    const run = { bank: () => this.bank(w), hair: () => this.hair(w), menu: () => this.menu(w), room: () => this.room(w), doctor: () => this.doctor(w), teeth: () => this.care(w, 'teeth'), massage: () => this.care(w, 'massage'), mend: () => this.mend(o, w), scratch: () => this.scratch(w) }[act];
+    const run = { bank: () => this.bank(w), hair: () => this.hair(w), menu: () => this.menu(w), room: () => this.room(w), doctor: () => this.doctor(w), teeth: () => this.care(w, 'teeth'), massage: () => this.care(w, 'massage'), mend: () => this.mend(o, w), scratch: () => this.scratch(w), council: () => S.halls.plan(w, o), guards: () => this.game.police?.desk(w) }[act];
     const what = { menu: { price: FARE.menu }, room: { price: FARE.room }, teeth: { price: FARE.teeth }, massage: { price: FARE.massage }, scratch: { price: FARE.scratch } }[act] || {};
-    return { text: t('city.trade.' + act, { ...N, ...what }), run: () => { if (!S.isOpen(o)) { hud.toast(t('city.shop.closing', N)); S.tellHours(o); return; } this.done[act] = (this.done[act] || 0) + 1; S.halls.with(w, run); }, alt: act === 'bank' ? undefined : { text: t('city.shop.things', N), run: () => { S.buy(o, w, false); } } };
+    return { text: t('city.trade.' + act, { ...N, ...what }), run: () => { if (!S.isOpen(o)) { hud.toast(t('city.shop.closing', N)); S.tellHours(o); return; } this.done[act] = (this.done[act] || 0) + 1; S.halls.with(w, run); }, alt: PLAIN.has(act) ? undefined : { text: t('city.shop.things', N), run: () => { S.buy(o, w, false); } } };
   }
   pay(n) { return this.shops.halls.pay(n); }
   say(w, ...L) { return hud.say(w.name, L, { e: w }); }
@@ -71,8 +72,15 @@ export class CityTrades {
     if (!l || !this.pay(l[1])) return;
     await this.say(w, ...l[2]());
   }
-  // One's car, left by the door: all that is wrong with it
+  // At the garage: one's car mended, a new one asked for, or one's own sold (cardealer.js: as at the dealer's of the city)
   async mend(o, w) {
+    const D = this.game.dealer, V = this.game.vehicles;
+    if (!D || !V || V.off) return this.repair(o, w);
+    const i = await hud.ask(w.name, t('city.trade.garage.ask'), [t('city.trade.garage.mend'), t('city.trade.garage.cars'), t('npc.nilo.not_now')]);
+    if (i === 0) await this.repair(o, w); else if (i === 1) await D.desk(o, w);
+  }
+  // One's car, left by the door: all that is wrong with it
+  async repair(o, w) {
     const g = this.game, V = g.vehicles, [x, y] = this.shops.doorOf(o), L = [];
     for (const { id, rec } of V && !V.off ? V.list : []) if (V.ours(rec.o) && !V.occupants(id)[0] && Math.hypot(dxOf(rec.x, x), rec.y - y) < BY_GARAGE - 4) L.push([id, rec, mechanicPrice(rec)]);
     if (!L.length) { await this.say(w, t('city.trade.mend.none')); return; }

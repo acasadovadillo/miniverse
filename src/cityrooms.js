@@ -50,6 +50,8 @@ const FIT = {
   bazaar: { side: ['display_shelf', 'gondola', 'goods_crate'], back: ['display_shelf'], counter: 'shop_counter', window: [], aisles: 'gondola', wall: '#f5efe2', floor: ['slab', '#dedad0'] },
   lottery: { side: ['maceta'], back: ['estanteria'], counter: 'desk', window: ['maceta'], wait: 2, wall: '#e4eef4', floor: ['slab', '#dfe2e2'] },
   mill: { side: ['sack', 'barril', 'jar_shelf'], back: ['jar_shelf'], counter: 'shop_counter', window: ['sack'], mid: 'sack', wall: '#ecdcc4', floor: ['slab', '#b98f70'] },
+  council: { side: ['estanteria', 'maceta', 'cuadro_valle', 'estanteria'], back: ['estanteria', 'armario'], counter: 'desk', n: 2, window: ['maceta'], wait: 3, wall: '#efe6d0', floor: ['slab', '#d9c7a4'] },
+  guards: { side: ['estanteria', 'maceta', 'armario'], back: ['armario', 'estanteria'], counter: 'desk', n: 2, window: ['maceta'], wait: 3, wall: '#e6ebe2', floor: ['slab', '#c9ccc4'] },
   tattoo: { side: ['cuadro_noche', 'cuadro_flores', 'cuadro_mar', 'cuadro_valle'], back: ['estanteria'], counter: 'desk', window: ['sillon'], mid: 'tattoo_chair', wall: '#3b3d45', floor: ['slab', '#6d6d72'] },
 };
 export const fitOf = o => FIT[KINDS[o.kind]];

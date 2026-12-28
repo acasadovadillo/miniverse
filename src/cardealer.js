@@ -10,7 +10,8 @@ import { obb } from './world/fit.js';
 import { dxOf } from './world/planet.js';
 import { CITY } from './world/city.js';
 import { KINDS } from './citylook.js';
-import { at } from './cityrooms.js';
+import { at, doorSpan } from './cityrooms.js';
+import { garageBy } from './citytrades.js';
 import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
@@ -33,7 +34,7 @@ export function worthOf(r) {
   if (!C || !r.o || r.sc) return 0;
   return Math.max(LEAST, Math.round(C.price * BACK * (1 - WRECK * Math.min(1, (r.dm || 0) / 1000)) / 10000) * 10000);
 }
-const close = (x, y) => Math.hypot(dxOf(x, PLACE.x), y - PLACE.y) < REACH + 15;
+const close = (x, y) => Math.hypot(dxOf(x, PLACE.x), y - PLACE.y) < REACH + 15 || garageBy(x, y, REACH + 15);   // (or by a garage of a town, which orders them too)
 // Is anything kept in it (its boot, its glovebox, its bay)?
 const loaded = (w, id, r) => Object.values(vehicleBoxOf(w, id, vehicleChunk(r.x, r.y)) || {}).some(v => Array.isArray(v) && v.some(q => q && typeof q === 'object'));
 
@@ -120,7 +121,7 @@ export class CarDealer {
   }
   // Where a car of a kind fits in the street before its hall: on the pavement at either side of its door, or at the kerb. { x, y, a } or null
   place(o, kind) {
-    const V = this.game.vehicles, w = this.game.world, [hx, hy, cz] = specOf(kind).foot, a = Math.atan2(-o.ux, -o.uy), c = (o.hole[0] + o.hole[1]) / 2;
+    const V = this.game.vehicles, w = this.game.world, [hx, hy, cz] = specOf(kind).foot, a = Math.atan2(-o.ux, -o.uy), [h0, h1] = doorSpan(o), c = (h0 + h1) / 2;
     for (const q of [-1.75, -4.4]) for (const s of [c + 4.6, c - 4.6, c + 10, c - 10, c + 15.5, c - 15.5, c + 21, c - 21]) {
       const [x, y] = at(o, s, q);
       if (V.list.some(v => Math.hypot(dxOf(v.rec.x, x), v.rec.y - y) < 5) || V.free(w, obb(x, y, hx + 0.15, hy + 0.15, a), x, y)) continue;

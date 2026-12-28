@@ -13,6 +13,7 @@
 import { CAM } from './camera.js';
 import { ANIMALS } from './art/farm.js';
 import { ITEMS } from './items.js';
+import { KINDS } from './citylook.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { Profile } from './accounts.js';
@@ -86,8 +87,8 @@ export const GUIDE = [
   { id: 'work', money: 6000, items: [], steps: [stat('order', 'encargos'), stat('job', 'jobs_done'), stat('deal', 'tratos')] },
   { id: 'fun', money: 5000, items: [], steps: [stat('game', 'games_played'), on('call')] },
   { id: 'travel', money: 8000, items: [], steps: [on('coach'), stat('tower', 'faros'), stat('places', 'lugares', 3), now('city', g => g.city?.rooms.sold > 0), now('flat', g => !!g.city?.rooms.flats.up || (upstairs(g) >= 1 && !!g.city?.rooms.here?.home)), now('halls', g => { const D = g.city?.rooms.halls.done; return !!D && D.ticket + D.candle + D.plan > 0; }), now('way', g => g.passers?.asked > 0)] },
-  { id: 'police', money: 12000, items: [], when: g => !!g.police?.on, steps: [now('steal', g => !!g.vehicles?.seat && !!g.streetTheft?.got), now('stars', g => g.police?.stars > 0), now('away', g => !!g.police?.escaped), now('station', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 20)] },
-  { id: 'dealer', money: 10000, items: [], when: g => !!g.dealer && !g.vehicles?.off, steps: [now('shop', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 21), now('bank', g => !!g.loans?.seen), now('buy', g => g.dealer?.done.buy > 0)] },
+  { id: 'police', money: 12000, items: [], when: g => !!g.police?.on, steps: [now('steal', g => !!g.vehicles?.seat && !!g.streetTheft?.got), now('stars', g => g.police?.stars > 0), now('away', g => !!g.police?.escaped), now('station', g => !!g.city?.rooms.here && (g.city.rooms.here.kind === 20 || KINDS[g.city.rooms.here.kind] === 'guards'))] },
+  { id: 'dealer', money: 10000, items: [], when: g => !!g.dealer && !g.vehicles?.off, steps: [now('shop', g => !!g.city?.rooms.here && (g.city.rooms.here.kind === 21 || KINDS[g.city.rooms.here.kind] === 'garage')), now('bank', g => !!g.loans?.seen), now('buy', g => g.dealer?.done.buy > 0)] },
   { id: 'business', money: 10000, items: [], steps: [on('open')] },
   { id: 'couple', money: 5000, items: [], when: g => !!g.live?.joined, steps: [on('kiss'), on('hug')] },
 ].map(c => ({ ...c, items: c.items.filter(([id]) => ITEMS[id]) }));   // (an item of another version is left out)

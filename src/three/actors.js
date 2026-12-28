@@ -28,7 +28,7 @@ import { nearX } from '../world/planet.js';
 import { scaleOf } from '../herds.js';
 import { raceKey } from '../horsebreeds.js';
 import { RealPerson, realBaby, mhBaby, babyMh, prebuildReal, prebuildBody, prebuildStandIn, wearsMh, realReady, realStats } from './realperson.js';
-import { LEVEL_M, NEAR_MAX, buildNext, requestShape, setUploader } from './mh/ingame.js';
+import { LEVEL_M, NEAR_MAX, buildNext, requestShape, setUploader, sewNext } from './mh/ingame.js';
 import { heroOn, qualityOf, levelScale, isNear, isMiddle, isClose, faces, rankPeople, backPeople, FIRST_K } from './mh/tiers.js';
 import { mhOfLook } from './mh/folk.js';
 import { Settings, GFX } from '../settings.js';
@@ -415,7 +415,9 @@ export class Actors {
     this.fallScene = scene;
     if (this.dead3.list.length) this.dead3.step(dt);
     setUploader(this.view.renderer);
-    buildNext(this.mhWait, covered()); this.mhWait = [];   // (also the shapes asked for beforehand or for a new look: ingame.js runJobs)
+    if (covered()) sewNext();
+    // (less a frame riding or driving on Low: there the land goes by, and that has to be made too)
+    buildNext(this.mhWait, covered(), !GFX.mirror && (p?.mount || p?.driving || p?.aboard) ? 2 : undefined); this.mhWait = [];   // (also the shapes asked for beforehand or for a new look: ingame.js runJobs)
     if (this.rushing > 0) this.rushing--;
     this.count();
     // In caves and dungeons the player carries a lantern

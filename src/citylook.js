@@ -8,7 +8,7 @@ export const GROUND = 3, FLOOR = 3;   // m: how high the ground floor is, and ea
 export const heightOf = n => n * FLOOR;
 
 // The pictures of the fronts, by their layer (city3d.js paints them)
-export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, vera: 67, vdoor: 69, vwin: 70, vbare: 71, masonry: 72, barn: 73, lattice: 74, gate: 75, bdoor: 76, gwin: 78, owin: 80, attic: 82, loggia: 83, pdoor: 84, pwin: 89, pgar: 90, mdoor: 93, mwin: 94, mgar: 95, arch: 96, wrail: 97, local: 98, blind: 123, works: 124, N: 125 };
+export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, vera: 67, vdoor: 69, vwin: 70, vbare: 71, masonry: 72, barn: 73, lattice: 74, gate: 75, bdoor: 76, gwin: 78, owin: 80, attic: 82, loggia: 83, pdoor: 84, pwin: 89, pgar: 90, mdoor: 93, mwin: 94, mgar: 95, arch: 96, wrail: 97, local: 98, blind: 125, works: 126, N: 127 };
 // (from bdoor on, what the real fronts of Madrigal have, realLook: a balcony's door, a window framed in granite, one framed in colour, a low one
 // under the roof, a terrace set in; on the ground, in plaster, the street door in five colours, a window, a garage's door in three; in stone, the
 // same three; an arch of an arcade, and the turned balusters of a gallery of wood)
@@ -84,7 +84,7 @@ export function realLayer(K, f, b, nb) {
 // (the same signs in Spanish, for the shops of the Vera)
 export const SIGNS_ES = ['Modas', 'Panadería', 'Librería', 'Farmacia', 'Bodega', 'Frutería', 'Zapatería', 'Óptica', 'Relojería', 'Ferretería', 'Bar', 'Floristería', 'Tatuajes'];
 export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre', 'police', 'dealer', 'home',
-  'grocery', 'supermarket', 'sweets', 'butcher', 'bank', 'hairdresser', 'restaurant', 'hostel', 'clinic', 'dentist', 'physio', 'garage', 'metalwork', 'builders', 'timber', 'feed', 'pottery', 'frames', 'sewing', 'tobacconist', 'stationer', 'appliances', 'bazaar', 'lottery', 'mill'];   // (from market on, the great buildings: citygrand.js; from grocery on, the rest of the premises of a real town: LOCAL)
+  'grocery', 'supermarket', 'sweets', 'butcher', 'bank', 'hairdresser', 'restaurant', 'hostel', 'clinic', 'dentist', 'physio', 'garage', 'metalwork', 'builders', 'timber', 'feed', 'pottery', 'frames', 'sewing', 'tobacconist', 'stationer', 'appliances', 'bazaar', 'lottery', 'mill', 'council', 'guards'];   // (from market on, the great buildings: citygrand.js; from grocery on, the rest of the premises of a real town: LOCAL)
 // What a town's other premises are like, in the order of KINDS from grocery on: [its sign, its colour, what is seen in its window (three/city3d.js),
 // the picture of its other bays, how many bays it may take, how deep it may go in m, whether one goes in by a wide gate]
 export const LOCAL = [
@@ -94,10 +94,11 @@ export const LOCAL = [
   ['Cerrajería', '#4a4a4a', 'gate', L.works, 3, 11, true], ['Construcción', '#9a5a1c', 'gate', L.works, 3, 12, true], ['Maderas', '#6d4a25', 'gate', L.works, 3, 12, true], ['Piensos', '#5f6b2a', 'gate', L.works, 2, 10, true],
   ['Cerámica', '#a0562f', 'pots', L.blind, 2, 8], ['Cuadros', '#5a4632', 'frames', L.blind, 2, 8], ['Costura', '#7a3f5a', 'cloth', L.blind, 2, 7], ['Estanco', '#7a1f1f', 'sweets', L.blind, 2, 8],
   ['Papelería', '#2f4f7f', 'books', L.blind, 2, 8], ['Electro', '#24547f', 'machines', L.blind, 2, 9], ['Bazar', '#b5452a', 'packets', L.blind, 4, 14], ['Loterías', '#1f6f9a', 'blind', L.blind, 1, 6],
-  ['Molino', '#8a2f1c', 'tins', L.blind, 2, 9],
+  ['Molino', '#8a2f1c', 'tins', L.blind, 2, 9], ['Ayuntamiento', '#5b4a32', 'blind', L.blind, 3, 9], ['Guardia Civil', '#2f5a35', 'blind', L.blind, 3, 9],
 ];
 export const PORTAL = 13;   // (not a shop: the hall of a house, in by its street door)
 export const HOME = 22;     // (nor this one: a home, a shed, a workshop: homes.js)
+export const isCivic = k => k >= KINDS.length - 2;   // (the town hall and the Civil Guard post: no awning)
 export const isShop = k => k < PORTAL || k > HOME;   // (one that sells or serves behind a window of its own)
 export const frontLayer = k => (k > HOME ? L.local + k - HOME - 1 : k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.tattoo), windowLayer = k => (k > HOME ? LOCAL[k - HOME - 1][3] : L.window + k);
 // Where a shop's front has its things, in parts of the bay with the door: its window from A to B, its door from C to D; and, in parts of

@@ -14,7 +14,7 @@ import { monuments } from './monuments3d.js';
 import { SIDE, cellKey } from '../city.js';
 import { isAway } from '../world/away.js';
 import { besideLayer } from '../homes.js';
-import { L, MORE, SIGNS, SIGNS_ES, LOCAL, isShop, AWN, GROUND, FLOOR, heightOf, lookOf, realBay, realLayer, doorOf, frontLayer, windowLayer, PORTAL } from '../citylook.js';
+import { L, MORE, SIGNS, SIGNS_ES, LOCAL, isShop, isCivic, AWN, GROUND, FLOOR, heightOf, lookOf, realBay, realLayer, doorOf, frontLayer, windowLayer, PORTAL } from '../citylook.js';
 
 const S = 256, NEAR = 58, FAR = 175, BUDGET = 3;   // px of a picture; m from which one sees what stands out, and the houses at all (by the view distance); ms a frame
 
@@ -332,7 +332,7 @@ function relief(cell, ox, oz) {
         else if (K.real) { const z = K.real.floors[p.up - 2] === 'w' ? 1.08 : 0.62; B.tint('#5f432c'); box(-0.04, l + 0.04, T - 0.16, T - 0.02, 0, z, L.wall); B.tint('#ffffff'); box(-0.06, l + 0.06, T - 0.02, T + 0.1, 0, z + 0.08, L.teja); }
         else if (K.st !== 'glass') box(-0.04, l + 0.04, T - 0.28, T, 0, K.roof === L.teja ? 0.5 : 0.26, L.wall);   // (the eaves)
         // (the shops' awnings, from the foot of their sign)
-        for (const o of h.shops || []) if (o.part === h.parts.indexOf(p) && p.walls[o.wall][2] === ax && p.walls[o.wall][3] === ay && isShop(o.kind) && !o.gate && ihash(id, o.n, 21) < 0.3) { const x0 = o.b0 * s + 0.12, x1 = (o.b0 + o.bays) * s - 0.12, y = o.f + (Y + GROUND - o.f) * 0.74, r = (x1 - x0) / 2; B.tint(AWN[Math.floor(ihash(id, o.n, 22) * AWN.length)]); B.quad(at(x0, y - 0.45, 1.15), at(x1, y - 0.45, 1.15), at(x1, y, 0.03), at(x0, y, 0.03), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, r, 1], [L.awning, 1, id, 0]); B.quad(at(x0, y - 0.64, 1.15), at(x1, y - 0.64, 1.15), at(x1, y - 0.45, 1.15), at(x0, y - 0.45, 1.15), n, [0, 0, r, 0.2], [L.awning, 1, id, 0]); }
+        for (const o of h.shops || []) if (o.part === h.parts.indexOf(p) && p.walls[o.wall][2] === ax && p.walls[o.wall][3] === ay && isShop(o.kind) && !isCivic(o.kind) && !o.gate && ihash(id, o.n, 21) < 0.3) { const x0 = o.b0 * s + 0.12, x1 = (o.b0 + o.bays) * s - 0.12, y = o.f + (Y + GROUND - o.f) * 0.74, r = (x1 - x0) / 2; B.tint(AWN[Math.floor(ihash(id, o.n, 22) * AWN.length)]); B.quad(at(x0, y - 0.45, 1.15), at(x1, y - 0.45, 1.15), at(x1, y, 0.03), at(x0, y, 0.03), [n[0] * 0.4, 0.9, n[2] * 0.4], [0, 0, r, 1], [L.awning, 1, id, 0]); B.quad(at(x0, y - 0.64, 1.15), at(x1, y - 0.64, 1.15), at(x1, y - 0.45, 1.15), at(x0, y - 0.45, 1.15), n, [0, 0, r, 0.2], [L.awning, 1, id, 0]); }
         for (let f = 1; f < p.up && !K.bare; f++) {
           const y = Y + GROUND + (f - 1) * FLOOR;
           if (K.real) {   // (as it is noted down that it has: citylook.js)

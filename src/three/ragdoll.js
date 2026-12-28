@@ -119,7 +119,7 @@ export class Ragdoll {
       RANGE.forEach(([a, b], i) => this.keep(X[a], X[b], this.rng[i][0], this.rng[i][1]));
       for (const [a, b, d] of APART) this.keep(X[a], X[b], d, Infinity);
       this.hinges();
-      this.floor();
+      this.floor(!it);
     }
     this.still = most < SETTLE_V ? this.still + h : 0;
     if (this.still > SETTLE_S) this.settled = true;
@@ -148,10 +148,11 @@ export class Ragdoll {
     const along = off.dot(f) * side;
     if (along < 0) j.addScaledVector(f, -along * side);
   }
-  floor() {
-    const X = this.x, O = this.o;
+  // (read: the ground under each point is looked at once a step, not at every turn of it: they hardly move meanwhile)
+  floor(read = true) {
+    const X = this.x, O = this.o, H = (this.under ||= {});
     for (const n of NODES) {
-      const p = X[n], g0 = this.ground(p.x, p.z), rad = RAD[n];
+      const p = X[n], g0 = read ? (H[n] = this.ground(p.x, p.z)) : H[n], rad = RAD[n];
       // (out of a trunk or a wall sideways; onto a rock or a low thing from above)
       for (const c of this.near) {
         const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.h : Infinity;   // (a bed: onto its quilt, scenes.js MATTRESS)

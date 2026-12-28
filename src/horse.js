@@ -551,7 +551,7 @@ export class Horse {
   // horse trots BOLT_M away and stops (where whoever runs the world moves it: alone or hosting; a guest's stays beside)
   throwOff(a) {
     const g = this.game, p = g.player;
-    if (!p?.mount) return;
+    if (!p?.mount || !a) return;
     const fx = p.face?.x || 0, fy = p.face?.y || 0;
     g.ranch.dismount();
     if (p.mount) return;   // (refused: deep water with a big thing behind the saddle)

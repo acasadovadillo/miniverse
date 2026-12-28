@@ -459,7 +459,7 @@ export class Traffic {
       const C = g.combat, dmg = Math.round(Math.max(0, v - 2.2) * 1.1);
       if (g.gamemode === 'survival' && C && dmg > 0) C.hurt(dmg, 'run_over', v < 9 ? 1 : 0);
       g.body?.hit?.(); Audio.noiseHit?.(110, 0.3, Math.min(1, 0.35 + v / 14));
-      if (!g.dying) { p.mount ? g.horse?.throwOff?.() : g.down?.knock('thrown', { v: [c.ux * v * 0.6, 1.6 + Math.min(2.4, v * 0.22), c.uy * v * 0.6], s: 1.4 + Math.min(2.4, v / 5), hit: 'torso' }); }
+      if (!g.dying) { p.mount ? g.horse?.throwOff?.(g.horse.ridden) : g.down?.knock('thrown', { v: [c.ux * v * 0.6, 1.6 + Math.min(2.4, v * 0.22), c.uy * v * 0.6], s: 1.4 + Math.min(2.4, v / 5), hit: 'torso' }); }
       g.passers?.alarm(p.x, p.y, 14, null, 1);
       break;
     }

@@ -84,6 +84,7 @@ export class Explore {
     this.game = game;
     tradeWith(game);             // (the hamlets' trade reads the world's weather from it: hamlettrade.js)
     this.cache = new Map();      // "cx,cy" → the place there, a bare clearing ({ pad: true }) or null
+    this.nines = new Map();      // chunk → the places of its nine (see nine)
     this.layer = { add: (cx, cy, d, out) => this.addContent(cx, cy, d, out), hides: o => this.hides(o), far: (cx, cy) => this.farTree(cx, cy), farV: () => this.version, pad: (x, y) => this.padDist(x, y), padTo: (x, y, h, curve) => this.padTo(x, y, h, curve), padSig: () => this.version, padNear: (x0, y0, x1, y1) => this.padNear(x0, y0, x1, y1), blocks: (tx, ty) => this.blocks(tx, ty), baseAt: (layer, tx, ty) => this.baseAt(layer, tx, ty), lvlAt: (x, y, tx, ty) => this.lvlAt(x, y, tx, ty), deckAt: (x, y) => this.deckAt(x, y) };
     this.plans = new Map();      // what each place of now is laid out like (hamlets.js), by its key
     this.marks2 = {};
@@ -128,7 +129,7 @@ export class Explore {
   setPlaces(v) {
     this.places1 = v; this.marks = v?.k || {}; this.marks2 = v?.s || {};
     this.version++;
-    this.cache.clear(); this.aldeas.clear(); this.traders.clear(); this.described?.clear(); this.plans.clear(); this.lvls?.clear(); this.folk?.clear();
+    this.cache.clear(); this.nines.clear(); this.aldeas.clear(); this.traders.clear(); this.described?.clear(); this.plans.clear(); this.lvls?.clear(); this.folk?.clear();
     this.found = new Set(this.found);   // (so that the maps make their list again: ui/blips.js)
     this.foundN = -1;
     const w = this.world;
@@ -212,7 +213,7 @@ export class Explore {
     // (a lighthouse left behind is not lit; those of before, always, as they were)
     if (p?.kind === 'faro' && !p.legacy) { p = { ...p, lit: p.hito === 'faro' || stateOf(p) !== 'empty' }; if (p.form) p.lived = p.hito === 'faro' || stateOf(p) === 'lived'; }
     if (p && !p.legacy) p = this.grounded(p);
-    if (this.cache.size > 30000) this.cache.clear();
+    if (this.cache.size > 30000) this.cache.clear(); this.nines.clear();
     this.cache.set(k, p);
     return p;
   }
@@ -459,14 +460,22 @@ export class Explore {
     }
     return false;
   }
+  // The places there are in a chunk and the eight round it, kept (the ground's height asks for them thousands of times a
+  // frame, and there is hardly ever any). While the ground of one has not come yet, not kept: see entry
+  nine(cx, cy) {
+    const k = cx * 131072 + cy, hit = this.nines.get(k);
+    if (hit) return hit;
+    const L = [];
+    let far = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const p = this.entry(cx + dx, cy + dy); if (p) { L.push(p); if (p.far) far = true; } }
+    if (!far) { if (this.nines.size > 4000) this.nines.clear(); this.nines.set(k, L); }
+    return L;
+  }
   // How far (x, y) is from a place or from the houses of a hamlet (to level the ground to 0: see scenes.js, padK). Only
   // those whose ground is at 0: the hamlets and the places of before
   padDist(x, y) {
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
     let best = 99;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const p = this.entry(cx + dx, cy + dy);
-      if (!p) continue;
+    for (const p of this.nine(Math.floor(x / CHUNK), Math.floor(y / CHUNK))) {
       if (p.kind === 'aldea') { if (p.z) continue; const [x0, y0, x1, y1] = this.aldea(p).box, ex = Math.max(0, x0 - x, x - x1), ey = Math.max(0, y0 - y, y - y1); best = Math.min(best, Math.hypot(ex, ey)); }
       else if (!p.z && !NATURAL.has(p.kind) && p.hito !== 'puente') best = Math.min(best, Math.max(0, Math.hypot(x - p.x, y - p.y) - (sizeOf(p) || 2)));
     }
@@ -475,9 +484,7 @@ export class Explore {
   // The ground (h, as it is) next to the places that stand at their own height (p.z): flat there, and back to its own
   // height round them. curve(d): from 0 (flat) to 1 (as it is), at d from the place (scenes.js)
   padTo(x, y, h, curve) {
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const p = this.entry(cx + dx, cy + dy);
+    for (const p of this.nine(Math.floor(x / CHUNK), Math.floor(y / CHUNK))) {
       if (p && p.z && !NATURAL.has(p.kind) && p.hito !== 'roble') { const k = curve(Math.max(0, Math.hypot(x - p.x, y - p.y) - (sizeOf(p) || 2))); if (k < 1) h = p.z + (h - p.z) * k; }
     }
     return h;
@@ -751,7 +758,7 @@ export class Explore {
   // (and then the landmarks, and what the hamlets ahead are laid out like: one thing at a time) false: nothing left to do
   warmMore(p) {
     if (this.places1?.r !== FORM) return false;
-    if (!this.sites.hitos) { if (this.sites.hunt()) { this.version++; this.roadside.clear(); this.posts?.clear(); this.cache.clear(); this.plans.clear(); this.lvls?.clear(); this.described?.clear(); this.foundN = -1; const w = this.world; if (w?.merged) { w.merged.clear(); w.touches++; } } return true; }
+    if (!this.sites.hitos) { if (this.sites.hunt()) { this.version++; this.roadside.clear(); this.posts?.clear(); this.cache.clear(); this.nines.clear(); this.plans.clear(); this.lvls?.clear(); this.described?.clear(); this.foundN = -1; const w = this.world; if (w?.merged) { w.merged.clear(); w.touches++; } } return true; }
     for (const s of this.sites.near(p.x, p.y, 420, ['aldea', 'templo', 'faro'])) { const q = this.poiOf(s.key); if (q?.form && q.kind === s.kind && !this.plans.has(q.key)) { this.planOf(q); return true; } }
     // (and those the hamlet you are by may deal with, so that its stall opens at once: hamlettrade.js dealsOf)
     const H = TRADE_ON ? this.hamletNear(p.x, p.y, 60) : null;

@@ -25,7 +25,7 @@ import { blips } from './ui/blips.js';
 import { t, tList } from './i18n.js';
 import { apagada } from './opciones.js';
 
-const OFF = apagada('police'), DOOR = { x: -22693.9, y: -6864.7 };   // (the way out of the police station: citygrand.js HALLS '0,2/10')
+const OFF = apagada('police'), DOORS = [{ x: -22693.9, y: -6864.7, name: 'city.place.police' }, { x: 53101.4, y: 61535.2, name: 'city.place.guards' }];   // (the ways out of Castello's police station, citygrand.js HALLS '0,2/10', and of Madrigal's Civil Guard post, premises.js 'guards')
 // [heat, the stars it gives at least, m a person sees or hears it from, the stars it gives at most, s before the same again counts]
 export const CRIMES = {
   carjack: [1, 1, 26, 3, 3], break_in: [0.7, 1, 14, 2, 3], steal_patrol: [2.2, 2, 40, 4, 3], assault: [0.6, 1, 22, 2, 1.5], ko: [0.5, 1, 22, 3, 1.5], run_over: [1.2, 1, 32, 4, 0.8], kill: [2, 2, 34, 5, 0.5],
@@ -301,8 +301,8 @@ export class Police {
     const pay = Math.min(n, Math.max(0, Math.floor(g.money || 0))); if (pay) g.addMoney(-pay); this.gaveUp = true; this.over(true);
     hud.toast(t(pay ? 'police.desk.paid' : 'police.let_go', { n: pay }), 'warn'); g.onSave?.();
   }
-  // Before the door of the police station: the city's (its place is known, loaded or not), if it is within reach; or null
-  station() { const p = this.game.player; return Math.hypot(DOOR.x - p.x, DOOR.y - p.y) < 3500 ? DOOR : null; }
+  // Before the door of the police station: the town's (its place is known, loaded or not), if it is within reach; or null
+  station(r = 3500) { const p = this.game.player; return DOORS.find(D => Math.hypot(D.x - p.x, D.y - p.y) < r) || null; }
 
   // ---------- heard, and seen on the maps ----------
   sound(p) {
@@ -310,10 +310,10 @@ export class Police {
     if (b) (this.siren ||= sirenVoice({ remote: true })).at(b.x, b.y, b.h).on(); else if (this.siren) { this.siren.stop(); this.siren = null; }
   }
 }
-const GO = { ...DOOR, kind: 'place', id: 'police' };
 blips.source('police', (out, { game }) => {
   const P = game.police; if (!P?.on) return;
-  if (Math.hypot(DOOR.x - game.player.x, DOOR.y - game.player.y) < 1800) { const b = out.add('place', DOOR.x, DOOR.y); b.glyph = 'law'; b.color = '#8fb8ff'; b.name = t('city.place.police'); b.to = GO; }
+  const D = P.station(1800);
+  if (D) { const b = out.add('place', D.x, D.y); b.glyph = 'law'; b.color = '#8fb8ff'; b.name = t(D.name); b.to = { x: D.x, y: D.y, kind: 'place', id: 'police' }; }
   if (!P.stars) return;
   for (const c of game.traffic.cars) if (c.siren) { out.add('police', c.x, c.y); }
   for (const q of game.passers?.list || []) if (q.k >= COPS && (q.cop)) { const b = out.add('police', q.x, q.y); b.color = '#9cc0ff'; b.small = true; }

@@ -28,7 +28,7 @@ import { t, tList } from './i18n.js';
 // ---------- what they sell ----------
 const ids = (...l) => l.map(e => (typeof e === 'string' ? { id: e } : e)), of = (shop, but = []) => (SHOPS[shop]?.stock || []).filter(e => e.id && !but.includes(e.id));
 const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]], dealer: [[9, 21]],
-  supermarket: [[9, 21]], sweets: [[8, 14.5], [17, 21]], bank: [[8.5, 14.5]], hairdresser: [[9.5, 14], [16.5, 20.5]], restaurant: [[12.5, 17], [20, 24]], hostel: [[0, 24]], clinic: [[8, 22]], garage: [[8.5, 14], [16, 19.5]], metalwork: [[8.5, 14], [16, 19]], builders: [[8, 14], [16, 19.5]], bazaar: [[9.5, 21.5]], tobacconist: [[8.5, 14], [17, 20.5]] }, USUAL = [[9, 14], [17, 20.5]];
+  supermarket: [[9, 21]], sweets: [[8, 14.5], [17, 21]], bank: [[8.5, 14.5]], council: [[8, 15]], guards: [[0, 24]], hairdresser: [[9.5, 14], [16.5, 20.5]], restaurant: [[12.5, 17], [20, 24]], hostel: [[0, 24]], clinic: [[8, 22]], garage: [[8.5, 14], [16, 19.5]], metalwork: [[8.5, 14], [16, 19]], builders: [[8, 14], [16, 19.5]], bazaar: [[9.5, 21.5]], tobacconist: [[8.5, 14], [17, 20.5]] }, USUAL = [[9, 14], [17, 20.5]];
 const FEET = new Set(['botas', 'lined_boots', 'trainers', 'calcetines', 'wool_socks']);
 const STOCK = {
   clothes: () => of('clothier').filter(e => !FEET.has(e.id)),
@@ -53,7 +53,7 @@ const STOCK = {
   supermarket: () => ids({ id: 'pan' }, { id: 'bread_roll' }, { id: 'leche' }, 'huevo', 'mantequilla', 'nata', 'queso', 'harina', 'salt', 'manzana', 'tomate', 'potato', 'zanahoria', 'cabbage', 'carne_ave', 'carne_cerdo', 'sardina', 'mermelada', { id: 'apple_juice' }, { id: 'cerveza' }, { id: 'sidra' }, { id: 'soap' }, 'vela'),
   sweets: () => ids({ id: 'palomitas' }, { id: 'sponge_cake' }, { id: 'bread_roll' }, { id: 'pan' }, 'mermelada_fresa', 'miel', 'queso', { id: 'apple_juice' }, { id: 'paper_map' }),
   butcher: () => ids('carne_ave', 'carne_conejo', 'carne_cerdo', 'carne_cordero', 'carne_cabra', 'carne_vaca', 'manteca', 'queso_cabra', { id: 'pollo_asado' }),
-  bank: () => [], lottery: () => ids({ id: 'paper_map' }),
+  bank: () => [], council: () => [], guards: () => [], lottery: () => ids({ id: 'paper_map' }),
   hairdresser: () => ids({ id: 'soap' }, 'horquillas', 'diadema', 'flor_pelo'),
   restaurant: () => ids({ id: 'garlic_soup' }, { id: 'bean_stew' }, { id: 'sopa_verduras' }, { id: 'potato_omelette' }, { id: 'filete' }, { id: 'chuleta' }, { id: 'cordero_asado' }, { id: 'cabra_asada' }, { id: 'pescado_asado' }, { id: 'tarta_calabaza' }, { id: 'apple_juice' }, { id: 'cerveza' }, { id: 'sidra' }),
   hostel: () => ids({ id: 'tostada_miel' }, { id: 'bread_roll' }, 'chamomile_tea', { id: 'apple_juice' }, { id: 'soap' }, { id: 'paper_map' }),
@@ -179,7 +179,7 @@ export class CityShops {
     const used = new Set(L.map(l => l.P.who).filter(Boolean));
     for (const l of L) {
       let w = l.P.who;
-      const cop = KINDS[l.o.kind] === 'police'; for (let j = 0; !w && j < (cop ? 2 : FOLK); j++) { const k = cop ? FOLK + (l.i + j) % 2 : (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
+      const cop = KINDS[l.o.kind] === 'police' || KINDS[l.o.kind] === 'guards'; for (let j = 0; !w && j < (cop ? 2 : FOLK); j++) { const k = cop ? FOLK + (l.i + j) % 2 : (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
       if (!w) continue;
       used.add(w);
       if (w.post !== l.P) { const o = l.o, P = l.P, N = (isAway(l.x, l.y) ? NAMES_ES : NAMES)[w.look.sex]; if (w.post) w.post.who = null; w.post = P; P.who = w; w.shop = o; w.x = l.x; w.y = l.y; this.face(w); w.name = N[Math.floor(ihash(o.n, 3 + l.i, 41) * N.length)]; }

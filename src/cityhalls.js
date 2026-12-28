@@ -7,6 +7,7 @@ import { PORTAL, flatPlan } from './citylook.js';
 import { priceOf, rentOf } from './cityflats.js';
 import { ihash } from './util.js';
 import { CARS } from './cardealer.js';
+import { isAway } from './world/away.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t, tList } from './i18n.js';
@@ -56,10 +57,10 @@ export class CityHalls {
     hud.toast(t(k ? 'city.flat.rented' : 'city.flat.bought', { n: l.n, street: F.address(l.q) })); this.game.onSave?.();
   }
   // The plan of the city: what is round the Plaza Mayor, on the map
-  async plan(w) {
-    const g = this.game, n = g.places?.look?.reveal?.(CITY.x, CITY.y, PLAN_CHUNKS) || 0;
+  async plan(w, o = null) {
+    const g = this.game, vera = !!o && isAway(CITY.x + o.x, CITY.y + o.y), n = g.places?.look?.reveal?.(...(vera ? [CITY.x + o.x, CITY.y + o.y] : [CITY.x, CITY.y]), PLAN_CHUNKS) || 0;
     this.done.plan++;
-    await hud.say(w.name, [t(n ? 'city.hall.plan.given' : 'city.hall.plan.had'), t('city.hall.plan.sights')], { e: w });
+    await hud.say(w.name, [t(n ? 'city.hall.plan.given' : 'city.hall.plan.had'), t(vera ? 'city.hall.plan.vera' : 'city.hall.plan.sights')], { e: w });
   }
   // The day's play: once a day it lifts one's spirits
   async play(o, w) {
