@@ -33,6 +33,7 @@ import { SHARED } from '../livesync.js';
 import { GAME_VERSION, checkPublished } from '../version.js';
 import { showUpdateNotice, updateNoticeOpen } from './update.js';
 import { setNotice, syncNoticeText, expiryNoticeText, brokenNoticeText, showKeyCode, saveSettings } from './savesafety.js';
+import { namesSettings } from './ownnames.js';
 import { FE, alertBox, initMenuSounds, tabStrip, list, optionRow, legend, paneNav } from './frontend.js';
 import { initMainMenu, initCredits, dateText, versionText } from './mainmenu.js';
 import { initSingleMenu } from './singlemenu.js';
@@ -1202,12 +1203,13 @@ export function initMenus(game) {
     extra: (box, head) => {
       const line = text => { const p = document.createElement('p'); p.className = 'note'; p.textContent = text; box.append(p); };
       head(t('gui.settings.account.session'));
-      if (!Profile.id) { line(t('gui.settings.account.none')); return; }
+      if (!Profile.id) { line(t('gui.settings.account.none')); namesSettings(box, head); return; }
       line(t(Profile.admin ? 'gui.settings.account.admin' : 'gui.settings.account.user', { name: Profile.name || Profile.id }));
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn'; b.id = 'st-logout'; b.textContent = t('gui.menu.log_out');
       b.onclick = logOutFromSettings;
       box.append(b);
+      namesSettings(box, head);
       saveSettings(box, head, { onKey: () => { setNotice('key-lost', null); live.close(); findLive(); keyReminder(); settingsUI.refresh(); }, onCodeSeen: codeSeen });
     },
   });

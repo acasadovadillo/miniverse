@@ -8871,6 +8871,18 @@ async function soloTests(game) {
       { const q = V.raw('village'); V.write('village', { ...q, ...at, f: f0 }); V.scan(); }
     } finally { FP.run = null; game.admin = admin; game.money = money; clearKeys(); await goTo(game, 21, 26); }
   });
+  await test('own names (english): a file of car names is read, cleaned, shown, kept and taken off; a bad one changes nothing', async () => {
+    const B = await import('./brands.js'), K = 'pueblo-brotes:names', was = localStorage.getItem(K), before = B.brandName('coupe'), file = names => JSON.stringify({ 'miniverse-names': 1, names });
+    try {
+      B.setOwnNames(); const plain = B.brandName('coupe'), other = B.brandName('hatch');
+      for (const bad of ['', 'hello', '{}', '[]', 'null', file({}), file({ nothing: { make: 'A' } }), file({ coupe: { make: 5 } }), '{"names":{"coupe":{"make":"A"}}}', ' '.repeat(B.OWN_FILE_MAX) + file({ coupe: { make: 'A' } })])
+        check(B.setOwnNames(bad) === 0 && B.brandName('coupe') === plain && !localStorage.getItem(K), `a bad file: ${bad.slice(0, 40)}`);
+      check(B.setOwnNames('\uFEFF' + file({ coupe: { make: ' <b>Test</b> ', model: 'x'.repeat(99) }, __proto__: { make: 'P' }, nothing: { make: 'N' } })) === 1, 'one vehicle named');
+      check(B.brandName('coupe') === 'bTest/b ' + 'x'.repeat(40) && B.brandName('hatch') === other && !B.brandOf('nothing'), `the names: ${B.brandName('coupe')}`);
+      check(game.vehicles.name('coupe') === B.brandName('coupe') && B.readNames(localStorage.getItem(K))?.coupe, 'shown and kept');
+      check(B.setOwnNames() === 0 && B.brandName('coupe') === plain && !localStorage.getItem(K), 'taken off');
+    } finally { B.setOwnNames(was); check(B.brandName('coupe') === before, 'as before'); }
+  });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);
   // Moving at the tier k with real W events (tier 0 one press, 1 tap and press, 2 two taps and press), then let go:

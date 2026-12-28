@@ -614,7 +614,7 @@
  "gui.settings.tab_desc.interface": "Lo que se ve mientras juegas, el aspecto de los menús y tu color.",
  "gui.settings.tab_desc.audio": "La música, los efectos y su volumen.",
  "gui.settings.tab_desc.controls": "Lo que hacen las teclas y el ratón.",
- "gui.settings.tab_desc.account": "Tu sesión y el guardado de tu partida.",
+ "gui.settings.tab_desc.account": "Tu sesión, el guardado de tu partida y los nombres de los coches.",
  "gui.settings.row.hints": "Pistas de teclas",
  "gui.settings.desc.hints": "Las pistas que enseñan cada tecla, una sola vez, cuando hace falta (con la interfaz mínima).",
  "gui.settings.row.remarks": "Comentarios al pasar",
@@ -10235,5 +10235,14 @@
  "guide.dealer.shop": "Entra en el concesionario",
  "guide.dealer.shop.hint": "En Castelló, en la calle Asensi, al lado del Teatro Principal. En el mapa es el garaje azul, y abre de 9 a 21.",
  "guide.dealer.buy": "Compra un coche",
- "guide.dealer.buy.hint": "Habla con quien está en la mesa o acércate a uno de los expuestos. Eliges el color y te lo dejan en la puerta. También te compran el tuyo."
+ "guide.dealer.buy.hint": "Habla con quien está en la mesa o acércate a uno de los expuestos. Eliges el color y te lo dejan en la puerta. También te compran el tuyo.",
+ "names.title": "Nombres de los coches",
+ "names.text": "Puedes cargar un archivo con tus propias marcas y modelos. Se quedan en este dispositivo: nadie más los ve.",
+ "names.load": "Cargar archivo",
+ "names.off": "Usar los del juego",
+ "names.none": "Ahora: los nombres del juego.",
+ "names.now": "Ahora: tus nombres, en {n} vehículos.",
+ "names.done": "Hecho: tus nombres están puestos en {n} vehículos.",
+ "names.not_kept": "Tus nombres están puestos, pero este navegador no los guardará para la próxima vez.",
+ "names.bad": "Ese archivo no sirve. No ha cambiado nada."
 }

@@ -53,6 +53,48 @@ if (servedHere(globalThis.location) && opcion('modo') !== 'servidor' && !apagada
   catch (e) { if (!/fetch|load|import/i.test(String(e?.message))) console.warn('[brands] src/brands.local.js has an error, the invented names stay:', e?.message); }
 }
 
+// ---------- Your own names (Settings › Account › Car names; ui/ownnames.js) ----------
+// Anyone may load a file with their own names: they stay in this browser and are never sent, saved in the world nor
+// published. The file is JSON, { "miniverse-names": 1, "names": { id: { "make", "model" } } }; also read as the text of one.
+// Only the ids of the table count, and of each name up to NAME_MAX plain characters. They go over the local file's
+const OWN_KEY = 'pueblo-brotes:names', NAME_MAX = 40, FILE_MAX = 20000;
+export const OWN_FILE_MAX = FILE_MAX;
+const FIRST = JSON.parse(JSON.stringify(BRANDS));   // (the names there are without them)
+// A file's text → { id: { make?, model? } }, or null if it is not one of these files or has no name of use
+export function readNames(text) {
+  if (typeof text !== 'string' || text.length > FILE_MAX) return null;
+  let d; try { d = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { return null; }
+  if (d?.['miniverse-names'] !== 1 || !d.names || typeof d.names !== 'object') return null;
+  const out = {};
+  for (const id of Object.keys(FIRST)) {
+    const e = Object.hasOwn(d.names, id) ? d.names[id] : null;
+    for (const k of ['make', 'model']) {
+      const v = typeof e?.[k] === 'string' ? e[k].replace(/[\p{C}<>&"`]/gu, '').trim().slice(0, NAME_MAX) : '';
+      if (v) (out[id] ||= {})[k] = v;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+// How many vehicles have a name of yours now
+export let ownNames = 0;
+function putNames(names) {
+  for (const id of Object.keys(FIRST)) Object.assign(BRANDS[id], FIRST[id], names?.[id]);
+  ownNames = Object.keys(names || {}).length;
+}
+// Loads a file's text (at once, and for the next times): how many vehicles it names, 0 if it is of no use, -1 if they are
+// on but this browser does not let them be kept. Without a text, the names of before come back
+export function setOwnNames(text = null) {
+  const names = text === null ? null : readNames(text);
+  if (text !== null && !names) return 0;
+  putNames(names);
+  try { if (names) localStorage.setItem(OWN_KEY, JSON.stringify({ 'miniverse-names': 1, names })); else localStorage.removeItem(OWN_KEY); }
+  catch { return names ? -1 : 0; }
+  return ownNames;
+}
+if (typeof localStorage !== 'undefined' && opcion('modo') !== 'servidor' && !apagada('brands')) {
+  try { const s = localStorage.getItem(OWN_KEY); if (s) putNames(readNames(s)); } catch { /* (no storage: the names there are) */ }
+}
+
 // The entry of an id (null if there is none) and its name to show: "make model"
 export const brandOf = id => BRANDS[id] || null;
 export const brandName = id => { const b = BRANDS[id]; return b ? [b.make, b.model].filter(Boolean).join(' ') : ''; };

@@ -602,7 +602,7 @@
  "gui.settings.tab_desc.interface": "What is in sight while you play, the look of the menus and your colour.",
  "gui.settings.tab_desc.audio": "The music, the effects and how loud they are.",
  "gui.settings.tab_desc.controls": "What every key and the mouse do.",
- "gui.settings.tab_desc.account": "Your session and how your game is saved.",
+ "gui.settings.tab_desc.account": "Your session, how your game is saved and your car names.",
  "gui.settings.row.hints": "Key hints",
  "gui.settings.desc.hints": "The hints that teach each key, once, when you first need it (with the minimal interface).",
  "gui.settings.row.remarks": "Remarks from passers-by",
@@ -9686,5 +9686,14 @@
  "guide.dealer.shop": "Go into the car dealer",
  "guide.dealer.shop.hint": "In Castelló, in the Calle Asensi, by the Teatre Principal. It is on the map as a blue garage, and opens from 9 to 21.",
  "guide.dealer.buy": "Buy a car",
- "guide.dealer.buy.hint": "Talk to who is at the desk, or go up to one of those on show. You choose the colour and they leave it at the door. They buy yours back too."
+ "guide.dealer.buy.hint": "Talk to who is at the desk, or go up to one of those on show. You choose the colour and they leave it at the door. They buy yours back too.",
+ "names.title": "Car names",
+ "names.text": "You can load a file with your own makes and models. They stay on this device: nobody else sees them.",
+ "names.load": "Load a file",
+ "names.off": "Use the game's names",
+ "names.none": "Now: the game's names.",
+ "names.now": "Now: your names, for {n} vehicles.",
+ "names.done": "Done: your names are on {n} vehicles.",
+ "names.not_kept": "Your names are on, but this browser will not keep them for next time.",
+ "names.bad": "That file is no use here. Nothing has changed."
 }
