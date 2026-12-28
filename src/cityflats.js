@@ -31,7 +31,7 @@ export class CityFlats {
   join(w) {
     for (let n = 1; n < STOREYS; n++) {
       const S = w.storey(n);
-      S.layers.push({ add: (cx, cy, d, out) => { if (this.up?.n === n) this.walls(cx, cy, c => out.colliders.push({ ...c, zmin: undefined, zmax: undefined, up: undefined, tall: undefined })); }, baseAt: (layer, tx, ty) => (layer === 'roof' && this.up ? this.shops.roofAt(tx, ty, n) : null), inner: (tx, ty) => !!this.up && !!this.shops.roofAt(tx, ty, n), blocks: (tx, ty) => !this.up || !this.shops.flats.holds(this.up, tx + 0.5, ty + 0.5, 0.8) || this.up.look });
+      S.layers.push({ add: (cx, cy, d, out) => { if (this.up?.n === n) this.walls(cx, cy, c => out.colliders.push({ ...c, zmin: undefined, zmax: undefined, up: undefined, tall: undefined, camTop: c.tall })); }, baseAt: (layer, tx, ty) => (layer === 'roof' && this.up ? this.shops.roofAt(tx, ty, n) : null), inner: (tx, ty) => !!this.up && !!this.shops.roofAt(tx, ty, n), blocks: (tx, ty) => !this.up || !this.shops.flats.holds(this.up, tx + 0.5, ty + 0.5, 0.8) || this.up.look });
     }
   }
   walls(cx, cy, f) { for (const c of (this.up.cols ||= flatWalls(this.up.P, this.up.n))) if (Math.floor(c.obb.x / CHUNK) === cx && Math.floor(c.obb.y / CHUNK) === cy) f(c); }

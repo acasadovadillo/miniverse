@@ -812,7 +812,7 @@ export class View3D {
   camHits(c, x, y, z, g0, trunk, wall, cave) {
     if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.obb && c.city ? hitsCircle(c.obb, x, z, wall) : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
     const g = cave ? 0 : g0 ?? this.camGround(x, z);
-    if (c.city) return c.ceil !== undefined ? y > c.ceil - 0.2 && y < c.ceil + 1.5 : y < c.tall + 0.2;
+    if (c.city) return c.ceil !== undefined ? y > c.ceil - 0.2 && y < c.ceil + 1.5 : y < (c.tall ?? c.camTop ?? Infinity) + 0.2;   // (camTop: a wall or a thing of a floor up there, cityflats.js)
     const top = c.top !== undefined ? g + c.top : c.mattress ? g + c.mattress.over : c.low ? g + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
     return !(y > top + 0.1 || (c.zmax !== undefined && y > g + c.zmax + 0.1) || (c.zmin !== undefined && y < g + c.zmin));   // (zmin, zmax: a storey's, world/storey.js)
   }

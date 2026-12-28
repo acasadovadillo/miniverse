@@ -165,7 +165,7 @@ class Plan {
   // Every place one has to get to can be got to from (s, q): what stands in the way, by the shortest way there is, is taken out. By squares
   // of a hand; goals: [[s, q]…]
   clear(s, q, goals, times = 8) {
-    const S = 0.1, w = Math.ceil(this.W / S), d = Math.ceil(this.D / S), R = 0.3, B = new Int16Array(w * d);   // (0 free, -1 a wall, n the thing n - 1)
+    const S = 0.1, w = Math.ceil(this.W / S), d = Math.ceil(this.D / S), R = 0.34, B = new Int16Array(w * d);   // (0 free, -1 a wall, n the thing n - 1)
     const fill = ([a, b, c, e], v) => { for (let j = Math.max(0, Math.ceil((b - R) / S)); j <= Math.min(d - 1, Math.floor((e + R) / S)); j++) for (let i = Math.max(0, Math.ceil((a - R) / S)); i <= Math.min(w - 1, Math.floor((c + R) / S)); i++) if (B[j * w + i] !== -1) B[j * w + i] = v; };
     this.items.forEach((it, i) => { if (it.box && !FLAT(it.id)) fill(it.box, it.fixed ? -1 : i + 1); });
     for (const x of [[-1, 0, 0.1, this.D], [this.W - 0.1, 0, this.W + 1, this.D], [0, this.D - 0.05, this.W, this.D + 1], ...(this.hole ? [this.hole] : [])]) fill(x, -1);
@@ -284,7 +284,7 @@ export function upperRoom(U) {
   P.keep(...st.zone); if (more) P.put(st.id, st.s, st.q, st.a, { free: true }).fixed = true; else P.hole = st.hole;
   P.land = more && st.id === 'stairs' ? (st.a === IN ? [1.6, D - 0.6] : [0.55, D - 1.65]) : st.land;   // (where there is another flight over the one that came up, beside it)
   P.way = st.mouth; P.keep(P.land[0] - 0.4, P.land[1] - 0.45, P.land[0] + 0.8, P.land[1] + 0.45);
-  const side = st.id === 'stairs' && st.a === IN, sm = Math.max(W * 0.5, 2.4), big = W >= 5.6 && D >= 5 && W - sm > 2.1, qm = D - (D > 7 ? D * 0.42 : 2.1), ql = Math.min(side ? D - 4 : D - 1.9, big ? qm - 1.15 : D);
+  const side = st.id === 'stairs' && st.a === IN, sm = Math.max(W * 0.5, 2.4), big = W >= 5.6 && D >= 5 && W - sm > 2.1, qm = D - (D > 7 ? D * 0.42 : 2.1), ql = Math.min(side ? D - 4 : more && st.id === 'stairs' ? D - 2.25 : D - 1.9, big ? qm - 1.15 : D);
   if (farm) stock(P, [0, 0, W, D], ['sack', 'goods_crate', 'hay_pile', 'barril', 'estanteria', 'apple_basket'], Math.min(12, 3 + Math.floor(W * D / 7)));
   else if (big) {
     P.wall(sm, 0, sm, qm, qm - 1, qm - 0.15); P.wall(sm, qm, sm, D, qm + 0.35, qm + 1.2); P.wall(sm, qm, W, qm);

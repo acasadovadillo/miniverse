@@ -132,7 +132,7 @@ export function flatWalls(P, n) {
   for (const [a, b, c, d] of flatRoom(P).walls) wall(Math.min(a, c) - 0.06, Math.max(a, c) + 0.06, Math.min(b, d) - (a === c ? 0 : 0.06), Math.max(b, d) + (a === c ? 0 : 0.06));
   if (P.home) {   // (a home's floor is furnished, and has a rail round its stair)
     const R = flatRoom(P);
-    for (const it of R.items) { if (HUNG(it.id)) continue; const [x, y] = at(P, it.s, it.q), b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, ...z }); }
+    for (const it of R.items) { if (HUNG(it.id)) continue; const [x, y] = at(P, it.s, it.q), B = boxOf(it.id), b = placeBoxes([B], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, ...z, tall: P.h.y + n * 3 + B[4] }); }
     if (R.hole) wall(R.hole[0], R.hole[2], R.hole[1], R.hole[3]);
   }
   return L;

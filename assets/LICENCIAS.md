@@ -456,5 +456,6 @@ El suelo, las calles, los caminos, los edificios y los nombres de Castelló de l
 | Trazado y nombre de las calles, carreteras y caminos | Redes de Transporte (IGR-RT), Instituto Geográfico Nacional | CC BY 4.0, la misma mención |
 | Nombres de las localidades y de los parajes | Nomenclátor Geográfico Básico de España (NGBE), Instituto Geográfico Nacional | CC BY 4.0, «Obra derivada de NGBE, CC BY 4.0 ign.es» |
 | Planta, alturas, año y uso de los edificios | servicio INSPIRE de edificios, Dirección General del Catastro | datos transformados, con mención de la Dirección General del Catastro como fuente |
+| Madrigal de la Vera (Cáceres): suelo, calles, caminos, línea del municipio, nombres y edificios | MDT05, MDT25, MDT200, Redes de Transporte, NGBE y Unidades Administrativas del Instituto Geográfico Nacional; servicio INSPIRE de edificios de la Dirección General del Catastro | como las filas de arriba: obra derivada, CC BY 4.0 scne.es, y datos transformados del Catastro |
 
 Las fachadas, los colores, los comercios, los árboles, las farolas y los monumentos (`src/three/city3d.js`, `src/three/monuments3d.js`) son dibujos y modelos propios.
