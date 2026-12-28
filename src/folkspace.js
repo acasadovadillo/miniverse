@@ -32,6 +32,7 @@ export class FolkSpace {
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here) add(e, false);
     for (const e of g.places?.traders?.values?.() || []) add(e, false);
     for (const e of g.clothes?.people || []) add(e, true);
+    for (const e of g.passers?.people || []) add(e, false);
     return L;
   }
   // Can somebody stand at (x, y)? (looked up tile by tile, forgotten each second: something may be built)

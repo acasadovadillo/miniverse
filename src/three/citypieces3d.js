@@ -198,6 +198,13 @@ export const CITY_THINGS = {
     m.geo('dark0', DISC, 0, 0.867, 0, [-Math.PI / 2, 0, 0], [0.18, 0.18, 1]);
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; m.box('iron', Math.sin(a) * 0.2 - 0.008, 0.4, Math.cos(a) * 0.2 - 0.008, Math.sin(a) * 0.2 + 0.008, 0.83, Math.cos(a) * 0.2 + 0.008); }
   },
+  // A traffic light: its post, the head with the three lenses for the cars (+z), and that of the people on foot, to its side. The lens
+  // that is lit: traffic3d.js (LENS), at the city's time
+  traffic_light(m) {
+    m.cyl('iron', 0, 0, 0, 0.12, 0.1, 0.12, 12).cyl('iron', 0, 0.12, 0, 0.055, 0.05, 3.2, 10);
+    m.box('soot', -0.15, 2.38, -0.08, 0.15, 3.22, 0.115).box('soot', -0.255, 1.96, -0.1, -0.05, 2.42, 0.1);
+    for (const y of [3.06, 2.8, 2.54]) { m.geo('iron', new THREE.CylinderGeometry(0.115, 0.115, 0.11, 14, 1, true, -Math.PI * 0.62, Math.PI * 1.24), 0, y, 0.165, [Math.PI / 2, 0, 0]); m.cyl('soot', 0, y, 0.115, 0.001, 0.001, 0.001, 3); }
+  },
   // A bollard: no car goes past it
   bollard(m) { m.cyl('iron', 0, 0, 0, 0.13, 0.11, 0.1, 12).cyl('iron', 0, 0.1, 0, 0.07, 0.06, 0.62, 12).cyl('iron', 0, 0.72, 0, 0.085, 0.085, 0.05, 12).ball('iron', 0, 0.8, 0, 0.075); },
   // ---------- what is in its great buildings (citygrand.js) ----------

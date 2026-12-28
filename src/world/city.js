@@ -222,6 +222,31 @@ export function cityStreet(x, y) {
   return last;
 }
 
+// ---------- which way one drives, and where cars are parked ----------
+// Of a street: { one: 0 both ways, 1 only along its points, -1 only against them; park: 1 cars parked on its right, 2 on its left, 3 both }.
+// The narrow ones are one way, and part of the wide; the same all along a street, by its name. For the lines painted on it, the traffic
+// and the parked cars (streetnet.js)
+export const PARK_W = 2.05, SLOT = 5.7;   // m wide, and long, a place to park
+export function wayOf(s) {
+  if (s.way) return s.way;
+  if (s.kind !== STREET) return (s.way = { one: 0, park: 0 });
+  let h = 11; if (s.name) for (let i = 0; i < s.name.length; i++) h = (Math.imul(h, 33) ^ s.name.charCodeAt(i)) >>> 0; else h = (Math.imul(Math.round(s.pts[0]), 73856093) ^ Math.imul(Math.round(s.pts[1]), 19349663)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; const r = (h % 1000) / 1000, p = s.pts, n = p.length;
+  if (s.half >= 3 && r > 0.42) return (s.way = { one: 0, park: 0 });
+  // (its direction: by the axis of the plan it goes nearest to, so that all its links agree)
+  const dx = p[n - 2] - p[0], dy = p[n - 1] - p[1], a = dx * 0.88 + dy * 0.47, b = dy * 0.88 - dx * 0.47, along = Math.abs(a) > Math.abs(b) ? a : b * (h & 4096 ? 1 : -1);
+  const one = (along >= 0) === !!(h & 8192) ? 1 : -1, side = (h & 16384 ? 1 : 2);
+  const park = s.half < 2.3 || s.len < 24 ? 0 : s.half >= 3.5 ? 3 : one > 0 ? side : 3 - side;
+  return (s.way = { one, park });
+}
+// Its places to park, along it: { m0 (where the first begins), n } (of each side that has them), or null
+export function parkOf(s) {
+  if (s.places !== undefined) return s.places;
+  if (!wayOf(s).park) return (s.places = null);
+  const a = s.e0 > 2 ? s.half + 9 : 3, b = s.len - (s.e1 > 2 ? s.half + 9 : 3), n = Math.floor((b - a) / SLOT);
+  return (s.places = n > 0 ? { m0: (a + b - n * SLOT) / 2, n } : null);
+}
+
 // ---------- the paint of the ground (ground.js paintPixels) ----------
 const TAR = [74, 75, 78], TAR2 = [92, 92, 93], LINE = [214, 214, 208], KERB = [168, 164, 156], SLAB = [158, 152, 142], SLAB2 = [176, 168, 154], STONE = [170, 158, 138], DIRT = [138, 120, 92];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -246,8 +271,16 @@ export function cityPaint(x, y, col, L) {
       else if (S.len > 26 && z > S.half + 3.4 && z < S.half + 6.6 && S.half >= 1.7) {   // (a zebra crossing, its bars along the street)
         const dx = q0[3] - q0[1], dy = q0[4] - q0[2], l = q0[6] || 1, side = ((x - q0[1]) * dy - (y - q0[2]) * dx) / l;
         if ((((side + 40) % 1) + 1) % 1 < 0.5 && off0 < S.half - 0.25) c = mix(c, LINE, wear);
-      } else if (S.half >= 3 && z > S.half + 7.4 && off0 < 0.1 && along % 6 < 2.6) c = mix(c, LINE, wear * 0.9);
-      else if (S.half >= 2.6 && z > S.half + 7 && z < S.half + 7.4 && off0 < S.half - 0.2) c = mix(c, LINE, wear * 0.8);   // (where one stops)
+      } else {
+        const w = wayOf(S), P = parkOf(S), D1 = ((y - q0[2]) * (q0[3] - q0[1]) - (x - q0[1]) * (q0[4] - q0[2])) / (q0[6] || 1);   // (m to its right)
+        if (S.half >= 3 && !w.one && z > S.half + 7.4 && off0 < 0.1 && a % 6 < 2.6) c = mix(c, LINE, wear * 0.9);
+        // (where one stops: only across the lane of those who arrive)
+        else if (S.half >= 2.6 && z > S.half + 7 && z < S.half + 7.4 && off0 < S.half - 0.2 && (w.one ? (w.one > 0) === (far < near) : (D1 > 0) === (far < near))) c = mix(c, LINE, wear * 0.8);
+        else if (P && (D1 > 0 ? w.park & 1 : w.park & 2) && a > P.m0 - 0.05 && a < P.m0 + P.n * SLOT + 0.05) {   // (the places to park)
+          const e1 = S.half - off0, m = (a - P.m0) % SLOT;
+          if (e1 < PARK_W && (e1 > PARK_W - 0.1 || m < 0.06 || m > SLOT - 0.06)) c = mix(c, LINE, wear * 0.75);
+        }
+      }
     }
     c.tar = true;
     return c;

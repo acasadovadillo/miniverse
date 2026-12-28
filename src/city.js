@@ -5,6 +5,7 @@
 //
 // What is kept, in metres from CITY: the corners of every part of every house, its rings and its walls in the open air.
 import { CITY, BLOCK, inCity, cityOwn, landAt, streetAt, BUILT, needLand, fetchLand, onLand, forget, blockHouses, townUrl } from './world/city.js';
+import { postsIn } from './world/streetnet.js';
 import { CHUNK } from './world/gen.js';
 import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
@@ -198,14 +199,17 @@ export class City {
     for (const o of this.doors.get(k) || []) for (const c of o.grand ? [] : roomWalls(o)) out.colliders.push(c);
     this.rooms.flats.add(cx, cy, out);
     if (T) for (const o of T) if (d?.removed?.[o.key] === undefined) { out.objects.push(o); out.colliders.push(o.col); }
-    if (L) {
+    const posts = postsIn(cx, cy);   // (the traffic lights: world/streetnet.js)
+    if (L || posts) {
       const placed = {}, pos = {};
-      for (const [x, y, yaw] of L) { const t = `${Math.floor(x)},${Math.floor(y)}`; if (!placed[t]) { placed[t] = 'street_lamp'; pos[`placed:${t}`] = [x, y, yaw]; } }
+      for (const [x, y, yaw] of posts || []) { const t = `${Math.floor(x)},${Math.floor(y)}`; placed[t] = 'traffic_light'; pos[`placed:${t}`] = [x, y, yaw]; }
+      for (const [x, y, yaw] of L || []) { const t = `${Math.floor(x)},${Math.floor(y)}`; if (!placed[t]) { placed[t] = 'street_lamp'; pos[`placed:${t}`] = [x, y, yaw]; } }
       this.world.addBuilt({ placed, pos }, out, true);
     }
   }
   // The height a lamp stands at: the ground's there (what is placed is drawn at its tile's level)
   lampLvl(tx, ty) {
+    for (const l of postsIn(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)) || []) if (Math.floor(l[0]) === tx && Math.floor(l[1]) === ty) return (l[5] ??= this.world.gen.groundAt(l[0], l[1]));
     if (!this.lamps.size) return null;
     const L = this.lamps.get(this.key(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)));
     if (L) for (const l of L) if (Math.floor(l[0]) === tx && Math.floor(l[1]) === ty) return (l[4] ??= this.world.gen.groundAt(l[0], l[1]));

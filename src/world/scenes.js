@@ -187,7 +187,7 @@ function upView(d) {
 const NO_VILLAGE = { built: {}, colliders: [] };
 // What can be put up on an upper floor: furniture and stations, not what needs the ground (wells, watchtowers, decks, the
 // waterwheel) nor what rolls (the wheelbarrow, the cart)
-const upFits = id => !!ITEMS[id] && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
+const upFits = id => !!ITEMS[id] && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== 'traffic_light' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
 // W: the world, or a storey of it (one goes on top of another: storey.js STOREYS). G: the ground's; isUp: how many floors up
 // Is there anything in that chunk on a storey over this one? (in the flats of the city there may be nothing on those between)
 function builtOver(W, key) {
@@ -420,6 +420,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   else if (id === 'awning') { /* (over one's head: nothing to bump into) */ }
   else if (id === 'parasol') colliders.push({ x, y, r: 0.22, free: true });   // (its foot)
   else if (id === 'stage_curtain') { /* (cloth: one goes through it) */ }
+  else if (id === 'traffic_light') colliders.push({ x, y, r: 0.13, free: true });   // (its post)
   else if (id === 'bollard') colliders.push({ x, y, r: 0.12, free: true, rail: 0.85 });
   else if (id === 'plaza_fountain') colliders.push({ x, y, r: FOUNT_R, free: true });
   else if (id === 'windmill') colliders.push({ x, y, r: MILL_R, free: true });   // (its round tower: the sails go over one's head)
@@ -2228,7 +2229,7 @@ export class Overworld {
   storey(n) { let s = this; for (let i = 0; i < n; i++) s = s.upper; return s; }
   storeyAt(x, y, z) { return this.storey(this.upstairs(x, y, z || 0)); }
   collidersNear(x, y) {
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.vehicleColliders || []), ...(this.coachColliders || []), ...(this.fairColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls; the stagecoaches standing, coach.js walls; the travelling fair's booths while it is on, fair.js)
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.trafficColliders || []), ...(this.vehicleColliders || []), ...(this.coachColliders || []), ...(this.fairColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls; the stagecoaches standing, coach.js walls; the travelling fair's booths while it is on, fair.js)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
     return out;
   }

@@ -468,6 +468,7 @@ export class Vehicles {
     if (g.loosebig) try { g.loosebig.ram(D); } catch (e) { reportFault(e, 'LooseBig.ram'); }   // (a log or a sack in its way: knocked ahead, loosebig.js)
     // What it hit: a player hit hard is thrown, in their own game ('vhit'); a crash sounds
     for (const h of D.hits.splice(0)) {
+      if (h.kind === 'traffic') { g.traffic?.bumped(h.id, h.v); continue; }
       if (h.kind === 'player' && h.v > KNOCK_V && h.conn !== undefined && !(g.time - (this.hitAt.get(h.id) ?? -99) < HIT_EVERY)) {
         this.hitAt.set(h.id, g.time);
         g.live?.net?.send({ t: 'vhit', id, vx: r2(h.dir.x * h.v * h.sign), vy: r2(h.dir.z * h.v * h.sign), v: r2(h.v) }, h.conn);
@@ -1136,6 +1137,7 @@ export class Vehicles {
     for (const wl of g.wildlife?.list || []) if (wl.id !== undefined) add('w:' + wl.id, wl, 0.5, 'animal', wl.id);
     // (the stagecoaches standing near, coach.js walls: their bodies and their horses)
     (W.coachColliders || []).forEach((c, i) => { const b = c.obb; if (near(b.x, b.y)) out.push({ key: `s:${c.coach}:${i}`, x: nearX(b.x, x), y: b.y, h: W.surfaceAt(b.x, b.y), a: Math.atan2(b.vx, b.vy), box: [b.hx, 1, b.hy, 0], kind: 'coach', id: c.coach }); });
+    g.traffic?.movers(x, y, r, out);   // (the cars of a town: traffic.js)
     for (const { id, rec } of this.list) {
       if (id === self) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec), S = specOf(rec.k);

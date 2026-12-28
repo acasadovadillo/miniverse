@@ -159,6 +159,9 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null, climb: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
   jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null, tala: null,
+  // The cars and the people of the towns (city phase 3): trafico (?trafico=0: no cars driving nor parked; src/traffic.js), peatones
+  // (?peatones=0: nobody on the pavements; src/passers.js)
+  trafico: null, peatones: null,
   romper: null, tuberias: null, planta2: null,
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,

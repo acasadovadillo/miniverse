@@ -162,6 +162,7 @@ export class Social {
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
     for (const e of g.works?.workers || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
     for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
+    for (const e of g.passers?.people || []) if (!e.hidden && !e.dead) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (those on a town's pavements: passers.js)
     for (const e of g.bounty?.people || []) if (!e.hidden && !e.tied) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (a bounty hunter, an outlaw: bounty.js)
     // (the people of the hamlets, the lighthouse and the fold, and the hamlets' traders: strangers with a hamlet of their own,
     // hamletfolk.js, explore.js; fid is their key, as in a fist fight: brawl.js)
@@ -316,7 +317,7 @@ export class Social {
       if (a) c.e.crossAt = performance.now();   // (no smile for a while: three/idle.js)
       // (a traveller of the roads: no friendship, no reputation; their own answer, here only. Somebody of a hamlet: every game
       // has them, so their answer goes too, by indexes, as a neighbour's: heard)
-      const r = c.e.bounty && g.bounty ? g.bounty.answer(c.e, a) : c.e.encounter ? g.encounters.answer(c.e, a) : c.e.fid ? this.folkReply(c.e, a) : g.travellers.answer(c.e, a);
+      const r = c.e.bounty && g.bounty ? g.bounty.answer(c.e, a) : c.e.passer ? g.passers.answer(c.e, a) : c.e.encounter ? g.encounters.answer(c.e, a) : c.e.fid ? this.folkReply(c.e, a) : g.travellers.answer(c.e, a);
       if (c.e.fid && r.key) Object.assign(msg, { hf: c.e.fid, fk: FOLK_REPLIES.indexOf(r.key), rl: r.li, rg: EMOTE_KINDS.indexOf(r.gesture) });
       this.later(() => this.reply(c.e, r.text, r.gesture, c.name, true));
     } else if (c) {

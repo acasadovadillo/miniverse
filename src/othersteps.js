@@ -55,6 +55,7 @@ export class OtherSteps {
     for (const q of g.travellers?.people || []) look(q);
     for (const q of g.encounters?.people || []) look(q);
     for (const q of g.bounty?.people || []) look(q);
+    for (const q of g.passers?.people || []) look(q);
     for (const q of g.works?.workers || []) look(q);
     for (const l of g.places?.folk?.values?.() || []) for (const q of l || []) if (q?.here) look(q);
     if (g.live?.joined) for (const peer of g.live.peers?.values?.() || []) if (peer.sc === 'world' && peer.entity) look(peer.entity);
