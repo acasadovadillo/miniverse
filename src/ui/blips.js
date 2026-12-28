@@ -50,6 +50,7 @@ export const KINDS = {
   neighbor: { glyph: 'person', color: '#bfe3ff', filter: 'people', legend: 'gui.map.neighbors', pri: 20, mini: false },
   player: { glyph: 'player', color: '#8fb2ff', filter: 'people', legend: 'gui.players.title', pri: 75, mini: true },
   constable: { glyph: 'dot', color: '#ff4f42', filter: 'people', legend: 'map.legend.constable', pri: 92, mini: true, track: true },
+  police: { glyph: 'dot', color: '#4d8dff', filter: 'people', legend: 'map.legend.police', pri: 91, mini: true, track: true },   // (those after you in a town: police.js)
   partner: { glyph: 'partner', color: '#ff8fbd', filter: 'people', legend: 'map.legend.partner', pri: 85, mini: true },
   horse: { glyph: 'horse', color: '#e0b27c', filter: 'animals', legend: 'map.legend.horse', pri: 70, mini: true },
   dog: { glyph: 'dog', color: '#e6cfa4', filter: 'animals', legend: 'map.legend.pets', pri: 40, mini: true },

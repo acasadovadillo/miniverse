@@ -18,6 +18,7 @@ export class CityHalls {
   serve(o, P, w) {
     const N = { name: w.name }, act = (text, run, alt) => ({ text, run, alt });
     if (P.act === 'registry') return act(t('city.hall.registry', N), () => { this.with(w, () => this.registry(o, w)); });
+    if (P.act === 'police') return act(t('police.desk', N), () => { this.with(w, () => this.game.police?.desk(w)); });
     if (P.act === 'plan') return act(t('city.hall.plan', N), () => { this.with(w, () => this.plan(w)); });
     if (P.act === 'tickets') return act(t('city.hall.tickets', { n: TICKET }), () => { this.with(w, () => this.play(o, w)); });
     if (P.act === 'mail') { const D = this.game.ranch?.dovecote?.(); return D && act(D.text === t('ranch.dove.idle') ? t('city.hall.mail', N) : D.text, () => { w.faceTo(...this.to(w)); D.text === t('ranch.dove.idle') ? hud.toast(t('city.hall.mail.how')) : D.run(); }); }

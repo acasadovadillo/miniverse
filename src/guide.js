@@ -86,6 +86,7 @@ export const GUIDE = [
   { id: 'work', money: 60, items: [], steps: [stat('order', 'encargos'), stat('job', 'jobs_done'), stat('deal', 'tratos')] },
   { id: 'fun', money: 50, items: [], steps: [stat('game', 'games_played'), on('call')] },
   { id: 'travel', money: 80, items: [], steps: [on('coach'), stat('tower', 'faros'), stat('places', 'lugares', 3), now('city', g => g.city?.rooms.sold > 0), now('flat', g => !!g.city?.rooms.flats.up), now('halls', g => { const D = g.city?.rooms.halls.done; return !!D && D.ticket + D.candle + D.plan > 0; }), now('way', g => g.passers?.asked > 0)] },
+  { id: 'police', money: 120, items: [], when: g => !!g.police?.on, steps: [now('steal', g => !!g.vehicles?.seat && !!g.streetTheft?.got), now('stars', g => g.police?.stars > 0), now('away', g => !!g.police?.escaped), now('station', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 20)] },
   { id: 'business', money: 100, items: [], steps: [on('open')] },
   { id: 'couple', money: 50, items: [], when: g => !!g.live?.joined, steps: [on('kiss'), on('hug')] },
 ].map(c => ({ ...c, items: c.items.filter(([id]) => ITEMS[id]) }));   // (an item of another version is left out)

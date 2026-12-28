@@ -4,6 +4,7 @@ import { City } from './city.js';
 import { TownShare } from './townshare.js';
 import { Traffic } from './traffic.js';
 import { Passers } from './passers.js';
+import { Police } from './police.js';
 import { StreetTheft } from './streettheft.js';
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H, splitUp } from './world/storey.js';
@@ -450,6 +451,7 @@ export class Game {
     this.city = this.addSystem(new City(this, CityShops));   // (Castelló, 26 km from the village: src/city.js)
     this.townshare = this.addSystem(new TownShare(this));   // (the same cars and people for all who play: src/townshare.js; before both)
     this.traffic = this.addSystem(new Traffic(this));   // (the cars of the towns, driving and parked: src/traffic.js)
+    this.police = this.addSystem(new Police(this));   // (the police of the towns and how much they want you: src/police.js)
     this.streetTheft = this.addSystem(new StreetTheft(this));   // (taking a car of the street: src/streettheft.js)
     this.passers = this.addSystem(new Passers(this));   // (the people on their pavements: src/passers.js; after the traffic, whose cars they look at)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
@@ -2149,6 +2151,7 @@ export class Game {
     try { this.wheel?.frame(); } catch (e) { reportFault(e, 'ToolWheel.frame'); }   // (the tool wheel: src/ui/wheel.js)
     try { this.quick?.frame(); } catch (e) { reportFault(e, 'QuickPlaces.frame'); }   // (the places near: src/ui/quickplaces.js)
     try { this.smartHud?.frame(hint); } catch (e) { reportFault(e, 'SmartHud.frame'); }   // (the minimal interface, unless the full one was chosen: src/ui/smarthud.js)
+    try { this.policeHud?.frame(); } catch (e) { reportFault(e, 'PoliceHud.frame'); }
     try { this.lawHud?.frame(); } catch (e) { reportFault(e, 'LawHud.frame'); }
     try { this.needsBar?.frame(); } catch (e) { reportFault(e, 'NeedsBar.frame'); }   // (the status bars, both HUDs: src/ui/needsbar.js; after smartHud, which sets their timers)
     if (this.player && this.world) {

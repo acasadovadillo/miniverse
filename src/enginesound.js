@@ -414,3 +414,9 @@ class HornVoice {
   }
 }
 export const horn = (o = {}) => new HornVoice(o);
+// ---- A police car's siren (police.js): two tones by turns, a fourth apart, heard as the horn is
+class SirenVoice extends HornVoice {
+  on() { super.on(); const N = this.n; if (N) { const t = this.ac.currentTime, hi = wall() % 1.1 < 0.55; if (N.hi !== hi) { N.hi = hi; N.o.forEach((o, i) => o.frequency.setTargetAtTime((hi ? 585 : 440) * (i ? 1.006 : 1), t, 0.012)); } } return this; }
+  build() { super.build(); const N = this.n; for (const o of N.o) o.type = 'sawtooth'; N.bp.frequency.value = 1000; N.bp.Q.value = 0.6; }
+}
+export const siren = (o = {}) => new SirenVoice(o);

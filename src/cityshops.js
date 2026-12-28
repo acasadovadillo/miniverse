@@ -8,6 +8,7 @@ import { dxOf, nearX } from './world/planet.js';
 import { bounds, obb } from './world/fit.js';
 import { KINDS, PORTAL } from './citylook.js';
 import { CityFlats } from './cityflats.js';
+import { LOOKS, COPS } from './passers.js';
 import { CityHalls } from './cityhalls.js';
 import { inRects } from './citygrand.js';
 import { inBull } from './world/bullring.js';
@@ -22,7 +23,7 @@ import { t, tList } from './i18n.js';
 
 // ---------- what they sell ----------
 const ids = (...l) => l.map(e => (typeof e === 'string' ? { id: e } : e)), of = (shop, but = []) => (SHOPS[shop]?.stock || []).filter(e => e.id && !but.includes(e.id));
-const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]] }, USUAL = [[9, 14], [17, 20.5]];
+const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]] }, USUAL = [[9, 14], [17, 20.5]];
 const FEET = new Set(['botas', 'lined_boots', 'trainers', 'calcetines', 'wool_socks']);
 const STOCK = {
   clothes: () => of('clothier').filter(e => !FEET.has(e.id)),
@@ -132,7 +133,7 @@ export class CityShops {
     const used = new Set(L.map(l => l.P.who).filter(Boolean));
     for (const l of L) {
       let w = l.P.who;
-      for (let j = 0; !w && j < FOLK; j++) { const k = (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
+      const cop = KINDS[l.o.kind] === 'police'; for (let j = 0; !w && j < (cop ? 2 : FOLK); j++) { const k = cop ? FOLK + (l.i + j) % 2 : (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
       if (!w) continue;
       used.add(w);
       if (w.post !== l.P) { const o = l.o, P = l.P, N = NAMES[w.look.sex]; if (w.post) w.post.who = null; w.post = P; P.who = w; w.shop = o; w.x = l.x; w.y = l.y; this.face(w); w.name = N[Math.floor(ihash(o.n, 3 + l.i, 41) * N.length)]; }
@@ -140,6 +141,7 @@ export class CityShops {
     }
   }
   hire(k, x, y) {
+    if (k >= FOLK) { const w = new Person({ x, y, look: { ...LOOKS[COPS + k - FOLK] } }); Object.assign(w, { resident: true, here: true, trade: 'clothier', said: 0 }); this.folk.set(k, w); return w; }   // (the police station's, in uniform)
     const sex = k % 2 ? 'chico' : 'chica';
     const w = new Person({ x, y, look: { sex, skin: SKIN[k % SKIN.length], hair: HAIR[k * 3 % HAIR.length], eyes: '#3a2a1e', cloth: CLOTH[k], pants: '#33373f', hairStyle: sex === 'chico' ? 'corto' : k % 4 ? 'mono' : 'largo', outfit: 'larga' } });
     Object.assign(w, { resident: true, here: true, trade: 'clothier', said: 0 }); this.folk.set(k, w);

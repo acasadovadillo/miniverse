@@ -184,6 +184,7 @@ export class Wounds {
       else this.add(leg, 'bruise', dmg);
     } else if (cause === 'beaten') this.add(pick(['head', 'head', 'torso', 'belly']), 'bruise', dmg);
     else if (cause === 'thrown') this.add(pick(['torso', 'upper_arm_l', 'upper_arm_r', 'thigh_l', 'thigh_r']), 'bruise', dmg);
+    else if (cause === 'shot') this.add(pick(['torso', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r']), dmg > 2.4 ? 'deep' : 'cut', dmg);   // (the police: police.js)
     else if (cause === 'punched') this.add(pick(['head', 'head', 'torso', 'belly']), 'bruise', dmg);
     else {
       const room = Math.max(0, this.health() - floorK);

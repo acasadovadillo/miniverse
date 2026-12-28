@@ -101,7 +101,7 @@ const DRAW = {
     for (const q of [4.6]) { const B = H.F(0, q, W, q); K.tint('#efe8d8'); K.box(B, 0, W, h - 0.42, h, -0.22, 0.22, L.paint, 4); }
     for (const [s, q, r] of R.cols) H.column(s, q, r, h - 0.4);
     // (at the back, its name, and the flags of the town at both sides)
-    K.tint('#ffffff'); K.quad(F, m - 2.4, m + 2.4, 3.1, 3.75, 0.03, L.names, 1, [0, 5 / 6, 1, 1]); K.tint('#7a5236'); K.box(F, m - 2.5, m + 2.5, 3.02, 3.1, 0, 0.08, L.planks, 2); K.box(F, m - 2.5, m + 2.5, 3.75, 3.83, 0, 0.08, L.planks, 2);
+    K.tint('#ffffff'); K.quad(F, m - 2.4, m + 2.4, 3.1, 3.75, 0.03, L.names, 1, [0, 6 / 7, 1, 1]); K.tint('#7a5236'); K.box(F, m - 2.5, m + 2.5, 3.02, 3.1, 0, 0.08, L.planks, 2); K.box(F, m - 2.5, m + 2.5, 3.75, 3.83, 0, 0.08, L.planks, 2);
     for (const e of [-1, 1]) { const x = m + e * 1.5; for (let i = 0; i < 9; i++) { K.tint(i % 2 ? '#b8323c' : '#e3b43a'); K.quad(F, x - 0.45 + i * 0.1, x - 0.35 + i * 0.1, 1.5, 2.9, 0.05, L.paint, 4); } }
   },
   casino(H, o) {
@@ -121,7 +121,20 @@ const DRAW = {
     void F;
     for (let s = W / 8; s < W; s += W / 4) for (const q of [2.4, 5]) H.lamp(s, q, h);
     // (the band over the counter, and its pillars)
-    const B = H.F(0, 4.6, W, 4.6); K.tint('#d9b13c'); K.box(B, 0, W, 2.7, 3.36, -0.1, 0.1, L.paint, 4); K.tint('#ffffff'); K.quad(B, W / 2 - 2.4, W / 2 + 2.4, 2.71, 3.35, 0.12, L.names, 1, [0, 2 / 6, 1, 3 / 6]); for (const s of [0.4, W * 0.33 + 0.2, W * 0.72, W - 0.4]) { K.tint('#efe8d8'); K.box(B, s - 0.1, s + 0.1, 0, h, -0.1, 0.1, L.stone, 3); }
+    const B = H.F(0, 4.6, W, 4.6); K.tint('#d9b13c'); K.box(B, 0, W, 2.7, 3.36, -0.1, 0.1, L.paint, 4); K.tint('#ffffff'); K.quad(B, W / 2 - 2.4, W / 2 + 2.4, 2.71, 3.35, 0.12, L.names, 1, [0, 3 / 7, 1, 4 / 7]); for (const s of [0.4, W * 0.33 + 0.2, W * 0.72, W - 0.4]) { K.tint('#efe8d8'); K.box(B, s - 0.1, s + 0.1, 0, h, -0.1, 0.1, L.stone, 3); }
+  },
+  police(H, o) {
+    const { K } = H, W = o.w, D = o.d, h = o.H, WALL = '#e8ebee', BLUE = '#2d5aa0', dado = { d: 1.1, wood: BLUE, lay: L.paint, k: 4 };
+    H.flat(0, W, 0, D, 0, true, '#c9ced2', L.slab, 1.8);
+    H.front(WALL, { d: 1.1, wood: BLUE, dado: L.paint }); H.wall(0, 0, 0, D, h, WALL, dado); H.wall(W, D, W, 0, h, WALL, dado); H.wall(0, D, W, D, h, WALL, dado);
+    H.flat(0, W, 0, D, h, false, '#f4f5f4'); for (let s = W / 6; s < W; s += W / 3) for (const q of [2.4, 5.4]) H.lamp(s, q, h);
+    // (its name behind the counter, on the band)
+    const B = H.F(0, 6.55, 9.2, 6.55), S = H.F(4.4, D - 0.02, 9, D - 0.02); K.tint(BLUE); K.box(B, 0, 9.2, h - 0.62, h, -0.08, 0.08, L.paint, 4); K.tint('#ffffff'); K.quad(B, 4.6, 8.8, h - 0.61, h - 0.01, 0.1, L.names, 1, [0, 0, 1, 1 / 7]); void S;
+    // (the cell: a wall at its side, and bars before it with their door)
+    for (const A of [H.F(9.2, 6.6, 9.2, D), H.F(9.2 - 0.12, D, 9.2 - 0.12, 6.6)]) { K.tint('#cfd4d8'); K.quad(A, 0, A.l, 0, h, 0, L.paint, 4); }
+    const C = H.F(9.08, 6.6, W, 6.6); K.tint('#3a4048'); for (const y of [0.04, 1.1, 2.3, h - 0.1]) K.box(C, 0, C.l, y, y + 0.06, -0.04, 0.04, L.paint, 4);
+    for (let x = 0.06; x < C.l; x += 0.14) K.box(C, x - 0.013, x + 0.013, 0, h, -0.013, 0.013, L.paint, 4);
+    for (const x of [2, 3]) K.box(C, x - 0.05, x + 0.05, 0, h, -0.05, 0.05, L.paint, 4); K.box(C, 2.78, 2.94, 0.98, 1.24, 0.03, 0.09, L.paint, 4);
   },
   theatre(H, o, R) {
     const { K } = H, W = o.w, D = o.d, q0 = 7.5, lo = 3.5, h = o.H, RED = '#7d2430', GOLD = '#c9a45a', CREAM = '#efe3c8', dado = { d: 1.1, wood: '#8f6a3a' };

@@ -393,7 +393,7 @@ export class Firearms {
     const g = this.game;
     if (g.scene !== g.world) return;
     g.wildlife?.noise?.(x, y, G.loud, Infinity);
-    g.passers?.alarm(x, y, 55);   // (a shot in the street: everybody runs)
+    g.police?.crime('shots', x, y); g.passers?.alarm(x, y, 55);   // (a shot in the street: everybody runs)
     if (g.live?.guest || !g.wildlife?.list) return;
     for (const w of g.wildlife.list) if (distOf(w.x, w.y, x, y) < G.scare) g.hunt.scare(w, [x, y]);
   }

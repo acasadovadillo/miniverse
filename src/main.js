@@ -14,6 +14,7 @@ import { SPAWN } from './world/village.js';
 import { freePlace } from './gather.js';
 import { useSmartHud } from './ui/smarthud.js';
 import { LawHud } from './ui/lawhud.js';
+import { PoliceHud } from './ui/policehud.js';
 import { NeedsBar } from './ui/needsbar.js';
 import { ToolWheel } from './ui/wheel.js';
 import { carKey, forgetCarKeys } from './carkeys.js';
@@ -65,6 +66,7 @@ function play(login = true) {   // (login: open the sign-in screen)
   const pick = { minimo: true, completo: false }[q.get('hud')] ?? (plain ? false : null);
   game.minimap = new Minimap(game);   // (before the HUD and the hunting overlay, which use it)
   game.needsBar = new NeedsBar(game);   // (the status bars at the top left, for both interfaces; before the HUD, which resets it)
+  game.policeHud = new PoliceHud(game);   // (the stars: police.js)
   game.lawHud = new LawHud(game);   // (the chip of what you owe and the time in the cell, for both interfaces)
   useSmartHud(game, pick ?? Settings.v.hud !== 'full');
   Settings.onHud = v => useSmartHud(game, v !== 'full');

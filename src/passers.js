@@ -89,6 +89,7 @@ export class Passers {
       if (P.fallT > 0) { P.fallT -= dt; this.held(P); if (P.fallT <= 0) { P.e.down = null; this.free(P); P.flee = 9; } continue; }
       if (P.e && g.brawl?.drive(P.e, dt)) { this.held(P); if (P.e.dead && P.gone) this.list.splice(i, 1); continue; }
       if (P.held) this.free(P);
+      if (P.cop && !P.lost && !P.e?.dead) { if (!this.struck(P, car)) g.police.officer(P, dt); continue; }
       if (P.e?.dead || (d > L.r * 1.15 + 6 && (d > L.r * 2.2 || !S?.watched(P.x, P.y, L.r))) || P.lost) { this.list.splice(i, 1); continue; }
       this.walk(P, dt, p, car);
     }
@@ -98,7 +99,7 @@ export class Passers {
       if (S?.near.length && (this.firstT = (this.firstT ?? 0.9) - dt) > 0) { /* first those of whoever is here already */ }
       else { this.fresh = false; this.firstT = undefined; for (let i = 0; i < want * 4 && n < want; i++) n += this.spawn(p, L.r, true); }
     } else if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.3; for (let i = S?.near.length ? -6 : 0; i < 6 && n < want; i++) if (this.spawn(p, L.r, false)) break; }
-    if (n > want + 2) { const P = this.list.find(q => q.far == null && q.d > 25 && !q.held && this.hid(q.x, q.y)); if (P) P.lost = true; }
+    if (n > want + 2) { const P = this.list.find(q => q.far == null && !q.cop && q.d > 25 && !q.held && this.hid(q.x, q.y)); if (P) P.lost = true; }
     this.nearest(L, p);
     this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05;
   }
@@ -274,6 +275,13 @@ export class Passers {
       }
     }
   }
+  // An officer after you, who does not step aside: run into?
+  struck(P, car) {
+    if (!car) return false;
+    const s = Math.sign(car.v) || 1, fx = Math.sin(car.yaw) * s, fy = Math.cos(car.yaw) * s, dx = P.x - car.x, dy = P.y - car.y, f = dx * fx + dy * fy, r = dy * fx - dx * fy, v = Math.abs(car.v);
+    if (v < 3.5 || f < -car.l || f > car.l + 0.35 || Math.abs(r) > car.w + 0.25) return false;
+    this.runOver(P, car, fx, fy, v); return true;
+  }
   // The car you drive now, moving: { x, y, yaw, v, w, l } or null
   driven() {
     const V = this.game.vehicles, S = V?.seat; this.drv = null;
@@ -287,6 +295,7 @@ export class Passers {
     const g = this.game, e = this.wake(P);
     if (!e || !g.brawl) return;
     const c = { kind: 'traveller', id: e.id, e, name: e.name };
+    P.ran = g.time; g.police?.crime(P.k >= COPS ? 'hit_officer' : 'run_over', P.x, P.y);
     if (v > 12) g.brawl.hitNpc(c, 200, [fx, fy], null, 'punch', 'head', 2); else g.brawl.hitNpc(c, 200, [fx, fy], null, 'punch');
     if (e.down) { const k = Math.min(9, v * 0.75); e.down.v = [fx * k, 1.2 + Math.min(3, v * 0.16), fy * k]; e.down.hit = 'torso'; e.down.hv = [fx * k * 0.6, 0.6, fy * k * 0.6]; }
     P.held = true;
@@ -297,15 +306,15 @@ export class Passers {
   // The nearest few get a body of their own (and keep it a little further than they got it)
   nearest(L, p) {
     const C = this.cand ||= []; C.length = 0;
-    for (const P of this.list) { if (P.held) continue; if (P.d < L.d + (P.e ? 4 : 0)) C.push(P); else if (P.e) this.sleep(P); }
-    C.sort((a, b) => a.d - (a.e ? 2 : 0) - b.d + (b.e ? 2 : 0));
+    for (const P of this.list) { if (P.held) continue; if (P.d < L.d + (P.e ? 4 : 0) + (P.k >= COPS ? 22 : 0)) C.push(P); else if (P.e) this.sleep(P); }
+    const near = P => P.d - (P.e ? 2 : 0) - (P.k >= COPS ? 30 : 0); C.sort((a, b) => near(a) - near(b));
     let n = 0; for (const P of C) { if (n < L.near) { n++; if (!P.e) this.wake(P); } else if (P.e) this.sleep(P); }
     this.people.length = 0; for (const P of this.list) if (P.e) this.people.push(P.e);
   }
   wake(P) {
     if (P.e) return P.e;
     const look = LOOKS[P.k], e = new Person({ x: P.x, y: P.y, look });
-    Object.assign(e, { id: `ped:${P.id}`, eid: `ped:${P.id}`, name: NAMES[look.sex][P.id % 10], temper: TEMPERS[Math.floor(P.id / 7) % 6], encounter: true, passer: P, hidden: false, step: P.s * 3.2, gait: 0, hold: 0, said: 0 });
+    Object.assign(e, { id: `ped:${P.id}`, eid: `ped:${P.id}`, name: P.k >= COPS ? t('police.name') : NAMES[look.sex][P.id % 10], temper: TEMPERS[Math.floor(P.id / 7) % 6], encounter: true, passer: P, hidden: false, step: P.s * 3.2, gait: 0, hold: 0, said: 0 });
     e.faceTo(P.ux, P.uy); P.e = e; P.ex = P.x; P.ey = P.y; this.people.push(e);
     return e;
   }
@@ -315,7 +324,7 @@ export class Passers {
   free(P) {
     const e = P.e; P.held = P.down = false; if (!e) return;
     if (!e.dead) { e.down = null; e.fight = false; }
-    P.x = e.x; P.y = e.y; P.flee = 5; this.settle(P);
+    P.x = e.x; P.y = e.y; if (P.cop) { P.gx = P.x; P.gy = P.y; return; } P.flee = 5; this.settle(P);
   }
   // The driver of a car somebody is taking (streettheft.js): sitting in it till its door opens, then out on the ground beside it, up, and away
   driver(id, c) {
@@ -416,7 +425,7 @@ export class Passers {
   alarm(x, y, r, except = null, level = 2, told = false) {
     let said = 0; if (!told) this.share_?.tell('al', [Math.round(x * 10) / 10, Math.round(y * 10) / 10, r, level]);
     for (const P of this.list) {
-      if (P === except || P.held || P.far != null) continue;
+      if (P === except || P.held || P.cop || P.seat || P.far != null) continue;
       const dx = P.x - x, dy = P.y - y, d = Math.hypot(dx, dy); if (d > r) continue;
       if (level > 1) {
         if (!(P.flee > 0) && !P.q.length && !P.n && !P.lead) { at(P.l, P.end ? P.m : P.l.len - P.m, 0, O); const s = P.end ? 1 : -1; if ((O.ux * dx + O.uy * dy) * s < 0) { P.end = 1 - P.end; P.m = P.l.len - P.m; P.last = false; } }
@@ -427,8 +436,8 @@ export class Passers {
   }
   say(P, key) { const e = P.e, l = tList(key), i = Math.floor(Math.random() * l.length); if (!e || e.dead || e.down || !l.length) return; this.game.social?.say(e, l[i], { name: e.name }); this.share_?.tell('sy', [P.id, key, i]); }
   // brawl.js: one of them was hit by you
-  hit(e, F, first) { const P = e.passer; if (!P) return; P.held = true; if (first) this.alarm(e.x, e.y, 13, P, F.st === 'fight' ? 1 : 2); }
-  died(e) { if (e.passer) this.alarm(e.x, e.y, 30, e.passer, 2); }
+  hit(e, F, first, by = null) { const P = e.passer; if (!P) return; P.held = true; if (!by) { const L = this.game.police; if (P.k >= COPS) { if (first || F.hp <= 0) L?.crime('hit_officer', e.x, e.y); } else if (P.ran === undefined || this.game.time - P.ran > 3) { if (first) L?.crime('assault', e.x, e.y); else if (F.hp <= 0) L?.crime('ko', e.x, e.y); } } if (first) this.alarm(e.x, e.y, 13, P, F.st === 'fight' ? 1 : 2); }
+  died(e, by = null) { if (!e.passer) return; if (!by) this.game.police?.crime(e.passer.k >= COPS ? 'kill_officer' : 'kill', e.x, e.y); this.alarm(e.x, e.y, 30, e.passer, 2); }
   // social.js: their answer to a greeting (a 0) or to being provoked (1)
   answer(e, a) {
     const P = e.passer, key = a ? 'passer.insulted' : this.game.days.info?.rain && Math.random() < 0.5 ? 'passer.greet.rain' : 'passer.greet', l = tList(key), i = Math.floor(Math.random() * l.length);
@@ -437,7 +446,7 @@ export class Passers {
   }
 
   // ---------- asking them the way (E) ----------
-  can(e, p) { return !(e.passer.far != null && e.passer.fl & 16) && !e.hidden && !e.down && !e.dead && !e.passer.held && !(e.passer.flee > 0) && Math.hypot(e.x - p.x, e.y - p.y) < TALK_R; }
+  can(e, p) { return !e.passer.cop && !(e.passer.far != null && e.passer.fl & 16) && !e.hidden && !e.down && !e.dead && !e.passer.held && !(e.passer.flee > 0) && Math.hypot(e.x - p.x, e.y - p.y) < TALK_R; }
   aimables(p, sc, box) {
     if (sc !== this.world || !this.people.length) return null;
     const out = [], g = this.game;

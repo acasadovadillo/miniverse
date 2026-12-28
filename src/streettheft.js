@@ -61,7 +61,7 @@ export class StreetTheft {
     for (const c of T.cars) if (vehicleOf(c.k) && c.v < SLOW && !c.lost && Math.abs(c.x - p.x) < 7 && Math.abs(c.y - p.y) < 7) f(c, true);
     for (const c of T.parked) if (vehicleOf(c.k) && Math.abs(c.x - p.x) < 7 && Math.abs(c.y - p.y) < 7) f(c, false);
   }
-  action(c, driven) { return { text: t(driven ? (c.k === POLICE ? 'street.steal.police' : 'street.steal') : 'street.force'), run: () => this.take(c, driven) }; }
+  action(c, driven) { return { text: t(driven ? (c.k === POLICE ? 'street.steal.police' : 'street.steal') : 'street.force'), run: () => this.take(c, driven), ride: true }; }
   aimables(p, sc, box) {
     if (sc !== this.game.world || !p || !this.can(p)) return null;
     let out = null;
@@ -131,7 +131,7 @@ export class StreetTheft {
     V.touched();
     const e = V.find(id);
     if (!e) { if (g.time - t0 < 4) g.social?.later ? g.social.later(() => this.arrive(c, driven, id, t0), 0.1) : (this.job = null); else this.job = null; return; }
-    this.job = null;
+    this.job = null; this.got = true;
     // (no longer the traffic's; its driver still in till the door opens)
     const T = this.T, i = T.cars.indexOf(c);
     if (driven) { if (i >= 0) { T.drop(c); T.cars.splice(i, 1); this.game.townshare?.hurry(); } g.passers?.driver(id, c); g.police?.crime(c.k === POLICE ? 'steal_patrol' : 'carjack', c.x, c.y); }

@@ -32,7 +32,7 @@ export function lookOf(h) {
 // ---------- the ground floors ----------
 // The kinds of shop, as SIGNS: 0 clothes, 1 bakery, 2 books, 3 pharmacy, 4 wine, 5 fruit, 6 shoes, 7 optician, 8 watches, 9 hardware,
 // 10 café, 11 flowers, 12 tattooist. Its front (with the door), and the bay beside it (a window)
-export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre'];   // (from market on, the great buildings: citygrand.js)
+export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre', 'police'];   // (from market on, the great buildings: citygrand.js)
 export const PORTAL = 13;   // (not a shop: the hall of a house, in by its street door)
 export const frontLayer = k => (k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.tattoo), windowLayer = k => L.window + k;
 // Where a shop's front has its things, in parts of the bay with the door: its window from A to B, its door from C to D; and, in parts of

@@ -21,7 +21,7 @@ import { Audio } from './audio.js';
 import { create as engineVoice, horn as hornVoice, listen, HEAR } from './enginesound.js';
 import { CAM } from './camera.js';
 import { apagada } from './opciones.js';
-import { KINDS, COLOURS } from './carshapes.js';
+import { KINDS, COLOURS, POLICE } from './carshapes.js';
 
 const OFF = apagada('trafico');
 export { KINDS, COLOURS };
@@ -68,8 +68,8 @@ export class Traffic {
     dt = Math.min(dt, 0.1);
     this.now = clock();
     this.things(p, w);
-    for (const c of this.cars) if (c.far == null) this.think(c, dt, p);
-    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i]; if (c.far != null) this.follow(c, dt, p, R); else this.move(c, dt); if (this.over(c, p, R)) { this.drop(c); this.cars.splice(i, 1); } }
+    for (const c of this.cars) if (c.far == null && !c.cop && c.l) this.think(c, dt, p);
+    for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i]; if (c.far != null) this.follow(c, dt, p, R); else if (c.cop) g.police.car(c, dt, p); else if (c.l) this.move(c, dt); if (this.over(c, p, R)) { this.drop(c); this.cars.splice(i, 1); } }
     // (how many there should be)
     const want = Math.round(MOST[Q] * this.share * busy(g.days?.hour ?? 12));
     let n = 0; for (const c of this.cars) if (Math.hypot(c.x - p.x, c.y - p.y) < R * 1.15) n++;   // (another player's too; not those of this game that only they are by)
@@ -78,7 +78,7 @@ export class Traffic {
       if (S?.near.length && (this.firstT = (this.firstT ?? 0.9) - dt) > 0) { /* wait */ }
       else { this.fresh = false; this.firstT = undefined; for (let i = 0; i < want * 3 && n < want; i++) if (this.spawn(p, R, true)) n++; }
     } else if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.25; for (let i = S?.near.length ? -10 : -4; i < 6 && n < want; i++) if (this.spawn(p, R, false)) break; }
-    if (n > want + 2) { const i = this.cars.findIndex(c => c.far == null && Math.hypot(c.x - p.x, c.y - p.y) > 45 && this.hid(c.x, c.y)); if (i >= 0) { this.drop(this.cars[i]); this.cars.splice(i, 1); } }   // (it gets late, or it is a smaller place)
+    if (n > want + 2) { const i = this.cars.findIndex(c => c.far == null && !c.cop && Math.hypot(c.x - p.x, c.y - p.y) > 45 && this.hid(c.x, c.y)); if (i >= 0) { this.drop(this.cars[i]); this.cars.splice(i, 1); } }   // (it gets late, or it is a smaller place)
     if ((this.parkT -= dt) <= 0) { this.parkT = 0.6; this.parks(p, w, PARK_R[Q]); }
     this.walls(p, w);
     this.hits(p, dt);
@@ -93,7 +93,9 @@ export class Traffic {
     const dx = x - c.x, dy = y - c.z, d = Math.hypot(dx, dy) || 1;
     return d < 130 && -(dx * e[8] + dy * e[10]) / d > 0.45;
   }
-  spawn(p, R, any) {
+  // (police.js) One of a kind, out of sight, some way off; or null
+  call(p, k) { const n = this.cars.length; for (let i = 0; i < 6; i++) if (this.spawn(p, Math.min(110, REACH[level()]), false, k)) return this.cars[n]; return null; }
+  spawn(p, R, any, only = -1) {
     const a = Math.random() * Math.PI * 2, d = any ? 14 + Math.sqrt(Math.random()) * (R - 14) : R * (0.62 + Math.random() * 0.46), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
     const L = streetsIn(Math.floor(x / 16), Math.floor(y / 16));
     if (!L) return false;
@@ -112,6 +114,7 @@ export class Traffic {
     let r = 0, k = 0; const fit = K => K.go * (K.id === 'bus' ? (l.half >= 3.5 && !l.way.one && l.len > 40 ? 1 : 0) : 1);
     for (const K of KINDS) r += fit(K);
     r *= Math.random(); for (k = 0; k < KINDS.length - 1 && (r -= fit(KINDS[k])) > 0; k++);
+    if (only >= 0) k = only;
     const K = KINDS[k];
     for (const o of this.cars) if (Math.hypot(o.x - O.x, o.y - O.y) < K.l + KINDS[o.k].l + 4) return false;
     const own = K.own, c = this.make(newId(), k, own ? own[Math.floor(Math.random() * own.length)] : COMMON[Math.floor(Math.random() * COMMON.length)], O.x, O.y);
@@ -126,6 +129,7 @@ export class Traffic {
   over(c, p, R) {
     const d = Math.hypot(c.x - p.x, c.y - p.y);
     if (c.lost) return true;
+    if (c.cop) return d > 240;
     if (c.far != null) return d > R * 1.35;
     if (d > R * 1.12 + 8) return d > R * 2 || !this.share_?.watched(c.x, c.y, R);   // (another player is by it: it goes on until their game takes it)
     // (stopped for long behind something that does not go away: gone, once nobody looks)
@@ -323,7 +327,7 @@ export class Traffic {
   ride(c, x, y, dt) {
     // (it points where it really goes: the tail follows)
     const mx = c.x - x, my = c.y - y, l = Math.hypot(mx, my);
-    if (l > 0.002) { const to = Math.atan2(mx, my), e = Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)), k = Math.min(1, l / (c.K.l * 0.55)); if (c.far == null) c.yaw += e * k; c.turn += (Math.max(-0.6, Math.min(0.6, e * 1.6)) - c.turn) * Math.min(1, dt * 6); }
+    if (l > 0.002) { const to = Math.atan2(mx, my), e = Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)), k = Math.min(1, l / (c.K.l * 0.55)); if (c.far == null && !c.cop) c.yaw += e * k; if (!c.cop) c.turn += (Math.max(-0.6, Math.min(0.6, e * 1.6)) - c.turn) * Math.min(1, dt * 6); }
     // (the ground under it, its nose and its tail)
     if ((c.hT = (c.hT || 0) - (0.4 + l)) <= 0 || !c.h) {
       c.hT = Math.hypot(c.x - this.was[0], c.y - this.was[1]) < 60 ? 0.6 : 2.5; const G = this.world.gen, s = Math.sin(c.yaw) * c.K.l * 0.62, t = Math.cos(c.yaw) * c.K.l * 0.62, a = G.groundAt(c.x + s, c.y + t), b = G.groundAt(c.x - s, c.y - t);
@@ -334,8 +338,8 @@ export class Traffic {
 
   // ---------- the same for all who play (townshare.js) ----------
   // What is told of one, and what another game says of one of its own
-  told(c) { return [c.k, c.col, Math.round(c.yaw * 100) / 100, Math.round(c.v * 10) / 10, (c.brake ? 1 : 0) | (c.hornFor > 0 ? 2 : 0) | (this.blink(c) + 1) << 2]; }
-  blink(c) { const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
+  told(c) { return [c.k, c.col, Math.round(c.yaw * 100) / 100, Math.round(c.v * 10) / 10, (c.brake ? 1 : 0) | (c.hornFor > 0 ? 2 : 0) | (this.blink(c) + 1) << 2 | (c.siren ? 16 : 0)]; }
+  blink(c) { if (!c.l) return 0; const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
   told_(conn, id, ver, x, y, [k, col, yaw, v, fl], at, ts) {
     if (!KINDS[k] || !COLOURS[col] || !Number.isFinite(yaw) || !Number.isFinite(v) || !Number.isInteger(fl)) return;
     let c = this.cars.find(o => o.id === id); const p = this.game.player, S = this.share_;
@@ -349,7 +353,7 @@ export class Traffic {
       c = this.make(id, k, col, x, y); c.yaw = yaw; this.cars.push(c);
     } else if (c.far == null) { this.leave(c); c.l = c.next = c.curve = c.path = null; }
     if (c.far !== conn) { c.far = conn; c.tr = track(); c.sx = c.x - x; c.sy = c.y - y; }
-    c.ver = ver; c.tr.push(x, y, 0, at, ts); c.yawTo = yaw; c.v = Math.max(0, Math.min(26, v)); c.brake = !!(fl & 1); c.tb = (fl >> 2 & 3) - 1;
+    c.ver = ver; c.tr.push(x, y, 0, at, ts); c.yawTo = yaw; c.v = Math.max(0, Math.min(26, v)); c.brake = !!(fl & 1); c.tb = (fl >> 2 & 3) - 1; c.siren = !!(fl & 16); c.cop = null;
     if (fl & 2) c.hornFor = Math.max(c.hornFor || 0, 0.3);
   }
   gone(conn, ids) { for (const c of this.cars) if (c.far === conn && ids.has(c.id)) c.lost = true; }
@@ -367,9 +371,12 @@ export class Traffic {
   // This game moves it from now on: on the lane it is nearest to that goes its way
   take(c) {
     if (c.far == null) return;
-    c.far = null; c.ver++; c.tr = null; this.share_?.hurry();
-    let b = null, bs = 9;
-    for (const l of linksNear(c.x, c.y, 10)) for (const end of [0, 1]) {
+    c.far = null; c.ver++; c.tr = null; c.siren = false; this.share_?.hurry(); this.rejoin(c);
+  }
+  // Back to its lane: the one it is nearest to that goes its way
+  rejoin(c) {
+    let b = null, bs = c.k === POLICE ? 34 : 9;
+    for (const l of linksNear(c.x, c.y, bs + 1)) for (const end of [0, 1]) {
       if (l.len < 5 || !comes(l, end)) continue;
       for (let m = 1; m < l.len; m += 1) { const s = end ? 1 : -1; at(l, end ? m : l.len - m, laneOf(l, end) * s, O); const e = Math.hypot(O.x - c.x, O.y - c.y) + (1 - (O.ux * c.ux + O.uy * c.uy) * s) * 6; if (e < bs) { bs = e; b = [l, end, m]; } }
     }
@@ -439,7 +446,7 @@ export class Traffic {
     for (const c of this.parked) add(c, `q:${c.x.toFixed(1)},${c.y.toFixed(1)}`);
   }
   // One bumped by the vehicle one drives (drive.js hits): it stops there a moment, and says so
-  bumped(id, v) { const c = this.cars.find(o => o.id === id); if (c) { this.take(c); c.v = 0; c.stuck = 0; c.hornFor = 0.9; c.hornT = 3; } if (v > 2) this.game.passers?.alarm(this.game.player.x, this.game.player.y, 7, null, 2); }
+  bumped(id, v) { const c = this.cars.find(o => o.id === id); if (c) { this.take(c); if (c.k === POLICE && v > 1.5 && c.v < v + 3) this.game.police?.crime('ram', c.x, c.y); c.v = 0; c.stuck = 0; c.hornFor = 0.9; c.hornT = 3; } if (v > 2) this.game.passers?.alarm(this.game.player.x, this.game.player.y, 7, null, 2); }
   // One knocked down by a car: only if one gets in its way with no time to stop
   hits(p, dt) {
     const g = this.game;

@@ -16,6 +16,8 @@ const HALLS = {
   '-3,-1/1': { kind: 'casino', part: 0, wall: 7, b0: 1, bays: 2, s0: 0.3, w: 14, d: 10.8, hole: [4.57, 6.47, 2.2], T: 0.3, H: 4, layer: L.wall, front: '#efe2c4' },
   '0,-5/0': { kind: 'post', part: 0, wall: 4, b0: 2, bays: 2, s0: 0.3, w: 17.4, d: 7.1, hole: [9.75, 11.45, 2.35], T: 0.3, H: 4, layer: L.wall, front: '#d8c8a8' },
   '-5,1/0': { kind: 'theatre', part: 4, wall: 2, b0: 1, bays: 2, s0: -4.7, w: 17.4, d: 14.6, hole: [4.3, 6.5, 2.45], T: 0.3, H: 8.3, layer: L.wall, front: '#ead9b8' },
+  // (the police station: police.js. In a house of offices of the centre; it is not the real one's place)
+  '0,2/10': { kind: 'police', part: 1, wall: 0, b0: 3, bays: 2, s0: 5.7, w: 14, d: 10, hole: [11.9, 13.7, 2.35], T: 0.3, H: 3.4, layer: L.wall, front: '#dfe3e6' },
   // (the co-cathedral, on its own axis, which is not that of its walls: its middle, its length and across; NAVE: half the nave, its height)
   '0,1/7': { kind: 'church', axis: AXIS, w: 22.4, d: 56.2, hole: [9.8, 12.6, 4.2], T: 1.62, H: 16.4 },
 };
@@ -121,6 +123,15 @@ const FILL = {
     for (const s of [2, 3.4, 14.6]) P.put('goods_crate', s, 6.1);
     P.seat('pew', 1.1, 2.4, RIGHT); P.put('desk', W - 2.4, 0.85, IN); P.put('maceta', W - 0.6, 0.9); P.put('maceta', 0.6, 0.9);
     P.lights.push([W * 0.28, 3.4, 3, 10, 4], [W * 0.75, 3.4, 3, 10, 4]);
+  },
+  // (the counter, a desk behind it, and at the back at the right the cell behind its bars: iron_bars and cell_door, pieces.js)
+  police(P, o) {
+    const W = o.w, D = o.d, m = (o.hole[0] + o.hole[1]) / 2, hw = P.row('shop_counter', m, 4.4, OUT, 3);
+    P.post(m, 4.4, OUT, hw, { act: 'police' }); P.put('desk', 2.6, 7.2, OUT); P.post(2.6, 7.2, OUT, 0.9, { act: 'police' });
+    P.row('estanteria', 5.6, D - 0.4, OUT, 4); P.put('goods_crate', 1, D - 0.8);
+    P.seat('pew', 1.1, 2.6, RIGHT); P.seat('pew', W - 1.1, 2.6, LEFT); P.put('maceta', 0.6, 0.8); P.put('maceta', W - 0.6, 0.8);
+    P.put('pew', 11.6, D - 0.6, OUT); P.walls.push([9.2, 6.6, W, 6.6], [9.2, 6.6, 9.2, D]);
+    P.lights.push([W * 0.3, 3, 3, 10, 4], [W * 0.72, 3, 5.4, 11, 4]);
   },
   theatre(P, o) {
     // (the foyer: the ticket desk, sofas and what is on; and the way into the house at its left)
