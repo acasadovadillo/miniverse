@@ -77,7 +77,7 @@ const TAKES = { grocery: ['crop', 'fruit', 'dairy'], butcher: ['meat'], restaura
 export const shopId = kind => `city_${KINDS[kind]}`;
 export const hoursOf = kind => HOURS[KINDS[kind]] || USUAL;
 // Its name, and who attends in it: { s, q, fs, fq (where they look), shop (what they sell) or act, c: its counter }
-export const titleOf = o => (o.grand ? t(`city.place.${KINDS[o.kind]}`) : SHOPS[shopId(o.kind)].title);
+export const titleOf = o => (o.grand ? t(o.own.title || `city.place.${KINDS[o.kind]}`) : SHOPS[shopId(o.kind)].title);
 const postsOf = o => { const R = roomOf(o); if (o.home) return R.posts; return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : TRADE_ACTS[KINDS[o.kind]], c: [...R.counter] }]); };
 export const opensNow = (kind, h) => hoursOf(kind).some(([a, b]) => h >= a && h < b);
 for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...KINDS.slice(HOME + 1).map((k, i) => [HOME + 1 + i, k]), ...['fish', 'meat', 'cheese', 'spices', 'post'].map(k => [KINDS.indexOf(k === 'post' ? 'post' : 'market'), k])]) {

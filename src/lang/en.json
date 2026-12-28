@@ -9322,7 +9322,7 @@
   "guide.map.journal": "Look at the journal",
   "guide.map.journal.hint": "{j}: the story, the neighbours, the farm and these missions.",
   "guide.map.place": "Discover a new place",
-  "guide.map.place.hint": "Walk out of the village along a road: hamlets, towers, lighthouses, temples…",
+  "guide.map.place.hint": "Walk out of Madrigal along a track: camps, springs, great trees, salt licks… Towers and lighthouses are elsewhere: Map › Travel.",
   "guide.body": "Looking after yourself",
   "guide.body.drink": "Drink",
   "guide.body.drink.hint": "When you are thirsty, face a well, a river or a pond and press {e}. The sea is salty.",
@@ -9447,7 +9447,7 @@
   "guide.caves.dig": "Dig 3 times with the shovel",
   "guide.caves.dig.hint": "It takes soil away; with soil on the shovel, it puts it down.",
   "guide.caves.enter": "Go into a cave",
-  "guide.caves.enter.hint": "They are on the map once seen. Take a torch or a lamp, and a weapon.",
+  "guide.caves.enter.hint": "There are many in the mountains north-east of Madrigal, from some 6 km on: go on horseback or by car. Take a torch or a lamp, and a weapon.",
   "guide.caves.mine": "Mine 5 rocks",
   "guide.caves.mine.hint": "With the pickaxe. Deeper down there are iron, gold and gems.",
   "guide.caves.chest": "Open a treasure chest",
@@ -9480,7 +9480,7 @@
   "guide.travel.coach": "Take the stagecoach",
   "guide.travel.coach.hint": "At its stop in the village, look at the timetable and get in. It takes you to the train, for Castelló. You can also go at once: Map › Travel.",
   "guide.travel.tower": "Climb a tower and look around",
-  "guide.travel.tower.hint": "In a watchtower or a lighthouse, {e} at the top: the map fills in.",
+  "guide.travel.tower.hint": "In a watchtower or a lighthouse, {e} at the top: the map fills in. There is none in Madrigal: travel to Torre de la Sal (Map › Travel).",
   "guide.travel.places": "Discover 3 more places",
   "guide.travel.places.hint": "The world is the whole Earth, at its real size.",
   "guide.business": "Your own business",
@@ -9833,5 +9833,9 @@
  "map.legend.premise.others": "Other shops",
  "map.premise.open": "Open · {hours}",
  "map.premise.shut": "Closed · {hours}",
- "map.premise.always": "all day"
+ "map.premise.always": "all day",
+ "city.place.parish": "Church of San Pedro",
+ "city.place.bridge": "Old bridge over the Alardos",
+ "city.place.pool": "Natural pool of the Alardos",
+ "map.legend.sight": "Sights"
 }

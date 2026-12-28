@@ -9871,7 +9871,7 @@
   "guide.map.journal": "Mira el diario",
   "guide.map.journal.hint": "{j}: la historia, los vecinos, la granja y estas misiones.",
   "guide.map.place": "Descubre un lugar nuevo",
-  "guide.map.place.hint": "Sal del pueblo por un camino: aldeas, atalayas, faros, templos…",
+  "guide.map.place.hint": "Sal de Madrigal por un camino: campamentos, manantiales, árboles enormes, salegares… Las torres y los faros están en otras zonas: Mapa › Viajar.",
   "guide.body": "Cuidarte",
   "guide.body.drink": "Bebe",
   "guide.body.drink.hint": "Con sed, ponte de cara a un pozo, un río o un estanque y pulsa {e}. El mar es salado.",
@@ -9996,7 +9996,7 @@
   "guide.caves.dig": "Cava 3 veces con la pala",
   "guide.caves.dig.hint": "Quita tierra; con tierra en la pala, la echa.",
   "guide.caves.enter": "Entra en una cueva",
-  "guide.caves.enter.hint": "Salen en el mapa cuando las has visto. Lleva antorcha o farol, y un arma.",
+  "guide.caves.enter.hint": "Hay muchas en la sierra, al nordeste de Madrigal, a partir de unos 6 km: ve a caballo o en coche. Lleva antorcha o farol, y un arma.",
   "guide.caves.mine": "Pica 5 rocas",
   "guide.caves.mine.hint": "Con el pico. Más abajo hay hierro, oro y gemas.",
   "guide.caves.chest": "Abre un cofre del tesoro",
@@ -10029,7 +10029,7 @@
   "guide.travel.coach": "Coge la diligencia",
   "guide.travel.coach.hint": "En su parada del pueblo, mira el horario y sube. Te lleva al tren que va a Castelló. También puedes ir al momento: Mapa › Viajar.",
   "guide.travel.tower": "Sube a una torre y mira alrededor",
-  "guide.travel.tower.hint": "En una atalaya o un faro, {e} arriba del todo: el mapa se rellena.",
+  "guide.travel.tower.hint": "En una atalaya o un faro, {e} arriba del todo: el mapa se rellena. En Madrigal no hay: viaja a Torre de la Sal (Mapa › Viajar).",
   "guide.travel.places": "Descubre 3 lugares más",
   "guide.travel.places.hint": "El mundo es la Tierra entera, a tamaño real.",
   "guide.business": "Tu negocio",
@@ -10383,5 +10383,9 @@
  "map.legend.premise.others": "Otras tiendas",
  "map.premise.open": "Abierto · {hours}",
  "map.premise.shut": "Cerrado · {hours}",
- "map.premise.always": "todo el día"
+ "map.premise.always": "todo el día",
+ "city.place.parish": "Iglesia de San Pedro",
+ "city.place.bridge": "Puente viejo de Alardos",
+ "city.place.pool": "Piscina natural de Alardos",
+ "map.legend.sight": "Lugares de interés"
 }

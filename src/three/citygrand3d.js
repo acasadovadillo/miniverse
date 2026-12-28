@@ -64,7 +64,7 @@ class Hall {
     const { o } = this, [a, b, t] = o.hole, w = (b - a) / 2 - 0.015, h = t - 0.03, out = [];
     for (const e of [-1, 1]) {
       const P = new Builder(), G = new Builder(), K = new Builder(), bx = (B, x0, x1, y0, y1, z0, z1) => B.box(e > 0 ? -x1 : x0, y0, z0, e > 0 ? -x0 : x1, y1, z1);
-      if (solid) { bx(P, 0, w, 0.02, h, -0.09, 0); for (const y of [0.35, 1.6, 2.9]) for (const c of [0.12, w / 2 + 0.05]) bx(P, c, c + w / 2 - 0.17, y, Math.min(h - 0.2, y + 1.05), -0.115, 0.025); for (const y of [0.9, 2.2, 3.5]) bx(K, 0, w * 0.86, y, y + 0.06, -0.12, 0.03); bx(K, w - 0.2, w - 0.12, 1.15, 1.4, -0.16, 0.07); } else {
+      if (solid) { bx(P, 0, w, 0.02, h, -0.09, 0); for (const y of [0.35, 1.6, 2.9]) if (y < h - 0.5) for (const c of [0.12, w / 2 + 0.05]) bx(P, c, c + w / 2 - 0.17, y, Math.min(h - 0.2, y + 1.05), -0.115, 0.025); for (const y of [0.9, 2.2, 3.5]) if (y < h) bx(K, 0, w * 0.86, y, y + 0.06, -0.12, 0.03); bx(K, w - 0.2, w - 0.12, 1.15, 1.4, -0.16, 0.07); } else {
         bx(P, 0, 0.1, 0.01, h, -0.05, 0); bx(P, w - 0.1, w, 0.01, h, -0.05, 0); bx(P, 0.1, w - 0.1, h - 0.12, h, -0.05, 0); bx(P, 0.1, w - 0.1, 0.01, 0.5, -0.05, 0);
         const x0 = e > 0 ? -w + 0.1 : 0.1, x1 = e > 0 ? -0.1 : w - 0.1; G.quad([x0, 0.5, -0.025], [x1, 0.5, -0.025], [x1, h - 0.12, -0.025], [x0, h - 0.12, -0.025], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
         bx(K, w - 0.075, w - 0.035, 0.9, 1.3, 0, 0.06); bx(K, w - 0.075, w - 0.035, 0.9, 1.3, -0.11, -0.05);
@@ -180,6 +180,36 @@ const DRAW = {
     for (let i = 0; i < 6; i++) H.lamp(14.4, 8.4 + i, 1.0, 0.12, 0.3);
     void R;
   },
+  // (a village's church: whitewashed walls, arches of granite across it that carry a roof of wood, a choir over the door and a gilt altarpiece)
+  parish(H, o, R) {
+    const { K } = H, W = o.w, D = o.d, m = W / 2, E = 5.4, A = 8.6, WH = '#efe8d9', GR = '#a79d8c', WO = '#d2a878', GO = '#c39a4c', roof = s => A - Math.abs(s - m) / m * (A - E);
+    H.flat(0, 7, 0, 5.3, 0, true, '#b9ae9c', L.slab, 1.8); H.flat(0, W, 5.3, D, 0, true, '#b9ae9c', L.slab, 1.8); H.flat(m - 0.6, m + 0.6, 5.6, D - 3.6, 0.012, true, '#7d1f29');
+    // under the choir: its ceiling of beams, its front with a rail
+    H.front(WH, { jamb: '#b7ad9b', H: 3.6 }); H.wall(0, 0, 0, 5.3, 3.6, WH, { cornice: '' }); H.wall(7, 5.3, 7, 0, 3.6, WH, { cornice: '' }); H.flat(0, 7, 0, 5.3, 3.6, false, WO, L.planks, 2);
+    { const I = H.F(W, 5.3, 0, 5.3); K.tint(WH); K.quad(I, 0, W - 7, 0, E, 0, L.paint, 4); K.four(I, [[0, E], [W - 7, E], [W - 7, roof(7)], [0, E]], 0, L.paint, 4);
+      K.tint(WO); K.box(I, W - 7, W, 3.45, 3.75, -0.2, 0.05, L.planks, 2); K.box(I, W - 7, W, 4.6, 4.7, -0.1, 0, L.planks, 2); for (let x = W - 6.85; x < W; x += 0.28) K.box(I, x - 0.03, x + 0.03, 3.75, 4.6, -0.08, -0.02, L.planks, 2);
+      const B = H.F(7, 0.9, 0, 0.9); K.tint(WH); K.quad(B, 0, 7, 3.6, E, 0, L.paint, 4); K.four(B, [[0, E], [7, E], [7 - m, A], [0, roof(7)]], 0, L.paint, 4); K.tint('#ffffff'); K.disc(B, 7 - 4.45, 6.3, 0.8, 0.03, L.rose, 24);
+      H.flat(0, 7, 0.9, 5.3, 3.75, true, WO, L.planks, 2); for (const [a, b, c, d] of [[0, 0.9, 0, 5.3], [7, 5.3, 7, 0.9]]) { const F = H.F(a, b, c, d); K.tint(WH); K.quad(F, 0, F.l, 3.6, a ? roof(7) : E, 0, L.paint, 4); } }
+    // the nave: its walls, with their windows high up, and the granite below
+    for (const e of [0, 1]) { const F = e ? H.wall(W, D, W, 5.3, E, WH, { d: 1.05, lay: L.stone, wood: '#b3a998', cornice: '' }) : H.wall(0, 5.3, 0, D, E, WH, { d: 1.05, lay: L.stone, wood: '#b3a998', cornice: '' }); if (e) for (const x of [1.7, 5.9, 10.4]) H.window(F, x, 2.6, 0.75, 1.7, x); }
+    { const F = H.wall(0, D, W, D, E, WH, { cornice: '' }); K.tint(WH); K.four(F, [[0, E], [W, E], [m, A], [m, A]], 0, L.paint, 4);
+      // the altarpiece: its foot, three panels between gilt columns, and its top
+      K.tint('#8a6a34'); K.box(F, m - 2.5, m + 2.5, 0, 1.35, 0, 0.45, L.planks, 1.4); K.tint(GO); K.box(F, m - 2.6, m + 2.6, 1.35, 1.5, 0, 0.5, L.paint); K.box(F, m - 2.5, m + 2.5, 1.5, 4.5, 0, 0.12, L.paint); K.box(F, m - 2.7, m + 2.7, 4.5, 4.75, 0, 0.55, L.paint); K.box(F, m - 1.1, m + 1.1, 4.75, 6.1, 0, 0.2, L.paint); K.box(F, m - 1.25, m + 1.25, 6.1, 6.25, 0, 0.4, L.paint);
+      for (const [c, w, t] of [[m - 1.6, 1.15, '#41586f'], [m, 1.5, '#5c2430'], [m + 1.6, 1.15, '#41586f']]) K.arch(F, c, 1.7, w, 2.6, { lay: L.paint, z: 0.16, tint: t, stone: '#e0bd6d', frame: 0.09, out: 0.26 });
+      for (const x of [m - 2.35, m - 0.88, m + 0.88, m + 2.35]) { const p = F.at(x, 0, 0.34); K.tint('#d8b25c'); K.prism(p[0], p[2], 0.11, 0.09, 1.5, 4.5, 8, L.paint); }
+      K.tint('#efe3c4'); K.box(F, m - 0.05, m + 0.05, 4.95, 5.95, 0.2, 0.26, L.paint); K.box(F, m - 0.32, m + 0.32, 5.5, 5.6, 0.2, 0.26, L.paint); }
+    // the roof of wood, its rafters, and the arches of granite under it
+    for (const e of [-1, 1]) { const x = e < 0 ? 0 : W, n = [-e * (A - E), -m, 0], l = Math.hypot(n[0], n[1]); K.tint(WO); H.B.quad([x, E, -0.9], [x, E, -D], [m, A, -D], [m, A, -0.9], [n[0] / l, n[1] / l, 0], [0, 0, D / 2, l / 2], [L.planks, 1, 0, 0]);
+      for (let q = 1.5; q < D; q += 0.9) { const g = 0.07, d = 0.14, P = (u, z, k) => { const s = x + (m - x) * u; return [s + n[0] / l * k, E + (A - E) * u + n[1] / l * k, -q + z]; }; K.tint('#a9825a'); H.B.quad(P(0, g, d), P(0, -g, d), P(1, -g, d), P(1, g, d), [n[0] / l, n[1] / l, 0], [0, 0, 0.1, 2], [L.planks, 1, 0, 0]); for (const z of [-1, 1]) H.B.quad(P(0, z * g, 0), P(0, z * g, d), P(1, z * g, d), P(1, z * g, 0), [0, 0, z], [0, 0, 0.1, 2], [L.planks, 1, 0, 0]); } }
+    for (const q of [6.1, 10.6, D - 4]) {
+      const h = { c: m, w: W - 1, y: 0, h: 7.6 }, hole = { ...h, h: 7.4 }, { P, sp } = K.curve(hole, 14);
+      for (const s of [-1, 1]) { const Y = s > 0 ? H.F(0, q - 0.3, W, q - 0.3) : H.F(W, q + 0.3, 0, q + 0.3); K.tint(GR); K.quad(Y, 0, 0.5, 0, sp, 0, L.stone); K.quad(Y, W - 0.5, W, 0, sp, 0, L.stone); K.four(Y, [[0, sp], [0.5, sp], [0.5, sp], [0, E]], 0, L.stone);
+        for (let i = 0; i + 1 < P.length; i++) K.four(Y, [P[i], P[i + 1], [P[i + 1][0], Math.max(P[i + 1][1], roof(P[i + 1][0]))], [P[i][0], Math.max(P[i][1], roof(P[i][0]))]], 0, L.stone); K.four(Y, [[W - 0.5, sp], [W, sp], [W, E], [W - 0.5, roof(0.5)]], 0, L.stone); K.four(Y, [[0, sp], [0.5, sp], [0.5, roof(0.5)], [0, E]], 0, L.stone);
+        if (s > 0) K.soffit(Y, hole, 0, -0.6, L.stone); }
+    }
+    H.flat(0, W, D - 3.9, D, 0.15, true, '#a79d8c', L.slab, 1.4); { const S = H.F(0, D - 3.9, W, D - 3.9); K.tint('#a79d8c'); K.quad(S, 0, W, 0, 0.15, 0, L.stone); }
+    void R;
+  },
   church(H, o, R) {
     const { K } = H, C = CHURCH, m = o.w / 2, F0 = C.front, N = C.nave, W = o.w, ST = '#e4d8be', DK = '#d3c6aa', q = u => u + F0, sp = C.spring, top = C.top, t = C.wall / 2;
     H.flat(0, W, 0, 47.6, 0, true, '#e6dfd0', L.slab, 2.2); H.flat(5.6, 16.8, 47.6, o.d, 0, true, '#e6dfd0', L.slab, 2.2);
@@ -234,7 +264,7 @@ const DRAW = {
 // The shell of a hall, as cityrooms3d.js shell: { main, lamps, leaves, stained, lights }
 export function grandShell(o) {
   const H = new Hall(o), R = roomOf(o), k = KINDS[o.kind];
-  DRAW[k](H, o, R);
+  DRAW[o.own.style || k](H, o, R);
   H.B.wind();
   return { main: H.B.geometry(), lamps: H.Z.empty ? null : geo(H.Z), stained: H.G.empty ? null : geo(H.G), glass: H.W.empty ? null : geo(H.W), leaves: H.leaves(k === 'church'), lights: R.lights };
 }

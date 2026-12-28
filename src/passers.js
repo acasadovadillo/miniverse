@@ -20,6 +20,7 @@ import { titleOf } from './cityshops.js';
 import { PORTAL } from './citylook.js';
 import { ITEMS } from './items.js';
 import { nearX } from './world/planet.js';
+import { onBridge } from './world/gorge.js';
 import { fullLook } from './looks.js';
 import { Settings } from './settings.js';
 import { Profile } from './accounts.js';
@@ -108,6 +109,7 @@ export class Passers {
   // ---------- where one walks ----------
   // How far from the middle of a street its pavement is walked, on its right (1) or its left (-1): in the middle of the pavement, never in a house
   sideOf(L, side) {
+    if (L.deck ??= L.s.pts.some((v, i, p) => !(i & 1) && onBridge(v, p[i + 1]) !== null)) return 0.45;   // (over the old bridge, along its middle)
     let S = this.sides.get(L); const i = side > 0 ? 1 : 0;
     if (S && S[i] !== undefined) return S[i];
     const wide = L.s.wide / 2, pw = Math.max(0, wide - L.half);

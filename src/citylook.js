@@ -141,7 +141,7 @@ function settle(o, p, ground, deep, least, real = false) {
   for (o.d = deep; o.d >= least; o.d -= STEP) if (fits(p.rings, o.x, o.y, ux, uy, vx, vy, o.w, o.d + WALL) && !h.shops.some(z => meet(o, z))) break;
   if (o.d < least) return false;
   if (real) {   // (one that is where it is: as deep as the slope behind it lets it)
-    for (; o.d >= least; o.d -= STEP) { o.f = g; for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03); if (o.f - g <= STEP_IN + 0.08 && o.f <= h.y + 2.2 * RISE) return true; }
+    for (; o.d >= least; o.d -= STEP) { o.f = g; for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03); if (o.f - g <= STEP_IN + (real > 1 ? 0.34 : 0.08) && o.f <= h.y + 2.2 * RISE) return true; }
     return false;
   }
   for (const e of [0.6, o.d / 2, o.d - 0.2]) for (const c of [0.3, o.w / 2, o.w - 0.3]) o.f = Math.max(o.f, ground(o.x + ux * c + vx * e, o.y + uy * c + vy * e) + 0.03);
@@ -199,13 +199,14 @@ function realShops(h, list, ground, n0) {
   for (const [kind, x, y] of list) {
     const T = kind > HOME ? LOCAL[kind - HOME - 1] : null, most = Math.min(T ? T[4] : 2, more), deep = T ? T[5] : DEEP, near = bays.map(q => [Math.hypot(q.mx - x, q.my - y), q]).sort((a, b) => a[0] - b[0]);
     let got = null;
-    for (const [, q] of near) {
+    // (real: 1; in a steep street, where it fits nowhere so, 2: with a taller step at its door)
+    for (const real of [1, 2]) for (const [, q] of got ? [] : near) {
       if (took.has(key(q))) continue;
       for (let k = Math.min(most, q.nb); k > 0 && !got; k--) for (let b0 = Math.max(0, q.b - k + 1); b0 <= Math.min(q.b, q.nb - k) && !got; b0++) {
         if (Array.from({ length: k }, (_, e) => took.has(`${q.pi},${q.i},${b0 + e}`)).some(Boolean)) continue;
         const o = { n: 0, kind, part: q.pi, wall: q.i, b0, bays: k, at: q.b - b0, x: q.x + q.ux * (b0 - q.b) * q.s, y: q.y + q.uy * (b0 - q.b) * q.s, ux: q.ux, uy: q.uy, vx: q.vx, vy: q.vy, w: q.s * k, d: 0, bay: q.s, f: 0, top: h.y + GROUND, h };
         if (T?.[6]) o.gate = GATE.works;
-        if (settle(o, q.p, ground, deep, 2.6, true)) got = o;
+        if (settle(o, q.p, ground, deep, 2.6, real)) got = o;
       }
       if (got) break;
     }

@@ -19,6 +19,7 @@ import { roomWalls, at, yawOf } from './cityrooms.js';
 import { obb, bounds } from './world/fit.js';
 import { bellColliders, BELL } from './world/tower.js';
 import { BULL, bullLvl, bullColliders, inBull } from './world/bullring.js';
+import { BRIDGE, STATE, bridgeLvl, bridgeWalls, byBridge, deckY, onBridge } from './world/gorge.js';
 import { reportFault } from './faults.js';
 
 export const SIDE = 64, NC = BLOCK / SIDE;             // the houses go by squares of SIDE m, NC x NC of them a block
@@ -39,10 +40,11 @@ export class City {
     onLand(box => { const w = this.world; if (w && forget(w.merged, box)) w.touches++; });   // (what grew there before its ground was known)
     this.layer = {
       add: (cx, cy, d, out) => this.add(cx, cy, d, out),
-      blocks: (tx, ty) => cityOwn(tx, ty),
+      blocks: (tx, ty) => cityOwn(tx, ty) || byBridge(tx + 0.5, ty + 0.5),
       inner: (tx, ty) => this.ready && !!this.rooms.roofAt(tx, ty, 0),
       baseAt: (layer, tx, ty) => (layer === 'roof' && this.ready ? this.rooms.roofAt(tx, ty, 0) : null),   // (under a roof, in a shop: no rain, no sun)
       lvlAt: (x, y, tx, ty) => this.rooms.floorAt(x, y) ?? this.monumentLvl(x, y) ?? this.lampLvl(tx ?? Math.floor(x), ty ?? Math.floor(y)),
+      deckAt: (x, y) => bridgeLvl(x, y),
       far: (cx, cy) => this.farTrees(cx, cy), farV: () => this.v,
     };
   }
@@ -64,6 +66,7 @@ export class City {
     this.rooms.update(dt || 0);
     const p = this.game.player;
     if (!p) return;
+    if (this.bridge) this.byBridge(p);
     // (whoever lands inside a house, by a /tp or an old save, is put out on the nearest street, unless it is in a shop)
     if (this.game.scene === this.world && (this.fresh || !this.was || Math.hypot(dxOf(p.x, this.was[0]), p.y - this.was[1]) > 6) && !this.rooms.flats.up && !this.rooms.shopAt(p.x, p.y) && this.inHouse(p.x, p.y)) { const q = this.outside(p.x, p.y); if (q) { p.x = q[0]; p.y = q[1]; } }
     this.fresh = false; (this.was ||= [0, 0])[0] = p.x; this.was[1] = p.y;
@@ -116,7 +119,7 @@ export class City {
     let k = 0;
     const uv = () => { let v = 0, s = 0, c; do { c = B[k++]; v += (c & 127) * 2 ** s; s += 7; } while (c & 128); return v; }, vi = () => { const v = uv(); return v & 1 ? -(v + 1) / 2 : v / 2; };
     const X = b.i * BLOCK, Y = b.j * BLOCK, G = this.world.gen, ground = (x, y) => G.groundAt(CITY.x + x, CITY.y + y), here = b.i === 0 || b.i === -1 ? b.j === 0 || b.j === -1 : false;   // (here: by the Plaza Mayor of Castellon, where the bell tower stands)
-    const tower = (x, y) => here && Math.hypot(x - FADRI.x, y - FADRI.y) < FADRI.r + 2.5, chunk = (x, y) => this.key(Math.floor((CITY.x + x) / CHUNK), Math.floor((CITY.y + y) / CHUNK));
+    const tower = (x, y) => here && Math.hypot(x - FADRI.x, y - FADRI.y) < FADRI.r + 2.5 || byBridge(CITY.x + x, CITY.y + y), chunk = (x, y) => this.key(Math.floor((CITY.x + x) / CHUNK), Math.floor((CITY.y + y) / CHUNK));
     for (let n = uv(), x = 0, y = 0; n > 0; n--) { x += vi(); y += vi(); const yaw = B[k++], kind = B[k++], u = X + x / 10, v = Y + y / 10; if (!tower(u, v)) this.put(b, this.lamps, chunk(u, v), [CITY.x + u, CITY.y + v, yaw / 256 * Math.PI * 2, kind]); if (n % 400 === 0) yield; }
     for (let n = uv(), x0 = 0, y0 = 0; n > 0; n--) {
       x0 += vi(); y0 += vi(); const t = B[k++], u = X + x0 / 10, v = Y + y0 / 10, x = Math.floor(CITY.x + u) + 0.5, y = Math.floor(CITY.y + v) + 0.5;
@@ -159,6 +162,10 @@ export class City {
     this.b = b;
     for (const o of grand) this.openGrand(o);
     if (b.i === Math.floor(BULL.x / BLOCK) && b.j === Math.floor(BULL.z / BLOCK)) for (const c of bullColliders()) this.putWall(c);
+    if (b.i === Math.floor(BRIDGE.x / BLOCK) && b.j === Math.floor(BRIDGE.y / BLOCK)) {
+      this.bridge = bridgeWalls((x, y, hx, hy, ux, uy) => { const ex = Math.abs(ux) * hx + Math.abs(uy) * hy, ey = Math.abs(uy) * hx + Math.abs(ux) * hy; return { x0: x - ex, y0: y - ey, x1: x + ex, y1: y + ey, obb: { x, y, hx, hy, ux, uy, vx: -uy, vy: ux }, wall: true, city: true, tall: 372.2 }; });
+      this.side = null; for (const L of Object.values(this.bridge)) for (const c of L) this.putWall(c);
+    }
     if (b.i === Math.floor(FADRI.x / BLOCK) && b.j === Math.floor(FADRI.y / BLOCK)) for (const c of bellColliders(CITY.x + FADRI.x, CITY.y + FADRI.y, { door: FADRI.door, key: 'fadri', foot: FADRI.y0 })) this.putWall(c);
   }
   key(cx, cy) { return cy * 65536 + cx; }
@@ -220,10 +227,24 @@ export class City {
     if (L) for (const l of L) if (Math.floor(l[0]) === tx && Math.floor(l[1]) === ty) return (l[4] ??= this.world.gen.groundAt(l[0], l[1]));
     return null;
   }
+  // The old bridge of Madrigal (world/gorge.js): whether one is on it or below, by where one comes from; what stops one is not the same
+  byBridge(p) {
+    const u = dxOf(p.x, CITY.x) - BRIDGE.x, v = p.y - CITY.y - BRIDGE.y;
+    if (this.game.scene !== this.world || u * u + v * v > 3600) { STATE.under = false; this.bridgeSide(null); return; }
+    STATE.x = p.x; STATE.y = p.y;
+    if (onBridge(p.x, p.y) === null) { const t = u * BRIDGE.ux + v * BRIDGE.uy; STATE.under = this.world.gen.groundAt(p.x, p.y) + (p.z || 0) < deckY(t) - 1.8; }
+    this.bridgeSide(STATE.under);
+  }
+  bridgeSide(under) {
+    if (this.side === under) return;
+    this.side = under;
+    const set = (L, on) => { for (const c of L) { if (!on && !c.was) { c.was = [c.x0, c.x1, c.obb.x]; c.x0 = c.x1 = c.obb.x = 1e9; } else if (on && c.was) { [c.x0, c.x1, c.obb.x] = c.was; c.was = null; } } };
+    set(this.bridge.up, under !== true); set(this.bridge.down, under !== false);
+  }
   // The floor of what is walked into without being a shop: the Fadrí's
   monumentLvl(x, y) {
     const u = dxOf(x, CITY.x), v = y - CITY.y;
-    return Math.hypot(u - FADRI.x, v - FADRI.y) < BELL.out ? FADRI.y0 : bullLvl(x, y);
+    return Math.hypot(u - FADRI.x, v - FADRI.y) < BELL.out ? FADRI.y0 : bullLvl(x, y) ?? bridgeLvl(x, y);
   }
   farTrees(cx, cy) { return this.ready ? this.trees.get(this.key(cx, cy)) : null; }
   // Is (x, y) inside a house, by its plan?

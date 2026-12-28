@@ -15,6 +15,7 @@ import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
 import { isAway, awayHeight } from './away.js';
+import { gorgeBy, gorgeGround } from './gorge.js';
 import { cityGround, inCity, landAt, inCountry, wayAt } from './city.js';
 
 // The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
@@ -166,7 +167,7 @@ export function climate(x, y, seed, out = {}) {
   if (r) {   // (R: 0.5 in the middle of the water, 0.508 at its edge: biomes.js wetness)
     out.W = r.lv * smoothstep(0, 60, d); out.G = 1 - smoothstep(r.bed - 1.5, r.bed + 1.5, r.d);
     // (where a road, a street or a track goes over it there is no water: it crosses on its own bank, reliefOf)
-    if (r.hw > 0.5) { out.R = r.d < r.hw + 2 && wayAt(x, y) < 0.8 ? 1 : Math.min(1, 0.5 + 0.008 * r.d / r.hw); out.z = Math.max(Math.min(1, Math.max(0.1, (r.hw - 1) / 4)), smoothstep(0, -15, d)); }
+    if (r.hw > 0.5) { out.R = r.d < r.hw + 2 && wayAt(x, y) < 0.8 && !gorgeBy(x, y) ? 1 : Math.min(1, 0.5 + 0.008 * r.d / r.hw); out.z = Math.max(Math.min(1, Math.max(0.1, (r.hw - 1) / 4)), smoothstep(0, -15, d)); }
   }
   // (rock: the limestone that shows on the high ground, in patches)
   out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H) - (away ? 0.24 * smoothstep(1500, 800, H) : 0)) * f;   // (away: little rock below, the granite of the heights)
@@ -195,7 +196,9 @@ export function reliefOf(c, u, x, y, seed) {
   // (the towns bring the ground's true shape: city.js; and the village of the start is level)
   h = cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h), x, y, () => landHeight(x, y));
   // (a way over a river's bed: half a metre and a bit over its water, sloping down at its sides)
-  if (r && r.hw > 0.5 && r.d < r.bed + 4 && h < r.lv + 0.6) h += (r.lv + 0.6 - h) * (1 - smoothstep(0.8, 3, wayAt(x, y))) * (1 - smoothstep(r.bed, r.bed + 4, r.d));
+  const own = isAway(x, y) && gorgeBy(x, y) > 0;
+  if (own) h = gorgeGround(h, x, y, r, () => valley(r, h, x, y));   // (the gorge by the old bridge of Madrigal: gorge.js)
+  else if (r && r.hw > 0.5 && r.d < r.bed + 4 && h < r.lv + 0.6) h += (r.lv + 0.6 - h) * (1 - smoothstep(0.8, 3, wayAt(x, y))) * (1 - smoothstep(r.bed, r.bed + 4, r.d));
   return HOME_H + (h - HOME_H) * smoothstep(3, 60, homeDist(x, y));
 }
 // (a rim of lava: steep from the water, its back uneven)

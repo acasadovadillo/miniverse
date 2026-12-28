@@ -5,11 +5,13 @@ import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
 
 import { CHURCH, AXIS as AX, WINDOWS } from '../citygrand.js';
 import { TURN } from '../world/city.js';
+import { BRIDGE, DAM, deckY, archY } from '../world/gorge.js';
 import { BULL, RUN, isStair, treadOf, stairAt, wayAt } from '../world/bullring.js';
 
 const TAU = Math.PI * 2, LAST_ROW = BULL.R - 1 - RUN;
 // What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks (bare: with no balconies)
 export const OWN = {
+  '1185,1064/4': { parts: [0, 1, 2], look: { st: 'plain', tint: '#ecdfc4', shop: false } },
   '0,1/7': { all: true }, '-6,-10/6': { parts: BULL.parts, look: { st: 'old', tint: '#e2c79a', shop: false } },
   '-1,-1/8': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '-1,0/0': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
   '-3,-1/1': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '0,-5/0': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/0': { look: { st: 'old', tint: '#ead9b8', shop: false } }, '0,2/10': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/1': { look: { st: 'today', tint: '#f1f2f1', shop: false, bare: true } },
@@ -196,6 +198,77 @@ function cathedral(K, h) {
     for (const [x, t] of [[0.2, 15], [c - 6.8, 21], [c + 6.8, 21], [F.l - 0.2, 15]]) { K.tint(ST); K.box(F, x - 0.8, x + 0.8, y - 1.6, y + t - 4, 0, 0.9, L.stone); const p = F.at(x, 0, 0.1); K.prism(p[0] + K.ox, p[2] + K.oz, 0.85, 0.75, y + t - 4, y + t, 8, L.stone); K.prism(p[0] + K.ox, p[2] + K.oz, 0.95, 0, y + t, y + t + 3.4, 8, L.stone); }
     K.box(F, 0, F.l, y + 10.6, y + 11, 0, 0.35, L.stone); }
 }
+// The parish church of Madrigal de la Vera, of rough granite: its front to the street under its gable, with its rose window and a round
+// arch, and its square tower behind it at the right, low and with two openings for the bells to each side. In metres along its front from
+// its left (s) and in (q)
+function parish(K, h) {
+  const { L, B } = K, y = h.y, O = h.shops?.[0], w = O?.n ?? -1, f = O?.f ?? y, C = h.parts[2].rings[0], ST = '#f1efeb', CUT = '#c4bba9', S = [L.masonry, 1, 0, -1];
+  const l = [], r = C.length; for (let i = 0; i < r; i += 2) l.push([C[i], C[i + 1]]);
+  l.sort((a, b) => a[1] - b[1]); const [p0, p1] = l.slice(0, 2).sort((a, b) => b[0] - a[0]), len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ux = (p1[0] - p0[0]) / len, uy = (p1[1] - p0[1]) / len, vx = uy < 0 ? -uy : uy, vy = -ux;
+  const at = (s, q) => [p0[0] + ux * s + vx * q, p0[1] + uy * s + vy * q], W = (s0, q0, s1, q1) => K.wall(...at(s0, q0), ...at(s1, q1)), v3 = (s, q, yy) => { const p = at(s, q); return [p[0] - K.ox, y + yy, p[1] - K.oz]; };
+  // a slope of a roof: its eaves from left to right as it is seen, and its ridge
+  const slope = (a, b, c, d) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]], m = Math.hypot(...n); K.tint('#ffffff'); B.quad(a, b, c, d, n.map(k => k / m), [0, 0, Math.hypot(...u) / 3, Math.hypot(...t) / 3], [L.teja, 1, 0, -1]); };
+  const E = 5.7, A = 8.9, G = 9.6, M = G / 2, T = 5.2, N = 12.08, R = 9.3, D = 20.35, e = 0.35;   // (eaves, ridge; the front's width and its middle; where the nave begins, its width, its ridge and its end)
+  // the front, with its door: what fills the arch goes away while one may walk in
+  const F = W(0, 0, G, 0), base = -1.6, d0 = O ? (O.hole[0] + O.hole[1]) / 2 + O.own.s0 : M, dw = 2, dh = 2.5;
+  K.tint(ST); K.pierced(F, 0, G, y + base, y + E, [{ c: d0, w: dw, y: f, h: dh, flat: true }], L.masonry); K.four(F, [[0, y + E], [G, y + E], [M, y + A], [M, y + A]], 0, L.masonry);
+  K.arch(F, d0, f, dw, dh + 1, { lay: L.door1, tint: '#8a6a4c', stone: CUT, frame: 0.5, out: 0.1, gate: O ? [w, f + dh] : null });
+  K.tint(CUT); K.box(F, d0 - 2.1, d0 + 2.1, f + 4.05, f + 4.2, 0, 0.12, L.stone);
+  K.disc(F, M, y + 6.2, 1.2, 0.05, L.stone, 24); K.tint('#4a4640'); K.disc(F, M, y + 6.2, 0.95, 0.08, L.rose, 24);
+  K.tint(CUT); K.box(F, M - 0.4, M + 0.4, y + A - 0.1, y + A + 0.9, -0.75, 0.05, L.stone); { const p = at(M, 0.35); K.prism(...p, 0.62, 0, y + A + 0.9, y + A + 1.25, 4, L.teja, Math.atan2(vx, vy) + TAU / 8); }
+  // the sides and the back, on their real plan
+  const wall = (a, b, c, d, top, z0 = base) => { const X = W(a, b, c, d); K.tint(ST); K.quad(X, 0, X.l, y + z0, y + top, 0, L.masonry); return X; };
+  wall(-0.45, D - 0.05, 0, 0, E); const V = wall(N, 0.3, 11.95, D, E), Z = wall(11.95, D, -0.45, D - 0.05, E);
+  K.four(Z, [[0, y + E], [Z.l, y + E], [Z.l / 2, y + R], [Z.l / 2, y + R]], 0, L.masonry);
+  const Q = W(0, T, N, T); K.w = w; K.tint(ST); K.quad(Q, 0, N, y + E - 0.3, y + E, 0, L.masonry); K.four(Q, [[0, y + E], [N, y + E], [N / 2, y + R], [N / 2, y + R]], 0, L.masonry); K.w = -1;   // (over the roof of the front; from inside, the choir is there)
+  for (const x of [7.3, 11.5, 16]) { K.arch(V, x, y + 2.9, 0.75, 1.7, { stone: CUT, lay: L.dark, frame: 0.18, out: 0.08 }); } K.tint(ST); for (const x of [5.4, 9.4, 13.8, V.l - 0.5]) K.box(V, x - 0.4, x + 0.4, y + base, y + 4.4, 0, 0.75, L.masonry);
+  slope(v3(-0.45 - e, D + e, E - 0.2), v3(-e, T - e, E - 0.2), v3(N / 2, T - e, R), v3(N / 2 - 0.3, D + e, R)); slope(v3(N + e, T - e, E - 0.2), v3(12 + e, D + e, E - 0.2), v3(N / 2 - 0.3, D + e, R), v3(N / 2, T - e, R));
+  slope(v3(-e, T, E - 0.2), v3(-e, -e, E - 0.2), v3(M, -e, A), v3(M, T, A)); slope(v3(G + e, -e, E - 0.2), v3(G + e, T, E - 0.2), v3(M, T, A), v3(M, -e, A));
+  { const u = [L.teja, 1, 0, -1], under = (a, b, c, d) => B.quad(a, b, c, d, [0, -1, 0], [0, 0, 1, 1], u); K.tint('#6d5a48'); under(v3(-e, -e, E - 0.21), v3(M, -e, A - 0.01), v3(M, 0, A - 0.01), v3(-e, 0, E - 0.21)); under(v3(M, -e, A - 0.01), v3(G + e, -e, E - 0.21), v3(G + e, 0, E - 0.21), v3(M, 0, A - 0.01)); }
+  // the tower
+  const t0 = 7.6, t1 = N, q0 = 0.3, q1 = q0 + t1 - t0, H = 13.4, sides = [[t0, q0, t1, q0], [t1, q0, t1, q1], [t1, q1, t0, q1], [t0, q1, t0, q0]], c = at((t0 + t1) / 2, (q0 + q1) / 2);
+  for (const [i, s] of sides.entries()) {
+    const X = W(...s), holes = [X.l * 0.28, X.l * 0.72].map(c => ({ c, w: 0.95, y: y + 11.2, h: 1.6, flat: true }));
+    K.tint(ST); K.quad(X, 0, X.l, y + base, y + 10.9, 0, L.masonry); K.tint(CUT); K.pierced(X, 0, X.l, y + 10.9, y + H, holes, L.stone);
+    for (const g of holes) { K.soffit(X, g, 0, -0.55, L.stone, true); K.tint('#1f1b18'); K.quad(X, g.c - 0.48, g.c + 0.48, g.y, g.y + 1.6, -0.55, L.dark); }
+    K.tint(CUT); K.box(X, -0.08, X.l + 0.08, y + 10.75, y + 10.95, 0, 0.1, L.stone); K.box(X, -0.1, X.l + 0.1, y + H - 0.2, y + H, 0, 0.14, L.stone);
+    if (i < 2) for (const g of holes) { const p = X.at(g.c, 0, -0.28); K.tint('#7d6334'); for (const [r0, r1, h0, h1] of [[0.34, 0.25, 11.75, 11.95], [0.25, 0.2, 11.95, 12.4], [0.2, 0.04, 12.4, 12.55]]) K.prism(p[0] + K.ox, p[2] + K.oz, r0, r1, y + h0, y + h1, 9, L.wall); }
+    const a = [s[0], s[1]], b = [s[2], s[3]], cs = (t0 + t1) / 2, cq = (q0 + q1) / 2, k = 1.16, o = ([m, n]) => v3(cs + (m - cs) * k, cq + (n - cq) * k, H - 0.05);
+    slope(o(a), o(b), v3(cs, cq, H + 0.95), v3(cs, cq, H + 0.95)); K.tint('#6d5a48'); B.quad(o(b), o(a), v3(...a, H - 0.05), v3(...b, H - 0.05), [0, -1, 0], [0, 0, 1, 0.3], S);
+  }
+  K.tint('#26231f'); K.prism(...c, 0.04, 0.03, y + H + 0.9, y + H + 2.7, 5, L.wall); { const X = K.wall(c[0] - 0.4, c[1], c[0] + 0.4, c[1]); K.box(X, 0, 0.8, y + H + 2.05, y + H + 2.12, -0.03, 0.03, L.wall); }
+  // the sacristy, low, against its side
+  for (const p of [h.parts[1]]) { const r = p.rings[0]; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, X = K.wall(r[j], r[j + 1], r[i], r[i + 1]); K.tint(ST); K.quad(X, 0, X.l, y + base, y + 3.4, 0, L.masonry); } K.tint('#ffffff'); B.flat(p.rings, y + 3.42, K.ox, K.oz, L.teja, 0, 0); }
+}
+// The old bridge over the Alardos and the dam of the pool under it (world/gorge.js): one arch of rough granite with its ring of cut stone,
+// a deck that goes up to its middle, and low parapets with an iron rail
+function bridge(K) {
+  const { L, B } = K, G = BRIDGE, ST = '#e9e5dc', CUT = '#cbc2b0', FOOT = 357;
+  const V = (t, s, y) => [G.x + G.ux * t - G.uy * s - K.ox, y, G.y + G.uy * t + G.ux * s - K.oz];
+  const quad = (a, b, c, d, tint, lay, k = 3) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]], m = Math.hypot(...n) || 1; K.tint(tint); B.quad(a, b, c, d, n.map(v => v / m), [0, 0, Math.hypot(...u) / k, Math.hypot(...t) / k], [lay, 1, 0, -1]); };
+  const P = 0.62, ts = []; for (let t = G.t0; t < G.t1; t += 1) ts.push(t); ts.push(G.t1); for (const t of [G.a, G.b]) ts.push(t, t + (t === G.a ? 0.25 : -0.25)); ts.sort((a, b) => a - b);
+  for (let i = 0; i + 1 < ts.length; i++) {
+    const a = ts[i], b = ts[i + 1], A = deckY(a), C = deckY(b), m = (a + b) / 2, open = m > G.a && m < G.b, pa = open ? archY(a) ?? G.y0 : FOOT, pb = open ? archY(b) ?? G.y0 : FOOT, h = m > -13 && m < 30 ? P : -0.05;
+    for (const e of [-1, 1]) {
+      const s = e * G.W, q = e * G.IN, face = (t0, t1, s1, y0, y1, y2, y3, tint, lay) => (e > 0 ? quad(V(t1, s1, y1), V(t0, s1, y0), V(t0, s1, y3), V(t1, s1, y2), tint, lay) : quad(V(t0, s1, y0), V(t1, s1, y1), V(t1, s1, y2), V(t0, s1, y3), tint, lay));
+      face(a, b, s, pa, pb, C + h, A + h, ST, L.masonry);
+      if (h > 0) { // (the parapet: its inner face and its top)
+        if (e > 0) { quad(V(a, q, A), V(b, q, C), V(b, q, C + h), V(a, q, A + h), ST, L.masonry); quad(V(a, q, A + h), V(b, q, C + h), V(b, s, C + h), V(a, s, A + h), CUT, L.stone); }
+        else { quad(V(b, q, C), V(a, q, A), V(a, q, A + h), V(b, q, C + h), ST, L.masonry); quad(V(a, s, A + h), V(b, s, C + h), V(b, q, C + h), V(a, q, A + h), CUT, L.stone); }
+        const r = e * (G.W + G.IN) / 2; for (const [x, y] of [[a, b], [b, a]]) quad(V(x, r, deckY(x) + h), V(y, r, deckY(y) + h), V(y, r, deckY(y) + h + 0.55), V(x, r, deckY(x) + h + 0.55), '#3a3a3a', L.rail, 1.2);
+      }
+    }
+    quad(V(a, -G.IN - 0.02, A), V(b, -G.IN - 0.02, C), V(b, G.IN + 0.02, C), V(a, G.IN + 0.02, A), '#d9d2c4', L.masonry, 2.4);
+    if (open) quad(V(b, -G.W, pb), V(a, -G.W, pa), V(a, G.W, pa), V(b, G.W, pb), CUT, L.stone);   // (under the arch)
+  }
+  // the ends, the feet under the arch, and the ring of the arch, stone by stone
+  for (const [t, e] of [[G.a, 1], [G.b, -1]]) { if (e > 0) quad(V(t, G.W, FOOT), V(t, -G.W, FOOT), V(t, -G.W, G.y0 + 0.02), V(t, G.W, G.y0 + 0.02), ST, L.masonry); else quad(V(t, -G.W, FOOT), V(t, G.W, FOOT), V(t, G.W, G.y0 + 0.02), V(t, -G.W, G.y0 + 0.02), ST, L.masonry); }
+  const n = 25, c = (G.a + G.b) / 2, R = (G.b - G.a) / 2, E = (g, k) => [c - Math.cos(g) * (R + k), G.y0 + Math.sin(g) * (G.r + k)];
+  for (const e of [-1, 1]) for (let i = 0; i < n; i++) { const g = i / n * Math.PI, h = (i + 0.93) / n * Math.PI, [t0, y0] = E(g, 0), [t1, y1] = E(h, 0), [t2, y2] = E(h, 0.62), [t3, y3] = E(g, 0.62), s = e * (G.W + 0.06), l = i % 2 ? '#d6cdbb' : '#c2b8a4'; if (e > 0) quad(V(t1, s, y1), V(t0, s, y0), V(t3, s, y3), V(t2, s, y2), l, L.stone, 2); else quad(V(t0, s, y0), V(t1, s, y1), V(t2, s, y2), V(t3, s, y3), l, L.stone, 2); }
+  // the dam
+  const D = DAM, F = K.wall(D.x + D.fy * D.l, D.y - D.fx * D.l, D.x - D.fy * D.l, D.y + D.fx * D.l), s = F.n[0] * D.fx + F.n[2] * D.fy > 0 ? 1 : -1, slab = (a, b, y) => K.box(F, 0, 2 * D.l, FOOT, y, Math.min(a * s, b * s), Math.max(a * s, b * s), L.stone);
+  K.tint(CUT); slab(D.f0, D.f1, D.top); slab(D.f1 - D.wall, D.f1, D.top + 0.55);
+}
 // A box all along a front, less the door in it (hole: [from, to, its top]; w: the hall it is the door of; f: its floor)
 function holed(K, F, y0, y1, z0, z1, hole, w, f, k = 3) {
   const { stone } = K.L;
@@ -325,10 +398,11 @@ function bullring(K, h) {
   K.tint('#d9b877'); K.top(x, z, r0, sand, n, L.wall, a0); K.tint('#f4ecdc'); for (const r of [14, 17]) K.ring(x, z, r, r + 0.12, sand + 0.012, true, L.paint, { n: 64 });
   for (const i of [11, gate]) { const F = K.side(x, z, R, n, i, a0); sign(K, { ...F, at: (u, v, w) => F.at(u, v, w + 0.3) }, y + 5, 5.4, 5); }
 }
-const MAKE = { '0,1/7': cathedral, '-6,-10/6': bullring, '-1,-1/8': townHall, '-1,0/0': market, '-3,-1/1': casino, '0,-5/0': post, '-5,1/0': theatre, '0,2/10': police, '-5,1/1': dealer };
+const MAKE = { '1185,1064/4': parish, '0,1/7': cathedral, '-6,-10/6': bullring, '-1,-1/8': townHall, '-1,0/0': market, '-3,-1/1': casino, '0,-5/0': post, '-5,1/0': theatre, '0,2/10': police, '-5,1/1': dealer };
 // Every monument: [the name, make(B, L, ox, oz), its middle and how far from it it reaches, m]
 export function monuments(houses) {
   const out = [{ id: 'fadri', x: FADRI.x, y: FADRI.y, r: 8, make: (B, L, ox, oz) => bellTower(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }, { id: 'fadri:in', x: FADRI.x, y: FADRI.y, r: 5, far: 14, make: (B, L, ox, oz) => bellTowerIn(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }];
+  out.push({ id: 'alardos', x: BRIDGE.x + 3, y: BRIDGE.y + 4, r: 24, make: (B, L, ox, oz) => bridge(new Kit(B, L, ox, oz)) });
   for (const [id, f] of Object.entries(MAKE)) {
     const h = houses.get(id); if (!h) continue;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of h.parts) for (let i = 0, r = p.rings[0]; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }

@@ -21,6 +21,9 @@ const HALLS = {
   // (the car dealer: cardealer.js. In a shop of two floors by the theatre; there is none there really)
   '-5,1/1': { kind: 'dealer', part: 2, wall: 2, b0: 0, bays: 4, s0: 0.2, w: 16, d: 12.4, hole: [7.2, 9.2, 2.45], T: 0.3, H: 3.5, layer: L.wall, front: '#f1f2f1' },
   // (the co-cathedral, on its own axis, which is not that of its walls: its middle, its length and across; NAVE: half the nave, its height)
+  // (the parish church of Madrigal de la Vera: one nave of granite with its roof of wood, its tower at the right of its front. Its plan is the
+  // real one; its inside, nobody's: what the churches of the Vera are like)
+  '1185,1064/4': { kind: 'church', style: 'parish', title: 'city.place.parish', part: 2, wall: 0, b0: 0, bays: 4, s0: 0.35, w: 11.4, d: 19.6, hole: [3.8, 5.8, 2.5], T: 0.9, H: 5.4 },
   '0,1/7': { kind: 'church', axis: AXIS, w: 22.4, d: 56.2, hole: [9.8, 12.6, 4.2], T: 1.62, H: 16.4 },
 };
 export const WINDOWS = [[0.5, 3.5, 0.18, 2.45], [3.75, 6.75, 0.18, 2.45], [9.25, 12.25, 0.18, 2.45], [12.5, 15.5, 0.18, 2.45]];   // m: the car dealer's shop windows, along its hall and up from its floor
@@ -43,7 +46,7 @@ export function grandOf(h, ground, n) {
   const m = (o.hole[0] + o.hole[1]) / 2, g = (s, q) => ground(o.x + o.ux * s + o.vx * q, o.y + o.uy * s + o.vy * q);
   o.f = g(m, -0.4); for (const s of [0.1, 0.35, 0.65, 0.9]) for (const q of [0.02, 0.3, 0.6, 0.95]) o.f = Math.max(o.f, Math.min(h.y + 0.12, g(s * o.w, q * o.d) + 0.03)); for (const q of [0.3, 1, 2]) o.f = Math.max(o.f, g(m, q) + 0.03);
   o.top = Math.max(o.f, h.y) + G.H; o.lid = [];
-  const P = SHAPE[G.kind]?.(o, G);
+  const P = SHAPE[G.style || G.kind]?.(o, G);
   o.rects = P?.rects || [[0, o.w, 0, o.d]]; o.zones = P?.zones || [[0, o.w, 0, o.d, o.top - o.f]]; o.wells = P?.wells || [];
   return o;
 }
@@ -60,6 +63,8 @@ const SHAPE = {
   },
   // (the foyer behind its front, and across it the house, with the stage at its right)
   theatre: () => ({ rects: [[4.9, 15.1, 0, 7.5], [0, 17.4, 7.5, 14.6]], zones: [[4.9, 15.1, 0, 7.4, 3.5], [0, 17.4, 7.4, 14.6, 8.3]] }),
+  // (under the choir, beside the foot of the tower, and the nave)
+  parish: o => ({ rects: [[0, 7, 0, 5.3], [0, o.w, 5.3, o.d]], zones: [[0, 7, 0, 5.3, 3.6], [0, o.w, 5.3, o.d, 5.4]] }),
   church: o => ({ rects: [[0, o.w, 0, 47.6], [5.6, 16.8, 47.6, o.d]], zones: [] }),
 };
 export const inRects = (o, s, q, m = 0) => o.rects.some(([a, b, c, d]) => s >= a + m && s <= b - m && q >= c + m && q <= d - (d < o.d ? 0 : m));
@@ -156,6 +161,15 @@ const FILL = {
     for (let i = 0; i < 2; i++) for (const q of [8 + i * 0.98, 14.1 - i * 0.98]) P.put('stage_curtain', 14.2, q, LEFT, { y: 0.9, free: true });
     P.hang(3, 11, 8.2); P.hang(9.4, 11, 8.2); P.lights.push([10, 2.9, 4, 8, 3.6], [5, 6.5, 11, 13, 4], [15.4, 5, 11, 10, 5]);
   },
+  parish(P, o) {
+    const m = o.w / 2, D = o.d;
+    P.walls.push([0, 0.3, 0, 5.3], [7, 0.3, 7, 5.3], [7, 5.3, o.w, 5.3]);
+    for (let q = 7; q < 14.2; q += 1.4) for (const s of [m - 3.75, m - 1.85, m + 1.85, m + 3.75]) P.seat('pew', s, q, IN);
+    P.put('altar', m, D - 2.6, OUT); for (const e of [-1, 1]) { P.put('maceta', m + e * 1.9, D - 2.7); P.put('altar', m + e * 4.4, D - 0.7, OUT); } P.seat('sillon', m + 2.7, D - 1.3, OUT);
+    { const it = P.put('candle_stand', 0.6, 15.4, RIGHT); P.spots.push({ act: 'candle', s: it.s, q: it.q, hs: 0.45, hq: 0.7, y1: 1.4 }); }
+    for (const q of [8.4, 13]) P.hang(m, q, 5.9);
+    P.lights.push([m, 4.4, 8.5, 15, 8], [m, 4.4, 15.5, 14, 9], [3.5, 2.6, 2.6, 9, 5]);
+  },
   church(P, o) {
     const m = o.w / 2, F = CHURCH.front, N = CHURCH.nave;
     for (const [a, b, n] of CHURCH.bays) for (let i = 0; i <= n; i++) { const q = F + a + (b - a) * i / n; for (const e of [-1, 1]) if (q > 2.5) P.cols.push([m + e * N, q, 0.62]); }
@@ -168,7 +182,7 @@ const FILL = {
     P.lights.push([m, 9, 12, 17, 6], [m, 9, 26, 17, 6], [m, 12, F, 18, 7], [m, 8, F + 14, 13, 6]);
   },
 };
-export function grandRoom(o) { const P = new Plan(o); FILL[KINDS[o.kind]](P, o); return P; }
+export function grandRoom(o) { const P = new Plan(o); FILL[o.own.style || KINDS[o.kind]](P, o); return P; }
 
 // What one runs into: its walls, its columns, what stands on its floor, and its front beside the door
 const THIN = new Set(['silla', 'maceta', 'taburete', 'theatre_seat', 'stone_column']);

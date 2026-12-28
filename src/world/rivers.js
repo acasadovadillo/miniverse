@@ -11,6 +11,7 @@ import { STREAMS } from './riverdata.js';
 import { AWAY_STREAMS } from './awayrivers.js';
 import { WATER_Y } from './planet.js';
 import { HX, HY, HOME_H } from './homeat.js';
+import { bendBy, poolAt, POOL } from './gorge.js';
 
 const PIECES = 6, REACH = 420, BEND = 70, CELL = 512;
 const ax = [], ay = [], dx = [], dy = [], ll = [], la = [], drop = [], steps = [], part = [], sa = [], sd = [], of = [];
@@ -55,7 +56,8 @@ export function riverRaw(x, y) {
   out.x = x; out.y = y; out.hit = false;
   const list = cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
   if (!list) return null;
-  const qx = x + (vnoise(x * 0.0043, y * 0.0043, 1601) - 0.5) * 100 + (vnoise(x * 0.019, y * 0.019, 1602) - 0.5) * 18, qy = y + (vnoise(x * 0.0043, y * 0.0043, 1603) - 0.5) * 100 + (vnoise(x * 0.019, y * 0.019, 1604) - 0.5) * 18;
+  const own = bendBy(x, y);   // (0 where its true course is known: gorge.js)
+  const qx = x + own * ((vnoise(x * 0.0043, y * 0.0043, 1601) - 0.5) * 100 + (vnoise(x * 0.019, y * 0.019, 1602) - 0.5) * 18), qy = y + own * ((vnoise(x * 0.0043, y * 0.0043, 1603) - 0.5) * 100 + (vnoise(x * 0.019, y * 0.019, 1604) - 0.5) * 18);
   let best = REACH * REACH, W = 0, lv = 0, sz = 0, fast = 0, who = -1;
   // (all the pieces near weigh in, the nearest by far the most: so the level has no step anywhere, nor where two streams meet)
   for (const s of list) {
@@ -68,6 +70,7 @@ export function riverRaw(x, y) {
   if (who < 0) return null;
   const s = sz / W;
   out.hit = true; out.d = Math.sqrt(best); out.lv = lv / W; out.hw = waterOf(s); out.bed = bedOf(s); out.fast = fast / W; out.of = who;
+  if (own < 1) { const p = poolAt(x, y); if (p) { out.d = p.d; out.hw = p.hw; out.bed = p.hw + 2; out.lv = POOL.lv; out.fast = 0; } }
   return out;
 }
 
