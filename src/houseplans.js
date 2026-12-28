@@ -67,13 +67,13 @@ const barn = () => box(8, 6, { wall: 'muro_madera', roof: 'tejado_rojo', floor: 
 // The village house (12 × 10, as yours in the village), empty
 const village = () => houseBlueprint({ x0: 0, y0: 0, furnish: 'none' });
 export const HOUSE_PLANS = {
-  cabin: { w: 6, h: 5, price: 150, make: cabin },
-  shed: { w: 4, h: 3, price: 120, make: shed },
-  barn: { w: 8, h: 6, price: 300, make: barn },
-  house: { w: 12, h: 10, price: 500, make: village },
+  cabin: { w: 6, h: 5, price: 15000, make: cabin },
+  shed: { w: 4, h: 3, price: 12000, make: shed },
+  barn: { w: 8, h: 6, price: 30000, make: barn },
+  house: { w: 12, h: 10, price: 50000, make: village },
   // (the village's pharmacy and notary's office, as they stand, empty: pharmacy.js, notary.js)
-  pharmacy: { w: 7, h: 7, price: 250, make: () => pharmacyBlueprint({ x0: 0, y0: 0 }) },
-  notary: { w: 7, h: 7, price: 250, make: () => notaryBlueprint({ x0: 0, y0: 0 }) },
+  pharmacy: { w: 7, h: 7, price: 25000, make: () => pharmacyBlueprint({ x0: 0, y0: 0 }) },
+  notary: { w: 7, h: 7, price: 25000, make: () => notaryBlueprint({ x0: 0, y0: 0 }) },
 };
 const cache = new Map();
 // A plan's maps, only with what is drawn (pieces of the palette), and its size: { w, h, placed, floor, roof }

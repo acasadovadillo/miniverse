@@ -17,8 +17,8 @@ import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 
 export const GLUT_ON = !apagada('saturar');
-const FREE_COINS = 150, FREE_MIN = 3, FREE_MAX = 25;   // what a shop takes of one thing in a day at its full price
-const STEP = 0.05, FLOOR = 0.4;                        // each unit past those, 5 % less; never below 40 %
+const FREE_COINS = 15000, FREE_MIN = 3, FREE_MAX = 60;   // what a shop takes of one thing in a day at its full price
+const STEP = 0.05, FLOOR = 0.25;                       // each unit past those, 5 % less; never below a quarter
 const AGE_K = [1, 0.5, 0.25];                          // today's sales, yesterday's, the day before's
 const KEPT = 600, PRUNE_S = 5, N_MAX = 9999;
 const KEY_UNITS = 600, DAY_UNITS = 2000, DAY_KEYS = 100;   // a guest's day: of one thing in one shop, of all, and in how many of them

@@ -13,7 +13,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t, noun } from '../i18n.js';
 
-export const PAY = 70, WINDOW = 10 * 6e4, GIVE_R = 3;
+export const PAY = 3000, WINDOW = 10 * 6e4, GIVE_R = 3;
 const POOL = [['pan', 3], ['manzana', 6], ['huevo', 4], ['leche', 2], ['madera', 10], ['carbon', 4], ['miel', 1], ['sardina', 3]];
 const r2 = v => Math.round(v * 100) / 100;
 const nm = id => (t('item.' + id) !== 'item.' + id ? noun('item', id) : { name: ITEMS[id]?.name || id });

@@ -14,7 +14,7 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { STEP_CTX } from './steps.js';
 
-export const LODGE = { HOUSE: 600, RENT: 12, NIGHT: 15, BATH: 3, MEAL: 8, GRACE: 2, LIMIT: 3, CAP: 7, CHEST: 18, REACH: 1.2 };
+export const LODGE = { HOUSE: 7800000, RENT: 2200, NIGHT: 4500, BATH: 400, MEAL: 1300, GRACE: 2, LIMIT: 3, CAP: 7, CHEST: 18, REACH: 1.2 };
 // (where one comes down to: by the foot of the stairs, inside the tavern; for the respawn and «home» of a lodger)
 export const INN_FOOT = sited([-93.5, -1.45]);
 // (the wake spot set by sleeping at a foot of stairs, back to the default once that bed is no longer yours; true if it was)

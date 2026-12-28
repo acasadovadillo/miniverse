@@ -22,7 +22,7 @@ import { handLit } from '../handlamp.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const COWS = 5, NEED = 4, PAY = 260, PER_COW = 40, WINDOW = 2 * 36e5;
+export const COWS = 5, NEED = 4, PAY = 14000, PER_COW = 2000, WINDOW = 2 * 36e5;
 export const RING = [120, 250];                     // tiles from the village
 export const PUSH = { foot: 7, horse: 12, dog: 5 }; // tiles
 const CALM = 3.2, LEAD_R = 10, LEAD_BACK = 3;       // m/s and tiles: a rider they follow, and how far behind

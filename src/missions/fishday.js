@@ -14,7 +14,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const WAGE = 60, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 3;
+export const WAGE = 6500, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 3;
 const r2 = v => Math.round(v * 100) / 100;
 const good = s => isFish(s.id) && plain(s) && stateOf(s) !== 'rotten';
 function have(g) { let n = 0; for (const s of g.inv.slots) if (s && good(s)) n += s.n; return n; }

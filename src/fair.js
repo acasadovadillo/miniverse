@@ -11,7 +11,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
-export const FAIR = { EVERY: 12, STAYS: 3, HOURS: [10, 23], PRICE: 5, TRIES: 3, REACH: 2.4 };
+export const FAIR = { EVERY: 12, STAYS: 3, HOURS: [10, 23], PRICE: 300, TRIES: 3, REACH: 2.4 };
 export const GAMES = {
   shoot: { model: 'village:stall2', speed: 2.1, zone: 0.1 },
   shoes: { model: 'village:stall', speed: 1.6, zone: 0.13 },

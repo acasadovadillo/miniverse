@@ -9,7 +9,7 @@ import { ihash } from './util.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 
-const WHO = ['rosa', 'bruno', 'ines', 'eusebio', 'dani', 'anselmo'], PAY = [60, 120];
+const WHO = ['rosa', 'bruno', 'ines', 'eusebio', 'dani', 'anselmo'], PAY = [3000, 6000];
 const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);
 const nameOf = id => PEOPLE[id]?.name || id;
 

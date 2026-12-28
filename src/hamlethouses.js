@@ -23,7 +23,7 @@ import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
 export const HAMLET_HOUSES_ON = !apagada('casasaldea');
-const PER_M2 = 8;                     // coins a square metre (a tile) of house, before the hamlet's wealth
+const PER_M2 = 86000;                 // cents a square metre (a tile) of house, before the hamlet's wealth
 const WEALTH = { fishing: 1.15, farmers: 1.2, miners: 1.05, woodcutters: 0.95, shepherds: 0.9 };
 const BARE = 0.85;                    // an empty house (no furniture) costs less
 const RESALE = 0.7;                   // what selling it back gives, of what was paid
@@ -44,7 +44,7 @@ export function saleOf(poi, L) {
   // (the door's tile is 1.2 in from where its people stand; a step further in, inside; the board a little to one side of it)
   const at = [dx0 - ox * 2.2, dy0 - oy * 2.2], sx = dx0 + (alongY ? 1.4 : 0), sy = dy0 + (alongY ? 0 : 1.4);
   const k = (WEALTH[L.specialty] || 1) * (0.9 + 0.2 * ihash(poi.id, 52, 7177)) * (h.empty ? BARE : 1);
-  return { key: poi.key, x0: h.x, y0: h.y, x1: h.x + h.w, y1: h.y + h.h, at, sx, sy, yaw: alongY ? 0 : Math.PI / 2, price: Math.max(50, Math.round((h.w * h.h * PER_M2 * k) / 50) * 50), bare: !!h.empty, w: h.w, h: h.h };
+  return { key: poi.key, x0: h.x, y0: h.y, x1: h.x + h.w, y1: h.y + h.h, at, sx, sy, yaw: alongY ? 0 : Math.PI / 2, price: Math.max(50000, Math.round((h.w * h.h * PER_M2 * k) / 50000) * 50000), bare: !!h.empty, w: h.w, h: h.h };
 }
 const inside = (r, tx, ty) => tx >= r.x0 && tx < r.x1 && ty >= r.y0 && ty < r.y1;
 

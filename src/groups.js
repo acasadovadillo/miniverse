@@ -10,9 +10,9 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
 export const GROUPS = {
-  tavern: { who: ['anselmo', 'marta'], gifts: [[['cerveza', 3], ['estofado', 2]], [['miel', 3], ['queso', 3]]], coins: [40, 120] },
-  trades: { who: ['bruno', 'dani', 'ines'], gifts: [[['lingote_hierro', 3], ['cuerda', 4]], [['tela', 6], ['pocion', 2]]], coins: [50, 150] },
-  land: { who: ['rosa', 'paco', 'eusebio'], gifts: [[['pan', 4], ['semilla_manzano', 3]], [['queso', 2], ['soap', 2]]], coins: [30, 120] },
+  tavern: { who: ['anselmo', 'marta'], gifts: [[['cerveza', 3], ['estofado', 2]], [['miel', 3], ['queso', 3]]], coins: [4000, 12000] },
+  trades: { who: ['bruno', 'dani', 'ines'], gifts: [[['lingote_hierro', 3], ['cuerda', 4]], [['tela', 6], ['pocion', 2]]], coins: [5000, 15000] },
+  land: { who: ['rosa', 'paco', 'eusebio'], gifts: [[['pan', 4], ['semilla_manzano', 3]], [['queso', 2], ['soap', 2]]], coins: [3000, 12000] },
 };
 const STEPS = [3, 6];
 

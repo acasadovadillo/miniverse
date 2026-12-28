@@ -8,7 +8,7 @@ import { HOUSES, WALK_NODES } from '../world/village.js';
 import { dxOf, wrapX } from '../world/planet.js';
 import { t } from '../i18n.js';
 
-export const PAY = 80, TILES = 12, WINDOW = 15 * 6e4, R = 9, MOW_R = 4;
+export const PAY = 4500, TILES = 12, WINDOW = 15 * 6e4, R = 9, MOW_R = 4;
 
 export const lawn = {
   id: 'lawn', giver: 'bruno', pay: PAY, ms: WINDOW, daily: true, hearts: 1, rep: 'newcomer',   // (a one-day job: missions.js locked)

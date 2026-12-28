@@ -18,7 +18,7 @@ export const MIRROR_HIDES = {
   barber: Object.keys(LOOK_OPTIONS).filter(k => !['hairStyle', 'hair', 'beard', 'brows'].includes(k)),
 };
 
-export const PRICES = { cut: 40, style: 80, trim: 25, beard: 50, dye: 120 };
+export const PRICES = { cut: 1400, style: 2200, trim: 800, beard: 1000, dye: 3800 };
 
 // The styles he offers: one for each real style (the ones drawn the same are one choice), the one you wear standing for its own
 export function barberStyles(now, look = null) {

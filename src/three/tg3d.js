@@ -268,7 +268,7 @@ export class TableView {
   coins(e, r) {
     const pot = r.pot || (r.ph === 'ante' ? r.stake * r.seats.filter(s => s.in).length : 0);
     if (!pot || r.ph === 'end') return;
-    const n = Math.max(1, Math.min(12, Math.round(pot / (pot <= 20 ? 5 : pot <= 60 ? 8 : 18)) + 1)), C = this.inst(e, geos().coin, mats().coin, n), k = e.mini;
+    const n = Math.max(1, Math.min(12, Math.round(pot / (pot <= 400 ? 100 : pot <= 1200 ? 160 : 360)) + 1)), C = this.inst(e, geos().coin, mats().coin, n), k = e.mini;
     for (let i = 0; i < n; i++) {
       const p = i % 3, y = Math.floor(i / 3), j = q => (ihash(i, q, 9401) - 0.5) * 0.006;
       C.setMatrixAt(i, T4((k < 1 ? 0.21 : r.game === 'crows' ? 0.27 : 0.16) + (p % 2) * 0.05 + j(1), COIN[1] * (y + 0.5), (k < 1 ? -0.04 : r.game === 'crows' ? -0.24 : -0.02) + Math.floor(p / 2) * 0.046 + j(2), i));

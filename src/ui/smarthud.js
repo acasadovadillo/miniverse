@@ -747,7 +747,7 @@ export class SmartHud {
   delta(n, T) {
     if (!n) return;
     const el = this.el.delta;
-    el.textContent = `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+    el.textContent = `${n > 0 ? '+' : '−'}${fmt.money(Math.abs(n))}`;
     el.className = `hmt ${n > 0 ? 'up' : 'down'}${this.on.delta ? ' hm-on' : ''}`;
     this.until.delta = T + SHOW.money;
   }

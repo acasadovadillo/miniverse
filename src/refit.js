@@ -34,8 +34,8 @@ import { t } from './i18n.js';
 export const REFIT_ROOFS = ['tejado_rojo', 'tejado_gris', 'tejado_azul', 'tejado_verde', 'tejado_paja', 'slab_roof'].filter(id => PIECES[id]);
 // What the crew asks per tile that changes, in coins, lime and tiles included: a whole new look for the small house is some
 // 120 (39 walls, 11 doors and shutters, 120 roof tiles), about a day's earnings; never less than REFIT_MIN
-export const REFIT_COIN = { wall: 1, trim: 2, roof: 0.5 };
-export const REFIT_MIN = 10;
+export const REFIT_COIN = { wall: 900, trim: 1500, roof: 2200 };
+export const REFIT_MIN = 6000;
 const WATCH_MS = 250, AWAY = 3;   // ms between two looks at whether the catalogue must close; tiles walked away that close it
 // (a roof the refit can change: what B swaps, without the switch: a record of before ?pintura=0 still finishes)
 const swapsRoof = id => PIECES[id]?.layer === 'roof' && !PIECES[id].deck && id !== 'glass_roof';

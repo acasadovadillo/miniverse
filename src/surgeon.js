@@ -17,7 +17,7 @@ import { inClinic } from './world/village.js';
 import { nearX } from './world/planet.js';
 import { hud } from './ui/hud.js';
 
-export const SURGERY_PRICES = { face: 600, eyes: 250, tone: 400, marks: 150, build: 500, height: 900, age: 700, sex: 1500 };
+export const SURGERY_PRICES = { face: 750000, eyes: 320000, tone: 250000, marks: 90000, build: 650000, height: 4800000, age: 890000, sex: 1400000 };
 export const SURGERY_GROUPS = Object.keys(SURGERY_PRICES);
 export const FRIEND_OFF = 0.8;
 // The creator's rows his window leaves out (by row id; the pages of hair stay hidden: menus.js)

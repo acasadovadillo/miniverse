@@ -43,7 +43,7 @@ export const CODE = { young: -15, mother: -20, swan: -30, waste: -10 };
 export const CLEAN_REP = 5;
 export const LEVELS = [0, 3, 8, 15];
 export const BREACH_DAYS = 7;
-export const CALL_PRICE = 250, CALL_EVERY = 30;   // coins; seconds between two blows
+export const CALL_PRICE = 2800, CALL_EVERY = 30;   // coins; seconds between two blows
 export const PRICE_K = 1.15;                      // what Anselmo pays more at level 3
 export const LIVER_FOR = 5 * 60e3, FOUND_R = 4;   // ms to find a liver-shot one for it to be clean; how near
 export const WASTE_PLAYED = 1800;                 // s you must have played since a kill for its rotting to be your waste

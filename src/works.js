@@ -64,7 +64,7 @@ export const REFORM_H = 12;                         // work hours of a reform
 export const REFIT_H = 4;                           // work hours of a refit (src/refit.js)
 export const HELP_MIN = 0.9;                        // work minutes a swing of help takes off
 export const HELP_THANKS = 30;                      // minutes of help that are remembered
-export const UPKEEP_FEE = 40, UPKEEP_R = 12;        // coins a month; tiles round your bed
+export const UPKEEP_FEE = 9000, UPKEEP_R = 12;        // cents a month; tiles round your bed
 export const WORKERS_R = 60, LINE_R = 60;           // tiles
 export const QUOTE_GAP = 4;                         // tiles between two plans of the same building
 const CHECK_S = 600, CHECK_NEAR_S = 40, CATCH_UP_S = 0.5;   // s between two looks at the sites (whoever decides); near one; with work behind
@@ -84,10 +84,10 @@ const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'stone_column', 'bell_
 export function labourOf(id) {
   const p = PIECES[id];
   if (!p) return 0;
-  if (p.layer === 'floor' || p.kind === 'fence' || p.kind === 'gate' || p.kind === 'pipe') return 2;
-  if (p.layer === 'roof') return 3;
-  if (p.kind === 'post') return 3;
-  return STONE_WALL.has(id) ? 8 : 6;
+  if (p.layer === 'floor' || p.kind === 'fence' || p.kind === 'gate' || p.kind === 'pipe') return 1200;
+  if (p.layer === 'roof') return 2600;
+  if (p.kind === 'post') return 1500;
+  return STONE_WALL.has(id) ? 4500 : 3200;
 }
 // The order the crew builds in: floors, posts and walls, doors and windows, roofs
 const rankOf = id => { const p = PIECES[id]; return p.layer === 'floor' ? 0 : p.layer === 'roof' ? 3 : p.kind === 'door' || p.kind === 'gate' || isWindow(id) ? 2 : 1; };

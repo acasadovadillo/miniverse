@@ -5,7 +5,8 @@ import { t } from './i18n.js';
 import { RECIPES } from './recipes.js';
 import { RACES, RACE_IDS } from './horsebreeds.js';
 import { hooks, isFish, unitG, typicalG, freshK, stateOf, spoiled } from './catch.js';
-import { sellCoins, buyCoins, refillCoins } from './prices.js';
+import { REFILL } from './prices.js';
+import { real, BEASTS, FISH_KILO, KILO_K } from './realprices.js';
 import { apagada } from './opciones.js';
 import { feastsOfCostume } from './festivals.js';
 
@@ -16,66 +17,28 @@ import { feastsOfCostume } from './festivals.js';
 export const RESALE_ON = !apagada('reventa');
 const fair = (was, now) => (RESALE_ON ? now : was);
 
-const BASE = {
-  madera: 2, piedra: 2, clay: 1, brick: 3, fibra: 2, carbon: 6, cobre: 10, hierro: 18, oro: 40, bellota: 5, pina: 5,
-  coco: 15, harina: 30, manzana: 12, pear: 16, cherry: 9, bayas: 6, pulpa: 10, huevo: 20, leche: 30, lana: 45, miel: 40, tablas: 2, abono: 6,
-  amatista: 80, esmeralda: 140, rubi: 200, diamante: 400, fosil_concha: 60, fosil_hueso: 120, fosil_ambar: 150,
-  calavera: 30, moneda_antigua: 100, lingote_cobre: 36, lingote_hierro: 57, lingote_oro: 114,
-  pocion_rapidez: 60, pocion_fuerza: 80, pocion_resistencia: 90, pocion_regeneracion: 90,
-  carne_ave: 14, carne_conejo: 16, carne_vaca: 30, carne_cordero: 26, carne_cabra: 24, carne_cerdo: 26, carne_venado: 30, carne_jabali: 30, piel: 20, wolf_hide: 80, wolf_rug: 120, hueso: 6, manteca: 14, seal_meat: 24, seal_roast: 60, seal_blubber: 12, lamp_oil: 16, oil_lamp: 30, asta: 60, colmillo: 45,
-  huevo_pato: 35, huevo_oro: 300, plumas: 12, leche_cabra: 40, nata: 60, lana_fina: 140, angora: 55, trufa: 250, heno: 3, straw: 2, manure: 2, glass: 4, cloche: 9,
-  // Thirst and diving: what the sea bed gives (Rosa buys it all), and what is made, below what the shops sell it for
-  seashell: 5, pearl: 180, mussel: 4, seaweed: 2, canteen: 24, water_jug: 20, apple_juice: 30,
-  // The body (Plan E §2.3): soap sells for less than Rosa asks
-  soap: 10,
-  ice_block: 1,
-  bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
-  tattoo_kit: 70, tattoo_ink: 10,   // (tattooist.js)
-  painkiller: 8, antibiotic: 25,   // (medicine.js)
-  phone: 120,   // (phone.js: second hand, well below Rosa's price)
-  // Folk remedies (remedios): the herbs, the infusions and the honey poultice
-  chamomile: 2, mint: 2, willow_bark: 2, chamomile_tea: 6, mint_tea: 6, willow_tea: 6, poultice: 18,
-  // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
-  deer_call: 90, hunting_horn: 70,
-  // Knives (knives.js): what Rosa gives, below what Bruno asks
-  hunting_knife: 45, kitchen_knife: 30,
-  // Firearms (firearms.js): what Rosa gives, far below the gun counter's prices
-  hunting_rifle: 220, shotgun: 160, rifle_cartridge: 1, shotgun_shell: 1,
-  // The legends' trophies (legendtrophy.js): far above any ordinary hide, antlers or tusks; mounted, or made a rug, more still
-  legend_stag_hide: 400, legend_boar_hide: 300, legend_stag_head: 600, legend_boar_head: 450, legend_stag_mount: 950, legend_boar_mount: 750, legend_stag_rug: 700, legend_boar_rug: 550,
-  // Tackle (Plan R1-2): all of it sells for less than Lía asks
-  worm: 1, cut_bait: 3, spoon: 12, jig: 15, fish_trap: 20,
-  // The catch (Plan R1-3): what each of these is worth when it does not say what fish it was (stackPrice)
-  salt: 3, rotten_fish: 2, fillet: 40, salted_fish: 120,
-  // Motor vehicles (Phase 1): their prices are in cents, in prices.js
-  fuel_can: sellCoins('fuel_can'), fuel_can_empty: sellCoins('fuel_can_empty'),
-};
-// A bite takes 15-60 s (fishwater.js), not 2-7 s as before 2026-11-24: each fish is worth more, so that an hour of ordinary
-// fishing earns about 70 % of what it did and a good dusk more than that (measured: pruebas.js, «fish (english): income»)
-export const FISH_PRICE_K = 5;
+// (what each thing costs in a shop and what one is given for it: realprices.js, in cents)
 const cache = new Map();
 // (the feasts' costumes, costumes.js: each on sale only while its festival lasts, festivals.js (feasts: their ids; the shop
-// shows it on those days, ui/shop.js), k times the price)
-const COSTUME_PRICE = { costume_ghost: 45, costume_scarecrow: 70, costume_witch: 110, costume_vampire: 130, costume_pirate: 95, costume_skeleton: 90, costume_animal: 85, costume_pumpkin: 60,
-  costume_shepherd: 70, costume_king: 140, costume_angel: 100, costume_snowman: 110, costume_reindeer: 80, costume_farmer: 65, costume_grape_picker: 75 };
-const costumes = k => Object.entries(COSTUME_PRICE).map(([id, price]) => ({ id, price: Math.round(price * k), feasts: feastsOfCostume(id) }));
-const plans = list => Object.entries(list).map(([plan, price]) => ({ plan, price }));
+// shows it on those days, ui/shop.js))
+const COSTUMES = Object.keys(ITEMS).filter(id => id.startsWith('costume_'));
+const costumes = () => COSTUMES.map(id => ({ id, feasts: feastsOfCostume(id) }));
+// (a plan on paper: what is written here is in tenths of a euro)
+const plans = list => Object.entries(list).map(([plan, price]) => ({ plan, price: price * 10 }));
 
-// Precio de venta de un objeto (0 si no se vende; of fish, a typical one, fresh: stackPrice for a stack of them)
+// What a typical one of a fish costs at the fishmonger's: by the kilo (realprices.js)
+const fishPrice = id => Math.max(1, Math.round((FISH_KILO[id] ?? 8) * typicalG(id) / 10));
+// What is given for one of a thing, in cents (of fish, a typical one, fresh: stackPrice for a stack of them)
 export function priceOf(id) {
   if (cache.has(id)) return cache.get(id);
   cache.set(id, 0);   // contra recetas circulares
-  const def = ITEMS[id];
-  let p = BASE[id];
-  if (p === undefined) {
-    if (CROPS[id]) p = CROPS[id].price;
-    else if (def.seed) p = Math.round(CROPS[def.seed].price * 0.2);
-    else if (FISH[id]) p = Math.round((FISH[id].rare ? 400 : 15 + FISH[id].size * 9 + FISH[id].dif * 80) * FISH_PRICE_K);   // (the harder ones are worth more)
-    else {
-      const r = RECIPES.find(r => r.out === id);
-      p = r ? Math.round((r.ins.reduce((t, [i, n]) => t + priceOf(i) * n, 0) / r.n) * (def.food ? 1.5 : def.tool ? 0.5 : 1.3) + (def.food ? 8 : 2)) : 5;
-    }
+  let p = real(id)?.[1];
+  if (p === undefined && FISH[id]) p = Math.round(fishPrice(id) * KILO_K);
+  if (p === undefined) {   // (something without a price of its own: what it is made of, and some of the work)
+    const r = RECIPES.find(r => r.out === id);
+    p = r ? Math.round((r.ins.reduce((t, [i, n]) => t + priceOf(i) * n, 0) / r.n) * 1.3) : 50;
   }
+  p = Math.max(1, p);
   cache.set(id, p);
   return p;
 }
@@ -88,7 +51,8 @@ export function stackPrice(s) {
   if (isFish(s.id)) return Math.max(1, Math.round(priceOf(s.id) * unitG(s) / typicalG(s.id) * freshK(s)));
   return s.val > 0 || freshK(s) !== 1 ? Math.max(1, Math.round((s.val > 0 ? s.val : priceOf(s.id)) * freshK(s))) : priceOf(s.id);
 }
-export const buyPrice = id => Math.max(5, Math.round(priceOf(id) * 2.5));
+// What one costs in a shop, in cents
+export const buyPrice = id => real(id)?.[0] ?? (FISH[id] ? fishPrice(id) : Math.max(5, Math.round(priceOf(id) * 2.5)));
 // What Marta asks to mend a garment (Plan E §3.2): a quarter of what it costs new (her stall's price when she sells it,
 // else buyPrice), × factor (the reputation's buyFactor)
 export const MEND_SHARE = 0.25;
@@ -101,32 +65,32 @@ export const SHOPS = {
   rosa: {
     get title() { return t('shop.title.rosa'); }, hours: [9, 18], buysAll: true,
     stock: [
-      ...Object.keys(CROPS).map(c => ({ id: seedOf(c), seasons: CROPS[c].glass ? [...CROPS[c].seasons, ...CROPS[c].glass] : CROPS[c].seasons, price: CROPS[c].seed ?? Math.round(CROPS[c].price * 0.5) })),
-      { id: 'semilla_manzano', price: 120 }, { id: 'pear_sapling', price: 140 }, { id: 'cherry_sapling', price: 160 }, { id: 'abono', price: 25 },
-      { animal: 'gallina', name: 'Gallina', price: 400 }, { animal: 'pato', name: 'Pato', price: 500 }, { animal: 'conejo', name: 'Conejo', price: 700 },
-      { animal: 'cabra', name: 'Cabra', price: 1000 }, { animal: 'cerdo', name: 'Cerdo', price: 1300 }, { animal: 'oveja', name: 'Oveja', price: 1200 }, { animal: 'vaca', name: 'Vaca', price: 1500, project: 'mercado' },
+      ...Object.keys(CROPS).map(c => ({ id: seedOf(c), seasons: CROPS[c].glass ? [...CROPS[c].seasons, ...CROPS[c].glass] : CROPS[c].seasons })),
+      { id: 'semilla_manzano' }, { id: 'pear_sapling' }, { id: 'cherry_sapling' }, { id: 'abono' },
+      { animal: 'gallina', name: 'Gallina', price: BEASTS.gallina }, { animal: 'pato', name: 'Pato', price: BEASTS.pato }, { animal: 'conejo', name: 'Conejo', price: BEASTS.conejo },
+      { animal: 'cabra', name: 'Cabra', price: BEASTS.cabra }, { animal: 'cerdo', name: 'Cerdo', price: BEASTS.cerdo }, { animal: 'oveja', name: 'Oveja', price: BEASTS.oveja }, { animal: 'vaca', name: 'Vaca', price: BEASTS.vaca, project: 'mercado' },
       ...RACE_IDS.map(horse => ({ horse, price: RACES[horse].price })),
-      { id: 'maceta', price: 90 }, { id: 'alfombra', price: 160 }, { id: 'lampara', price: 220 },
-      { id: 'pan', price: 70 }, { id: 'manzana', price: 30 }, { id: 'soap', price: 25 }, { id: 'mochila', price: 200 }, { id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
-      { id: 'salt', price: 8 },
+      { id: 'maceta' }, { id: 'alfombra' }, { id: 'lampara' },
+      { id: 'pan' }, { id: 'manzana' }, { id: 'soap' }, { id: 'mochila' }, { id: 'bandage' }, { id: 'disinfectant' }, { id: 'suture_kit' }, { id: 'splint' },
+      { id: 'salt' },
     ],
   },
   anselmo: {
     get title() { return t('shop.title.anselmo'); }, hours: [10, 26],
-    stock: [{ id: 'cerveza', price: fair(45, 50) }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: fair(40, 85) }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }, { plan: 'tattoo_chair', price: 240 }, { id: 'tattoo_kit', price: 180 }, { id: 'tattoo_ink', price: 35 }],
+    stock: [{ id: 'cerveza' }, { id: 'sidra' }, { id: 'apple_juice' }, { id: 'hidromiel' }, { id: 'pan' }, { id: 'pollo_asado' }, { id: 'estofado' }, { id: 'filete' }, { id: 'venado_asado' }, { plan: 'taburete', price: 400 }, { plan: 'barra', price: 900 }, { plan: 'barril', price: 1600 }, { id: 'dice' }, { id: 'tile_box' }, { plan: 'game_table', price: 2000 }, { plan: 'barber_chair', price: 2200 }, { plan: 'tattoo_chair', price: 2400 }, { id: 'tattoo_kit' }, { id: 'tattoo_ink' }],
   },
   bruno: {
     get title() { return t('shop.title.bruno'); }, hours: [8, 17],
-    stock: [{ id: 'carbon', price: 18 }, { id: 'piedra', price: 6 }, { id: 'lingote_cobre', price: 90 }, { id: 'lingote_hierro', price: 160 }, { id: 'antorcha', price: 15 }, { id: 'espada', price: 450 }, { id: 'pico_hierro', price: 400 }, { id: 'hacha_hierro', price: 400 }, { id: 'guadana_hierro', price: 400 }, { id: 'azada_hierro', price: 400 }, { id: 'pala_hierro', price: 400 }, { id: 'hammer', price: 60 }, { id: 'herraduras', price: 350 }, { id: 'arco', price: 300 }, { id: 'flecha', price: 8 },
+    stock: [{ id: 'carbon' }, { id: 'piedra' }, { id: 'lingote_cobre' }, { id: 'lingote_hierro' }, { id: 'antorcha' }, { id: 'espada' }, { id: 'pico_hierro' }, { id: 'hacha_hierro' }, { id: 'guadana_hierro' }, { id: 'azada_hierro' }, { id: 'pala_hierro' }, { id: 'hammer' }, { id: 'herraduras' }, { id: 'arco' }, { id: 'flecha' },
       // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here; an empty one filled again:
       // no id, so that what goes by a stock's ids (bizrules.js stallPrice, talktopics.js) does not take it for one sold)
-      { id: 'fuel_can', price: buyCoins('fuel_can') }, { refill: 'fuel_can_empty', gives: 'fuel_can', price: refillCoins('fuel_can') }],
+      { id: 'fuel_can' }, { refill: 'fuel_can_empty', gives: 'fuel_can', price: REFILL.fuel_can }],
   },
   // (Lía's canteen is sold empty: shop stacks carry no sips)
   lia: {
     get title() { return t('shop.title.lia'); }, hours: [6, 20],
-    stock: [{ id: 'cana', price: 150 }, { id: 'cana_fibra', price: 1500 }, { id: 'regadera', price: 200 }, { id: 'canteen', price: 60 }, { plan: 'barca', price: 600 }, { id: 'sardina', price: 400 },
-      { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'fish_trap', price: 80 }, { id: 'salt', price: 8 }],
+    stock: [{ id: 'cana' }, { id: 'cana_fibra' }, { id: 'regadera' }, { id: 'canteen' }, { plan: 'barca', price: 6000 }, { id: 'sardina' },
+      { id: 'worm' }, { id: 'spoon' }, { id: 'jig' }, { id: 'landing_net' }, { id: 'fish_trap' }, { id: 'salt' }],
   },
   // Nilo, in the square at all hours: the plans of the usual furniture (the others, Dani, when he comes to the village)
   nilo: {
@@ -141,62 +105,62 @@ export const SHOPS = {
   marta: {
     get title() { return t('shop.title.marta'); }, hours: [17, 26],
     stock: [
-      { id: 'wool_coat', price: 450, seasons: [2, 3] }, { id: 'sheepskin_jacket', price: 600, seasons: [3] },
-      { id: 'wool_socks', price: 90, seasons: [2, 3] }, { id: 'lined_boots', price: 280, seasons: [3] }, { id: 'gloves', price: 140, seasons: [2, 3] }, { id: 'gorro', price: 120, seasons: [2, 3] },
-      { id: 'linen_shirt', price: 120, seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] },
-      { id: 'wool_jumper', price: 260, seasons: [2, 3] }, { id: 'scarf', price: 130, seasons: [2, 3] }, { id: 'long_skirt', price: 150 },
+      { id: 'wool_coat', seasons: [2, 3] }, { id: 'sheepskin_jacket', seasons: [3] },
+      { id: 'wool_socks', seasons: [2, 3] }, { id: 'lined_boots', seasons: [3] }, { id: 'gloves', seasons: [2, 3] }, { id: 'gorro', seasons: [2, 3] },
+      { id: 'linen_shirt', seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] },
+      { id: 'wool_jumper', seasons: [2, 3] }, { id: 'scarf', seasons: [2, 3] }, { id: 'long_skirt' },
       // (her wool at a knitter's price, not buyPrice's 113: the socks are made of one and must cost more than it)
-      { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },
+      { id: 'leather_apron' }, { id: 'lana' }, { id: 'tela' },
       // (the backpacks too, also made by hand / at the telar: the small one at Rosa's as well)
-      { id: 'mochila', price: 180 }, { id: 'mochila_grande', price: 650 },
-      ...costumes(1),
+      { id: 'mochila' }, { id: 'mochila_grande' },
+      ...costumes(),
       // (ROADMAP F5: the leather ones sewn from a hide; ?cuero=0: not sold)
-      ...(apagada('cuero') ? [] : [{ id: 'belt_pouch', price: 70 }, { id: 'leather_quiver', price: 120 }, { id: 'leather_bag', price: 380 }]),
+      ...(apagada('cuero') ? [] : [{ id: 'belt_pouch' }, { id: 'leather_quiver' }, { id: 'leather_bag' }]),
     ],
   },
   // The traders of the hamlets, by what each lives on (explore.js, shopOf; the farmers' is the trader of always, 'viajero'). Each hamlet
   // has its own prices
-  hamlet_fishing: { hours: [7, 21], stock: [{ id: 'cana', price: 150 }, { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'sardina', price: fair(60, 380) }, { id: 'trucha', price: fair(110, 700) }, { id: 'salt', price: 8 }, { id: 'cuerda', price: 14 }, { plan: 'barca', price: 480 }] },
-  hamlet_shepherds: { hours: [7, 21], stock: [{ id: 'lana', price: 60 }, { id: 'lana_fina', price: fair(110, 220) }, { id: 'queso', price: 120 }, { id: 'queso_cabra', price: fair(140, 160) }, { id: 'leche_cabra', price: fair(45, 50) }, { id: 'fieltro', price: fair(90, 200) }, { id: 'cuero', price: 70 }, { id: 'heno', price: 12 }, { id: 'lasso', price: 90 }, { id: 'caballo', price: 2600 }] },
-  hamlet_woodcutters: { hours: [7, 21], stock: [{ id: 'madera', price: 9 }, { id: 'tablas', price: 6 }, { id: 'carbon', price: 14 }, { id: 'hacha_hierro', price: 380 }, { id: 'bellota', price: 8 }, { id: 'semilla_manzano', price: 85 }, { id: 'cuerda', price: 14 }, { id: 'antorcha', price: 12 }, { plan: 'wheelbarrow', price: 220 }] },
-  hamlet_miners: { hours: [7, 21], stock: [{ id: 'antorcha', price: 10 }, { id: 'cuerda', price: 14 }, { id: 'pico_hierro', price: 380 }, { id: 'pala_hierro', price: 380 }, { id: 'carbon', price: 14 }, { id: 'piedra', price: 5 }, { id: 'lingote_cobre', price: 80 }, { id: 'lingote_hierro', price: 150 }, { id: 'pocion', price: 120 }] },
+  hamlet_fishing: { hours: [7, 21], stock: [{ id: 'cana' }, { id: 'worm' }, { id: 'spoon' }, { id: 'jig' }, { id: 'landing_net' }, { id: 'sardina' }, { id: 'trucha' }, { id: 'salt' }, { id: 'cuerda' }, { plan: 'barca', price: 4800 }] },
+  hamlet_shepherds: { hours: [7, 21], stock: [{ id: 'lana' }, { id: 'lana_fina' }, { id: 'queso' }, { id: 'queso_cabra' }, { id: 'leche_cabra' }, { id: 'fieltro' }, { id: 'cuero' }, { id: 'heno' }, { id: 'lasso' }, { id: 'caballo' }] },
+  hamlet_woodcutters: { hours: [7, 21], stock: [{ id: 'madera' }, { id: 'tablas' }, { id: 'carbon' }, { id: 'hacha_hierro' }, { id: 'bellota' }, { id: 'semilla_manzano' }, { id: 'cuerda' }, { id: 'antorcha' }, { plan: 'wheelbarrow', price: 2200 }] },
+  hamlet_miners: { hours: [7, 21], stock: [{ id: 'antorcha' }, { id: 'cuerda' }, { id: 'pico_hierro' }, { id: 'pala_hierro' }, { id: 'carbon' }, { id: 'piedra' }, { id: 'lingote_cobre' }, { id: 'lingote_hierro' }, { id: 'pocion' }] },
   dani: {
     get title() { return t('shop.title.dani'); }, hours: [10, 19],
-    stock: [{ id: 'maceta', price: 80 }, { id: 'alfombra', price: 140 }, { id: 'lampara', price: 200 }, { id: 'caballo', price: 3000 },
+    stock: [{ id: 'maceta' }, { id: 'alfombra' }, { id: 'lampara' }, { id: 'caballo' },
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
 };
 // Medicines (medicine.js): a box of painkillers and a course of antibiotics at Rosa's, with the health kit
-SHOPS.rosa.stock.push({ id: 'lamp_oil', price: 22 });   // (lamp oil by the bottle, for the clay oil lamp: items.js OIL_ITEMS)
-if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }, { id: 'antibiotic', price: 80 });
+SHOPS.rosa.stock.push({ id: 'lamp_oil' });   // (lamp oil by the bottle, for the clay oil lamp: items.js OIL_ITEMS)
+if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller' }, { id: 'antibiotic' });
 // The doctor's pharmacy counter (medic.js; ?medico=0: none): Octavio sells it at his desk in the clinic (talk.js 'pharmacy':
 // his consulting hours, not these). The health kit at Rosa's prices, and the medicines (medicine.js; ?medicinas=0: not these,
 // a little cheaper than Rosa's); it buys back only what it sells
 if (!apagada('medico')) SHOPS.pharmacy = {
   get title() { return t('shop.title.pharmacy'); }, hours: [0, 24],
-  stock: [{ id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
-    ...(apagada('medicinas') ? [] : [{ id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }]), { plan: 'jar_shelf', price: 90 }],
+  stock: [{ id: 'bandage' }, { id: 'disinfectant' }, { id: 'suture_kit' }, { id: 'splint' },
+    ...(apagada('medicinas') ? [] : [{ id: 'painkiller' }, { id: 'antibiotic' }]), { plan: 'jar_shelf', price: 900 }],
 };
 // (and Nilo sells the plans of the village's pharmacy and notary's office: houseplans.js)
 if (!apagada('medico')) SHOPS.nilo.stock.push({ house: 'pharmacy' });
 if (!apagada('lots')) SHOPS.nilo.stock.push({ house: 'notary' });
 // Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
-if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
+if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile' }, { id: 'mint' }, { id: 'willow_bark' });
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 // (the spare parts and the spanners for the vehicles, workshop.js: ?averias=0, not sold)
-if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre', price: 120 }, { id: 'engine_parts', price: 260 }, { id: 'lamp_unit', price: 60 }, { id: 'wrench', price: 90 });
+if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre' }, { id: 'engine_parts' }, { id: 'lamp_unit' }, { id: 'wrench' });
 // The mobile phone (phone.js; ?telefono=0: not on her stall)
-if (!apagada('telefono')) SHOPS.rosa.stock.push({ id: 'phone', price: 350 });
+if (!apagada('telefono')) SHOPS.rosa.stock.push({ id: 'phone' });
 // (a paper map, src/papermap.js: Nilo, who sells the plans, sells it too; ?mapapapel=0, not)
-if (!apagada('mapapapel')) SHOPS.nilo.stock.push({ id: 'paper_map', price: 60 });
-if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
+if (!apagada('mapapapel')) SHOPS.nilo.stock.push({ id: 'paper_map' });
+if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife' }, { id: 'kitchen_knife' });
 // More boats (ROADMAP FASE 6, boats.js): Lía and the fishing hamlets sell the plans of the sailing dinghy and the motorboat
-if (!apagada('masbarcos')) for (const s of [SHOPS.lia, SHOPS.hamlet_fishing]) s.stock.push({ plan: 'sailboat', price: 900 }, { plan: 'motorboat', price: 1800 });
+if (!apagada('masbarcos')) for (const s of [SHOPS.lia, SHOPS.hamlet_fishing]) s.stock.push({ plan: 'sailboat', price: 9000 }, { plan: 'motorboat', price: 18000 });
 // The gun counter (firearms.js; ?armas=0: none): Bruno's guns and ammunition, sold at a counter a player built, only to who holds
 // the weapons licence (firearms.js checks it before the window opens). It buys back only what it sells
 if (!apagada('armas')) SHOPS.gunsmith = {
   get title() { return t('shop.title.gunsmith'); }, hours: [0, 24],
-  stock: [{ id: 'hunting_rifle', price: 650 }, { id: 'shotgun', price: 480 }, { id: 'rifle_cartridge', price: 4 }, { id: 'shotgun_shell', price: 3 }],
+  stock: [{ id: 'hunting_rifle' }, { id: 'shotgun' }, { id: 'rifle_cartridge' }, { id: 'shotgun_shell' }],
 };
 
 // The clothes shop (clothesshop.js; ?tiendaropa=0: none): sold at a clothes counter a player built, by its shop assistant in
@@ -207,21 +171,21 @@ if (!apagada('tiendaropa')) SHOPS.clothier = {
   get title() { return t('shop.title.clothier'); }, hours: [9, 20],
   stock: [
     // the cold months
-    { id: 'wool_coat', price: 480, seasons: [2, 3] }, { id: 'sheepskin_jacket', price: 640, seasons: [3] }, { id: 'lined_boots', price: 300, seasons: [3] },
-    { id: 'gloves', price: 150, seasons: [2, 3] }, { id: 'gorro', price: 130, seasons: [2, 3] }, { id: 'wool_socks', price: 95, seasons: [2, 3] },
+    { id: 'wool_coat', seasons: [2, 3] }, { id: 'sheepskin_jacket', seasons: [3] }, { id: 'lined_boots', seasons: [3] },
+    { id: 'gloves', seasons: [2, 3] }, { id: 'gorro', seasons: [2, 3] }, { id: 'wool_socks', seasons: [2, 3] },
     // the warm ones
-    { id: 'linen_shirt', price: 125, seasons: [0, 1] }, { id: 'sombrero', price: 70, seasons: [0, 1] }, { id: 'falda', price: 95, seasons: [0, 1] },
-    { id: 'shorts', price: 80, seasons: [0, 1] }, { id: 'cap', price: 55, seasons: [0, 1, 2] }, { id: 'dress', price: 170, seasons: [0, 1, 2] },
+    { id: 'linen_shirt', seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] }, { id: 'falda', seasons: [0, 1] },
+    { id: 'shorts', seasons: [0, 1] }, { id: 'cap', seasons: [0, 1, 2] }, { id: 'dress', seasons: [0, 1, 2] },
     // (more for the cold and the rain)
-    { id: 'wool_jumper', price: 275, seasons: [2, 3] }, { id: 'scarf', price: 135, seasons: [2, 3] }, { id: 'long_coat', price: 560, seasons: [2, 3] }, { id: 'raincoat', price: 320, seasons: [0, 2, 3] },
+    { id: 'wool_jumper', seasons: [2, 3] }, { id: 'scarf', seasons: [2, 3] }, { id: 'long_coat', seasons: [2, 3] }, { id: 'raincoat', seasons: [0, 2, 3] },
     // all year
-    { id: 'rolled_shirt', price: 110 }, { id: 'jeans', price: 160 }, { id: 'cargo_trousers', price: 170 }, { id: 'dungarees', price: 210 }, { id: 'long_skirt', price: 150 },
-    { id: 'denim_jacket', price: 240 }, { id: 'leather_jacket', price: 520 }, { id: 'trainers', price: 190 },
-    { id: 'camisa', price: 100 }, { id: 'pantalon', price: 110 }, { id: 'tunica', price: 130 }, { id: 'tunica_larga', price: 170 },
-    { id: 'chaleco', price: 90 }, { id: 'delantal', price: 60 }, { id: 'botas', price: 220 }, { id: 'calcetines', price: 25 }, { id: 'hijab', price: 60 },
-    { id: 'camiseta_interior', price: 30 }, { id: 'calzoncillos', price: 20 }, { id: 'bragas', price: 20 },
-    { id: 'lazo', price: 15 }, { id: 'diadema', price: 20 }, { id: 'horquillas', price: 10 },
-    ...costumes(1.1),
+    { id: 'rolled_shirt' }, { id: 'jeans' }, { id: 'cargo_trousers' }, { id: 'dungarees' }, { id: 'long_skirt' },
+    { id: 'denim_jacket' }, { id: 'leather_jacket' }, { id: 'trainers' },
+    { id: 'camisa' }, { id: 'pantalon' }, { id: 'tunica' }, { id: 'tunica_larga' },
+    { id: 'chaleco' }, { id: 'delantal' }, { id: 'botas' }, { id: 'calcetines' }, { id: 'hijab' },
+    { id: 'camiseta_interior' }, { id: 'calzoncillos' }, { id: 'bragas' },
+    { id: 'lazo' }, { id: 'diadema' }, { id: 'horquillas' },
+    ...costumes(),
   ],
 };
 
@@ -229,8 +193,8 @@ if (!apagada('tiendaropa')) SHOPS.clothier = {
 // cheaper than the loaf at Rosa's or the tavern (it is hers, and still warm); and the plan of her shelf of loaves
 if (!apagada('panaderia')) SHOPS.baker = {
   get title() { return t('shop.title.baker'); }, hours: [7, 14],
-  stock: [{ id: 'pan', price: 55 }, { id: 'bread_roll', price: 18 }, { id: 'sponge_cake', price: 140 }, { id: 'tarta_calabaza', price: 150, seasons: [2] },
-    { id: 'tostada_miel', price: 60 }, { id: 'harina', price: 40 }, { plan: 'bread_shelf', price: 90 }],
+  stock: [{ id: 'pan' }, { id: 'bread_roll' }, { id: 'sponge_cake' }, { id: 'tarta_calabaza', seasons: [2] },
+    { id: 'tostada_miel' }, { id: 'harina' }, { plan: 'bread_shelf', price: 900 }],
 };
 
 // ---------- no resale for profit ----------
@@ -268,7 +232,7 @@ export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
 // The first price no NPC pays for one of that stack (s, optional): the least it is sold for; a fish's by its weight (a stall's
 // is a typical one: catch.js stamp)
 export function resaleLine(id, s, k = 1, rosaK = ROSA_DISCOUNT) {
-  const low = Math.min(lowestBuyPrice(id, k, rosaK), madeLow(id, k, rosaK));
+  const low = Math.min(lowestBuyPrice(id, k, rosaK), handLow(id, k, rosaK));
   return low !== Infinity && s && isFish(id) ? Math.max(1, Math.floor(low * unitG(s) / typicalG(id))) : low;
 }
 // The least one costs made from things all bought at stalls, with those discounts, rounded up (Infinity: some of what goes into
@@ -292,6 +256,10 @@ function madeLow(id, k, rosaK, depth = 0) {
   }
   return best === Infinity ? best : Math.ceil(best);
 }
+// ... and the work of whoever made it, that is worth something too: what is made of bought things, HANDS of what it is given for at
+// least; but with no more than WORK times what its materials cost (and LEAST more), or a chimney of two euros of stones would be a wage
+const HANDS = 0.7, WORK = 3, LEAST = 100;
+const handLow = (id, k, rosaK) => { const m = madeLow(id, k, rosaK); return m === Infinity ? m : Math.max(m, Math.min(Math.round(priceOf(id) * HANDS), m * WORK + LEAST)); };
 // What an NPC gives for one, at most: p (what it would give else), held below that line (0: nothing)
 export function resaleCap(id, p, s, k = 1, rosaK = ROSA_DISCOUNT) {
   if (!RESALE_ON || !(p > 0)) return p;

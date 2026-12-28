@@ -50,7 +50,7 @@ export async function openShared(world, { keep } = {}) {
 }
 
 // What is the character's own and goes on as it is: what they are, know and carry, and how they like to play
-const MINE = ['money', 'xp', 'skills', 'stats', 'achievements', 'collected', 'collectPaid', 'storyPages', 'groups', 'steps', 'guide', 'fishRecords', 'fishLog', 'seen', 'taught', 'forgot', 'planos', 'lessons',
+const MINE = ['eur', 'money', 'xp', 'skills', 'stats', 'achievements', 'collected', 'collectPaid', 'storyPages', 'groups', 'steps', 'guide', 'fishRecords', 'fishLog', 'seen', 'taught', 'forgot', 'planos', 'lessons',
   'housePlans', 'licences', 'firearms', 'pharm', 'cold', 'mind', 'hyg', 'nutri', 'wounds', 'med', 'hp', 'hunger', 'exhaust', 'thirst', 'dry', 'rest', 'restAt', 'napAt', 'rested', 'body', 'fair', 'tattoo', 'remarks', 'playMs', 'can',
   'friends', 'rep', 'nature', 'hunt', 'recap', 'pala', 'hammer', 'retouch', 'gamemode', 'admin', 'cam3d', 'ui', 'lang', 'volumes', 'v', 'fishShift', 'wearTip', 'savedAt'];
 // What is of everybody in it, and of no place: the calendar and the rules
@@ -79,7 +79,7 @@ export function cleanSave(old) {
   (function look(v) { if (!v || typeof v !== 'object') return; if (v.id === 'treasure_map') { delete v.at; delete v.from; } if (v.id === 'mapa') { v.id = 'mapa_vacio'; delete v.map; } for (const q of Object.values(v)) look(q); })(inventory);
   const refund = (Array.isArray(map(old.hamletHouses).list) ? old.hamletHouses.list : []).reduce((n, h) => n + (num(h?.pr) && h.pr > 0 ? Math.round(h.pr) : 0), 0);   // (the houses bought in hamlets)
   const save = { world: WORLD, seed: WORLD_SEED, ...take(old, MINE), ...take(old, WORLDS), inventory, house: houseOf(old.house), animals: petsOf(old.animals), innFix: 2, worldNews: { refund } };
-  save.money = (num(save.money) ? save.money : 0) + refund;
+  if (num(save.money) || refund) save.money = (num(save.money) ? save.money : 0) + refund;   // (of the kind of money it had: eurosave.js)
   save.player = { name: p.name, look: structuredClone(p.look), ...(owned ? { x: DOOR.x, y: DOOR.y + 2 } : { x: SPAWN.x, y: SPAWN.y }), view: 'front' };   // (at their door, or, wakeInn, waking up in their room upstairs at the inn: game.js start)
   if (!owned) save.wakeInn = true;
   save.fromBefore = { savedAt: old.savedAt || 0, at: Date.now(), world: worldOfSave(old) };

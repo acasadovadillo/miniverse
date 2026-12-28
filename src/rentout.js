@@ -44,8 +44,8 @@ import { storeysOf } from './world/storey.js';
 import { UPSTAIRS } from './routines.js';
 
 export const RENT_OUT_ON = !apagada('alquilarnpc');
-const PER_M2 = 0.7;                   // coins a week a square metre of house
-const EXTRA = { table: 4, chest: 4, stove: 6 }, BED = 8;   // what each kind of furniture adds to the week (once each)
+const PER_M2 = 120;                   // cents a week a square metre of house
+const EXTRA = { table: 300, chest: 200, stove: 500 }, BED = 800;   // what each kind of furniture adds to the week (once each)
 const WEEK = 7, NOTICE = 7;           // days between payments; days of notice when you end the lease
 const BACK = 8;                       // weeks paid at most at once (a save left a long while)
 const NEAR = 90;                      // tiles from the house within which the tenant is about
@@ -136,7 +136,7 @@ export class RentOut {
   rentOf(o, f = this.furnish(o)) {
     let n = (o.x1 - o.x0) * (o.y1 - o.y0) * PER_M2 + (f.bed ? BED : 0);
     for (const k in EXTRA) if (f[k]) n += EXTRA[k];
-    return Math.max(10, Math.round(n));
+    return Math.max(2000, Math.round(n / 100) * 100);
   }
   // (build.js lotNo, game.js doors and chests) Is this tile of a house let to somebody now living in it?
   lockedAt(tile) {

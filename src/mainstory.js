@@ -88,7 +88,7 @@ const NOTARY_H = [7, 13], NOTARY_WAIT = 20;   // (the local hours Valcárcel's c
 const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   // (local hours: Tomás at the plaza, at his workshop; m)
 // (Tomás: grey-haired, careful hands, a carpenter's clothes; the same in every game)
 const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4, JOB_GRACE = 3;   // (epilogue: his hours at the jetty; the rotating lines at each place)
-const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }, { id: 'oar', item: 'oar', n: 1, pay: 85 }];
+const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 5500 }, { id: 'rope', item: 'cuerda', n: 3, pay: 4000 }, { id: 'pitch', item: 'carbon', n: 4, pay: 3750 }, { id: 'oar', item: 'oar', n: 1, pay: 4250 }];
 // (his boat on its trestles: tried from this near the jetty (m), at the first of these spots [x, y, yaw] that is free)
 const TRESTLE_NEAR = 40, TRESTLE_SPOTS = sited([[33.4, -27.2, 0], [47.4, -31.8, 0], [34.8, -26.6, Math.PI / 2], [46.6, -28.8, Math.PI / 2]]);
 const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);

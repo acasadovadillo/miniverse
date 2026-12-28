@@ -26,16 +26,16 @@ import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
 export const LICENCES_ON = !apagada('licencias');
-// price (coins), days valid (0: until the season ends), the first fine (each later one adds as much, up to FINE_MAX)
+// price (cents), days valid (0: until the season ends), the first fine (each later one adds as much, up to FINE_MAX)
 export const LICENCES = {
-  hunting: { price: 60, days: 0, fine: 30 },
-  fishing: { price: 15, days: 30, fine: 15 },
-  weapons: { price: 80, days: 30, fine: 40 },
-  driving: { price: 150, days: 365, fine: 40 },
-  boating: { price: 30, days: 60, fine: 20 },
+  hunting: { price: 3500, days: 0, fine: 15000 },
+  fishing: { price: 1200, days: 30, fine: 7500 },
+  weapons: { price: 11000, days: 30, fine: 20000 },
+  driving: { price: 9405, days: 365, fine: 20000 },
+  boating: { price: 9000, days: 60, fine: 10000 },
 };
 export const KINDS = Object.keys(LICENCES);
-const FINE_MAX = 150, FORGET_DAYS = 30, SEE_R = 20, VILLAGE_M = 30, GAP = 90, POLL = 1.5, DRIVE_V = 1.5, ROW_V = 0.3;
+const FINE_MAX = 75000, FORGET_DAYS = 30, SEE_R = 20, VILLAGE_M = 30, GAP = 90, POLL = 1.5, DRIVE_V = 1.5, ROW_V = 0.3;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const child = p => !!(p && (p.kid || p.child || p.look?.child || p.look?.age === 'child'));
 

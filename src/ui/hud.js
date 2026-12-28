@@ -84,11 +84,10 @@ function rows(list, sel = 0, hover, pick) {
 const prompt = { el: null, sig: '', chips: [], follow: false, x: NaN, y: NaN, w: 0, h: 0, held: null, heldK: 0 };
 const one = { key: 'E', text: '' }, single = [one], none = [];
 addEventListener('resize', () => { prompt.w = 0; });
-// An amount of money in el, with the coin after it
+// An amount of money (cents) in el
 function coins(el, n) {
   if (!el) return;
-  if (!el.querySelector('.gl')) el.innerHTML = `<span></span>${glyph('coin')}`;
-  el.firstChild.textContent = fmt.num(Number(n) || 0);
+  el.textContent = fmt.money(Number(n) || 0);
 }
 const BIG_GAP = 20, BIG_HOLD = 3000, BIG_OUT = 700;
 let bigAt = -Infinity, bigT = 0, bigOut = 0;

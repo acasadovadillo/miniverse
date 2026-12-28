@@ -3,6 +3,7 @@
 // Each one is a character with its own world (src/slots.js). Here is how they are shown and moved through; what each thing does
 // is menus.js's. Plain DOM over the key art, with the pieces of frontend.js; nothing runs per frame.
 import { t, onLangChange } from '../i18n.js';
+import { moneyOf } from '../realprices.js';
 import { FE, list, legend, alertBox } from './frontend.js';
 import { whenText, dayLine, lookOf } from './mainmenu.js';
 import { portraitSoon } from '../three/portrait.js';
@@ -49,7 +50,7 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
     text.append(name);
     if (g.title && g.title !== c.player.name) text.append(make('span', 'sv-who', c.player.name));
     const sub = make('span', 'sv-sub');
-    sub.append(make('span', 'sv-day', dayLine(c, true)), ` · ${t('gui.pause.money', { n: Number.isFinite(c.money) ? c.money : 0 })}`);
+    sub.append(make('span', 'sv-day', dayLine(c, true)), ` · ${t('gui.pause.money', { n: moneyOf(c) })}`);
     text.append(sub, make('span', 'sv-when', t('gui.menu.card.saved', { when: whenText(g.savedAt) })));
     const button = (cls, svg, key, run) => {
       const b = make('button', `sq ${cls}`);

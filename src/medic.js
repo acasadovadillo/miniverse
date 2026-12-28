@@ -15,7 +15,7 @@ import { apagada } from './opciones.js';
 import { t, has, fmt } from './i18n.js';
 
 export const MEDICO_ON = !apagada('medico');
-const CHECKUP = 15, CURE = [30, 60], WARM = 20;
+const CHECKUP = 5000, CURE = [4000, 2500], WARM = 3000;
 const MAX_LISTED = 4;
 const price = (g, n) => { const k = surgeryFactor(g); return k > 0 ? Math.max(1, Math.round(n * k)) : 0; };
 const live = g => (g.combat?.survival ? g.combat : null);

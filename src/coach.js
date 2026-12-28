@@ -56,13 +56,13 @@ import { THIRST_MAX, DRY_IDLE, REST_MAX, AWAKE_MIN, RATES } from './needs.js';
 import { HEAVY } from './carry-items.js';
 import { DEPARTS, DAY, BENCH, signHours } from './coachstop.js';
 
-const MAX = 6, BASE = 10, PER_M = 1 / 25;
+const MAX = 6, BASE = 150, PER_M = 0.9 / 100;   // (cents: a euro and a half, and nine cents a kilometre)
 export const fare = d => BASE + Math.round(d * PER_M);
 
 // The city's: what it costs at most, from anywhere, and where it may wait on the Plaza Mayor ([x, y] from CITY, which way)
-const CITY_FARE = 80, CITY_STOPS = [[0.4, -6.7, 2.081], [-3.5, -3.4, 2.081], [6.2, 1.5, 2.081], [2.9, 7.9, 0.51], [9.1, 6.7, -1.061]];
+const CITY_FARE = 1200, CITY_STOPS = [[0.4, -6.7, 2.081], [-3.5, -3.4, 2.081], [6.2, 1.5, 2.081], [2.9, 7.9, 0.51], [9.1, 6.7, -1.061]];
 // The town of the other land, 468 km off (world/away.js): by coach to the railway, the train and another coach at the far end; so much money, and so many minutes
-const FAR_TOWN = HAMLET_LIST.find(h => isAway(h.x, h.y)), FAR_FARE = 120, FAR_MINS = 600;
+const FAR_TOWN = HAMLET_LIST.find(h => isAway(h.x, h.y)), FAR_FARE = 7800, FAR_MINS = 600;
 const OFF = apagada('coachtrip');
 // (DAY, coachstop.js: the local hours it waits at the village stop; any other time it is fetched when a ticket is bought)
 const DRIVE = 14;                    // s of driving before the screen goes dark

@@ -10,9 +10,9 @@ import { Audio } from './audio.js';
 import { t } from './i18n.js';
 
 export const TEACHERS = {
-  rosa: { price: 30, skill: 'cocina', outs: ['tortilla', 'pan', 'sopa_verduras', 'potato_omelette', 'garlic_soup', 'bean_stew', 'estofado', 'tarta_calabaza', 'mermelada_fresa', 'tostada_miel'] },
-  anselmo: { price: 35, skill: 'cocina', outs: ['apple_juice', 'sidra', 'cerveza', 'hidromiel', 'palomitas'] },
-  bruno: { price: 45, skill: 'construccion', outs: ['spoon', 'horquillas', 'candelabro', 'post_lantern', 'brazier', 'aspersor', 'espada'] },
+  rosa: { price: 2000, skill: 'cocina', outs: ['tortilla', 'pan', 'sopa_verduras', 'potato_omelette', 'garlic_soup', 'bean_stew', 'estofado', 'tarta_calabaza', 'mermelada_fresa', 'tostada_miel'] },
+  anselmo: { price: 2200, skill: 'cocina', outs: ['apple_juice', 'sidra', 'cerveza', 'hidromiel', 'palomitas'] },
+  bruno: { price: 3000, skill: 'construccion', outs: ['spoon', 'horquillas', 'candelabro', 'post_lantern', 'brazier', 'aspersor', 'espada'] },
 };
 const PER = 2;
 const nm = id => (t('item.' + id) !== 'item.' + id ? t('item.' + id) : ITEMS[id]?.name || id);

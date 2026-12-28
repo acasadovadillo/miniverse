@@ -50,8 +50,8 @@ import { HOUSES_ON, RESALE_ON, HOUSE_WANT, readHouse, layCottage, housePrice, co
 const ON = !apagada('lots');
 // (an unsold house's holder, for the gate and its sayings: the village's, nobody may build there)
 const VILLAGE = Object.freeze({ id: '', by: '', nm: '', village: true });
-const V_SIZE = 8, V_STEP = 2, V_MAX = 3, V_GAP = 6, V_PRICE = 400, V_PATH = 3;   // the village's: side, scan step, how many, tiles apart, coins, how far a path
-const W_SIZE = 12, W_MAX = 8, W_TRIES = 900, W_R0 = 120, W_R1 = 700, W_GAP = 24, W_PRICE = 150, W_VIEW = 50, W_ROAD = 20;   // the country's (W_R: from the village's centre; W_ROAD: tiles to a road)
+const V_SIZE = 8, V_STEP = 2, V_MAX = 3, V_GAP = 6, V_PRICE = 480000, V_PATH = 3;   // the village's: side, scan step, how many, tiles apart, coins, how far a path
+const W_SIZE = 12, W_MAX = 8, W_TRIES = 900, W_R0 = 120, W_R1 = 700, W_GAP = 24, W_PRICE = 36000, W_VIEW = 12000, W_ROAD = 20;   // the country's (W_R: from the village's centre; W_ROAD: tiles to a road)
 const W_PER_FRAME = 4, W_MS = 5;      // candidates looked at in a frame, at most, and the time for them
 const HOUR = 6;                        // (the morning look at the plots not sold, from this hour)
 const LIMBO = 2, LIMBO_WAIT = 12;      // s: answers looked for; the least to wait for one
@@ -85,7 +85,7 @@ function readLot(l) {
   if (![x0, y0, x1, y1].every(Number.isInteger) || x1 - x0 < 2 || y1 - y0 < 2 || x1 - x0 > 24 || y1 - y0 > 24) return null;
   if (!Array.isArray(s) || !Number.isInteger(s[0]) || !Number.isInteger(s[1]) || s[0] < x0 || s[0] >= x1 || s[1] < y0 || s[1] >= y1) return null;
   if (!Number.isFinite(l.price) || l.price < 1) return null;
-  const out = { id: l.id, k: l.k, x0, y0, x1, y1, sign: [s[0], s[1]], view: VIEWS.includes(l.view) ? l.view : null, price: Math.min(1e6, Math.round(l.price)) };
+  const out = { id: l.id, k: l.k, x0, y0, x1, y1, sign: [s[0], s[1]], view: VIEWS.includes(l.view) ? l.view : null, price: Math.min(1e9, Math.round(l.price)) };
   const h = readHouse(l.h, out);   // (its house: lothouses.js. Kept even with ?casas=0, as it is)
   if (h && !(s[0] >= h.x0 && s[0] < h.x1 && s[1] >= h.y0 && s[1] < h.y1)) out.h = h;
   return out;
@@ -114,7 +114,7 @@ CLAIMS.lot_buy = (g, c, d, k) => {
   return true;
 };
 // What a bare plot gives sold back at the notary's (notary.js): what was paid less a few percent and the notary's fee
-const PLOT_BACK = 0.95, NOTARY_FEE = 5;
+const PLOT_BACK = 0.95, NOTARY_FEE = 6000;
 // (a plot that came with a cottage, taken down: of half of its land's price, as Nilo gives half of a home's. With all of it,
 // buying the house, taking it down and selling what comes of it and the land could end in a gain)
 const HOUSE_LAND = 0.5;
@@ -350,7 +350,7 @@ export class Lots {
     if (i < 0) return;
     this.sells.splice(i, 1);
     if (v.ok) {
-      const n = Number.isFinite(v.n) && v.n >= 0 && v.n <= 1e6 ? Math.floor(v.n) : e.pay, l = this.byId(e.id);
+      const n = Number.isFinite(v.n) && v.n >= 0 && v.n <= 1e9 ? Math.floor(v.n) : e.pay, l = this.byId(e.id);
       g.addMoney(n);
       if (l) g.homes?.forget(l);
       this.touched();

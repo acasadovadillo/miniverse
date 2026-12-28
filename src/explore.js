@@ -68,7 +68,7 @@ const OLD = apagada('sitios');           // (?sitios=1: the places of before, to
 const byTile = t => { const c = t.indexOf(','); return `${Math.floor(+t.slice(0, c) / CHUNK)},${Math.floor(+t.slice(c + 1) / CHUNK)}`; };
 const NO_ROADS = apagada('caminos');     // (?caminos=0: no roads)
 const ART_OLD = apagada('lugares');      // (?lugares=1: the sites with the shapes they had before R7-3, to compare; nothing is saved of it)
-SHOPS.viajero = { get title() { return t('shop.title.viajero'); }, hours: [7, 21], stock: [{ id: 'semilla_manzano', price: 90 }, { id: 'pocion', price: 120 }, { id: 'espada', price: 380 }, { plan: 'barca', price: 500 }, { id: 'caballo', price: 2600 }, { id: 'lasso', price: 110 }, { id: 'lingote_oro', price: 300 }, { id: 'semilla_calabaza', price: 60 }] };
+SHOPS.viajero = { get title() { return t('shop.title.viajero'); }, hours: [7, 21], stock: [{ id: 'semilla_manzano' }, { id: 'pocion' }, { id: 'espada' }, { plan: 'barca', price: 5000 }, { id: 'caballo' }, { id: 'lasso' }, { id: 'lingote_oro' }, { id: 'semilla_calabaza' }] };
 // What a kind of place is called, whichever it is («Cave»)
 export const placeKind = kind => t(`place.kind.${kind}`);
 
@@ -1111,29 +1111,29 @@ export class Explore {
     if (table === 'templo') {
       out.push(['lingote_oro', 3], ['rubi', 1], ['esmeralda', 1], ['moneda_antigua', 3]);
       if (r() < 0.35) out.push(['espada_oro', 1]);
-      g.addMoney(500);
+      g.addMoney(50000);
     } else if (table === 'campamento') {
       // (what travellers leave for the next one)
       out.push(['pan', 1 + Math.floor(r() * 2)], ['cuerda', 1 + Math.floor(r() * 2)], ['antorcha', 2 + Math.floor(r() * 3)]);
-      g.addMoney(30 + Math.floor(r() * 60));
+      g.addMoney((30 + Math.floor(r() * 60)) * 100);
     } else if (table === 'barco') {
       out.push(['tela', 1 + Math.floor(r() * 2)], ['cuerda', 2 + Math.floor(r() * 2)], ...(r() < 0.5 ? [['moneda_antigua', 1]] : []));
-      g.addMoney(40 + Math.floor(r() * 100));
+      g.addMoney((40 + Math.floor(r() * 100)) * 100);
     } else if (table === 'faro') {
       out.push(['cuerda', 2], ['sardina', 1 + Math.floor(r() * 2)], ['carbon', 2 + Math.floor(r() * 3)]);
-      g.addMoney(40 + Math.floor(r() * 80));
+      g.addMoney((40 + Math.floor(r() * 80)) * 100);
     } else if (table === 'torre') {
       // (what a watchman keeps: light, coal and what he was paid)
       out.push(['antorcha', 4 + Math.floor(r() * 4)], ['carbon', 3 + Math.floor(r() * 4)], ['moneda_antigua', 1 + Math.floor(r() * 2)]);
-      g.addMoney(60 + Math.floor(r() * 140));
+      g.addMoney((60 + Math.floor(r() * 140)) * 100);
     } else if (typeof table === 'number') {
       const pool = [['carbon', 4], ['lingote_cobre', 2], ['pocion', 1], ['moneda_antigua', 1], ['antorcha', 5], ...(table >= 3 ? [['lingote_hierro', 2], ['amatista', 1]] : []), ...(table >= 6 ? [['lingote_oro', 1], ['rubi', 1]] : [])];
       for (let i = 0; i < 3; i++) out.push(pool[Math.floor(r() * pool.length)]);
-      g.addMoney(20 + table * 15);
+      g.addMoney((20 + table * 15) * 100);
     } else {
       const pool = [['moneda_antigua', 1], ['pocion', 1], ['semilla_manzano', 1], ['lingote_hierro', 1], ['antorcha', 4], ['tela', 2], ['fosil_concha', 1], ['treasure_map', 1]];
       for (let i = 0; i < 2; i++) out.push(pool[Math.floor(r() * pool.length)]);
-      g.addMoney(60 + Math.floor(r() * 140));
+      g.addMoney((60 + Math.floor(r() * 140)) * 100);
     }
     for (const [id, n] of out) { const left = g.inv.add(id, n); if (left) g.gather.throwOut(id, left); }
     Audio.unlock();

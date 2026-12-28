@@ -49,7 +49,7 @@ export const TREAT_FED = { zanahoria: 0.1, manzana: 0.1, trigo: 0.25, heno: 0.4 
 // Shoes: what a km takes, on hard ground (paths, floors, rock) and elsewhere (about 9 hours of riding); loose under LOOSE
 export const WEAR_HARD = 1 / 120, WEAR_SOFT = 1 / 400, LOOSE = 0.1, WORN = 0.35;
 export const hardGround = G => G === GROUND.hard || G === GROUND.rocky;
-export const SHOE_PRICE = 140, FORGE_R = 12, FORGE_AT = 6, RESHOE = 0.95;   // (Bruno, at his forge; a horse with shoes as new needs none)
+export const SHOE_PRICE = 7000, FORGE_R = 12, FORGE_AT = 6, RESHOE = 0.95;   // (Bruno, at his forge; a horse with shoes as new needs none)
 // Sore: two bad moments (a stumble, a throw) within SORE_WINDOW leave it without a gallop for SORE_S of the world's clock
 export const SORE_WINDOW = 300, SORE_S = 600;
 export const soreAfter = (bads, now) => bads.filter(b => now - b <= SORE_WINDOW).length >= 2;

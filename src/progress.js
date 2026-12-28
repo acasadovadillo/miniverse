@@ -61,7 +61,7 @@ const ALL = Object.values(COLLECTIONS).flat(), IN = new Set(ALL);
 // (the fish, insect and flower cells open their nature book page: data-nature, read by the journal; not with ?naturebook=0)
 const BOOK = !apagada('naturebook');
 const bookCell = id => (BOOK && SPECIES[id] ? ` data-nature="${id}"` : '');
-const REWARDS = [[5, 300, 'pocion', 2], [12, 800, 'semilla_manzano', 3], [20, 1500, 'lampara', 1], [30, 3000, 'espada_oro', 1], [ALL.length, 8000, 'vitrina', 3]];
+const REWARDS = [[5, 30000, 'pocion', 2], [12, 80000, 'semilla_manzano', 3], [20, 150000, 'lampara', 1], [30, 300000, 'espada_oro', 1], [ALL.length, 800000, 'vitrina', 3]];
 
 export class Collection {
   constructor(game) { this.game = game; this.got = new Set(); this.paid = 0; this.wait = 0; }
@@ -153,7 +153,7 @@ export const ACH = [
   tAch('casa', g => g.house.big),
   tAch('amigo', g => ['nilo', 'rosa', 'lia', 'bruno', 'dani'].some(id => g.neighbors.hearts(id) >= 5)),
   tAch('mejor_amigo', g => ['nilo', 'rosa', 'lia', 'bruno', 'dani'].some(id => g.neighbors.hearts(id) >= 10)),
-  tAch('rico', g => g.money >= 10000),
+  tAch('rico', g => g.money >= 1e7),
   tAch('alcalde', S('encargos', 25)),   // (the village's projects are gone: villagesites.js)
   tAch('explorador', S('lugares', 10)),
   tAch('templo', S('templos', 1)),
@@ -168,7 +168,7 @@ export const ACH = [
   tAch('tracker', trackerDone),
   // (the table games: tablegames.js)
   tAch('tavern_regular', S('games_played', 20)),
-  tAch('table_shark', S('games_coins', 500)),
+  tAch('table_shark', S('games_coins', 10000)),
 ];
 export class Achievements {
   constructor(game) { this.game = game; this.got = new Set(); this.t = 0; }

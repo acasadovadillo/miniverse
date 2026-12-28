@@ -108,7 +108,7 @@ export function fixAll(r) {
   return true;
 }
 // What the mechanic asks for it, in coins: the parts and his hours
-export const MECHANIC = { engine: 220, enginePer: 0.5, tyre: 90, lamp: 55, bodyPer: 0.3, call: 30 };
+export const MECHANIC = { engine: 45000, enginePer: 60, tyre: 11500, lamp: 20000, bodyPer: 90, call: 3500 };
 export function mechanicPrice(r) {
   const P = partsOf(r), dm = Math.max(0, Math.min(1000, Math.round(+r?.dm || 0)));
   if (!(P.pe || P.ty || P.lb || dm || r?.dn)) return 0;
@@ -121,9 +121,9 @@ export function mechanicPrice(r) {
 //   tyres   four all-terrain ones: off the road more grip, less sinking in and a little faster; on it, a little less grip and noisier
 //   springs stiffer and better damped: it leans and wallows less, and takes a heavy load better
 export const TUNE = {
-  engine: { bit: 1, cost: [['engine_parts', 1], ['lingote_cobre', 2]], coins: 320 },
-  tyres: { bit: 2, cost: [['spare_tyre', 4]], coins: 120 },
-  springs: { bit: 4, cost: [['lingote_hierro', 6]], coins: 180 },
+  engine: { bit: 1, cost: [['engine_parts', 1], ['lingote_cobre', 2]], coins: 90000 },
+  tyres: { bit: 2, cost: [['spare_tyre', 4]], coins: 8000 },
+  springs: { bit: 4, cost: [['lingote_hierro', 6]], coins: 24000 },
 };
 export const TUNES = Object.keys(TUNE);
 export const tuned = (r, what) => !!((r?.tu || 0) & TUNE[what].bit);
@@ -135,7 +135,7 @@ export function tyreGround(tu, g, kind) { if (!(tu & TUNE.tyres.bit)) return g; 
 export const springK = tu => (tu & TUNE.springs.bit ? { stiff: SPRING, damp: DAMP } : { stiff: 1, damp: 1 });
 // The paints: their names (parts.paint.<id>) and colours; the record's pc is the place in the list, 0 its own colour
 export const PAINTS = [['own', null], ['white', '#e2dfd6'], ['black', '#1a1b1d'], ['silver', '#8d9193'], ['red', '#8e231d'], ['navy', '#24436b'], ['green', '#2f5638'], ['ochre', '#b5852f']];
-export const PAINT_JOB = { cost: [['piedra', 2]], coins: 150 };
+export const PAINT_JOB = { cost: [['piedra', 2]], coins: 120000 };
 export const paintOf = pc => PAINTS[pc]?.[1] || null;
 // One upgrade fitted (the record changed in place), or painted (v: the colour). false: it has it already, or somebody drives it
 export function fitTune(r, what, v = 0) {

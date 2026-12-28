@@ -11,7 +11,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const PAY = 90, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 3;
+export const PAY = 6000, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 3;
 const DOORS = ['door_rosa', 'door_bruno', 'tavern_door', 'shop_front', 'chapel_door', 'door_law', 'door_dani', 'door_clinic'];
 const r2 = v => Math.round(v * 100) / 100;
 const placeOf = node => t(`job.mail.place.${node}`);

@@ -116,7 +116,7 @@ export function initBizUI(game, wins) {
       b1.type = b2.type = 'button'; b1.disabled = s.m <= PCT.min; b2.disabled = s.m >= PCT.max;
       b1.title = b2.title = t('biz.price.hint', { pct: s.m });
       b1.onclick = e => { step(e.shiftKey ? -50 : -PCT.step); shown = ''; frame(true); }; b2.onclick = e => { step(e.shiftKey ? 50 : PCT.step); shown = ''; frame(true); };
-      q.append(b1, el('b', '', `${price} 🪙`), b2);
+      q.append(b1, el('b', '', fmt.money(price)), b2);
       r.append(q);
       btn(r, t('biz.take.one'), () => B().take(key, lot, 1, done), !B().waiting('shop_take'));
       if (s.n > 1) btn(r, t('biz.take.all'), () => B().take(key, lot, s.n, done), !B().waiting('shop_take'));
@@ -135,7 +135,7 @@ export function initBizUI(game, wins) {
   }
   // Till: the coins in it, taking them out, and the last days' takings as bars
   function till(rec) {
-    const b = el('div', 'biz-till', `${fmt.num(rec.till)} 🪙`);
+    const b = el('div', 'biz-till', fmt.money(rec.till));
     $('biz-body').append(b);
     btn($('biz-body'), t('biz.collect'), () => B().collect(key, (ok, v) => { done(ok, v); if (ok) { Audio.pickup(); say(t('biz.collected', { n: v.pay })); } }), rec.till > 0 && !B().waiting('shop_collect')).style.width = 'auto';
     head(t('biz.till.week'));
@@ -261,7 +261,7 @@ export function bizJournal(game) {
     const today = Math.floor(B.now() / DAY), h = rec.hist?.[today] || [0, 0], week = Object.values(rec.hist || {}).reduce((a, x) => a + x[1], 0);
     const best = Object.entries(rec.best || {}).filter(([id]) => ITEMS[id]).sort((a, b) => b[1][1] - a[1][1]).slice(0, 3).map(([id, [n]]) => t('shop.stack', { item: ITEMS[id].name, n }));
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const last = (rec.log || []).slice(-5).reverse().filter(x => ITEMS[x[2]]).map(([ms, who, id, n, coins]) => `<div class="j-row"><b>${esc(t('shop.stack', { item: ITEMS[id].name, n }))}</b><span>${coins} 🪙</span><small>${esc(at(ms))} · ${esc(B.whoName(who))}</small></div>`).join('');
+    const last = (rec.log || []).slice(-5).reverse().filter(x => ITEMS[x[2]]).map(([ms, who, id, n, coins]) => `<div class="j-row"><b>${esc(t('shop.stack', { item: ITEMS[id].name, n }))}</b><span>${fmt.money(coins)}</span><small>${esc(at(ms))} · ${esc(B.whoName(who))}</small></div>`).join('');
     return `<h3>${esc(B.nameOf(rec))}</h3><div class="j-row"><b>${esc(t('biz.chip', { n: rec.till }))}</b><span>${esc(t(B.isOpen(rec) ? 'biz.slate.open' : 'biz.slate.closed'))}</span><small>${esc(t('biz.journal.sum', { n: h[0], coins: h[1], week }))}${best.length ? ` · ${esc(t('biz.journal.best', { list: fmt.list(best) }))}` : ''}</small></div>${last}`;
   }).join('');
 }

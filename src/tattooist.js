@@ -21,7 +21,7 @@ import { t } from './i18n.js';
 
 export const TATTOO_ON = !apagada('tatuajes');
 export const KIT = 'tattoo_kit', INK = 'tattoo_ink';
-export const SETUP = 40, PER_CM2 = 1.2, COLOUR_K = 1.25, REMOVE_K = 1.5;
+export const SETUP = 5000, PER_CM2 = 250, COLOUR_K = 1.25, REMOVE_K = 1.5;
 const DAY = 86400000, HEAL = 2 * DAY, SETTLE = 120 * DAY;   // (real days, as everything on the body)
 const CHECK = 30;                           // s between two looks at how they heal
 const TRADE_DAY = 3;                        // travellers you may tattoo in a day
@@ -29,7 +29,7 @@ const SEATS = new Set(['silla', 'taburete', 'barber_chair']);
 
 // The skin it covers, cm² (a band, the strip round the limb)
 export const areaOf = x => { const h = PLACES[x.place].half * 2 * (x.size / 100) * 100; return BANDS.has(x.design) ? h * 0.5 * 26 : h * h; };
-const whole = (n, factor) => (factor > 0 ? Math.max(5, Math.round((n * factor) / 5) * 5) : 0);
+const whole = (n, factor) => (factor > 0 ? Math.max(500, Math.round((n * factor) / 500) * 500) : 0);
 export const tattooPrice = (x, factor = 1) => whole((SETUP + areaOf(x) * PER_CM2) * (x.ink === 'k' ? 1 : COLOUR_K), factor);
 export const removePrice = (x, factor = 1) => whole((SETUP + areaOf(x) * PER_CM2) * REMOVE_K, factor);
 export const secondsOf = x => Math.round(Math.min(30, 8 + areaOf(x) / 12));
@@ -158,7 +158,7 @@ export class Tattooist {
     if (!TATTOO_ON || e.inked || this.today() >= TRADE_DAY || !(g.inv?.count(KIT) > 0) || !(g.inv.count(INK) > 0)) return null;
     const r = k => ((e.slot?.seed ?? 0.5) * (k * 97 + 13)) % 1, design = DESIGNS.filter(d => !BANDS.has(d))[Math.floor(r(1) * (DESIGNS.length - BANDS.size))];
     const x = cleanInk({ design, place: 'hand', side: r(2) < 0.5 ? 'l' : 'r', size: 100 + Math.round(r(3) * 4) * 10, turn: 0, ink: r(4) < 0.75 ? 'k' : INK_IDS[1 + Math.floor(r(5) * 4)], stage: STAGE.fresh });
-    return { x, price: Math.round(tattooPrice(x) * 0.6 / 5) * 5 };
+    return { x, price: Math.round(tattooPrice(x) * 0.6 / 500) * 500 };
   }
   // True when it is done: paid, the ink spent, and theirs to show
   poke(e) {

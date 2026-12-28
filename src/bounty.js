@@ -39,7 +39,7 @@ const CATCH_R = 1.1, CATCH_S = 1, LOST_S = 20, CHASE_S = 120, ANSWER_S = 30;
 // Yours: m from the hamlet he is about; how near he notices you; his run, s before he tires and then his pace; m and s away he is lost;
 // m from Ramiro's desk (or from him) he is handed over; the reward
 const NEAR_R = 80, NOTICE_R = 10, RUN = 4.4, TIRE_S = 25, TIRED = 2.4, ESCAPE_R = 55, ESCAPE_S = 12, HAND_R = 7, ACT_R = 2.4;
-const REWARD = [60, 200], SEARCH_R = 1800, CRIMES = 4, ROPE = 'cuerda';
+const REWARD = [30000, 90000], SEARCH_R = 1800, CRIMES = 4, ROPE = 'cuerda';
 // On the maps: m round where he was last seen (the hamlet), and how far off its centre is from the hamlet (a share of it: never the spot)
 const AREA_R = 60, AREA_OFF = 0.4;
 const TYPES = ['pedlar', 'woodcutter', 'fisher', 'pilgrim'];
@@ -342,7 +342,7 @@ export class Bounty {
     if (!poi) { await hud.say(who, [t('bounty.offer.nobody')]); return; }
     const seed = ((day * 7919 + (poi.key.length * 131)) % 9973) / 9973 + 0.0001, q = personOf({ seed, type: TYPES[Math.floor(seed * 13) % TYPES.length] });
     const crime = 1 + Math.floor(seed * 1000) % CRIMES, far = Math.hypot(dxOf(poi.x, p.x), poi.y - p.y);
-    const n = Math.round(Math.min(REWARD[1], REWARD[0] + far / 15));
+    const n = Math.round(Math.min(REWARD[1], REWARD[0] + far * 30));
     const place = g.places.title(poi), dir = t(`place.dir.${dirOf8(dxOf(poi.x, p.x), poi.y - p.y)}`);
     if (!talk) g.busy = true;
     let pick = 1;

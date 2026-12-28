@@ -7,25 +7,25 @@
 // (murder: beaten to death with the fists, brawl.js: over HUNTED at once; no_licence: hunting, fishing, a weapon, driving or a
 // boat without the licence, seen, licences.js: larger each time, up to 150, past WANTED; gunfire: a gun fired in or near the
 // village with a neighbour in earshot, 60, or past a person anywhere, 300 (wanted at once): firearms.js)
-export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 15, gunfire: 60 };
+export const FINES = { theft_house: 20000, theft_stall: 15000, shove: 30000, shove_constable: 75000, evade: 0, assault: 40000, assault_constable: 100000, murder: 250000, murder_constable: 400000, no_licence: 7500, gunfire: 30000 };
 // The most one of them can cost (what a guest asks for is capped: live.js 'crime')
-const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 150, gunfire: 400 };
+const MOST = { theft_house: 70000, theft_stall: 15000, shove: 30000, shove_constable: 75000, evade: 250000, assault: 40000, assault_constable: 100000, murder: 250000, murder_constable: 400000, no_licence: 75000, gunfire: 200000 };
 export const KINDS = Object.keys(FINES);
 export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable', 'no_licence', 'gunfire'];   // (what each game says of itself; evade is the host's)
-export const WANTED = 100, HUNTED = 400, BOUNTY_MAX = 2000, CRIMES_KEPT = 12;
+export const WANTED = 50000, HUNTED = 200000, BOUNTY_MAX = 1000000, CRIMES_KEPT = 12;
 export const SIGHT = { fined: 6, wanted: 14, hunted: 24 };       // tiles: how far Ramiro sees you
 // tiles/s. The design (PLAN-H §4.4): walking about as the player strolls, chasing at some 0.81 (wanted) and 0.86 (hunted) of
 // the player's sprint, so escaping needs the sprint and its stamina; the player: 1.4 strolling, 3.4 jogging (he catches a
 // jog), 5.8 sprinting (a full sprint gains about 20 tiles), entities.js GAIT
 export const SPEEDS = { walk: 1.3, wanted: 4.7, hunted: 5.0 };
-export const EVADE = 0.25, SURRENDER = 0.2, MINS_MAX = 5, COINS_A_MIN = 60;
-export const DECAY = 0.1, DECAY_MIN = 10, CLEAN_DAYS = 2;
+export const EVADE = 0.25, SURRENDER = 0.2, MINS_MAX = 5, COINS_A_MIN = 30000;
+export const DECAY = 0.1, DECAY_MIN = 5000, CLEAN_DAYS = 2;
 
 export const levelOf = n => (!(n > 0) ? null : n >= HUNTED ? 'hunted' : n >= WANTED ? 'wanted' : 'fined');
 export const fineOf = (kind, n) => { const k = KINDS.includes(kind) ? kind : null, v = Math.round(Number.isFinite(n) ? n : 0); return !k ? 0 : Math.max(FINES[k], Math.min(MOST[k], v)); };
 export const minsOf = bounty => Math.max(1, Math.min(MINS_MAX, Math.ceil(bounty / COINS_A_MIN)));
 export const surrendered = bounty => Math.max(1, Math.round(bounty * (1 - SURRENDER)));
-export const evadeOf = bounty => Math.max(10, Math.round(bounty * EVADE));
+export const evadeOf = bounty => Math.max(5000, Math.round(bounty * EVADE));
 // A record as of that day, after what it has gone down since (10 % a day, at least 10 coins, from the second clean day on)
 export function decayed(rec, today) {
   const clean = Math.min(rec.clean, today), from = Math.max(Number.isFinite(rec.cut) ? Math.min(rec.cut, today) : -Infinity, clean + CLEAN_DAYS - 1);

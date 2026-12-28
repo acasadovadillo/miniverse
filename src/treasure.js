@@ -79,7 +79,7 @@ export function digTreasure(g, tx, ty) {
   const S = g.inv.slots, i = S.findIndex(s => s?.id === 'treasure_map' && s.at && Math.hypot(dxOf(s.at[0] + 0.5, tx + 0.5), s.at[1] - ty) <= DIG_R);
   if (i < 0) return false;
   S[i] = null; g.inv.changed();
-  const coins = 60 + Math.floor(Math.random() * 121);
+  const coins = 20000 + Math.floor(Math.random() * 40001);
   g.addMoney(coins);
   const got = [];
   for (const [id, a, b, p] of LOOT) if (ITEMS[id] && Math.random() < p) {

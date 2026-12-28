@@ -1,7 +1,7 @@
 // Translations. English is the base language: every text has a key in src/lang/en.json, and each language has the
 // same keys in its own file (src/lang/es.json). A key missing in a language falls back to English, then to the key.
 // Messages use a small subset of ICU MessageFormat, compiled once per key and cached (t() is cheap enough to call
-// every frame): {name}, {n, plural, one {# day} other {# days}}, {sex, select, girl {…} other {…}}, {n, number}
+// every frame): {name}, {n, plural, one {# day} other {# days}}, {sex, select, girl {…} other {…}}, {n, number}, {n, money} (cents)
 // and the noun formatters {item, the}, {item, a}, {item, lower} (and in Spanish {item, al}, {item, del}), with a
 // capital first letter for the start of a sentence: {item, The}. See docs/i18n.md.
 //
@@ -171,6 +171,11 @@ export const fmt = {
   num: (n, o) => cached(o ? 'n' + JSON.stringify(o) : 'n', () => new Intl.NumberFormat(locale, o)).format(n),
   list: (a, type = 'conjunction') => cached('l' + type, () => new Intl.ListFormat(locale, { type })).format(a.map(String)),
   date: (ts, o) => cached(o ? 'd' + JSON.stringify(o) : 'd', () => new Intl.DateTimeFormat(locale, o)).format(ts),
+  // An amount in cents, as money of the euro zone: «1.234,50 €», “€1,234.50” (from 10,000 on, a whole amount goes without its «,00»)
+  money: c => {
+    const v = (Math.round(Number(c)) || 0) / 100, d = Math.abs(v) >= 1e4 && Number.isInteger(v) ? 0 : 2;
+    return cached('m' + d, () => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' })).format(v);
+  },
   compare: (a, b) => cached('c', () => new Intl.Collator(locale)).compare(a, b),
 };
 
@@ -256,6 +261,7 @@ function arg(a, p, num) {
     return render(c, p, n);
   }
   if (a.type === 'select') return render(a.cases[String(v)] ?? a.cases.other, p, num);
+  if (a.type === 'money') return typeof v === 'number' ? fmt.money(v) : show(v, a.name);   // (cents)
   if (a.type === 'number') return typeof v === 'number' ? fmt.num(v) : show(v, a.name);
   return nounAs(v, a.type, a.name);
 }

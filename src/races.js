@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 import { Jumps } from './jumps.js';
 
-const FLAG_R = 3, MAX_S = 600, LOST_M = 160, STAKES = [10, 25, 50, 100];
+const FLAG_R = 3, MAX_S = 600, LOST_M = 160, STAKES = [1000, 2500, 5000, 10000];
 // The courses: the flags (village nodes, or [x, y]) and the village's best (who, seconds) on foot and on horseback
 export const COURSES = {
   loop: { flags: ['plaza', 'p29', 'p37', 'tavern_door', 'p46', 'door_bruno', 'road_s', 'door_dani', 'door_rosa', 'pond_s', 'board'], best: { foot: ['dani', 74], horse: ['paco', 41] } },

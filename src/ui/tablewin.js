@@ -7,7 +7,7 @@ import { STAKES, RULES, liveRec } from '../tablegames.js';
 import { places } from '../tg/tiles.js';
 import { TARGET } from '../tg/crows.js';
 import { Profile } from '../accounts.js';
-import { t, tList, getLang } from '../i18n.js';
+import { t, tList, fmt, getLang } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 // (our own crow, seen from the side)
@@ -137,7 +137,7 @@ export function initTableUI(game, wins) {
     if (stake > max) stake = STAKES.filter(s => s <= max).pop() ?? 0;
     say('h3', '', t('tg.stake'));
     const row = say('div', 'tg-stakes');
-    for (const n of STAKES) { const b = el('button', n === stake ? 'on' : '', n ? String(n) : t('tg.stake.none')); b.type = 'button'; b.disabled = n > max; b.onclick = () => { stake = n; Audio.blip(); draw(); }; row.append(b); }
+    for (const n of STAKES) { const b = el('button', n === stake ? 'on' : '', n ? fmt.money(n) : t('tg.stake.none')); b.type = 'button'; b.disabled = n > max; b.onclick = () => { stake = n; Audio.blip(); draw(); }; row.append(b); }
     const box = say('div', 'tg-acts'), ids = ready.slice(0, 3).map(q => q.id);
     if (players.length) act(box, t('tg.invite'), () => T.open(pick, stake, ids, true), true, 1);
     else if (ready.length) act(box, t('tg.deal'), () => T.open(pick, stake, ids), true, 1);

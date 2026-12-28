@@ -88,7 +88,7 @@ opt('treat', 55.5, c => c.def.service === 'surgeon' && !!c.npc && !c.game.combat
   g.addMoney(-price); g.combat.wounds.surgeon(); g.combat.sync();
   return c.talk.say(c.id, [t('surgeon.wounds_done')]);
 });
-const woundPrice = g => Math.max(10, Math.round(g.combat.wounds.surgeonCost() * surgeryFactor(g)));
+const woundPrice = g => Math.max(1000, Math.round(100 * g.combat.wounds.surgeonCost() * surgeryFactor(g)));
 // (and the village doctor, medic.js; ?medico=0: none of these. At his desk: a check-up that names what you have, the stomach
 // treated, a chill warmed, and his pharmacy counter; anywhere else, when to come. Each paid once it is done)
 const doctor = c => MEDICO_ON && c.def.service === 'surgeon' && !!c.npc;

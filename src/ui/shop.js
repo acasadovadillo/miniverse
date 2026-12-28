@@ -132,7 +132,7 @@ export function initShopUI(game, { onClose }) {
     const info = document.createElement('div');
     info.innerHTML = `<b></b><small></small><p style="margin:6px 0;font-size:13px;color:var(--dim)"></p>`;
     info.querySelector('b').textContent = def.name;
-    info.querySelector('small').textContent = `${price} 🪙${clothes ? ` · ${clothes}` : ''}`;
+    info.querySelector('small').textContent = `${fmt.money(price)}${clothes ? ` · ${clothes}` : ''}`;
     info.querySelector('p').textContent = def.desc || '';
     // (its colour and its cut, at the same price: tried on at once, nothing else changes)
     if (!def.noDye) info.append(choices(t('shop.fit.colour'), [def.dye, ...SHOP_DYES.map(i => DYES[i]).filter(c => c !== def.dye)].map(c => ({ swatch: c, text: DYES.includes(c) ? t('dye.' + DYES.indexOf(c)) : t('shop.fit.own_colour'), on: c === fit.color, run: () => tryOn(fit.id, price, c, fit.cut) }))));
@@ -211,7 +211,7 @@ export function initShopUI(game, { onClose }) {
         }
         const left = stockLeft(game, shop, e.id), few = Number.isFinite(left) ? ` · ${t(left > 0 ? 'shop.week_left' : 'shop.week_none', { n: left })}` : '';   // (the pharmacy's counter, stocked each Monday: pharmacystock.js)
         const def = ITEMS[e.id], clothes = clothesText(def);   // (a garment also says what it does: "Warmth +3 · Keeps off rain")
-        row(itemIconUrl(e.id), def.name, `${price} 🪙${few} · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
+        row(itemIconUrl(e.id), def.name, `${fmt.money(price)}${few} · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
           // (a garment, not a bag: tried on first, the fitting above)
           ...(CLOTHES_ON && def.wear && !def.bag && !def.hung ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
           [t('shop.buy'), () => buy(e.id, price, 1), purse() >= price && left >= 1],

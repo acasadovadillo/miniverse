@@ -60,36 +60,36 @@ const now = (id, done, more) => ({ id, done, ...more });
 // money and items: the reward at the end. when(g): only with it does the chapter come up by itself
 const upstairs = g => { const p = g.player; return (g.scene === g.world && p && g.world.upstairs?.(p.x, p.y, p.z)) || 0; };   // (how many floors up: world/storey.js)
 export const GUIDE = [
-  { id: 'move', money: 40, items: [['pan', 2]], steps: [
+  { id: 'move', money: 4000, items: [['pan', 2]], steps: [
     now('sprint', g => g.player.sprinting || (onPhone() && g.player.jogging)), now('jump', g => g.player.vz > 0.5), now('crouch', g => g.player.crouch && !g.player.swim),
     now('sit', g => g.player.pose?.kind === 'floorSit'), now('vault', g => !!g.player.vault), now('climb', g => !!(g.player.climb || g.player.perch)),
     now('view', (g, m) => { m.first ??= CAM.first; return CAM.first !== m.first; })] },
-  { id: 'map', money: 40, items: [['antorcha', 2]], steps: [
+  { id: 'map', money: 4000, items: [['antorcha', 2]], steps: [
     now('open', g => g.mode === 'map'), now('route', g => !!g.route?.target), now('wheel', () => typeof document !== 'undefined' && document.body.classList.contains('wheel-open')),
     now('journal', () => showing('j-body')), stat('place', 'lugares')] },
-  { id: 'body', money: 60, items: [['bandage', 2]], steps: [
+  { id: 'body', money: 6000, items: [['bandage', 2]], steps: [
     on('drink'), on('eat'), on('canteen', ['canteen', 'fill']), on('wash'), on('toilet'), now('health', () => showing('health-panel')), stat('sleep', 'dormido'),
     now('coat', g => !!g.inv.equip.outer), now('vitals', g => !!g.needsBar?.legendOn)] },
-  { id: 'people', money: 50, items: [['miel', 1]], steps: [on('greet'), on('talk'), on('ask', ['ask', 'askPlace']), stat('gift', 'regalos')] },
-  { id: 'workshop', money: 60, items: [['cuerda', 2]], steps: [on('craft', 'craft', 2), stat('cook', 'cocinados'), stat('sell', 'ventas'), stat('station', 'estaciones')] },
-  { id: 'build', money: 80, items: [['tablas', 10]], steps: [now('mode', g => !!g.build?.on), stat('plan', 'obra', 8), stat('pieces', 'piezas', 3), now('hammer', g => ITEMS[g.inv.held?.id]?.tool === 'hammer' || ITEMS[g.inv.held?.id]?.tool === 'martillo')] },
-  { id: 'tall', money: 120, items: [['tablas', 20]], steps: [now('up', g => upstairs(g) >= 1), now('second', g => upstairs(g) >= 2), now('lift', g => !!g.lifted)] },
-  { id: 'garden', money: 60, items: [['abono', 3]], steps: [stat('till', 'labrados', 4), stat('sow', 'sembrados', 4), on('water', 'water', 4), on('feed'), stat('harvest', 'cosechas'), stat('tree', 'arboles')] },
-  { id: 'fishing', money: 60, items: [['cuerda', 2]], steps: [now('seat', g => !!g.fishing?.canUse?.(g.player)), on('bait'), stat('catch', 'peces'), stat('trap', 'nasas')] },
-  { id: 'horse', money: 80, items: [['zanahoria', 4]], steps: [now('mount', g => !!g.player.mount), now('gallop', g => !!g.player.mount && g.player.gait === 2), on('whistle'), on('lead'), on('care'), on('bags')] },
-  { id: 'car', money: 80, items: [], steps: [now('seat', g => !!g.vehicles?.seat), now('engine', g => !!g.vehicles?.seat && !!g.vehicles.engineRuns?.()), now('drive', g => Math.abs(g.vehicles?.drive?.v || 0) > 8.33), on('lights'), on('radio'), on('move', 'seat')] },
-  { id: 'ranch', money: 80, items: [['heno', 6]], steps: [now('own', g => Object.keys(ANIMALS).some(k => !ANIMALS[k].def?.ride && !ANIMALS[k].ride && g.ranch.mine(k).length)), on('pet'), stat('product', 'productos'), now('shut', g => ['gallinero', 'conejera', 'establo'].some(k => g.ranch.placed(k).some(h => h.d.door?.[h.k] === 0)) || g.ranch.animals.some(a => a.type === 'perro' && !a.stray))] },
-  { id: 'hunt', money: 80, items: [['flecha', 10]], steps: [on('track'), stat('follow', 'trailsFollowed'), on('bow', 'bow', 3), stat('kill', 'cazados'), on('gut')] },
-  { id: 'caves', money: 80, items: [['antorcha', 4]], steps: [stat('dig', 'cavados', 3), now('enter', g => g.scene?.kind === 'grid'), stat('mine', 'picados', 5), stat('chest', 'cofres')] },
-  { id: 'danger', money: 80, items: [['bandage', 3]], steps: [now('arm', g => !!ITEMS[g.inv.held?.id]?.weapon || !!ITEMS[g.inv.held?.id]?.gun || !!ITEMS[g.inv.held?.id]?.bow), stat('kill', 'criaturas', 3)] },
-  { id: 'water', money: 60, items: [], steps: [now('swim', g => !!g.player.swim), now('dive', g => !!g.player.headUnder), now('boat', g => !!g.player.boat)] },
-  { id: 'work', money: 60, items: [], steps: [stat('order', 'encargos'), stat('job', 'jobs_done'), stat('deal', 'tratos')] },
-  { id: 'fun', money: 50, items: [], steps: [stat('game', 'games_played'), on('call')] },
-  { id: 'travel', money: 80, items: [], steps: [on('coach'), stat('tower', 'faros'), stat('places', 'lugares', 3), now('city', g => g.city?.rooms.sold > 0), now('flat', g => !!g.city?.rooms.flats.up), now('halls', g => { const D = g.city?.rooms.halls.done; return !!D && D.ticket + D.candle + D.plan > 0; }), now('way', g => g.passers?.asked > 0)] },
-  { id: 'police', money: 120, items: [], when: g => !!g.police?.on, steps: [now('steal', g => !!g.vehicles?.seat && !!g.streetTheft?.got), now('stars', g => g.police?.stars > 0), now('away', g => !!g.police?.escaped), now('station', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 20)] },
-  { id: 'dealer', money: 100, items: [], when: g => !!g.dealer && !g.vehicles?.off, steps: [now('shop', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 21), now('buy', g => g.dealer?.done.buy > 0)] },
-  { id: 'business', money: 100, items: [], steps: [on('open')] },
-  { id: 'couple', money: 50, items: [], when: g => !!g.live?.joined, steps: [on('kiss'), on('hug')] },
+  { id: 'people', money: 5000, items: [['miel', 1]], steps: [on('greet'), on('talk'), on('ask', ['ask', 'askPlace']), stat('gift', 'regalos')] },
+  { id: 'workshop', money: 6000, items: [['cuerda', 2]], steps: [on('craft', 'craft', 2), stat('cook', 'cocinados'), stat('sell', 'ventas'), stat('station', 'estaciones')] },
+  { id: 'build', money: 8000, items: [['tablas', 10]], steps: [now('mode', g => !!g.build?.on), stat('plan', 'obra', 8), stat('pieces', 'piezas', 3), now('hammer', g => ITEMS[g.inv.held?.id]?.tool === 'hammer' || ITEMS[g.inv.held?.id]?.tool === 'martillo')] },
+  { id: 'tall', money: 12000, items: [['tablas', 20]], steps: [now('up', g => upstairs(g) >= 1), now('second', g => upstairs(g) >= 2), now('lift', g => !!g.lifted)] },
+  { id: 'garden', money: 6000, items: [['abono', 3]], steps: [stat('till', 'labrados', 4), stat('sow', 'sembrados', 4), on('water', 'water', 4), on('feed'), stat('harvest', 'cosechas'), stat('tree', 'arboles')] },
+  { id: 'fishing', money: 6000, items: [['cuerda', 2]], steps: [now('seat', g => !!g.fishing?.canUse?.(g.player)), on('bait'), stat('catch', 'peces'), stat('trap', 'nasas')] },
+  { id: 'horse', money: 8000, items: [['zanahoria', 4]], steps: [now('mount', g => !!g.player.mount), now('gallop', g => !!g.player.mount && g.player.gait === 2), on('whistle'), on('lead'), on('care'), on('bags')] },
+  { id: 'car', money: 8000, items: [], steps: [now('seat', g => !!g.vehicles?.seat), now('engine', g => !!g.vehicles?.seat && !!g.vehicles.engineRuns?.()), now('drive', g => Math.abs(g.vehicles?.drive?.v || 0) > 8.33), on('lights'), on('radio'), on('move', 'seat')] },
+  { id: 'ranch', money: 8000, items: [['heno', 6]], steps: [now('own', g => Object.keys(ANIMALS).some(k => !ANIMALS[k].def?.ride && !ANIMALS[k].ride && g.ranch.mine(k).length)), on('pet'), stat('product', 'productos'), now('shut', g => ['gallinero', 'conejera', 'establo'].some(k => g.ranch.placed(k).some(h => h.d.door?.[h.k] === 0)) || g.ranch.animals.some(a => a.type === 'perro' && !a.stray))] },
+  { id: 'hunt', money: 8000, items: [['flecha', 10]], steps: [on('track'), stat('follow', 'trailsFollowed'), on('bow', 'bow', 3), stat('kill', 'cazados'), on('gut')] },
+  { id: 'caves', money: 8000, items: [['antorcha', 4]], steps: [stat('dig', 'cavados', 3), now('enter', g => g.scene?.kind === 'grid'), stat('mine', 'picados', 5), stat('chest', 'cofres')] },
+  { id: 'danger', money: 8000, items: [['bandage', 3]], steps: [now('arm', g => !!ITEMS[g.inv.held?.id]?.weapon || !!ITEMS[g.inv.held?.id]?.gun || !!ITEMS[g.inv.held?.id]?.bow), stat('kill', 'criaturas', 3)] },
+  { id: 'water', money: 6000, items: [], steps: [now('swim', g => !!g.player.swim), now('dive', g => !!g.player.headUnder), now('boat', g => !!g.player.boat)] },
+  { id: 'work', money: 6000, items: [], steps: [stat('order', 'encargos'), stat('job', 'jobs_done'), stat('deal', 'tratos')] },
+  { id: 'fun', money: 5000, items: [], steps: [stat('game', 'games_played'), on('call')] },
+  { id: 'travel', money: 8000, items: [], steps: [on('coach'), stat('tower', 'faros'), stat('places', 'lugares', 3), now('city', g => g.city?.rooms.sold > 0), now('flat', g => !!g.city?.rooms.flats.up), now('halls', g => { const D = g.city?.rooms.halls.done; return !!D && D.ticket + D.candle + D.plan > 0; }), now('way', g => g.passers?.asked > 0)] },
+  { id: 'police', money: 12000, items: [], when: g => !!g.police?.on, steps: [now('steal', g => !!g.vehicles?.seat && !!g.streetTheft?.got), now('stars', g => g.police?.stars > 0), now('away', g => !!g.police?.escaped), now('station', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 20)] },
+  { id: 'dealer', money: 10000, items: [], when: g => !!g.dealer && !g.vehicles?.off, steps: [now('shop', g => !!g.city?.rooms.here && g.city.rooms.here.kind === 21), now('buy', g => g.dealer?.done.buy > 0)] },
+  { id: 'business', money: 10000, items: [], steps: [on('open')] },
+  { id: 'couple', money: 5000, items: [], when: g => !!g.live?.joined, steps: [on('kiss'), on('hug')] },
 ].map(c => ({ ...c, items: c.items.filter(([id]) => ITEMS[id]) }));   // (an item of another version is left out)
 
 // The keys in the hints: as they are set on the computer; on a phone, its buttons by their names (those of ⋯, with it before)

@@ -2,7 +2,7 @@
 // under the money (when it changes, while Ramiro is after you or near, with Tab and with a window open), and the time left in the cell.
 // By region (?recompensaregion=0: the whole bounty, as before): what you owe where you stand, and where it is when it is not only
 // the village's. Nothing here reads the DOM each frame: a few numbers are compared and the page is written only when the answer changes
-import { t, onLangChange } from '../i18n.js';
+import { t, fmt, onLangChange } from '../i18n.js';
 import { apagada } from '../opciones.js';
 import { distOf } from '../world/planet.js';
 
@@ -65,7 +65,7 @@ export class LawHud {
     if (sig !== this.sig) {
       this.sig = sig;
       this.chip.className = on ? `on ${lv}${chased ? ' chased' : ''}` : this.chip.className.replace(/\bon\b|\bchased\b/g, '').trim();
-      if (on) { this.chip.querySelector('i').textContent = place ? t('law.chip.place', { level: t(`law.level.${lv}`), place }) : t(`law.level.${lv}`); this.chip.querySelector('b').textContent = String(n); }
+      if (on) { this.chip.querySelector('i').textContent = place ? t('law.chip.place', { level: t(`law.level.${lv}`), place }) : t(`law.level.${lv}`); this.chip.querySelector('b').textContent = fmt.money(n); }
     }
     const left = L.cell ? Math.ceil(L.left() / 1000) : -1, cs = left >= 0 ? String(left) : '';
     if (cs !== this.cellSig) {

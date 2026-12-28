@@ -132,7 +132,7 @@ for l, d in langs.items():
         parsed[(l, k)] = out
         for a in out:
             for name, typ, _ in a or []:
-                if typ and typ not in CASED and typ != 'number' and typ.lower() not in FORMATTERS.get(l, FORMATTERS[BASE]):
+                if typ and typ not in CASED and typ not in ('number', 'money') and typ.lower() not in FORMATTERS.get(l, FORMATTERS[BASE]):
                     err(f'{l}.json: "{k}": {{{name}, {typ}}} is not a formatter of {l} (see src/lang/grammar.js)')
 
 def params(l, k):

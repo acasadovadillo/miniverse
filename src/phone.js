@@ -31,7 +31,7 @@ const DRAIN_IDLE = 100 / (STANDBY_H * 3600), DRAIN_ON = 100 / (SCREEN_MIN * 60),
 const HOME_R = 9, EVERY = 1;                     // (tiles from your bed that count as home; s between two looks)
 const BARS = [400, 900, 1600, 2600];             // (tiles from the village: 4 bars within the first, none past the last)
 const GOOD_HEARTS = 2, CALL_PTS = 5;              // (hearts from which a call is a friendly one; the friendship it adds, once a day)
-const TOW_FEE = 40, TOW_WAIT = 45, TOW_FAR = 25;  // (coins the tow costs; s it takes to come; m from its garage a vehicle is away)
+const TOW_FEE = 12000, TOW_WAIT = 45, TOW_FAR = 25;  // (coins the tow costs; s it takes to come; m from its garage a vehicle is away)
 const pocketed = s => s?.id === 'phone';
 
 export class Phone {

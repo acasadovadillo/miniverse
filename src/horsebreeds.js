@@ -18,10 +18,10 @@ import { apagada } from './opciones.js';
 const OFF = apagada('razas');
 export const racesOff = () => OFF;
 export const RACES = {
-  espanol: { speed: 1, stamina: 1, courage: 1, kg: 30, slope: 0, graze: 5, size: 1, price: 3000 },
-  arabe: { speed: 1.07, stamina: 1.3, courage: 1.5, kg: 25, slope: 0, graze: 4, size: 0.97, price: 4800 },
-  breton: { speed: 0.84, stamina: 0.85, courage: 0.6, kg: 60, slope: 0, graze: 7, size: 1.06, price: 3600 },
-  asturcon: { speed: 0.86, stamina: 1.15, courage: 0.8, kg: 20, slope: 0.15, graze: 3, size: 0.86, price: 1800 },
+  espanol: { speed: 1, stamina: 1, courage: 1, kg: 30, slope: 0, graze: 5, size: 1, price: 450000 },
+  arabe: { speed: 1.07, stamina: 1.3, courage: 1.5, kg: 25, slope: 0, graze: 4, size: 0.97, price: 650000 },
+  breton: { speed: 0.84, stamina: 0.85, courage: 0.6, kg: 60, slope: 0, graze: 7, size: 1.06, price: 320000 },
+  asturcon: { speed: 0.86, stamina: 1.15, courage: 0.8, kg: 20, slope: 0.15, graze: 3, size: 0.86, price: 180000 },
 };
 export const RACE_IDS = Object.keys(RACES);
 const BASE = ['speed', 'stamina', 'courage', 'kg', 'slope', 'graze'];

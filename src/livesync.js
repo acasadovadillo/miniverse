@@ -17,7 +17,7 @@ import { setFamilyHouse } from './world/village.js';
 // set and the difficulty)
 // (groundDrops: what lies on the world's ground, saved with it and given to whoever comes in; it has no blob: the drops go by
 // 'drop' and 'take', live.js. See groundsave.js)
-export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'npcBones', 'groundDrops', 'lots', 'glut', 'relief', 'tenants'];
+export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'npcBones', 'groundDrops', 'lots', 'glut', 'relief', 'tenants', 'eurW'];
 
 // What of the saved world this game does not know: from a newer version (a key that was added later). Whoever runs
 // the world saves it again as it is (see worldOf in live.js), so as not to lose it. RETIRED: what was removed from the

@@ -28,7 +28,6 @@ import { inOwnHouse, inTavern } from './world/village.js';
 import { STYLES, cottageBlueprint, turnBlueprint } from './world/blueprints.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { BUILDABLE } from './buildables.js';
-import { priceOf } from './economy.js';
 import { talkOptions } from './talk.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
@@ -75,15 +74,9 @@ export function cottagePlan(w, l) {
   const bp = turnBlueprint(cottageBlueprint(cw, ch, LOOKS[s] || LOOKS.meadow), q, x0, y0, [cw, ch]);
   return { bp, rect: { x0, y0, x1: x0 + bw, y1: y0 + bh }, q, s };
 }
-// What the materials of a plan are worth (as they sell: economy.js priceOf)
-export function planValue(bp) {
-  let v = 0;
-  for (const layer of ['placed', 'floor', 'roof']) for (const raw of Object.values(bp[layer])) {
-    const id = parsePlaced(raw)[0], cost = PIECES[id]?.cost || BUILDABLE[id]?.cost || [];
-    for (const [m, n] of cost) v += (priceOf(m) || 0) * n;
-  }
-  return v;
-}
+// What a cottage is worth without its land, in cents: by its square metres, what building one costs
+const BUILD_M2 = 60000;
+export const houseValue = r => (r.x1 - r.x0) * (r.y1 - r.y0) * BUILD_M2;
 // Lay the cottage of a plot (whoever runs the world, on a plot not sold and with nothing of anybody on it: lots.js). The trees,
 // bushes and rocks on the house and a tile round it go first, as if felled. → its record, or null
 export function layCottage(w, l) {
@@ -106,7 +99,7 @@ export function layCottage(w, l) {
   for (const [k, raw] of inside) if (!PIECES[parsePlaced(raw)[0]]) put(k, raw);
   for (const [k, raw] of Object.entries(P.bp.roof)) put(k, raw);
   const door = inside.find(([, raw]) => parsePlaced(raw)[0] === 'puerta'), [dx, dy] = door ? door[0].split(',').map(Number) : [(R.x0 + R.x1) >> 1, R.y1 - 1], [ix, iy] = INWARD[P.q];
-  return { ...R, q: P.q, s: P.s, v: Math.round(planValue(P.bp)), at: [dx + 0.5 + ix, dy + 0.5 + iy] };
+  return { ...R, q: P.q, s: P.s, v: houseValue(R), at: [dx + 0.5 + ix, dy + 0.5 + iy] };
 }
 // Does the cottage still stand as it was laid (every piece in its place, painted or not) with its chest empty? (Nilo's buying back)
 export function cottageWhole(w, l) {
@@ -146,8 +139,8 @@ export function cottageOnly(w, l) {
   }
   return true;
 }
-// A house price: the plot's and the materials', a round number
-export const housePrice = (plot, v) => plot + Math.ceil(v / 50) * 50;
+// A house price: the plot's and the house's (houseValue), a round number
+export const housePrice = (plot, v) => plot + Math.ceil(v / 50000) * 50000;
 
 // ---------- your homes (each player's: save.homes { last, wake }) ----------
 export class Homes {

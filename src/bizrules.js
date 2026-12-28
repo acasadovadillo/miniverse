@@ -34,8 +34,8 @@ export const TRAVELLERS = ['traveller_1', 'traveller_2'];
 const TOGETHER = 25 / 60;                        // hours: the same customer is not in two businesses closer than this
 const SLOT_MARGIN = 0.1;                         // hours kept free at each end of their free time
 // What each one spends in a visit, at most (a dearer thing, now and then: serve)
-const PURSE = { rosa: 140, lia: 110, bruno: 170, dani: 160, anselmo: 220, eusebio: 90, ines: 120, marta: 130, paco: 90, octavio: 260, nilo: 0 };
-const TRAVEL_PURSE = 180, MEAL_PURSE = 130;
+const PURSE = { rosa: 2500, lia: 2000, bruno: 3000, dani: 2800, anselmo: 4000, eusebio: 1500, ines: 2200, marta: 2400, paco: 1500, octavio: 6000, nilo: 0 };
+const TRAVEL_PURSE = 3500, MEAL_PURSE = 1800;
 
 // ---------- what they want ----------
 const ORE = new Set(['carbon', 'cobre', 'hierro', 'oro', 'lingote_cobre', 'lingote_hierro', 'lingote_oro', 'herraduras']);
@@ -134,7 +134,7 @@ export function fairOf(rec, s) {
 const MEAL_K = 1.3;   // (hungry and served at a table, a dish is worth more)
 export const chanceAt = (worth, price, id, s) => (price >= stallPrice(id, s) ? 0 : Math.max(0, Math.min(1, 1.8 - price / worth)));
 // How many of a kind a day, in one business
-export const dayCap = price => Math.max(1, Math.ceil(9 / Math.sqrt(Math.max(1, price))));
+export const dayCap = price => Math.max(1, Math.ceil(9 / Math.sqrt(Math.max(1, price / 8))));
 
 // ---------- when they come ----------
 export const isOpenAt = (rec, hour, kind) => { const H = HOURS[rec.hours] || HOURS.day; return hour >= H[0] && hour < H[1] && (kind !== 'sun' || !!rec.sun); };
@@ -200,7 +200,7 @@ export function serve(rec, v, { cap, seats = Infinity, roll = k => dice(v.day, v
   }
   if (rec.sold?.d !== v.day) rec.sold = { d: v.day, c: {} };
   const traveller = TRAVELLERS.includes(v.npc), out = [];
-  let purse = v.meal ? MEAL_PURSE : traveller ? TRAVEL_PURSE : PURSE[v.npc] ?? 100;
+  let purse = v.meal ? MEAL_PURSE : traveller ? TRAVEL_PURSE : PURSE[v.npc] ?? 2000;
   // (at a tavern: something to eat and something to drink; in a shop, the two things they want most, more or less)
   const tries = rec.kind === 'tavern' ? [c => c !== 'drink', c => c === 'drink'] : [null, null];
   tries.forEach((ok, k) => {

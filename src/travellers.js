@@ -392,7 +392,7 @@ export class Travellers {
     while (out.length < 4 && pool.length) out.push(...pool.splice(Math.floor(r(out.length) * pool.length) % pool.length, 1));
     const season = this.game.days.season, seeds = Object.keys(CROPS).filter(c => ITEMS[seedOf(c)] && !(CROPS[c].seasons || []).includes(season));
     const stock = out.map(id => ({ id, price: Math.max(2, Math.round(buyPrice(id) * 1.15)) }));
-    if (seeds.length) { const id = seedOf(seeds[Math.floor(r(9) * seeds.length) % seeds.length]); stock.push({ id, price: Math.max(4, Math.round((buyPrice(id) || 20) * 1.6)) }); }
+    if (seeds.length) { const id = seedOf(seeds[Math.floor(r(9) * seeds.length) % seeds.length]); stock.push({ id, price: Math.max(4, Math.round((buyPrice(id) || 50) * 1.6)) }); }
     return stock;
   }
   openGoods(e) { SHOPS.pedlar.stock = this.goodsOf(e); this.after = e; this.afterT = this.game.time + 1; this.game.onShop?.('pedlar'); }

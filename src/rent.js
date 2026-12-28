@@ -19,7 +19,7 @@ import { blips } from './ui/blips.js';
 import { HOUSES, WALK_NODES, doorOf } from './world/village.js';
 import { unwake } from './inn.js';
 
-export const LET = { WEEK: 60, MONTH: 200, MONTH_DAYS: 30, NOTICE: 7, CHEST: 18 };
+export const LET = { WEEK: 12000, MONTH: 32000, MONTH_DAYS: 30, NOTICE: 7, CHEST: 18 };
 const items = a => (Array.isArray(a) ? a.filter(o => o && typeof o.id === 'string' && o.n > 0).map(o => ({ ...o })) : []);
 const pad = a => { const s = items(a); return Array.from({ length: LET.CHEST }, (_, i) => s[i] || null); };
 const day = v => (Number.isFinite(v) ? v : null);

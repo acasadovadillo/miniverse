@@ -18,10 +18,10 @@ import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 
-const M2 = 48, A_DAY = 1 / 140, SHOWN = 3, OWING = 3;   // coins a m²; a day's rent, of its price; how many a hall offers; days unpaid till it is taken back
+const M2 = 145000, A_DAY = 1 / 5300, SHOWN = 3, OWING = 3;   // coins a m²; a day's rent, of its price; how many a hall offers; days unpaid till it is taken back
 const nap = ms => new Promise(r => setTimeout(r, ms));
-export const priceOf = P => Math.round(P.w * P.d * M2 / 50) * 50;
-export const rentOf = P => Math.max(5, Math.round(priceOf(P) * A_DAY));
+export const priceOf = P => Math.round(P.w * P.d * M2 / 50000) * 50000;
+export const rentOf = P => Math.max(500, Math.round(priceOf(P) * A_DAY));
 
 export class CityFlats {
   constructor(shops) { this.shops = shops; this.mine = {}; this.up = null; this.was = null; this.bought = 0; }

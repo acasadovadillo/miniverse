@@ -24,7 +24,7 @@ import { CHUNK } from './world/gen.js';
 import { wrapIndex } from './world/planet.js';
 import { SWIM_IN } from './entities.js';
 import { Audio } from './audio.js';
-import { t, noun } from './i18n.js';
+import { t, noun, fmt } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { keys, HOLD_X } from './input.js';
 import { EVENT } from './senses.js';
@@ -685,7 +685,7 @@ export class Carry {
     g.addMoney(price);
     g.stats?.add('ventas', price);
     if (ar) { const left = g.inv.add('flecha', ar); if (left) g.gather.throwOut('flecha', left); }
-    g.gather.float(`+${price} 🪙`, '#ffe08a');
+    g.gather.float(`+${fmt.money(price)}`, '#ffe08a');
     Audio.pickup();
     g.onSave?.();
     return then?.();

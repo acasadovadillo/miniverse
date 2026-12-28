@@ -34,7 +34,7 @@ export const CRIMES = {
 const AT = [0, 1, 2.4, 4.5, 8, 13], LOSE = [0, 16, 24, 34, 48, 62], CARS = [0, 1, 2, 3, 4, 5], CARS_LOW = [0, 1, 2, 2, 3, 3], MEN = 6, MEN_LOW = 4;
 const CALL = 1.6, LOOK = 0.25, EYES = 62, EYES_NIGHT = 42, FOOT_EYES = 42;       // s for somebody to call; s between two looks; m seen from a car (by day, at night) and on foot
 const RUN = 5.1, GRAB = 1.25, GRAB_S = 0.75, BOXED_S = 2.2, OUT_R = 15;           // m/s of an officer; m and s to be caught; s stopped with one at your door; m to you for them to get out
-const FINE = [0, 40, 90, 180, 320, 500], GUN_AT = 3, SHOT = [1.3, 2.4], REACH = 24, HURT = 2.1;
+const FINE = [0, 20000, 45000, 90000, 160000, 300000], GUN_AT = 3, SHOT = [1.3, 2.4], REACH = 24, HURT = 2.1;
 const FAST = [0, 15, 17, 19, 21, 23], TURN = 0.62;                               // m/s of their cars; how far they steer (rad)
 
 export class Police {

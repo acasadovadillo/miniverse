@@ -12,6 +12,7 @@
 // io: { db: { get, put, del } (src/db.js), getFile(account, path), putFile(account, path, bytes, message, sha), deleteFile(account,
 // path), onUpload(error or null), onBroken(time of the copy opened)? }: the tests give their own (no GitHub). The account: { id, key, salt, name, token }
 import { seal, unseal } from './vault.js';
+import { moneyOf } from './realprices.js';
 import { makeLocal } from './chunksave.js';
 import { oursSave } from './worldversion.js';
 
@@ -30,8 +31,8 @@ export const newSlotId = () => Date.now().toString(36) + Math.random().toString(
 // What the menu shows of a game, taken from its save: the character (name, looks, clothes), the coins and its world's calendar
 export function cardOf(save) {
   const p = save?.player || {};
-  // (a new game starts with 100 coins: game.js start)
-  return { player: { name: p.name || '', look: p.look || {} }, inventory: { equip: save?.inventory?.equip || {} }, money: Number.isFinite(save?.money) ? save.money : 100,
+  // (what a new game starts with, and one of before the euro: realprices.js)
+  return { player: { name: p.name || '', look: p.look || {} }, inventory: { equip: save?.inventory?.equip || {} }, money: moneyOf(save), eur: 1,
     dayBase: save?.dayBase, timeShift: save?.timeShift || 0, savedAt: save?.savedAt || 0 };
 }
 

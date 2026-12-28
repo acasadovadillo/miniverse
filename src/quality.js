@@ -140,7 +140,7 @@ export function killDrops(drops, q, now, prey = null) {
 
 // ---------- what Anselmo pays for a whole one ----------
 // (a legend's, LEGEND_PRICE_K times as much: legendtrophy.js)
-export const PRICE = { carcass_deer: 180, carcass_hind: 150, carcass_boar: 160 }, STAR_K = [0.55, 1, 1.5], WHOLE_K = 0.8;
+export const PRICE = { carcass_deer: 9500, carcass_hind: 7500, carcass_boar: 6500 }, STAR_K = [0.55, 1, 1.5], WHOLE_K = 0.8;
 export const buysCarcass = id => PRICE[id] !== undefined;
 export function carcassPrice(id, q, now, factor = 1) {
   return !buysCarcass(id) ? 0 : Math.max(1, Math.round(PRICE[id] * STAR_K[starsOf(q, now) - 1] * (q && !q[1] ? WHOLE_K : 1) * (legendOf(BULKY[id].prey, q) ? LEGEND_PRICE_K : 1) * factor));

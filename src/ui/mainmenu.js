@@ -4,6 +4,7 @@
 // What each item does is menus.js's: here is only how it is shown and moved through.
 // Nothing runs per frame: only the credits, while they are open, scroll by themselves.
 import { t, fmt, onLangChange } from '../i18n.js';
+import { moneyOf } from '../realprices.js';
 import { Audio } from '../audio.js';
 import { Profile } from '../accounts.js';
 import { Settings } from '../settings.js';
@@ -76,7 +77,7 @@ export function initMainMenu({ pick }) {
     $('mm-name').textContent = p ? (mine && single.title) || p.name : '';
     $('menu-save').textContent = p ? t('gui.menu.card.saved', { when: whenText(mine ? single.savedAt : s.savedAt) }) : t(mine ? 'gui.menu.card.no_single' : 'gui.menu.card.none');
     $('mm-when').textContent = '';
-    $('mm-money').textContent = p ? t('gui.pause.money', { n: Number.isFinite(s.money) ? s.money : 0 }) : '';
+    $('mm-money').textContent = p ? t('gui.pause.money', { n: moneyOf(s) }) : '';
     if (p) $('mm-when').textContent = dayLine(s, mine);
     paintPlaying();
     // (the face, when there is a moment: the first of a look takes a while, and then it is kept: three/portrait.js)

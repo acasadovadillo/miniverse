@@ -15,7 +15,7 @@
 //   a local pick hides the find at once: game.view3d.world?.seabed?.hide?.(key) (seabed3d.js); a remote one shows when
 //     its chunk syncs (seabed3d.js checks d.dived and d.opened)
 //   items given: seashell, pearl, seaweed, mussel (items.js); xp: game.skills.gain('diving', n) (progress.js)
-import { t } from './i18n.js';
+import { t, fmt } from './i18n.js';
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { WATER_Y, nearX, wrapIndex } from './world/planet.js';
@@ -48,7 +48,7 @@ const CLAIM_OF = { oyster: 'shellfish', mussel: 'shellfish', sunken_chest: 'sunk
 const PEARL = { oyster: 0.25, mussel: 0.05 };   // (plus skills.bonus('diving'): 3 % per level)
 const ASK_WAIT = 10;   // s: a guest's claim of a find is not asked again meanwhile (barrow.js answers or gives up in 8)
 // A sunken chest: coins always, and each of these with its chance and amount [min, max] (about 4 kg at most)
-const CHEST_COINS = [60, 240];
+const CHEST_COINS = [6000, 24000];
 const CHEST = [['moneda_antigua', 0.6, 1, 3], ['pearl', 0.35, 1, 1], ['lingote_cobre', 0.4, 1, 3], ['lingote_hierro', 0.25, 1, 2], ['cuerda', 0.3, 2, 2], ['fosil_ambar', 0.1, 1, 1]];
 const SALT = { seashell: 911, seaweed: 912, oyster: 913, mussel: 914, sunken_chest: 915 };
 
@@ -206,7 +206,7 @@ export class Dive {
       const coins = between(roll(g, key, 0), CHEST_COINS[0], CHEST_COINS[1]);
       CHEST.forEach(([id, chance, lo, hi], i) => { if (roll(g, key, 2 + i * 2) < chance) items.push([id, between(roll(g, key, 3 + i * 2), lo, hi)]); });
       g.addMoney?.(coins);
-      g.gather?.float?.(`+${coins} 🪙`, '#ffe08a');
+      g.gather?.float?.(`+${fmt.money(coins)}`, '#ffe08a');
       hud.toast(t('dive.chest_name'), 'good');
       Audio.unlock();
       g.stats?.add?.('cofres', 1);

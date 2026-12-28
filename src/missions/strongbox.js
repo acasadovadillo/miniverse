@@ -31,7 +31,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const WINDOW = 2 * 864e5, RING = [150, 300], DIGS = 3, LOOT = [300, 600], NIGHT_K = 1.5, GEMS = ['amatista', 'esmeralda', 'rubi'];
+export const WINDOW = 2 * 864e5, RING = [150, 300], DIGS = 3, LOOT = [150000, 300000], NIGHT_K = 1.5, GEMS = ['amatista', 'esmeralda', 'rubi'];
 export const WAKE_R = 9, EVENT_R = 6, LURE_WAKE = 9;
 export const JOIN_R = 4, CHEST_R = 3, FORGE_R = 2.6, BREAK_S = 3, HELP_R = 2.5, HELP_SLOW = 0.8, THROW = [3, 16];
 export const ANVIL = [AT.x, AT.y];   // (Bruno's anvil, before him at his forge: world/village.js)

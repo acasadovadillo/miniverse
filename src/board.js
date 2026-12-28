@@ -33,7 +33,7 @@ export class Board {
     if (this.done.day !== day) this.done = { day, ids: [] };
     return [0, 1, 2].map(i => {
       const [item, n] = pool[Math.floor(ihash(day, i, seed + 9) * pool.length)], who = people[Math.floor(ihash(day, i + 7, seed) * people.length)];
-      return { i, who, item, n, reward: Math.round(priceOf(item) * n * 1.8 + 40), done: this.done.ids.includes(i) };
+      return { i, who, item, n, reward: Math.round(priceOf(item) * n * 1.8 + 1500), done: this.done.ids.includes(i) };
     });
   }
 

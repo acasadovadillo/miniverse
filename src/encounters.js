@@ -29,7 +29,7 @@ const FIRST = [80, 150], NEXT = [220, 420];   // s on the roads before the first
 const AHEAD = [42, 60], NEAR_ROAD = 4, FAR = 140, LIFE = 300;   // m ahead it happens; how near a road you must be; gone this far; s at most
 const CALL_R = 14, ACT_R = 2.4, JUMP_R = 2.2, LIFT_S = 2.6;
 const KINDS = [['cart', 3], ['hurt', 2.5], ['ambush', 2], ['fight', 2.5]];
-const REWARD = { cart: [8, 20], hurt: [5, 14], fight: [6, 16], loot: [10, 40] };
+const REWARD = { cart: [1000, 2000], hurt: [500, 1500], fight: [500, 1500], loot: [1000, 4000] };
 const TYPES = ['pedlar', 'pilgrim', 'woodcutter', 'fisher'];
 const rnd = ([a, b]) => a + Math.random() * (b - a);
 const pick = l => l[Math.floor(Math.random() * l.length)];
@@ -182,7 +182,7 @@ export class Encounters {
     // (you knocked out by him: he takes part of your purse and runs)
     if (!E.beaten && !E.robbed && p.down?.kind === 'ko') {
       E.robbed = true;
-      const n = Math.min(50, Math.floor((g.money || 0) * 0.15));
+      const n = Math.min(10000, Math.floor((g.money || 0) * 0.15));
       if (n > 0) { g.addMoney?.(-n); hud.toast(t('enc.ambush.robbed', { n }), 'warn'); }
       this.say(a, 'enc.ambush.gloat');
       this.leave(E);

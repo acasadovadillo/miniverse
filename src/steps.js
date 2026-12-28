@@ -19,18 +19,18 @@ const seedNow = g => { const c = Object.keys(CROPS).find(id => CROPS[id].seasons
 // done(g). money and items: the reward (items may depend on the moment). skip(g): this step cannot be done now
 // (their texts: steps.<id> and steps.<id>.hint in the language files, read when shown)
 export const STEPS = [
-  { id: 'nilo', done: g => g.craft.taught.has('banco'), money: 20 },
-  { id: 'segar', stat: 'segados', need: 3, money: 30, items: [['fibra', 4]] },
-  { id: 'mochila', done: g => g.inv.equip.espalda?.id === 'mochila', money: 50 },
-  { id: 'talar', stat: 'talados', need: 1, money: 20 },
-  { id: 'tablas', done: g => g.inv.count('tablas') >= 6, money: 20 },
-  { id: 'picar', stat: 'picados', need: 1, money: 20 },
-  { id: 'taller', done: g => inTavern(g.player.x, g.player.y), money: 20 },
-  { id: 'banco', stat: 'estaciones', need: 1, money: 60 },
-  { id: 'obra', stat: 'obra', need: 4, money: 40, skip: g => !g.plans?.on },
-  { id: 'dormir', stat: 'dormido', need: 1, money: 30 },
-  { id: 'labrar', stat: 'labrados', need: 3, money: 40, items: g => { const s = seedNow(g); return s ? [[s, 3]] : []; } },
-  { id: 'sembrar', stat: 'sembrados', need: 1, money: 40, skip: g => !seedNow(g) },
+  { id: 'nilo', done: g => g.craft.taught.has('banco'), money: 2000 },
+  { id: 'segar', stat: 'segados', need: 3, money: 3000, items: [['fibra', 4]] },
+  { id: 'mochila', done: g => g.inv.equip.espalda?.id === 'mochila', money: 5000 },
+  { id: 'talar', stat: 'talados', need: 1, money: 2000 },
+  { id: 'tablas', done: g => g.inv.count('tablas') >= 6, money: 2000 },
+  { id: 'picar', stat: 'picados', need: 1, money: 2000 },
+  { id: 'taller', done: g => inTavern(g.player.x, g.player.y), money: 2000 },
+  { id: 'banco', stat: 'estaciones', need: 1, money: 6000 },
+  { id: 'obra', stat: 'obra', need: 4, money: 4000, skip: g => !g.plans?.on },
+  { id: 'dormir', stat: 'dormido', need: 1, money: 3000 },
+  { id: 'labrar', stat: 'labrados', need: 3, money: 4000, items: g => { const s = seedNow(g); return s ? [[s, 3]] : []; } },
+  { id: 'sembrar', stat: 'sembrados', need: 1, money: 4000, skip: g => !seedNow(g) },
 ];
 // (what is saved counts the steps: the ones from 'obra' on moved one place when it came. V says which count it is)
 const V = 2, NEW_AT = STEPS.findIndex(s => s.id === 'obra');

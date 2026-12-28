@@ -195,6 +195,7 @@ import { Phone } from './phone.js';
 import { PaperMap } from './papermap.js';
 import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
+import { toEuro } from './eurosave.js';
 import { CityShops } from './cityshops.js';   // (the city's shops, inside)
 import { groundName } from './world/names.js';
 import { VILLAGE_NAME } from './world/village.js';
@@ -494,7 +495,7 @@ export class Game {
   // ---------- game ----------
   // deltas: the player's changes to the world, loaded from IndexedDB
   start(save, deltas = new Map()) {
-    save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
+    save = toEuro(checkSave(save), deltas);   // (what is of the wrong type counts as missing: savecheck.js; one from before the euro: eurosave.js)
     const owed = retireItems(save, deltas);
     this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
     // There is only one world. A game from before, from another world, moves to this one: what was built stays where
@@ -544,7 +545,7 @@ export class Game {
     this.lastInput = this.time;
     this.setGamemode(save.gamemode || (save.admin ? 'creative' : save.inventory ? 'survival' : this.defaultGamemode));   // (old ones: admin mode was creative; new ones, the world's)
     camFromSave(save.cam3d);
-    this.money = save.money ?? 100;
+    this.money = Math.max(0, Math.round(save.money));   // (cents: realprices.js)
     this.addMoney(0);
     this.gather.reset(save);   // (with what lay on the world's ground: groundsave.js)
     const p = { ...save.player };
@@ -638,7 +639,7 @@ export class Game {
     const player = this.player.toSave();
     if (this.scene?.kind === 'grid') Object.assign(player, { inside: false, x: this.scene.exitTo.x, y: this.scene.exitTo.y });   // in a cave, the entrance is saved
     const out = {
-      world: WORLD, seed: this.world.seed, player, explored: [...this.explored],
+      world: WORLD, eur: 1, eurW: 1, seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
       ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}), ...(this.house.style ? { style: { ...this.house.style } } : {}) }, money: this.money,
       groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),

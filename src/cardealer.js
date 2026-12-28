@@ -17,13 +17,13 @@ import { Audio } from './audio.js';
 import { blips } from './ui/blips.js';
 import { t } from './i18n.js';
 
-// What is sold: its price in coins and its colours (indexes of carshapes.js COLOURS, each with its name: city.cars.colour.N)
+// What is sold: its price in cents, that of one like it in Spain in 2026 and its colours (indexes of carshapes.js COLOURS, each with its name: city.cars.colour.N)
 export const CARS = {
-  st_small: { price: 900, own: [0, 10, 6, 9, 3] }, hatch: { price: 1200, own: [15, 0, 2, 10, 11] }, st_sedan: { price: 1500, own: [0, 1, 3, 4, 5] },
-  st_van: { price: 1800, own: [0, 1, 9, 5] }, st_suv: { price: 2200, own: [0, 3, 5, 11, 8] }, offroad: { price: 2600, own: [16, 0, 7, 3, 8] },
-  coupe: { price: 5200, sport: true, own: [12, 3, 0, 15, 16, 2] }, supercar: { price: 9500, sport: true, own: [13, 14, 12, 3, 0] },
+  st_small: { price: 1990000, own: [0, 10, 6, 9, 3] }, hatch: { price: 2150000, own: [15, 0, 2, 10, 11] }, st_sedan: { price: 4900000, own: [0, 1, 3, 4, 5] },
+  st_van: { price: 4250000, own: [0, 1, 9, 5] }, st_suv: { price: 5700000, own: [0, 3, 5, 11, 8] }, offroad: { price: 7400000, own: [16, 0, 7, 3, 8] },
+  coupe: { price: 12200000, sport: true, own: [12, 3, 0, 15, 16, 2] }, supercar: { price: 31220000, sport: true, own: [13, 14, 12, 3, 0] },
 };
-const BACK = 0.6, WRECK = 0.7, LEAST = 50;                   // how much of its price one gets back, how much less a wreck, and the least of all
+const BACK = 0.6, WRECK = 0.7, LEAST = 30000;                   // how much of its price one gets back, how much less a wreck, and the least of all
 const REACH = 45, WAIT = 8, PLACE = { x: CITY.x - 266, y: CITY.y + 121 };   // m from its door a car is bought back; s for the word of whoever runs the world; where it is, for whoever answers a claim
 const me = () => Profile.id || 'me';
 
@@ -31,7 +31,7 @@ const me = () => Profile.id || 'me';
 export function worthOf(r) {
   const C = r && CARS[r.k];
   if (!C || !r.o || r.sc) return 0;
-  return Math.max(LEAST, Math.round(C.price * BACK * (1 - WRECK * Math.min(1, (r.dm || 0) / 1000)) / 10) * 10);
+  return Math.max(LEAST, Math.round(C.price * BACK * (1 - WRECK * Math.min(1, (r.dm || 0) / 1000)) / 10000) * 10000);
 }
 const close = (x, y) => Math.hypot(dxOf(x, PLACE.x), y - PLACE.y) < REACH + 15;
 // Is anything kept in it (its boot, its glovebox, its bay)?

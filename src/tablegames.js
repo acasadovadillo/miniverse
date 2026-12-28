@@ -34,10 +34,10 @@ import { t, tList, formatMessage } from './i18n.js';
 import { apagada } from './opciones.js';
 
 export const RULES = { crows, tiles };
-export const STAKES = [0, 5, 10, 25, 50, 100];
+export const STAKES = [0, 100, 200, 500, 1000, 2000];
 // What each neighbour plays for at most (the others, LIMIT)
-export const LIMITS = { ines: 10, marta: 25, paco: 25, eusebio: 50, octavio: 50, anselmo: 100 }, LIMIT = 25;
-export const GAMES_A_DAY = 3, LOST_A_DAY = 150;      // with each neighbour: games, and coins they lose to you
+export const LIMITS = { ines: 200, marta: 500, paco: 500, eusebio: 1000, octavio: 1000, anselmo: 2000 }, LIMIT = 500;
+export const GAMES_A_DAY = 3, LOST_A_DAY = 4000;      // with each neighbour: games, and coins they lose to you
 export const KIT = { dice: 'crows', tile_box: 'tiles' };
 const ON = !apagada('juegos');                        // (?juegos=0: no window, no offers and no new games with neighbours; what there is in the world goes on)
 const TOPS = { mesa: 0.8, game_table: 0.8, barra: 0.93 }, REACH = 0.75, FRONT = 0.8, MAX_SEATS = 4;

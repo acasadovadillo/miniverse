@@ -13,7 +13,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const PAY = 35, TIP = 12, WINDOW = 12 * 6e4, FAST = 5 * 6e4, EVERY = 3 * 36e5, AT_R = 3, MIN_D = 12;
+export const PAY = 1800, TIP = 500, WINDOW = 12 * 6e4, FAST = 5 * 6e4, EVERY = 3 * 36e5, AT_R = 3, MIN_D = 12;
 const DOORS = ['door_rosa', 'door_bruno', 'tavern_door', 'shop_front', 'chapel_door', 'door_law', 'door_dani', 'door_clinic'];
 const r2 = v => Math.round(v * 100) / 100;
 const me = () => Profile.id || 'me';

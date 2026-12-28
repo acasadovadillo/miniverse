@@ -11,7 +11,7 @@ import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t, tList } from './i18n.js';
 
-const TICKET = 40, CANDLE = 5, REACH = 280, SHOWN = 5, PLAN_CHUNKS = 26;   // coins; m round the town hall whose flats are in the register, and how many it shows; how far the plan reaches
+const TICKET = 1800, CANDLE = 100, REACH = 280, SHOWN = 5, PLAN_CHUNKS = 26;   // coins; m round the town hall whose flats are in the register, and how many it shows; how far the plan reaches
 export class CityHalls {
   constructor(shops) { this.shops = shops; this.done = { ticket: 0, candle: 0, plan: 0 }; }
   get game() { return this.shops.city.game; }

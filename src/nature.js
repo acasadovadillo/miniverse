@@ -75,7 +75,7 @@ const LIST = [
 export const SPECIES_IDS = LIST.map(([id]) => id);
 // Decision 3a: 15 species → 500 coins and 2 apple seeds; 35 → 1500 and 2 potions; all → 5000 and a display cabinet
 // (with its plan, as Collections gives furniture)
-export const REWARDS = [[15, 500, 'semilla_manzano', 2], [35, 1500, 'pocion', 2], [SPECIES_IDS.length, 5000, 'vitrina', 1]];
+export const REWARDS = [[15, 50000, 'semilla_manzano', 2], [35, 150000, 'pocion', 2], [SPECIES_IDS.length, 500000, 'vitrina', 1]];
 
 // ---------- the facts ----------
 const WILD_IDS = new Set(['ciervo', 'jabali', 'cisne', 'lobo', 'zorro']);

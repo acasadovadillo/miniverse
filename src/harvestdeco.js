@@ -221,7 +221,7 @@ export function harvestTiles(w) {
 // On a harvest day, from 18:00 to the dance at 21:00 (village time), the table of the contest in the plaza: come to it with a
 // pumpkin you grew in the bag and the judges weigh your best (the more you bring, the likelier a big one) against Rosa's,
 // Paco's and Bruno's. First, second and third take a prize. Once a village day each (kept in this browser), local only
-export const CONTEST = { FROM: 18, TO: 21, NEAR: 3.2, RIVALS: ['rosa', 'paco', 'bruno'], PRIZES: [200, 60, 25] };
+export const CONTEST = { FROM: 18, TO: 21, NEAR: 3.2, RIVALS: ['rosa', 'paco', 'bruno'], PRIZES: [20000, 6000, 2500] };
 const KEY = 'pueblo-brotes:harvest-contest', HOUR = 36e5, DAY = 864e5;
 const seedOf = s => { let h = 7; for (const ch of String(s || 'me')) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return h; };
 // The weight of a pumpkin, kg: a rival's (by the day), or the best of n of yours

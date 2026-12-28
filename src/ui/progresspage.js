@@ -42,6 +42,7 @@ export function completion(game) {
 }
 
 // The statistics, in groups (their names: stat.<id>; the ids are the save's)
+const MONEY_STATS = new Set(['ganado', 'games_coins', 'ventas']);   // (in cents)
 export const STAT_GROUPS = [
   ['work', ['talados', 'picados', 'cosechas', 'piezas', 'cocinados', 'productos']],
   ['nature', ['peces', 'cazados', 'criaturas', 'trailsFollowed', 'mascotas']],
@@ -92,11 +93,11 @@ function overviewHtml(game) {
   const fact = (k, v) => `<div><small>${t(k)}</small><b>${v}</b></div>`;
   const pct = esc(t('gui.progress.complete', { n: '\u0001' })).split('\u0001');   // (the number in its own size, wherever the language puts it)
   return `<div class="pg-total"><p><strong>${fmt.num(C.pct)}</strong><span>${pct.join(' ').trim()}</span></p><span class="pg-bar seg"><b style="width:${C.pct}%"></b></span></div>${rows}` +
-    `<div class="pg-facts">${fact('gui.progress.days', fmt.num(game.days.dayIndex + 1))}${fact('gui.progress.played', playedText(game.playTime?.ms))}${fact('stat.ganado', fmt.num(Math.round(game.stats.get('ganado'))))}</div>`;
+    `<div class="pg-facts">${fact('gui.progress.days', fmt.num(game.days.dayIndex + 1))}${fact('gui.progress.played', playedText(game.playTime?.ms))}${fact('stat.ganado', fmt.money(Math.round(game.stats.get('ganado'))))}</div>`;
 }
 function statsHtml(game) {
   const row = (name, v) => `<div class="j-row"><b>${name}</b><span class="lvl">${v}</span></div>`;
-  const groups = STAT_GROUPS.map(([g, ids]) => `<section><h3>${t(`gui.progress.group.${g}`)}</h3>${ids.filter(k => !GONE_STATS.has(k) || game.stats.get(k) > 0).map(k => row(t(`stat.${k}`), fmt.num(Math.round(game.stats.get(k))))).join('')}</section>`);
+  const groups = STAT_GROUPS.map(([g, ids]) => `<section><h3>${t(`gui.progress.group.${g}`)}</h3>${ids.filter(k => !GONE_STATS.has(k) || game.stats.get(k) > 0).map(k => row(t(`stat.${k}`), (MONEY_STATS.has(k) ? fmt.money : fmt.num)(Math.round(game.stats.get(k))))).join('')}</section>`);
   return `<div class="pg-cols">${groups.join('')}</div><div class="pg-facts"><div><small>${t('gui.progress.days')}</small><b>${fmt.num(game.days.dayIndex + 1)}</b></div><div><small>${t('gui.progress.played')}</small><b>${playedText(game.playTime?.ms)}</b></div></div>`;
 }
 function recordsHtml(game) {

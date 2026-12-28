@@ -230,7 +230,7 @@ export class Combat {
   // point or at home) with health and hunger full. why: what is said (null: the caller says it, which carries on with
   // the game paused). Returns the coins lost
   async die(why) {
-    const g = this.game, keep = g.rules.keepInventory || !this.survival, lost = keep ? 0 : Math.floor(g.money * 0.1);
+    const g = this.game, keep = g.rules.keepInventory || !this.survival, lost = keep ? 0 : Math.min(15000, Math.floor(g.money * 0.1));   // (a tenth of what one has, 150 € at most)
     if (!g.player || g.dying) return 0;
     g.busy = g.dying = true;
     g.covers = (g.covers || 0) + 1;   // (if one was in a jump in the dark, this uncovers it: see Game.coverJump)

@@ -9,7 +9,7 @@
 //     diesel), each can paid when full; also when the vehicle at the pump cannot be filled (full, or somebody in it). A can
 //     still goes into any vehicle (vehicles.js refuel), the petrol one too: a hatch run dry far from a pump is never stranded.
 //   - Each kind burns its own fuel (drive.js SPEC fuel: the 4x4 diesel, the supermini petrol), at a price a litre in cents
-//     (prices.js FUEL_LITRE); the total is turned into whole coins once (prices.js coins: the game's money has no cents yet).
+//     (prices.js FUEL_LITRE); the total is turned into whole cents once.
 //     Paid from the player's own money (it is theirs, not the world's); an op in creative pays nothing, as for the cans.
 //   - The fuel goes into the world's record as any refuelling: whoever runs the world writes it (alone, the host, the world
 //     server); a guest asks with the claim vehicle_pump, which is only granted with a pump within reach of the vehicle there,
@@ -36,7 +36,7 @@ import { specOf, fuelOf } from './drive.js';
 import { VEHICLES, validVehicleId } from './world/vehiclerec.js';
 import { CHUNK } from './world/gen.js';
 import { Profile } from './accounts.js';
-import { FUEL_LITRE, fuelCents, coins } from './prices.js';
+import { FUEL_LITRE, fuelCents } from './prices.js';
 import { dxOf } from './world/planet.js';
 import { GESTURE_DUR } from './gestures.js';
 import { apagada } from './opciones.js';
@@ -54,13 +54,13 @@ const MOVE = 0.6;                // m: walking farther from where the pumping be
 const LESS = [2000, 1000];       // cl offered below a full tank (20 l, 10 l)
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const litres = cl => fmt.num(Math.round(cl / 10) / 10, { maximumFractionDigits: 1 });
-export const litrePrice = fuel => fmt.num((FUEL_LITRE[fuel] ?? FUEL_LITRE.diesel) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const litrePrice = fuel => FUEL_LITRE[fuel] ?? FUEL_LITRE.diesel;
 // What cl of a fuel cost in coins (the cents rounded once)
-export const fuelCoins = (fuel, cl) => coins(fuelCents(fuel, cl));
+export const fuelCoins = (fuel, cl) => fuelCents(fuel, cl);
 // The most cl (up to room) whose price is within money coins
 export function affordable(fuel, room, money) {
   const price = FUEL_LITRE[fuel] ?? FUEL_LITRE.diesel;
-  let cl = Math.max(0, Math.min(room, Math.floor(Math.max(0, money) * 10000 / price)));
+  let cl = Math.max(0, Math.min(room, Math.floor(Math.max(0, money) * 100 / price)));
   while (cl < room && fuelCoins(fuel, cl + 1) <= money) cl++;
   while (cl > 0 && fuelCoins(fuel, cl) > money) cl--;
   return cl;
@@ -150,7 +150,7 @@ export class FuelPump {
       const cl = Math.round((SALES.min + ihash(ty, tx, day) * (SALES.max - SALES.min)) * part) * 100;
       l += cl / 100; cents += fuelCents(fuel, cl) * SALES.margin;
     }
-    const n = Math.round(cents / 100);
+    const n = Math.round(cents);
     if (!n) return;
     g.addMoney(n);
     g.gather?.float(t('pump.sold', { l: fmt.num(l), n }), '#c8f0b0');
