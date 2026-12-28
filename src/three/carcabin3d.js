@@ -21,6 +21,8 @@ const PANES = [['window_fl', WINDOW.FL], ['window_fr', WINDOW.FR], ['window_rl',
 const SCREEN = {
   offroad: { w: 0.7, b: [1.36, 0.947], t: [1.87, 0.873], wipers: [[0.44, 1.372, 0.4], [-0.12, 1.372, 0.4]] },
   hatch: { w: 0.6, b: [0.97, 0.86], t: [1.4, 0.24], wipers: [[0.4, 1.0, 0.56], [-0.2, 1.0, 0.46]] },
+  coupe: { w: 0.62, b: [0.915, 0.58], t: [1.268, -0.12], wipers: [[0.44, 0.935, 0.6], [-0.16, 0.935, 0.5]] },
+  supercar: { w: 0.62, b: [0.8, 1.06], t: [1.148, 0.2], wipers: [[0.44, 0.82, 0.6], [-0.16, 0.82, 0.5]] },
 };
 const INSET = 0.02;                     // m inside the glass
 const CW = 384;                         // the canvas's width (px); its height by the windscreen's shape

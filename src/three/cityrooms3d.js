@@ -9,6 +9,7 @@ import { Builder } from './geo.js';
 import { Build } from './city3d.js';
 import { L, FRONT, frontLayer, windowLayer } from '../citylook.js';
 import { grandShell, stained, dayGlass } from './citygrand3d.js';
+import { Showroom } from './showroom3d.js';
 import { roomOf, fitOf, doorSpan, windowSpans, yawOf, flatRoom } from '../cityrooms.js';
 
 const NONE = [], T = 0.2, SWING = 1.5, KEPT = 6;   // m: how thick the front is; how far its door opens; how many are kept made, to come back to
@@ -100,6 +101,7 @@ export class RoomsView {
       if (!g) { if (made++ || !mat) continue; const t0 = performance.now(); g = this.make(o, mat); this.made.set(o, g); this.ms = performance.now() - t0; }
       if (!g.visible) { g.visible = true; g.updateMatrixWorld(true); changed = true; }
       if (g.more?.next().done) { g.more = null; changed = true; }
+      if (g.show?.update(game)) changed = true;   // (the cars on show at the dealer's)
       o.drawn = true; g.seen = game.time;
       openN[k++] = o.n;
       this.swing(game, o, g);
@@ -133,6 +135,7 @@ export class RoomsView {
     });
     // (a great building's furniture is put in little by little, frame by frame: the market's all at once took a tenth of a second)
     g.more = this.furnish(o, g, M); if (!o.grand) { for (const _ of g.more); g.more = null; }
+    if (roomOf(o).cars) g.show = new Showroom(roomOf(o).cars, g);
     const c = Math.cos(yawOf(o)), n = Math.sin(yawOf(o)), x = o.w / 2, z = -o.d * 0.5;
     if (S.lights) g.lights = S.lights.map(([s, y, q, range, k]) => ({ x: g.position.x + s * c - q * n, y: o.f + y, z: g.position.z - s * n - q * c, color: '#fff0d6', range, intensity: k }));
     else g.lights = [{ x: g.position.x + x * c + z * n, y: o.top - 0.45, z: g.position.z - x * n + z * c, color: '#fff0d6', range: Math.max(7, o.d + 2), intensity: 4.4 }];
@@ -163,6 +166,6 @@ export class RoomsView {
     this.parent.add(g); g.updateMatrixWorld(true);
     return g;
   }
-  drop(o, g) { this.parent.remove(g); g.traverse(q => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); o.drawn = false; this.made.delete(o); }
+  drop(o, g) { g.show?.drop(); this.parent.remove(g); g.traverse(q => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); o.drawn = false; this.made.delete(o); }
   clear() { for (const [o, g] of [...this.made]) this.drop(o, g); if (this.flat) this.parent.remove(this.flat); this.flat = this.up = null; this.lights = []; this.n = -1; }
 }

@@ -1,12 +1,12 @@
 // Taking a car of the street (city phase 4): one that is stopped with its driver in, who is pulled out by the arm and runs away, or
 // one parked and locked, whose door is forced first (it takes a moment, it is heard, and it may set the alarm off). It stops being
 // traffic (traffic.js) and is from then on a vehicle of the world like any other (vehicles.js, a record with its doors, its cabin, its
-// fuel and its dents), in the same place and with the same looks: kind 'st_…' (carshapes.js), cc its colour. Whoever runs the world makes
+// fuel and its dents), in the same place and with the same looks: kind 'st_…', or a sports car's own (carshapes.js vehicleOf), cc its colour. Whoever runs the world makes
 // the record (the claim 'street_car'), so everybody sees it and only one gets it.
 //   Its record's own fields: cc (its colour, an index of COLOURS + 1), sc: 1 (of the street: nobody's; the last KEEP of them are kept
 //   when left somewhere with nobody by), sp (parked: which place it stood in, so that place is empty for everybody while it exists)
 // A bus is not taken. In creative too; the police (police.js) only counts what counts.
-import { KINDS, vehicleOf, kindOf, POLICE } from './carshapes.js';
+import { KINDS, vehicleOf, POLICE } from './carshapes.js';
 import { specOf } from './drive.js';
 import { removeVehicle } from './world/vehiclerec.js';
 import { CLAIMS } from './claims.js';
@@ -145,7 +145,7 @@ export class StreetTheft {
   sweep() {
     const g = this.game, V = this.V, w = g.world;
     if (!V || V.off || !V.decides() || !w) return;
-    const L = V.list.filter(v => v.rec.sc && !v.rec.by && !v.rec.o && kindOf(v.rec.k) >= 0);
+    const L = V.list.filter(v => v.rec.sc && !v.rec.by && !v.rec.o);
     if (L.length <= KEEP) return;
     const who = [g.player, ...(g.live?.joined ? [...g.live.peers.values()].filter(q => q.playing).map(q => q.entity || (Array.isArray(q.at) ? { x: q.at[0], y: q.at[1] } : null)) : [])].filter(Boolean);
     let n = L.length - KEEP;

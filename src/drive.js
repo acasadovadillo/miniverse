@@ -47,11 +47,15 @@ import { PARTS_ON, partsOf, engineK, pullOf, crashParts, wearParts, FLAT, pullK,
 // PLAN-coche-interior T1) and an eye for each (eyes; eye: the driver's, as before); the doors each seat gets in by (doorOf:
 // 0 front left, 1 front right, 2 rear left, 3 rear right; vehicles.js doors); the tank (cl). foot: its footprint on the ground
 // plane for the walkers' 2D collider (half width, half length, the middle's z). Optional, each kind its own (the 4x4 has none of
-// them: its numbers are the defaults): drive ('front': only the front wheels pull; else all four), comZ (the centre of mass
+// them: its numbers are the defaults): drive ('front' or 'rear': only those wheels pull; else all four), comZ (the centre of mass
 // ahead of the origin, m), damping (the body's linear damping), air (½ ρ Cd·A), fuelTurn and fuelKW (cl/s per 1000 rpm and per
 // kW given), engine (enginesound.js ENGINES: its revs and voice), grounds (GROUNDS' fields changed for it: grip, rolling
 // resistance and top speed on each), doorZ (where its front and rear doors are got in by, vehicles.js doors), fuel (what it burns,
 // at the pump: 'diesel', the default, or 'petrol'; prices.js FUEL_LITRE)
+const LOOK_V = 28, LOOK_S = 0.4;   // m/s, s: from this speed on, the ground this far ahead is made ready too
+// (the sports cars' grounds: fast on tarmac, helpless off it)
+const LOW = { road: { mu: 1.3, vmax: 90 }, grass: { mu: 0.72, vmax: 11 }, forest: { mu: 0.6, crr: 0.12, vmax: 6 }, rocky: { mu: 0.66, crr: 0.1, vmax: 6 },
+  sand: { mu: 0.38, crr: 0.32, vmax: 4 }, mud: { mu: 0.3, crr: 0.26, vmax: 3 }, snow: { mu: 0.3, crr: 0.15, vmax: 6 }, ice: { vmax: 10 } };
 export const SPEC = {
   offroad: {
     mass: 2050, com: 0.72, half: [0.86, 0.66, 2.18], boxY: 1.22, boxZ: -0.12,
@@ -74,6 +78,30 @@ export const SPEC = {
     drive: 'front', damping: 0.008, air: 0.42, fuelTurn: 0.0185, fuelKW: 0.0093, engine: 'hatch',
     grounds: { road: { vmax: 45 }, grass: { mu: 0.78, vmax: 15 }, forest: { mu: 0.66, crr: 0.1, vmax: 9 }, rocky: { mu: 0.7, crr: 0.09, vmax: 8 },
       sand: { mu: 0.42, crr: 0.3, vmax: 5 }, mud: { mu: 0.32, crr: 0.24, vmax: 4 }, snow: { mu: 0.34, crr: 0.14, vmax: 8 }, ice: { vmax: 12 } },
+  },
+  // The two sports cars (tools/blender/sports.py; two seats, two doors), rear-wheel drive on wide tyres. The coupé: a six ahead, 0 to
+  // 100 km/h in some five seconds, 230 km/h; 13 cm off the ground: anything but tarmac beats them
+  coupe: {
+    mass: 1480, com: 0.42, comZ: -0.04, half: [0.92, 0.5, 2.18], boxY: 0.69, boxZ: 0.03,
+    track: 0.795, base: 1.31, r: 0.345, conn: 0.465, rest: 0.18, travel: 0.11, stiff: 42, comp: 3, relax: 4.2, maxF: 32000,
+    force: 8000, power: 270000, vmax: 64, back: 8, steer: 0.58, tank: 6400,
+    seats: [[0.38, 0.31, -0.46], [-0.38, 0.31, -0.46]], eye: [0.38, 1.05, -0.44], door: 1,
+    doorOf: [[0], [1]], doorZ: [-0.3, -1.1],
+    foot: [0.945, 2.25, 0.03], height: 1.28,
+    fuel: 'petrol',
+    drive: 'rear', damping: 0.006, air: 0.4, fuelTurn: 0.036, fuelKW: 0.0088, engine: 'coupe', grounds: LOW,
+  },
+  // The supercar: a V8 behind the seats, some four seconds, 266 km/h. mid: its engine is behind and its luggage ahead, so the lid of
+  // each is at the other end (vehicles.js doors, spot)
+  supercar: {
+    mass: 1430, com: 0.36, comZ: -0.12, half: [0.96, 0.46, 2.2], boxY: 0.62, boxZ: 0.06,
+    track: 0.825, base: 1.33, r: 0.345, conn: 0.46, rest: 0.17, travel: 0.1, stiff: 46, comp: 3.2, relax: 4.4, maxF: 34000,
+    force: 9600, power: 420000, vmax: 74, back: 8, steer: 0.55, tank: 7800,
+    seats: [[0.38, 0.255, -0.13], [-0.38, 0.255, -0.13]], eye: [0.38, 0.995, -0.11], door: 1,
+    doorOf: [[0], [1]], doorZ: [0.05, -0.8],
+    foot: [0.985, 2.26, 0.06], height: 1.165, mid: true,
+    fuel: 'petrol',
+    drive: 'rear', damping: 0.005, air: 0.44, fuelTurn: 0.046, fuelKW: 0.0088, engine: 'supercar', grounds: LOW,
   },
 };
 // (the cars of the streets, 'st_small'…: the supermini bent to each of their outlines, carshapes.js)
@@ -228,6 +256,8 @@ export class Drive {
   }
   // Physics3D's owner: where the world is built round
   focus() { return { x: this.x, y: this.y }; }
+  // (going fast, the ground it will be on in LOOK_S too: at 70 m/s a chunk goes by in a quarter of a second)
+  ahead() { const v = this.v; if (Math.abs(v) < LOOK_V || !this.body) return null; const f = this.forward(); return { x: this.x + f.x * v * LOOK_S, y: this.y + f.z * v * LOOK_S }; }
 
   // Its mud and dust (the record's mu, mw: vehicles.js stamp; only looks, three/vehicle3d.js): by the metres driven on each
   // ground (MUD_KM: per km; dust on dry dirt, wet mud on soft ground still wet after the rain, puddles.js, and in mud), washed
@@ -285,7 +315,7 @@ export class Drive {
     const maxSteer = S.steer / (1 + av / 9), want = ((K.left ? 1 : 0) - (K.right ? 1 : 0)) * maxSteer;
     const sIn = RAMP.steerIn / (1 + av / 15) * h;
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
-    // The engine: its force (all four wheels, or the front two: S.drive), up to what its power gives at this speed and none past the ground's top speed
+    // The engine: its force (all four wheels, or the two of one end: S.drive), up to what its power gives at this speed and none past the ground's top speed
     // (its parts: a worn engine gives less, a flat tyre caps the speed, rolls heavier and pulls to its side)
     const ek = PARTS_ON ? engineK(this.pe) * pullK(this.tu) : 1, ty = PARTS_ON ? this.ty : 0, pull = ty ? pullOf(ty) : 0;
     if (ty) crr += FLAT.crr * ((ty & 1) + ((ty >> 1) & 1) + ((ty >> 2) & 1) + ((ty >> 3) & 1));
@@ -309,11 +339,11 @@ export class Drive {
     // average, m-coche), so the foot brake also pushes the body back itself (FOOT_G at most, the ground's grip allowing, with
     // a wheel on the ground); the handbrake locks the rear ones
     const per = M * G / 4 * h, footB = this.brake * per * 0.85, coast = stall ? per * 0.85 : !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
-    const front = S.drive === 'front';
+    const two = S.drive === 'front' ? 0 : S.drive === 'rear' ? 1 : -1;   // (the end that pulls; -1: both)
     for (let i = 0; i < 4; i++) {
       const rear = i >= 2, handOn = this.hand && rear;
       const brk = handOn ? per * 1.4 : footB || coast;
-      c.setWheelEngineForce(i, brk || (front && rear) ? 0 : front ? F / 2 : F / 4);
+      c.setWheelEngineForce(i, brk || (two >= 0 && rear !== !!two) ? 0 : two >= 0 ? F / 2 : F / 4);
       c.setWheelBrake(i, brk);
       c.setWheelSteering(i, rear ? 0 : this.steer + pull);   // (positive: to the left, round the up axis; measured on sand, m-coche)
       c.setWheelFrictionSlip(i, mu * (handOn ? 0.5 : 1) * (ty & (1 << i) ? FLAT.mu : 1));

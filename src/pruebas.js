@@ -5177,10 +5177,10 @@ async function soloTests(game) {
     const { CITY } = await import('./world/city.js'), { KINDS, PORTAL, flatPlan } = await import('./citylook.js'), { roomOf, flatRoom, at } = await import('./cityrooms.js'), { outOf } = await import('./citygrand.js'), { hoursOf, titleOf } = await import('./cityshops.js');
     const p = game.player, was = [p.x, p.y], R = game.city.rooms, money0 = game.money, mine0 = R.flats.mine;
     try {
-      await goTo(game, CITY.x + 10, CITY.y + 2); for (let i = 0; i < 400 && !game.city.ready; i++) { game.city.update(0); await sleep(20); }
-      check(game.city.ready, 'the city does not come');
+      await goTo(game, CITY.x + 10, CITY.y + 2); const halls = () => [...game.city.shops.values()].filter(o => o.grand).length;
+      for (let i = 0; i < 700 && halls() < 8; i++) { game.city.update(0.1); await sleep(20); }   // (its blocks of houses come one by one)
       const all = [...game.city.shops.values()], grand = all.filter(o => o.grand), made = id => RECIPES.some(r => r.out === id) || PIECES[id]?.cost?.length, no = new Set(), seen = new Set();
-      check(grand.length === 6, `great buildings: ${grand.length}`);
+      check(grand.length === 8, `great buildings: ${grand.length}`);
       const look = o => { for (const it of roomOf(o).items || []) { seen.add(it.id); if (!made(it.id)) no.add(it.id); } };
       for (const o of grand) look(o);
       for (let k = 0; k < PORTAL; k++) for (const o of all.filter(q => q.kind === k).slice(0, 6)) look(o);
@@ -5195,7 +5195,7 @@ async function soloTests(game) {
       // (the bullring: open to the sand by its gate, its floor over the ground, no step too high along its passage and its stairs)
       const { BULL, bullLvl, bullColliders, isStair } = await import('./world/bullring.js'), ring = (i, r) => { const a = BULL.a0 + (i + 0.5) / BULL.n * Math.PI * 2; return [CITY.x + BULL.x + Math.sin(a) * r, CITY.y + BULL.z + Math.cos(a) * r]; };
       const stair = Array.from({ length: BULL.n }, (_, i) => i).find(isStair), C = bullColliders();
-      for (const [i, r1] of [[BULL.gate, 52], [stair, 44]]) { let last = null; for (let r = 5; r < r1; r += 0.25) { const [x, y] = ring(i, r), l = bullLvl(x, y); check(l >= w().gen.groundAt(x, y) - 0.02 && (last === null || Math.abs(l - last) < 0.35), `the bullring at ${i}, ${r}: ${last} → ${l}`); last = l; check(!C.some(c => Math.hypot(Math.max(0, Math.abs((x - c.obb.x) * c.obb.ux + (y - c.obb.y) * c.obb.uy) - c.obb.hx), Math.max(0, Math.abs((x - c.obb.x) * c.obb.vx + (y - c.obb.y) * c.obb.vy) - c.obb.hy)) < 0.3), `something in the way at ${i}, ${r}`); } }
+      for (const [i, r1] of [[BULL.gate, BULL.way.at(-1)[0]], [stair, 44]]) { let last = null; for (let r = 5; r < r1; r += 0.25) { const [x, y] = ring(i, r), l = bullLvl(x, y); check(l >= w().gen.groundAt(x, y) - 0.02 && (last === null || Math.abs(l - last) < 0.35), `the bullring at ${i}, ${r}: ${last} → ${l}`); last = l; check(!C.some(c => Math.hypot(Math.max(0, Math.abs((x - c.obb.x) * c.obb.ux + (y - c.obb.y) * c.obb.uy) - c.obb.hx), Math.max(0, Math.abs((x - c.obb.x) * c.obb.vx + (y - c.obb.y) * c.obb.vy) - c.obb.hy)) < 0.3), `something in the way at ${i}, ${r}`); } }
       // (a flat signed for at the town hall)
       const hall = grand.find(o => KINDS[o.kind] === 'town_hall'), L = R.halls.register(hall); check(L.length > 2, `flats in the register: ${L.length}`);
       R.flats.mine = {}; const id = `${L[0].q.h.id}:${L[0].n}`; R.flats.keep(id, 'own'); const out = {}; R.flats.save(out); check(out.city.flats[id].new && !R.flats.offers(L[0].q).includes(L[0].n), 'what is bought is still for sale');
@@ -8841,12 +8841,13 @@ async function soloTests(game) {
       const rec = V.find('village').rec, P = V.parkedPose('village', rec), F = specOf(rec.k).foot[0];
       // (a ray from a camera at a point of the car's frame, +x its left and +z its front, through a point of its side)
       const ray = (from, to) => { const [ax, ay, ah] = pointOf(P, ...from), [bx, by, bh] = pointOf(P, ...to), d = [bx - ax, bh - ah, by - ay], n = Math.hypot(...d); return { o: [ax, ah, ay], d: d.map(v => v / n) }; };
+      Object.defineProperty(game, 'pointer', { value: {}, configurable: true });   // (the cursor counts in third person only while there is one: vehicles.js doorAimed)
       game.rayNow = () => ray([3.2, 2.0, -4.5], [F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 2) === 0, `from behind on the left, the front door through the rear one's box: ${V.doorAimed(P, rec.k, 2)}`);
       game.rayNow = () => ray([3.2, 2.0, 4.5], [F, 1.0, -0.5]); check(V.doorAimed(P, rec.k, 0) === 2, `from the front, the rear door through the front one's box: ${V.doorAimed(P, rec.k, 0)}`);
       game.rayNow = () => ray([-3.2, 2.0, -4.5], [-F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 3) === 1, `the right side: ${V.doorAimed(P, rec.k, 3)}`);
       game.rayNow = () => ray([3.2, 1.2, 0.25], [F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 0) === 0, 'square on: its own door');
       game.rayNow = () => null; check(V.doorAimed(P, rec.k, 2) === 2, 'no cursor: the door aimed at');
-    } finally { delete game.rayNow; }
+    } finally { delete game.rayNow; delete game.pointer; }
   });
   await test('car fuel pump (english): the village pump by its 4x4; while pumping E stops it and only what went in is paid', async () => {
     const V = game.vehicles, FP = game.fuelPump, admin = game.admin, money = game.money;

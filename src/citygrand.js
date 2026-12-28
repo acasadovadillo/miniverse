@@ -18,9 +18,12 @@ const HALLS = {
   '-5,1/0': { kind: 'theatre', part: 4, wall: 2, b0: 1, bays: 2, s0: -4.7, w: 17.4, d: 14.6, hole: [4.3, 6.5, 2.45], T: 0.3, H: 8.3, layer: L.wall, front: '#ead9b8' },
   // (the police station: police.js. In a house of offices of the centre; it is not the real one's place)
   '0,2/10': { kind: 'police', part: 1, wall: 0, b0: 3, bays: 2, s0: 5.7, w: 14, d: 10, hole: [11.9, 13.7, 2.35], T: 0.3, H: 3.4, layer: L.wall, front: '#dfe3e6' },
+  // (the car dealer: cardealer.js. In a shop of two floors by the theatre; there is none there really)
+  '-5,1/1': { kind: 'dealer', part: 2, wall: 2, b0: 0, bays: 4, s0: 0.2, w: 16, d: 12.4, hole: [7.2, 9.2, 2.45], T: 0.3, H: 3.5, layer: L.wall, front: '#f1f2f1' },
   // (the co-cathedral, on its own axis, which is not that of its walls: its middle, its length and across; NAVE: half the nave, its height)
   '0,1/7': { kind: 'church', axis: AXIS, w: 22.4, d: 56.2, hole: [9.8, 12.6, 4.2], T: 1.62, H: 16.4 },
 };
+export const WINDOWS = [[0.5, 3.5, 0.18, 2.45], [3.75, 6.75, 0.18, 2.45], [9.25, 12.25, 0.18, 2.45], [12.5, 15.5, 0.18, 2.45]];   // m: the car dealer's shop windows, along its hall and up from its floor
 export const CHURCH = { front: 35.6, nave: 5.6, aisle: 10, spring: 12.4, top: 16.4, bays: [[-34, -5.6, 5], [5.6, 12, 1]], apse: 15, wall: 0.8 };   // m, along its axis from its crossing (u)
 // The hall of a great house, as a shop: null, none. ground(x, y): the street's height
 export function grandOf(h, ground, n) {
@@ -133,6 +136,15 @@ const FILL = {
     P.put('pew', 11.6, D - 0.6, OUT); P.walls.push([9.2, 6.6, W, 6.6], [9.2, 6.6, 9.2, D]);
     P.lights.push([W * 0.3, 3, 3, 10, 4], [W * 0.72, 3, 5.4, 11, 4]);
   },
+  // (four cars on show, each on its platform, two by the windows and two behind; and the desk between them)
+  dealer(P, o) {
+    const W = o.w, m = (o.hole[0] + o.hole[1]) / 2;
+    P.cars = [['supercar', W - 2.75, 3.4, -0.42, 13], ['coupe', 2.75, 3.4, 0.42, 12], ['st_suv', W - 2.75, 9.05, -0.42, 5], ['hatch', 2.75, 9.05, 0.42, 15]].map(([kind, s, q, a, col]) => ({ kind, s, q, a, col }));
+    for (const C of P.cars) { const c = Math.cos(C.a), n = Math.sin(C.a); for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const x = i - 1, z = j - 2; P.put('show_platform', C.s + x * c + z * n, C.q + x * n - z * c, C.a, { free: true }); } P.spots.push({ act: 'car', car: C.kind, s: C.s, q: C.q, hs: 1.5, hq: 2.2, y1: 1.75 }); }
+    P.put('desk', m, 8.8, OUT); P.post(m, 8.8, OUT, 0.9, { act: 'cars' }); P.seat('silla', m - 0.5, 7.9, IN); P.seat('silla', m + 0.5, 7.9, IN);
+    P.seat('sofa', m, o.d - 0.6, OUT); P.put('maceta', m - 1.5, o.d - 0.5); P.put('maceta', m + 1.5, o.d - 0.5); P.put('maceta', m - 1.6, 0.75); P.put('maceta', m + 1.6, 0.75);
+    P.lights.push([W * 0.24, 3.1, 4.5, 11, 5], [W * 0.76, 3.1, 4.5, 11, 5], [m, 3.1, 9.5, 9, 3.5]);
+  },
   theatre(P, o) {
     // (the foyer: the ticket desk, sofas and what is on; and the way into the house at its left)
     P.put('desk', 12.9, 4.6, LEFT); P.post(12.9, 4.6, LEFT, 1, { act: 'tickets' }); P.seat('sofa', 11.2, 6.9, OUT); P.put('maceta', 5.5, 0.9); P.put('maceta', 14.5, 0.9); P.put('maceta', 8.9, 7);
@@ -170,6 +182,7 @@ export function grandWalls(o, R) {
   for (const w of R.walls) line(...w);
   for (const [s, q, r] of R.cols) { const [x, y] = at(o, s, q); out.push({ x, y, r, wall: true, city: true, tall: H }); }
   for (const [a, b, c, d, h] of R.solid || []) { add((a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2, 0, { tall: o.f + h }); }
+  for (const C of R.cars || []) add(C.s, C.q, 1.5, 2.5, C.a, { wall: false, free: true, tall: undefined, zmax: LOW });   // (a car on show, with its platform)
   for (const it of R.items) {
     if (it.free) continue;
     const [x, y] = at(o, it.s, it.q);

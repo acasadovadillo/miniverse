@@ -42,6 +42,11 @@ const TONES = {
     clat: [0.05, 0.05], clatF: [1500, 500], breath: [0.012, 0.05], breathF: [250, 500, 400], turbo: 0.004, turboF: [1900, 2600], res: [160, 6], flare: 1450 },
   petrol3: { base: 0.5, wave: h => (h % 3 ? 0.22 / Math.pow(h, 0.9) : 1 / Math.pow(h / 3, 0.85)), cut: [520, 1300, 1700, 450], body: [0.11, 0.08, 0.05], sub: [0.05, 0.04],
     clat: [0.006, 0.004], clatF: [2800, 1600], breath: [0.01, 0.042], breathF: [420, 700, 900], turbo: 0.003, turboF: [2600, 3400], res: [240, 4], flare: 1800 },
+  // (a six: its firings three a turn, smooth and full; a V8 of a flat crank: four a turn, hard and bright, a rasp over it as it opens)
+  six: { base: 1, wave: h => (h % 3 ? 0.16 / Math.pow(h, 0.8) : 1 / Math.pow(h / 3, 0.7)), cut: [420, 1500, 2600, 700], body: [0.12, 0.09, 0.07], sub: [0.08, 0.07],
+    clat: [0.003, 0.003], clatF: [3000, 1800], breath: [0.01, 0.05], breathF: [380, 900, 1300], turbo: 0, turboF: [2600, 3400], res: [190, 6], flare: 2300 },
+  v8: { base: 1, wave: h => (h % 4 ? (h % 2 ? 0.1 : 0.3) / Math.pow(h, 0.7) : 1 / Math.pow(h / 4, 0.55)), cut: [480, 1900, 3400, 900], body: [0.13, 0.1, 0.08], sub: [0.09, 0.09],
+    clat: [0.004, 0.005], clatF: [2600, 2200], breath: [0.012, 0.06], breathF: [420, 1100, 1700], turbo: 0, turboF: [2600, 3400], res: [230, 7], flare: 2800 },
 };
 // Each kind's engine (drive.js SPEC engine names it; none: the 4x4's): its revs (as ENGINE), its gearbox (as GEARBOX) and tone
 export const ENGINES = {
@@ -49,6 +54,11 @@ export const ENGINES = {
   // a 1.2 litre petrol three with a turbo, 75 kW: idle 900, redline 6000
   hatch: { engine: { idle: 900, red: 6000, cut: 6300, cyl: 3, stall: 2600 }, tone: 'petrol3',
     box: { ratios: [3.42, 1.95, 1.28, 0.97, 0.76], reverse: 3.33, final: 4.07, wheelR: 0.31, up: [2000, 5600], down: [1200, 3000], upTime: 0.25, downTime: 0.18, calm: 0.5, dip: 0.05 } },
+  // the coupé's, a four litre six, revving to 7200; the supercar's, a V8 to 8400: quick gearboxes of six and seven gears
+  coupe: { engine: { idle: 800, red: 7200, cut: 7500, cyl: 6, stall: 2700 }, tone: 'six',
+    box: { ratios: [3.4, 2.05, 1.5, 1.18, 0.96, 0.8], reverse: 3.2, final: 3.9, wheelR: 0.345, up: [2400, 6900], down: [1300, 3600], upTime: 0.14, downTime: 0.12, calm: 0.4, dip: 0.05 } },
+  supercar: { engine: { idle: 900, red: 8400, cut: 8700, cyl: 8, stall: 3000 }, tone: 'v8',
+    box: { ratios: [3.2, 2.1, 1.55, 1.22, 1, 0.84, 0.7], reverse: 3, final: 4.1, wheelR: 0.345, up: [2600, 8100], down: [1400, 4200], upTime: 0.09, downTime: 0.1, calm: 0.35, dip: 0.04 } },
 };
 for (const P of Object.values(ENGINES)) { P.T = TONES[P.tone]; P.rpmPerMs = P.box.final * 60 / (2 * Math.PI * P.box.wheelR); }   // (rpm per m/s with a ratio of 1)
 export const engineOf = kind => ENGINES[kind] || ENGINES.offroad;
@@ -75,7 +85,7 @@ export function gearFor(speed, throttle, gear, kind) {
   if (g > 1 && w < down) return g - 1;
   return g;
 }
-// What a gear is called on the dashboard: R, N, 1…5
+// What a gear is called on the dashboard: R, N, 1…7
 export const gearLabel = g => (g < 0 ? 'R' : g === 0 ? 'N' : String(g));
 
 // An automatic gearbox: step() each frame with the speed (m/s; its sign does not matter, reverse says the way), the throttle

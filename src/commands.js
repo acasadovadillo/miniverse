@@ -61,6 +61,7 @@ export const SUMMON = {
   // (and the cars of the streets, carshapes.js)
   small_car: ['vehicle', 'st_small'], sedan: ['vehicle', 'st_sedan'], berlina: ['vehicle', 'st_sedan'], suv: ['vehicle', 'st_suv'], van: ['vehicle', 'st_van'], furgoneta: ['vehicle', 'st_van'], taxi: ['vehicle', 'st_taxi'], police_car: ['vehicle', 'st_police'], coche_policia: ['vehicle', 'st_police'],
   hatch: ['vehicle', 'hatch'], hatchback: ['vehicle', 'hatch'], supermini: ['vehicle', 'hatch'], utilitario: ['vehicle', 'hatch'],
+  coupe: ['vehicle', 'coupe'], sports_car: ['vehicle', 'coupe'], deportivo: ['vehicle', 'coupe'], supercar: ['vehicle', 'supercar'], superdeportivo: ['vehicle', 'supercar'],
 };
 // What /tp takes for the marked route's end (route.js), in English and in Spanish
 const MARK_WORDS = new Set(['destination', 'dest', 'marker', 'route', 'waypoint', 'destino', 'marcador', 'ruta']);

@@ -474,8 +474,8 @@ export class Traffic {
     for (const c of this.cars) { const d = Math.hypot(c.x - p.x, c.y - p.y); c.dist = d; if (d < da) { b = a; db = da; a = c; da = d; } else if (d < db) { b = c; db = d; } }
     for (const c of this.cars) {
       if (c === a || c === b) {
-        if (!c.engine) c.engine = engineVoice({ remote: true, kind: 'hatch' });
-        const gear = c.v < 4 ? 210 : c.v < 8 ? 150 : 112, th = c.brake ? 0 : Math.min(1, 0.2 + c.v / 14);
+        if (!c.engine) c.engine = engineVoice({ remote: true, kind: c.K.file ? c.K.id : 'hatch' });
+        const gear = (c.v < 4 ? 210 : c.v < 8 ? 150 : 112) * (c.K.file ? 1.3 : 1), th = c.brake ? 0 : Math.min(1, 0.2 + c.v / 14);
         c.engine.at(c.x, c.y, c.h).set(Math.max(850, 700 + c.v * gear), th * 0.7, th);
       } else if (c.engine) { c.engine.stop(); c.engine = null; }
       if (c.hornFor > 0) { c.hornFor -= 1 / 60; if (c.dist < 70) (c.horn ||= hornVoice({ remote: true })).at(c.x, c.y, c.h).on(); if (c.hornFor <= 0) { c.horn?.stop(); } }

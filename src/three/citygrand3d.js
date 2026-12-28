@@ -7,7 +7,7 @@ import { Build } from './city3d.js';
 import { Kit } from './monuments3d.js';
 import { L, KINDS } from '../citylook.js';
 import { roomOf } from '../cityrooms.js';
-import { CHURCH } from '../citygrand.js';
+import { CHURCH, WINDOWS } from '../citygrand.js';
 
 const TAU = Math.PI * 2, geo = B => B.geometry();
 // The stained glass: bright by itself, dimmed at night
@@ -16,7 +16,7 @@ export const stained = () => (GLASS ||= new THREE.MeshBasicMaterial({ vertexColo
 export function dayGlass(night) { if (GLASS) GLASS.color.setScalar(0.12 + 0.88 * (1 - Math.min(1, Math.max(0, night)))); }
 
 class Hall {
-  constructor(o) { this.o = o; this.B = new Build(); this.K = new Kit(this.B, L); this.G = new Builder(); this.Z = new Builder(); }
+  constructor(o) { this.o = o; this.B = new Build(); this.K = new Kit(this.B, L); this.G = new Builder(); this.Z = new Builder(); this.W = new Builder(); }
   // A wall, from (s0, q0) to (s1, q1), left to right as it is seen: a frame on it
   F(s0, q0, s1, q1) { return this.K.wall(s0, -q0, s1, -q1); }
   face(s0, q0, s1, q1, y0, y1, tint, lay = L.paint, k = 4) { const F = this.F(s0, q0, s1, q1); this.K.tint(tint); this.K.quad(F, 0, F.l, y0, y1, 0, lay, k); return F; }
@@ -35,17 +35,19 @@ class Hall {
   }
   lamp(s, q, y, w = 1.1, d = 0.18) { this.Z.box(s - w / 2, y - 0.05, -q - d / 2, s + w / 2, y - 0.01, -q + d / 2, { skip: 'py' }); }
   // Its front: outside, the piece of it drawn as its own (its lid), with its door cut in it; the thickness of the wall; and its back
+  // (opts.windows: [from, to, sill, top]…, its shop windows)
   front(tint, opts = {}) {
+    const wins = (opts.windows || []).map(([a, b, y0, y1]) => ({ c: (a + b) / 2, w: b - a, y: y0, h: y1 - y0, flat: true }));
     const { o, K } = this, [a, b, t] = o.hole, top = o.h.y + 3 - o.f, r = o.rects[0];
     if (o.layer !== undefined) {
       const F = this.F(o.ls, 0, o.ls + o.lw, 0), h = { c: (a + b) / 2 - o.ls, w: b - a, y: 0, h: t, flat: true };
-      K.tint(o.front); K.pierced(F, 0, o.lw, -0.3, top, [{ ...h, y: 0 }], L.wall);
+      K.tint(o.front); K.pierced(F, 0, o.lw, -0.3, top, [{ ...h, y: 0 }, ...wins.map(q => ({ ...q, c: q.c - o.ls }))].sort((p, q) => p.c - q.c), L.wall);
     }
     const D = this.F(0, 0, o.w, 0), h = { c: (a + b) / 2, w: b - a, y: 0, h: t, flat: true };
     K.tint(opts.jamb || '#d9cbaa'); K.soffit(D, h, 0, -o.T, opts.jamb ? L.stone : L.paint); this.flat(a, b, 0, o.T, 0.004, true, '#d8cfc0', L.slab, 1.6);
     // (from inside its left is the greater s)
     const I = this.F(r[1], o.T, r[0], o.T), hi = { ...h, c: r[1] - h.c }; const H = opts.H || o.H, d = opts.d || 0;
-    K.tint(tint); K.pierced(I, 0, I.l, 0, H, [hi], opts.lay || L.paint, 0, opts.k || 4);
+    K.tint(tint); K.pierced(I, 0, I.l, 0, H, [hi, ...wins.map(q => ({ ...q, c: r[1] - q.c }))].sort((p, q) => p.c - q.c), opts.lay || L.paint, 0, opts.k || 4);
     if (d) { K.tint(opts.wood || '#7a5236'); for (const [x0, x1] of [[0, hi.c - hi.w / 2], [hi.c + hi.w / 2, I.l]]) { K.quad(I, x0, x1, 0, d, 0.02, opts.dado || L.planks, 2); K.box(I, x0, x1, d - 0.05, d + 0.04, 0, 0.06, L.paint, 4); } }
     K.tint(opts.wood || '#6d5238'); for (const [x0, x1, y0, y1] of [[-0.14, 0, 0, t + 0.14], [hi.w, hi.w + 0.14, 0, t + 0.14], [0, hi.w, t, t + 0.14]]) K.box(I, hi.c - hi.w / 2 + x0, hi.c - hi.w / 2 + x1, y0, y1, 0, 0.06, L.paint, 4);
     return I;
@@ -101,7 +103,7 @@ const DRAW = {
     for (const q of [4.6]) { const B = H.F(0, q, W, q); K.tint('#efe8d8'); K.box(B, 0, W, h - 0.42, h, -0.22, 0.22, L.paint, 4); }
     for (const [s, q, r] of R.cols) H.column(s, q, r, h - 0.4);
     // (at the back, its name, and the flags of the town at both sides)
-    K.tint('#ffffff'); K.quad(F, m - 2.4, m + 2.4, 3.1, 3.75, 0.03, L.names, 1, [0, 6 / 7, 1, 1]); K.tint('#7a5236'); K.box(F, m - 2.5, m + 2.5, 3.02, 3.1, 0, 0.08, L.planks, 2); K.box(F, m - 2.5, m + 2.5, 3.75, 3.83, 0, 0.08, L.planks, 2);
+    K.tint('#ffffff'); K.quad(F, m - 2.4, m + 2.4, 3.1, 3.75, 0.03, L.names, 1, [0, 7 / 8, 1, 1]); K.tint('#7a5236'); K.box(F, m - 2.5, m + 2.5, 3.02, 3.1, 0, 0.08, L.planks, 2); K.box(F, m - 2.5, m + 2.5, 3.75, 3.83, 0, 0.08, L.planks, 2);
     for (const e of [-1, 1]) { const x = m + e * 1.5; for (let i = 0; i < 9; i++) { K.tint(i % 2 ? '#b8323c' : '#e3b43a'); K.quad(F, x - 0.45 + i * 0.1, x - 0.35 + i * 0.1, 1.5, 2.9, 0.05, L.paint, 4); } }
   },
   casino(H, o) {
@@ -121,7 +123,7 @@ const DRAW = {
     void F;
     for (let s = W / 8; s < W; s += W / 4) for (const q of [2.4, 5]) H.lamp(s, q, h);
     // (the band over the counter, and its pillars)
-    const B = H.F(0, 4.6, W, 4.6); K.tint('#d9b13c'); K.box(B, 0, W, 2.7, 3.36, -0.1, 0.1, L.paint, 4); K.tint('#ffffff'); K.quad(B, W / 2 - 2.4, W / 2 + 2.4, 2.71, 3.35, 0.12, L.names, 1, [0, 3 / 7, 1, 4 / 7]); for (const s of [0.4, W * 0.33 + 0.2, W * 0.72, W - 0.4]) { K.tint('#efe8d8'); K.box(B, s - 0.1, s + 0.1, 0, h, -0.1, 0.1, L.stone, 3); }
+    const B = H.F(0, 4.6, W, 4.6); K.tint('#d9b13c'); K.box(B, 0, W, 2.7, 3.36, -0.1, 0.1, L.paint, 4); K.tint('#ffffff'); K.quad(B, W / 2 - 2.4, W / 2 + 2.4, 2.71, 3.35, 0.12, L.names, 1, [0, 4 / 8, 1, 5 / 8]); for (const s of [0.4, W * 0.33 + 0.2, W * 0.72, W - 0.4]) { K.tint('#efe8d8'); K.box(B, s - 0.1, s + 0.1, 0, h, -0.1, 0.1, L.stone, 3); }
   },
   police(H, o) {
     const { K } = H, W = o.w, D = o.d, h = o.H, WALL = '#e8ebee', BLUE = '#2d5aa0', dado = { d: 1.1, wood: BLUE, lay: L.paint, k: 4 };
@@ -129,12 +131,24 @@ const DRAW = {
     H.front(WALL, { d: 1.1, wood: BLUE, dado: L.paint }); H.wall(0, 0, 0, D, h, WALL, dado); H.wall(W, D, W, 0, h, WALL, dado); H.wall(0, D, W, D, h, WALL, dado);
     H.flat(0, W, 0, D, h, false, '#f4f5f4'); for (let s = W / 6; s < W; s += W / 3) for (const q of [2.4, 5.4]) H.lamp(s, q, h);
     // (its name behind the counter, on the band)
-    const B = H.F(0, 6.55, 9.2, 6.55), S = H.F(4.4, D - 0.02, 9, D - 0.02); K.tint(BLUE); K.box(B, 0, 9.2, h - 0.62, h, -0.08, 0.08, L.paint, 4); K.tint('#ffffff'); K.quad(B, 4.6, 8.8, h - 0.61, h - 0.01, 0.1, L.names, 1, [0, 0, 1, 1 / 7]); void S;
+    const B = H.F(0, 6.55, 9.2, 6.55), S = H.F(4.4, D - 0.02, 9, D - 0.02); K.tint(BLUE); K.box(B, 0, 9.2, h - 0.62, h, -0.08, 0.08, L.paint, 4); K.tint('#ffffff'); K.quad(B, 4.6, 8.8, h - 0.61, h - 0.01, 0.1, L.names, 1, [0, 1 / 8, 1, 2 / 8]); void S;
     // (the cell: a wall at its side, and bars before it with their door)
     for (const A of [H.F(9.2, 6.6, 9.2, D), H.F(9.2 - 0.12, D, 9.2 - 0.12, 6.6)]) { K.tint('#cfd4d8'); K.quad(A, 0, A.l, 0, h, 0, L.paint, 4); }
     const C = H.F(9.08, 6.6, W, 6.6); K.tint('#3a4048'); for (const y of [0.04, 1.1, 2.3, h - 0.1]) K.box(C, 0, C.l, y, y + 0.06, -0.04, 0.04, L.paint, 4);
     for (let x = 0.06; x < C.l; x += 0.14) K.box(C, x - 0.013, x + 0.013, 0, h, -0.013, 0.013, L.paint, 4);
     for (const x of [2, 3]) K.box(C, x - 0.05, x + 0.05, 0, h, -0.05, 0.05, L.paint, 4); K.box(C, 2.78, 2.94, 0.98, 1.24, 0.03, 0.09, L.paint, 4);
+  },
+  // (white and dark, with its shop windows; its cars on show are put in by showroom3d.js)
+  dealer(H, o) {
+    const { K } = H, W = o.w, D = o.d, h = o.H, WALL = '#eef0f0', DARK = '#4a535c';
+    H.flat(0, W, 0, D, 0, true, '#d3d6d8', L.slab, 2.4);
+    H.front(WALL, { jamb: DARK, wood: DARK, windows: WINDOWS }); H.wall(0, 0, 0, D, h, WALL, { cornice: '' }); H.wall(W, D, W, 0, h, WALL, { cornice: '' }); const F = H.wall(0, D, W, D, h, DARK, { cornice: '' });
+    H.flat(0, W, 0, D, h, false, '#f7f8f8');
+    for (const s of [2.75, W / 2, W - 2.75]) for (const q of [2.2, 4.8, 7.6, 10.2]) H.lamp(s, q, h, 1.6, 0.16);
+    K.tint('#ffffff'); K.quad(F, W / 2 - 2.6, W / 2 + 2.6, 2.2, 2.85, 0.03, L.names, 1, [0, 0, 1, 1 / 8]);
+    for (const s of [0.16, W - 0.16]) { K.tint('#b3261e'); const A = s < 1 ? H.F(0, 0, 0, D) : H.F(W, D, W, 0); K.box(A, 0.4, A.l - 0.1, 1.2, 1.34, 0, 0.02, L.paint, 4); }
+    for (const [a, b, y0, y1] of WINDOWS) H.W.quad([a, y0, -o.T / 2], [b, y0, -o.T / 2], [b, y1, -o.T / 2], [a, y1, -o.T / 2], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    K.tint(DARK); const O = H.F(0, 0, W, 0); for (const [a, b, y0, y1] of WINDOWS) for (const [x0, x1, u, v] of [[a, a + 0.06, y0, y1], [b - 0.06, b, y0, y1], [a, b, y0, y0 + 0.07], [a, b, y1 - 0.07, y1]]) K.box(O, x0, x1, u, v, -o.T / 2 - 0.03, -o.T / 2 + 0.03, L.paint, 4);
   },
   theatre(H, o, R) {
     const { K } = H, W = o.w, D = o.d, q0 = 7.5, lo = 3.5, h = o.H, RED = '#7d2430', GOLD = '#c9a45a', CREAM = '#efe3c8', dado = { d: 1.1, wood: '#8f6a3a' };
@@ -222,5 +236,5 @@ export function grandShell(o) {
   const H = new Hall(o), R = roomOf(o), k = KINDS[o.kind];
   DRAW[k](H, o, R);
   H.B.wind();
-  return { main: H.B.geometry(), lamps: H.Z.empty ? null : geo(H.Z), stained: H.G.empty ? null : geo(H.G), leaves: H.leaves(k === 'church'), lights: R.lights };
+  return { main: H.B.geometry(), lamps: H.Z.empty ? null : geo(H.Z), stained: H.G.empty ? null : geo(H.G), glass: H.W.empty ? null : geo(H.W), leaves: H.leaves(k === 'church'), lights: R.lights };
 }

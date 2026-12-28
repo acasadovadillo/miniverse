@@ -225,7 +225,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Corrección de color 🟡 — curva AgX retocada (src/three/look.js) (2026-12-14: gradación por hora y tiempo, src/three/look.js gradeAt) (hecho 2026-12-14: curva, tono por hora y tiempo, y fila de intensidad en Opciones)
 - [x] Niveles de calidad 🟡 — solo escala y ?q=low (2026-12-14: hierba y distancia de sombras por nivel) (hecho 2026-12-14: Bajo, Medio, Alto, Ultra y Auto según los FPS medidos)
 - [ ] Ciudad
-  - [ ] Deportivos
+  - [x] Deportivos
   - [ ] Policía con estrellas 🟡 — existe la ley de pueblo con nivel de búsqueda (src/law.js)
   - [ ] Tiendas
   - [ ] Tatuador

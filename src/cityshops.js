@@ -23,7 +23,7 @@ import { t, tList } from './i18n.js';
 
 // ---------- what they sell ----------
 const ids = (...l) => l.map(e => (typeof e === 'string' ? { id: e } : e)), of = (shop, but = []) => (SHOPS[shop]?.stock || []).filter(e => e.id && !but.includes(e.id));
-const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]] }, USUAL = [[9, 14], [17, 20.5]];
+const HOURS = { bakery: [[8, 14.5], [17, 20.5]], cafe: [[7.5, 23]], chemist: [[9, 21]], tattoo: [[10.5, 14], [16.5, 21]], market: [[7.5, 20.5]], church: [[8, 21]], town_hall: [[8.5, 19]], casino: [[9, 24]], post: [[8.5, 20.5]], theatre: [[10, 24]], police: [[0, 24]], dealer: [[9, 21]] }, USUAL = [[9, 14], [17, 20.5]];
 const FEET = new Set(['botas', 'lined_boots', 'trainers', 'calcetines', 'wool_socks']);
 const STOCK = {
   clothes: () => of('clothier').filter(e => !FEET.has(e.id)),

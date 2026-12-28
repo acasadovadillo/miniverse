@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 // x, z: its middle; R: its outer wall; r0: where the stands begin; n: its sides; sand, first: the sand's height and that of the first row
 // (m over the sea); rows, rise: how many rows and how much each goes up; gate: the side that is its way in; way: the passage's floor, by its
 // distance from the middle; hole: the gate's width and height; fence: the wooden ring round the sand
-export const BULL = { id: '-6,-10/6', x: -336.0, z: -577.6, R: 45.6, r0: 27.5, n: 48, a0: TAU / 96 - TURN, top: 46.5, sand: 36, first: 37.86, rows: 11, rise: 0.764, gate: 37, way: [[27.5, 36.02], [31, 36.3], [34, 36.3], [52.5, 34.86]], hole: [3.4, 4.4], fence: 25, parts: [3, 5, 6, 9] };
+export const BULL = { id: '-6,-10/6', x: -336.0, z: -577.6, R: 45.6, r0: 27.5, n: 48, a0: TAU / 96 - TURN, top: 46.5, sand: 36, first: 37.86, rows: 11, rise: 0.764, gate: 37, way: [[27.5, 36.02], [31, 36.3], [34, 36.3], [49.9, 35.07]], hole: [3.4, 4.4], fence: 25, parts: [3, 5, 6, 9] };
 export const RUN = (BULL.R - 1 - BULL.r0) / BULL.rows;   // m: how deep a row is
 export const isStair = i => i !== BULL.gate && (i - BULL.gate + 96) % 8 === 4;
 const END = BULL.first + BULL.rise * (BULL.rows - 1), LAST = BULL.R - 1 - RUN;

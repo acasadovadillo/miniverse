@@ -3,16 +3,16 @@
 // bullring. They are drawn with the pictures and the material of the houses (three/city3d.js). Metres from CITY, y up.
 import { BELL, BELL_WAYS, holeOf } from '../world/tower.js';
 
-import { CHURCH, AXIS as AX } from '../citygrand.js';
+import { CHURCH, AXIS as AX, WINDOWS } from '../citygrand.js';
 import { TURN } from '../world/city.js';
 import { BULL, RUN, isStair, treadOf, stairAt, wayAt } from '../world/bullring.js';
 
 const TAU = Math.PI * 2, LAST_ROW = BULL.R - 1 - RUN;
-// What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks
+// What is drawn here of each house: 'all' (the houses' way draws nothing of it), or the numbers of its parts; look: how the rest looks (bare: with no balconies)
 export const OWN = {
   '0,1/7': { all: true }, '-6,-10/6': { parts: BULL.parts, look: { st: 'old', tint: '#e2c79a', shop: false } },
   '-1,-1/8': { look: { st: 'old', tint: '#e9dcc0', shop: false } }, '-1,0/0': { look: { st: 'glass', tint: '#efe6d2', shop: true } },
-  '-3,-1/1': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '0,-5/0': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/0': { look: { st: 'old', tint: '#ead9b8', shop: false } }, '0,2/10': { look: { st: 'brick', tint: '#ffffff', shop: false } },
+  '-3,-1/1': { look: { st: 'modern', tint: '#efe2c4', shop: false } }, '0,-5/0': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/0': { look: { st: 'old', tint: '#ead9b8', shop: false } }, '0,2/10': { look: { st: 'brick', tint: '#ffffff', shop: false } }, '-5,1/1': { look: { st: 'today', tint: '#f1f2f1', shop: false, bare: true } },
 };
 export const FADRI = { x: 21.5, y: 19.5, r: 5, y0: 28, door: TAU * 3 / 8 - TURN };   // (its door, to the north-east)
 
@@ -218,7 +218,7 @@ function townHall(K, h) {
   for (let i = 0; i <= n; i++) { const x = Math.min(G.l - 0.35, Math.max(0.35, i * s)); K.box(G, x - 0.35, x + 0.35, y + 5.4, y + H, 0.35, 0.62, L.stone); K.box(G, x - 0.3, x + 0.3, y + H + 0.3, y + H + 1.7, -0.2, 0.35, L.stone); const p = G.at(x, 0, 0.1); K.prism(p[0] + K.ox, p[2] + K.oz, 0.3, 0, y + H + 1.7, y + H + 2.8, 6, L.stone); }
   for (const b of [5.35, 10.1, H]) K.box(G, -0.2, G.l + 0.2, y + b, y + b + 0.35, 0, 0.85, L.stone);
   K.quad(G, 0, G.l, y + H + 0.35, y + H + 1.35, 0.3, L.rail, 1, [0, 0, G.l / 1.2, 1]);
-  K.tint('#ffffff'); K.quad(G, G.l / 2 - 3.2, G.l / 2 + 3.2, y + 9.3, y + 10.1, 0.66, L.names, 1, [0, 6 / 7, 1, 1]);
+  K.tint('#ffffff'); K.quad(G, G.l / 2 - 3.2, G.l / 2 + 3.2, y + 9.3, y + 10.1, 0.66, L.names, 1, [0, 7 / 8, 1, 1]);
 }
 // The same drawing for a model anyone builds (three/models.js): what Kit asks of a Build, handed over to the model by materials. mats:
 // the material of each picture (L), and whether it keeps the tint
@@ -239,7 +239,7 @@ export class Sheet {
 }
 // The run of a house's front nearest to a place, long rather than short: a frame on it
 function frontOf(K, h, x, z) { let best = -1, F = null; for (const p of h.parts) for (const w of p.walls) if (w[0] === 0 && w[1] === 0) { const l = Math.hypot(w[4] - w[2], w[5] - w[3]), v = l / (6 + Math.hypot((w[2] + w[4]) / 2 - x, (w[3] + w[5]) / 2 - z)); if (l > 4 && v > best) { best = v; F = K.wall(w[4], w[5], w[2], w[3]); F.up = p.up; } } return F; }
-const sign = (K, F, y, w, k, z = 0.2) => { const c = F.l / 2; K.tint('#ffffff'); K.box(F, c - w / 2, c + w / 2, y, y + w / 7.5, 0, z, K.L.awning, 40); K.quad(F, c - w / 2, c + w / 2, y, y + w / 7.5, z + 0.02, K.L.names, 1, [0, (6 - k) / 7, 1, (7 - k) / 7]); };
+const sign = (K, F, y, w, k, z = 0.2) => { const c = F.l / 2; K.tint('#ffffff'); K.box(F, c - w / 2, c + w / 2, y, y + w / 7.5, 0, z, K.L.awning, 40); K.quad(F, c - w / 2, c + w / 2, y, y + w / 7.5, z + 0.02, K.L.names, 1, [0, (7 - k) / 8, 1, (8 - k) / 8]); };
 // (the arch that has the door of its hall: what fills it goes away while that is open)
 const door = (h, is) => { const o = is && h.shops?.[0]; return o ? { gate: [o.n, o.f + o.hole[2]] } : {}; };
 function market(K, h) { const F = frontOf(K, h, -19.4, -9.4), G = frontOf(K, h, -52.0, 40.9); for (const f of [F, G]) if (f) { sign(K, f, h.y + 3.55, 7, 1); K.tint('#efe6d2'); K.box(f, 0, f.l, h.y + 3.3, h.y + 3.5, 0, 1.6, K.L.wall); }
@@ -266,6 +266,14 @@ function police(K, h) {
   K.tint('#1f4fa3'); K.box(F, 0, F.l, y + 0.36, y + 0.5, 0, 0.12, L.paint, 4); K.box(F, c - 1.7, c + 1.7, y + 0.12, y + 0.24, 0, 1.2, L.paint, 4);
   const N = K.wall(...P(c - 3), ...P(c + 3)); sign(K, N, y + 0.62, 5.2, 6);
   for (const x of [c - 1.35, c + 1.35]) { K.tint('#2a2f36'); K.box(F, x - 0.05, x + 0.05, y - 0.62, y - 0.52, 0, 0.3, L.paint, 4); K.tint('#4d8dff'); K.box(F, x - 0.12, x + 0.12, y - 0.52, y - 0.18, 0.16, 0.4, L.paint, 4); }
+}
+// (the car dealer: its shop windows, dark while its hall is not drawn, the band over them and its name)
+function dealer(K, h) {
+  const o = h.shops?.[0], { L } = K; if (!o) return;
+  const P = s => [o.x + o.ux * s, o.y + o.uy * s], c = (o.hole[0] + o.hole[1]) / 2, F = K.wall(...P(0), ...P(o.w)), y = o.f, top = o.h.y + 3;
+  K.w = o.n; for (const [a, b, y0, y1] of [...WINDOWS, [...o.hole.slice(0, 2), 0, o.hole[2]]]) { K.tint('#8f9ba1'); K.quad(F, a, b, y + y0, y + y1, 0.03, L.glassy, 1, [0, 0, Math.max(1, Math.round((b - a) / 1.6)), 1]); }
+  K.w = -1; K.tint('#4a535c'); K.box(F, -0.1, F.l + 0.1, y + 2.7, top + 0.42, 0, 0.16, L.paint, 4); K.box(F, c - 1.7, c + 1.7, y + 2.5, y + 2.62, 0, 1.3, L.paint, 4);
+  const N = K.wall(...P(c - 4), ...P(c + 4)); sign(K, N, top - 0.38, 5.6, 7);
 }
 function theatre(K, h) {
   const { L } = K, y = h.y, F = frontOf(K, h, -258.7, 101.5); if (!F) return;
@@ -317,7 +325,7 @@ function bullring(K, h) {
   K.tint('#d9b877'); K.top(x, z, r0, sand, n, L.wall, a0); K.tint('#f4ecdc'); for (const r of [14, 17]) K.ring(x, z, r, r + 0.12, sand + 0.012, true, L.paint, { n: 64 });
   for (const i of [11, gate]) { const F = K.side(x, z, R, n, i, a0); sign(K, { ...F, at: (u, v, w) => F.at(u, v, w + 0.3) }, y + 5, 5.4, 5); }
 }
-const MAKE = { '0,1/7': cathedral, '-6,-10/6': bullring, '-1,-1/8': townHall, '-1,0/0': market, '-3,-1/1': casino, '0,-5/0': post, '-5,1/0': theatre, '0,2/10': police };
+const MAKE = { '0,1/7': cathedral, '-6,-10/6': bullring, '-1,-1/8': townHall, '-1,0/0': market, '-3,-1/1': casino, '0,-5/0': post, '-5,1/0': theatre, '0,2/10': police, '-5,1/1': dealer };
 // Every monument: [the name, make(B, L, ox, oz), its middle and how far from it it reaches, m]
 export function monuments(houses) {
   const out = [{ id: 'fadri', x: FADRI.x, y: FADRI.y, r: 8, make: (B, L, ox, oz) => bellTower(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }, { id: 'fadri:in', x: FADRI.x, y: FADRI.y, r: 5, far: 14, make: (B, L, ox, oz) => bellTowerIn(new Kit(B, L, ox, oz), FADRI.x, FADRI.y, FADRI.y0, FADRI.door) }];

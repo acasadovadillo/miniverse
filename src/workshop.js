@@ -627,7 +627,7 @@ export class Workshop {
       const D = V.ownDrive?.(e.id), R = V.remote.get(e.id);
       const pe = D?.ok ? D.pe : e.rec.pe || 0, on = D?.ok ? D.running && D.rpm > 0 : !!e.rec.en || !!(R && g.time - R.at < 2.5 && R.rpm !== 0);
       if (!on || !smokes(pe)) continue;
-      const S = specOf(e.rec.k), [x, y, h] = pointOf(P, 0, (S.height || 1.6) * 0.72, S.foot[2] + S.foot[1] * 0.7), q = this.pool[out.length] ||= [0, 0, 0];
+      const S = specOf(e.rec.k), [x, y, h] = pointOf(P, 0, (S.height || 1.6) * 0.72, S.foot[2] + S.foot[1] * (S.mid ? -0.55 : 0.7)), q = this.pool[out.length] ||= [0, 0, 0];
       q[0] = nearX(x, p.x); q[1] = h; q[2] = y;
       out.push(q);
     }

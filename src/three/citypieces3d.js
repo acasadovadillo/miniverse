@@ -234,6 +234,8 @@ export const CITY_THINGS = {
     m.cyl('brass', -0.5, 2.8, 0, 0.022, 0.022, 1, 8, [0, 0, -Math.PI / 2]).box('velvet', -0.5, 2.56, -0.07, 0.5, 2.79, 0.09).box('brass', -0.5, 2.53, 0.075, 0.5, 2.57, 0.095);
     for (let i = 0; i < 8; i++) m.cyl('velvet', -0.4375 + i * 0.125, 0.02, 0, 0.076, 0.062, 2.7, 8); m.box('brass', -0.5, 0.05, 0.062, 0.5, 0.1, 0.08);
   },
+  // A low platform to show things on, a metre square: side by side they make the one a car stands on
+  show_platform(m) { m.box('shopDark', -0.47, 0, -0.47, 0.47, 0.1, 0.47).box('white', -0.5, 0.1, -0.5, 0.5, 0.13, 0.5); },
   // A stand of candles, in three tiers, for whoever wants to light one
   candle_stand(m) {
     m.box('iron', -0.5, 0, -0.24, -0.46, 0.7, 0.24).box('iron', 0.46, 0, -0.24, 0.5, 0.7, 0.24).box('iron', -0.5, 0, -0.28, -0.46, 1.1, -0.24).box('iron', 0.46, 0, -0.28, 0.5, 1.1, -0.24);

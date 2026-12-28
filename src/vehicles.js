@@ -106,9 +106,9 @@ const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair po
 const PRELOAD_NEAR = 4;          // m from its middle (at a door): the physics engine is loaded ahead. Never farther: the village's
                                  // one stands ~25 m from where a new game starts, and Rapier must not load before someone drives
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
-// m/s: the most another's 'vh' is believed to go (above every SPEC vmax, the hatch's 45, with room for a slope down; its
+// m/s: the most another's 'vh' is believed to go (above every SPEC vmax, the supercar's 74, with room for a slope down; its
 // track's teleport speed too): the passenger's dashboard, the wheels' spin, the guessed revs and the 'vhit' check read it
-const REMOTE_VMAX = 60;
+const REMOTE_VMAX = 90;
 const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
 const DASH_OFF = apagada('dashboard');
 // Repairs: a quarter of the damage (and the worst dent) a stroke of the hammer, for FIX_COST; without an anvil or a workbench
@@ -660,9 +660,9 @@ export class Vehicles {
   }
 
   // ---------- getting in and out ----------
-  // The doors of a pose: [front left (the driver's), front right, rear left, rear right, tailgate], each { x, y, h, door }
+  // The doors of a pose: [front left (the driver's), front right, rear left, rear right, tailgate (ahead in a mid-engined one)], each { x, y, h, door }
   doors(P, k) {
-    const S = specOf(k), w = S.foot[0] + 0.25, back = S.foot[2] - S.foot[1] - 0.3, [zf, zr] = S.doorZ || [0.25, -0.5];
+    const S = specOf(k), w = S.foot[0] + 0.25, back = S.foot[2] + (S.mid ? 1 : -1) * (S.foot[1] + 0.3), [zf, zr] = S.doorZ || [0.25, -0.5];
     return [[w, zf], [-w, zf], [w, zr], [-w, zr], [0, back]].map(([lx, lz], door) => { const [x, y, h] = pointOf(P, lx, 0, lz); return { x, y, h, door }; });
   }
   // The seats a door gets in to, its own first ([] for the tailgate, and for a kind without them)
@@ -1201,7 +1201,7 @@ export class Vehicles {
   handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : PARTS_ON && ITEM_PART[id] && this.game.workshop ? 'part' : id === 'regadera' && this.game.farm ? 'wash' : null; }
   // Where the filler cap is (behind the passenger's door, on the right) or the bonnet, for a pose: { x, y, h }
   spot(P, k, tool) {
-    const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + S.foot[1] + 0.35);
+    const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + (S.mid ? -1 : 1) * (S.foot[1] + 0.35));
     return { x, y, h };
   }
   // Beside one of its wheels (0 front left, 1 front right, 2 rear left, 3 rear right: drive.js), outside the body

@@ -14,9 +14,12 @@ export const KINDS = [
   { id: 'taxi', w: 0.9, l: 2.32, h: 1.6, go: 1.1, park: 0, own: [0] },
   { id: 'bus', w: 1.25, l: 5.6, h: 3.05, go: 0.55, park: 0, own: [10] },
   { id: 'police', w: 0.9, l: 2.32, h: 1.56, go: 0.45, park: 0, own: [0] },   // (patrolling; and after somebody, police.js)
+  // (the sports cars, seen now and then: file: they are vehicles of their own, tools/blender/sports.py, not the supermini bent; two: two doors)
+  { id: 'coupe', w: 0.945, l: 2.25, h: 1.28, go: 0.16, park: 0.16, own: [12, 3, 0, 15, 16, 2], file: true, two: true },
+  { id: 'supercar', w: 0.985, l: 2.26, h: 1.165, go: 0.06, park: 0.05, own: [13, 14, 12, 3, 0], file: true, two: true },
 ];
 export const POLICE = 7;
-export const COLOURS = ['#e9eaea', '#b9bcbf', '#5d6166', '#1d1f22', '#8d1d1f', '#22406e', '#6f8fae', '#7c7a55', '#c9b28a', '#d8b02c', '#b3262b', '#3f5a43'];
+export const COLOURS = ['#e9eaea', '#b9bcbf', '#5d6166', '#1d1f22', '#8d1d1f', '#22406e', '#6f8fae', '#7c7a55', '#c9b28a', '#d8b02c', '#b3262b', '#3f5a43', '#b3121d', '#d9601a', '#e2b81c', '#1f5fae', '#1c5238'];
 
 // Of each kind: its outline from the side ([z, y] from the tail to the nose), where its belt line is, its wheels, the bottom of the
 // windscreen and the rear window (z), its side windows ([from, to] with the pillars between), its sills
@@ -29,15 +32,17 @@ export const SHAPES = [
   null,
   { top: [[-5.6, 1.1], [-5.56, 2.86], [-5.34, 3.02], [5.24, 3.05], [5.46, 2.9], [5.56, 1.3], [5.6, 0.9]], belt: 1.2, wheels: [-2.85, 2.95], r: 0.48, ws: [5.42, 5.57], rw: [-5.58, -5.5], glass: [[-5.2, -3.6], [-3.5, -1.9], [-1.8, -0.2], [-0.1, 1.5], [1.6, 3.2], [3.3, 5.3]], sill: 0.3 },
   null,
+  { top: [[-2.25, 0.72], [-2.19, 0.95], [-2.05, 0.93], [-1.88, 0.925], [-1.73, 0.955], [-1.38, 1.09], [-0.83, 1.235], [-0.28, 1.28], [-0.15, 1.268], [0.55, 0.915], [1.42, 0.83], [1.97, 0.708], [2.15, 0.63], [2.25, 0.54]], belt: 0.89, wheels: [-1.34, 1.28], r: 0.345, ws: [-0.15, 0.55], rw: [-1.73, -0.83], glass: [[-1.3, -0.86], [-0.76, 0.5]], sill: 0.2 },
+  { top: [[-2.26, 0.7], [-2.18, 0.865], [-2.0, 0.87], [-1.66, 0.905], [-1.18, 0.99], [-0.52, 1.142], [-0.1, 1.165], [0.14, 1.148], [1.0, 0.8], [1.34, 0.725], [1.69, 0.635], [2.04, 0.53], [2.26, 0.43]], belt: 0.79, wheels: [-1.39, 1.27], r: 0.345, ws: [0.14, 1.0], rw: [-1.18, -0.56], glass: [[-0.56, 0.92]], sill: 0.18 },
 ];
 SHAPES[5] = SHAPES[POLICE] = SHAPES[2];
 export const lerpAt = (P, z) => { if (z <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / ((b[0] - a[0]) || 1); } return P[P.length - 1][1]; };
 
 // ---------- as vehicles ----------
-// (none of the buses: nobody drives one yet)
+// (none of the buses: nobody drives one yet; the sports cars, vehicles with a file of their own, by their own id)
 export const kindOf = k => (typeof k === 'string' && k.startsWith('st_') ? KINDS.findIndex(q => q.id === k.slice(3) && q.id !== 'bus') : -1);
-export const vehicleOf = i => (KINDS[i] && KINDS[i].id !== 'bus' ? 'st_' + KINDS[i].id : null);
-export const STREET_KINDS = KINDS.map((_, i) => vehicleOf(i)).filter(Boolean);
+export const vehicleOf = i => (KINDS[i] && KINDS[i].id !== 'bus' ? (KINDS[i].file ? '' : 'st_') + KINDS[i].id : null);
+export const STREET_KINDS = KINDS.map((_, i) => vehicleOf(i)).filter(k => k?.startsWith('st_'));
 // How each goes: kg, the most force (N) and power (W), top speed (m/s), tank (cl)
 const GO = { small: [980, 3100, 52000, 41, 3800], hatch: [1180, 3700, 78000, 46, 4600], sedan: [1420, 4600, 112000, 52, 5800], suv: [1540, 4700, 100000, 47, 5400], van: [1780, 5200, 88000, 41, 7000], taxi: [1480, 4300, 92000, 48, 5800], police: [1560, 6200, 152000, 56, 6200] };
 

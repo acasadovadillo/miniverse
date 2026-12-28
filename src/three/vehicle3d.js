@@ -34,7 +34,7 @@ import { bendStreet } from './streetcar3d.js';
 
 // Each kind of vehicle (its id, as in brands.js) and its file. (The file name is the modeller's; the game shows brandName(id).)
 // (the cars of the streets, 'st_…': the supermini's file, bent to each one's outline, streetcar3d.js)
-export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb', hatch: 'assets/vehicles/hatch.glb' };
+export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb', hatch: 'assets/vehicles/hatch.glb', coupe: 'assets/vehicles/coupe.glb', supercar: 'assets/vehicles/supercar.glb' };
 for (const k of STREET_KINDS) VEHICLE_FILES[k] = VEHICLE_FILES.hatch;
 // Ask for the model this far off (metres): well before the fog lets it be seen, so it is there when it is
 export const LOAD_NEAR = 160;
@@ -58,7 +58,10 @@ function mats() {
   });
 }
 // A kind's own colours for some names (baked into its parts: no new material): the supermini blue with a black roof
-const KIND_COLORS = { hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8' } };
+const KIND_COLORS = {
+  hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8' },
+  coupe: { paint: '#b3121d', roof: '#121214', rim: '#6c6f74', seat: '#5a3422', cabin: '#38373b' }, supercar: { paint: '#d9601a', roof: '#101012', rim: '#54575c', seat: '#46281e', cabin: '#343338' },
+};
 for (const k of STREET_KINDS) { const c = COLOURS[STREET[kindOf(k)].own?.[0] ?? 0]; KIND_COLORS[k] = { paint: c, roof: c, rim: '#a9adb1', livery: '#1d3f86', beacon: '#1b55d8', cabin: '#26272a', seat: '#34363a' }; }
 const kindColor = {};
 const colorOf = (kind, n) => { const c = KIND_COLORS[kind]?.[n]; return c ? (kindColor[kind + n] ||= M(c).color) : (mats()[n] || mats().paint).color; };
@@ -141,9 +144,13 @@ const KIND_MOVES = {
   hatch: { ...MOVES, tailgate: { axis: [1, 0, 0], a: 75 * D }, bonnet: { axis: [1, 0, 0], a: -50 * D }, window_rl: { sy: 0.03 }, window_rr: { sy: 0.03 },
     wiper_l: { axis: HATCH_SCREEN_N, a: -80 * D }, wiper_r: { axis: HATCH_SCREEN_N, a: -80 * D } },
 };
+// (the sports cars: the coupé's liftgate of glass; the supercar's luggage lid is ahead and opens as a bonnet, its engine's behind, sports.py)
+const LONG_DOOR = { door_fl: { axis: [0, 1, 0], a: -60 * D }, door_fr: { axis: [0, 1, 0], a: 60 * D } }, sweep = (y, z) => ({ wiper_l: { axis: [0, y, z], a: -80 * D }, wiper_r: { axis: [0, y, z], a: -80 * D } });
+KIND_MOVES.coupe = { ...KIND_MOVES.hatch, ...LONG_DOOR, tailgate: { axis: [1, 0, 0], a: 55 * D }, ...sweep(0.893, 0.45) };
+KIND_MOVES.supercar = { ...KIND_MOVES.hatch, ...LONG_DOOR, tailgate: { axis: [1, 0, 0], a: -50 * D }, bonnet: { axis: [1, 0, 0], a: 55 * D }, ...sweep(0.927, 0.375) };
 export const movesOf = kind => KIND_MOVES[kind] || (kindOf(kind) >= 0 ? KIND_MOVES.hatch : MOVES);
 // (over this height, m, a dent is pushed down: the roof's; by kind)
-const ROOF_OF = { hatch: 1.3 };
+const ROOF_OF = { hatch: 1.3, coupe: 1.14, supercar: 1.03 };
 for (const k of STREET_KINDS) ROOF_OF[k] = STREET[kindOf(k)].h - 0.17;
 // The seats' marks in the order of drive.js SPEC.seats (0 driver, 1 passenger, 2 rear left, 3 rear right, 4 rear middle),
 // and the other empties (points to animate and to put things: doors' handles move with them, the grips with the wheel)

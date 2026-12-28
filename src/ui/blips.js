@@ -45,6 +45,7 @@ export const KINDS = {
   house: { glyph: 'house', color: '#dcc59c', filter: 'village', legend: 'map.legend.houses', pri: 55, mini: false },
   lot: { glyph: 'flag', color: '#e8c27a', filter: 'places', legend: 'map.legend.lots', pri: 47, mini: true },   // (a plot for sale, or yours: lots.js)
   garage: { glyph: 'garage', color: '#ffb48a', filter: 'places', legend: 'map.legend.garages', pri: 46, mini: true },   // (yours or your couple's: garage.js)
+  dealer: { glyph: 'garage', color: '#7fd0ff', filter: 'village', legend: 'city.place.dealer', pri: 48, mini: true },   // (where new cars are sold, in Castelló: cardealer.js)
   place: { glyph: 'place', color: '#ffffff', filter: 'places', legend: null, pri: 60, mini: true },
   rumour: { glyph: 'question', color: '#ffcf87', filter: 'places', legend: 'map.legend.rumours', pri: 57, mini: true },
   neighbor: { glyph: 'person', color: '#bfe3ff', filter: 'people', legend: 'gui.map.neighbors', pri: 20, mini: false },
@@ -76,7 +77,7 @@ const SIZES = { s: 0.82, l: 1.24 };
 // Two buildings' marks that would overlap are drawn a little apart (never a thing that moves, nor a mark or a pin). keepApart
 // moves the point P ({ x, y, size, still }) off those of L already put, at most SPREAD of its size: the same way round however
 // the map is turned
-const STILL = new Set(['home', 'tavern', 'shop', 'house', 'garage', 'place', 'rumour']), SPREAD = 0.45;
+const STILL = new Set(['home', 'tavern', 'shop', 'house', 'garage', 'dealer', 'place', 'rumour']), SPREAD = 0.45;
 export const stays = b => STILL.has(b.kind);
 export function keepApart(P, L, n = L.length) {
   const x0 = P.x, y0 = P.y, most = P.size * SPREAD;

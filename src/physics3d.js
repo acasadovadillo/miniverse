@@ -133,7 +133,7 @@ export class World3D {
   // ---------- each step ----------
   tick(dt) {
     const foci = [];
-    for (const o of this.owners) { const f = o.focus?.(); if (f) foci.push(this.toLocal(f.x, f.y)); }
+    for (const o of this.owners) { const f = o.focus?.(); if (f) foci.push(this.toLocal(f.x, f.y)); const a = o.ahead?.(); if (a) foci.push(this.toLocal(a.x, a.y)); }
     if (foci.length) { this.rebase(foci[0], foci); this.stream(foci); }
     this.acc += dt;
     let n = 0;

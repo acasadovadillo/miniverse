@@ -19,6 +19,17 @@ import { opcion, apagada } from './opciones.js';
 export const BRANDS = {
   offroad: { make: 'Fieldmark', model: 'Warden 120' },
   hatch: { make: 'Valmonde', model: 'Galet 5' },
+  // the sports cars (tools/blender/sports.py): a front-engined two-seater and a mid-engined one, neither the likeness of a real car
+  coupe: { make: 'Halberg', model: 'GT Six' },
+  supercar: { make: 'Ventarro', model: 'Tormenta' },
+  // the cars of the streets (carshapes.js)
+  st_small: { make: 'Tresoro', model: 'Pico' },
+  st_hatch: { make: 'Valmonde', model: 'Galet 4' },
+  st_sedan: { make: 'Nordvik', model: 'Saga' },
+  st_suv: { make: 'Nordvik', model: 'Fjell' },
+  st_van: { make: 'Cargomar', model: 'Porteo 9' },
+  st_taxi: { make: 'Nordvik', model: 'Saga Taxi' },
+  st_police: { make: 'Nordvik', model: 'Saga Patrol' },
 };
 
 // Is this page served from this very computer? (loc: a Location, or anything with hostname and protocol)

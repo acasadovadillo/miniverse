@@ -48,13 +48,14 @@ const PART = { gb: { size: BOX.GB, lock: 'gbBy' }, bt: { size: BOX.BT, lock: 'bt
 const KNOWN = new Set(['gb', 'bt', 'bl', 'gbBy', 'btBy']);
 // kg each compartment takes (all: the whole container): the glovebox 5, a door pocket 3, the boot 120
 export const CAP = { glovebox: { glovebox: 5, door_pocket: 3 }, boot: { all: 120 } };
-// The big things each kind's bay takes (the 4x4's as the cart's; the supermini's boot, two)
-export const LOADS = { offroad: CART.LOADS, hatch: 2 };
+// The big things each kind's bay takes (the 4x4's as the cart's; the supermini's boot, two; the sports cars', one)
+export const LOADS = { offroad: CART.LOADS, hatch: 2, coupe: 1, supercar: 1 };
 export const loadsMost = k => LOADS[k] ?? 2;
 // Where they lie in the bay (model frame, m: x left, y up, z forwards): one place per load, the first ones on its floor
 const BAY = {
   offroad: { y: 0.63, at: [[0, 0, -1.52], [0, 0, -1.98], [0, 0.22, -1.62], [0, 0.22, -1.9]] },
   hatch: { y: 0.46, at: [[0, 0, -1.3], [0, 0.2, -1.42]] },
+  coupe: { y: 0.6, at: [[0, 0, -1.5]] }, supercar: { y: 0.42, at: [[0, 0, 1.55]] },
 };
 const BAY_HOLD = { shoulder: { rot: [0, 0, 0], s: 1 }, across: { rot: [0, Math.PI / 2, 0], s: 0.72 }, front: { rot: [0, 0, 0], s: 0.85 } };
 const me = () => Profile.id || 'me';

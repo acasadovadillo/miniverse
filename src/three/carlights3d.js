@@ -26,6 +26,7 @@ import { PARTS_ON } from '../carparts.js';
 
 const NIGHT_MIN = 0.04;                 // the view's night under this: no halos, pools nor borrowed light
 const BORROW_NIGHT = 0.25, BORROW_NEAR = 45;   // (the borrowed light: from this much night, a vehicle this near the camera)
+const FAST = { coupe: 280, supercar: 320 };   // (a sports car's speedometer goes further)
 const SPEED_FULL = 120, DASH_NIGHT = 0.25;     // (the speedometer's needle at its end at SPEED_FULL km/h; the dials lit from DASH_NIGHT)
 const LOW_FUEL = 0.12, BAD_DM = 700;
 const LIT_LAMPS = LIGHT.low | LIGHT.high | LIGHT.fog | LIGHT.tail | LIGHT.brake | LIGHT.reverse;
@@ -108,7 +109,7 @@ export class CarLamps {
     // (the needles: only seen near)
     if (u.innerOn && u.pieces?.needle_speed) {
       const T = specOf(rec?.k).tank, fuel = D ? D.fuel : game.fuelPump?.shown(id) ?? rec?.f ?? T;   // (being filled at a pump: what has gone in so far)
-      setOpen(m, 'needle_speed', Math.min(1, Math.abs(P.v || 0) * 3.6 / SPEED_FULL)); setOpen(m, 'needle_fuel', Math.max(0, Math.min(1, fuel / T)));
+      setOpen(m, 'needle_speed', Math.min(1, Math.abs(P.v || 0) * 3.6 / (FAST[u.id] || SPEED_FULL))); setOpen(m, 'needle_fuel', Math.max(0, Math.min(1, fuel / T)));
     }
     if (night < NIGHT_MIN || !(mask & (LIGHT.low | LIGHT.high | LIGHT.tail | LIGHT.indL | LIGHT.indR | LIGHT.brake | LIGHT.reverse | LIGHT.fog))) return;
     // Halos and pools (scene coordinates: the model's matrix, its parent being the world's)

@@ -6,6 +6,7 @@ import { Traffic } from './traffic.js';
 import { Passers } from './passers.js';
 import { Police } from './police.js';
 import { StreetTheft } from './streettheft.js';
+import { CarDealer } from './cardealer.js';
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H, splitUp } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
@@ -452,6 +453,7 @@ export class Game {
     this.townshare = this.addSystem(new TownShare(this));   // (the same cars and people for all who play: src/townshare.js; before both)
     this.traffic = this.addSystem(new Traffic(this));   // (the cars of the towns, driving and parked: src/traffic.js)
     this.police = this.addSystem(new Police(this));   // (the police of the towns and how much they want you: src/police.js)
+    this.dealer = this.addSystem(new CarDealer(this));   // (new cars for coins, in Castelló: src/cardealer.js)
     this.streetTheft = this.addSystem(new StreetTheft(this));   // (taking a car of the street: src/streettheft.js)
     this.passers = this.addSystem(new Passers(this));   // (the people on their pavements: src/passers.js; after the traffic, whose cars they look at)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)

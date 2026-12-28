@@ -620,7 +620,7 @@ export const PLAZA_ITEMS = Object.fromEntries(['notice_board', 'rural_mailbox', 
 Object.assign(ITEMS, PLAZA_ITEMS);
 defineNames(PLAZA_ITEMS, 'item');
 // (what stands in a city's streets and houses, three/citypieces3d.js: B › City. The lift, lift.js)
-export const CITY_ITEMS = Object.fromEntries(['awning', 'parasol', 'iron_bench', 'litter_bin', 'bollard', 'traffic_light', 'elevator', 'stone_column', 'altar', 'theatre_seat', 'stage_deck', 'stage_curtain', 'candle_stand'].map(id => [id, { place: 'furniture' }]));
+export const CITY_ITEMS = Object.fromEntries(['awning', 'parasol', 'iron_bench', 'litter_bin', 'bollard', 'traffic_light', 'elevator', 'stone_column', 'altar', 'theatre_seat', 'stage_deck', 'stage_curtain', 'candle_stand', 'show_platform'].map(id => [id, { place: 'furniture' }]));
 Object.assign(ITEMS, CITY_ITEMS);
 defineNames(CITY_ITEMS, 'item');
 // (the "To let" board one puts up by the door of a house one built, to let it to somebody: rentout.js; B › Outside with

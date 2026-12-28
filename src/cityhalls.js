@@ -6,6 +6,7 @@ import { dxOf } from './world/planet.js';
 import { PORTAL, flatPlan } from './citylook.js';
 import { priceOf, rentOf } from './cityflats.js';
 import { ihash } from './util.js';
+import { CARS } from './cardealer.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { t, tList } from './i18n.js';
@@ -19,6 +20,7 @@ export class CityHalls {
     const N = { name: w.name }, act = (text, run, alt) => ({ text, run, alt });
     if (P.act === 'registry') return act(t('city.hall.registry', N), () => { this.with(w, () => this.registry(o, w)); });
     if (P.act === 'police') return act(t('police.desk', N), () => { this.with(w, () => this.game.police?.desk(w)); });
+    if (P.act === 'cars') return act(t('city.cars.talk', N), () => { this.with(w, () => this.game.dealer?.desk(o, w)); });   // (cardealer.js)
     if (P.act === 'plan') return act(t('city.hall.plan', N), () => { this.with(w, () => this.plan(w)); });
     if (P.act === 'tickets') return act(t('city.hall.tickets', { n: TICKET }), () => { this.with(w, () => this.play(o, w)); });
     if (P.act === 'mail') { const D = this.game.ranch?.dovecote?.(); return D && act(D.text === t('ranch.dove.idle') ? t('city.hall.mail', N) : D.text, () => { w.faceTo(...this.to(w)); D.text === t('ranch.dove.idle') ? hud.toast(t('city.hall.mail.how')) : D.run(); }); }
@@ -72,6 +74,8 @@ export class CityHalls {
     hud.toast(t('city.hall.play.end'));
   }
   spot(o, S) {
+    // (a car on show: that one, there and then)
+    if (S.act === 'car') { const g = this.game, C = CARS[S.car]; return C && g.vehicles && !g.vehicles.off ? { text: t('city.cars.look', { car: g.vehicles.name(S.car), price: C.price }), run: () => { if (g.busy || g.law?.jailed) return; g.busy = true; Promise.resolve(g.dealer?.buy(o, S.car)).finally(() => { g.busy = false; }); } } : null; }
     if (S.act !== 'candle') return null;
     return { text: t('city.hall.candle', { n: CANDLE }), run: () => { if (!this.pay(CANDLE)) return; this.done.candle++; const M = this.game.combat?.mind; M?.feel('candle', 8, 120); if (M) M.stress = Math.max(0, M.stress - 15); Audio.chime?.(); hud.toast(t('city.hall.candle.lit')); } };
   }

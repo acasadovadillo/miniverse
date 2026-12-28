@@ -47,9 +47,10 @@ function paint() {
       for (const z of [-0.95, 4.1]) { rect(M.side, z - 0.6, 0.34, z + 0.6, 2.62, '#15181a', 1); for (const e of [-0.56, 0.03]) poly([M.side(z + e, 0.44), M.side(z + e + 0.53, 0.44), M.side(z + e + 0.53, 2.54), M.side(z + e, 2.54)], glassOf(M.side(z, 2.5), M.side(z, 0.4)), 0); }
     } else {
       const doors = van ? [0.22, 1.5] : S.glass.length > 1 ? [S.glass[S.glass.length - 1][0] - 0.04, S.glass[S.glass.length - 1][1] - 0.02] : [0, 1], gap = (z, y1) => line([M.side(z, y1), M.side(z, sill + 0.1)], 'rgba(12,12,12,.75)', 1.8);
-      gap(doors[0], B); gap(doors[1], B - 0.06); if (!van) line([M.side(S.glass[S.glass.length - 2][0] + 0.08, B), M.side(S.wheels[0] + S.r + 0.16, 0.66), M.side(S.wheels[0] + S.r + 0.16, sill + 0.1)], 'rgba(12,12,12,.6)', 1.8);
+      gap(doors[0], B); gap(doors[1], B - 0.06); if (!van && !K.two) line([M.side(S.glass[S.glass.length - 2][0] + 0.08, B), M.side(S.wheels[0] + S.r + 0.16, 0.66), M.side(S.wheels[0] + S.r + 0.16, sill + 0.1)], 'rgba(12,12,12,.6)', 1.8);
       if (van) { line([M.side(-2.3, 1.72), M.side(0.1, 1.72)], 'rgba(0,0,0,.2)', 1.4, 2); line([M.side(-1.1, 1.72), M.side(-1.1, sill + 0.1)], 'rgba(12,12,12,.55)', 1.6); }
-      for (const z of [doors[0] + 0.12, ...(van ? [-0.95] : [S.glass[S.glass.length - 2][0] + 0.2])]) rect(M.side, z, B - 0.1, z + 0.17, B - 0.065, '#2a2b2d', 1);
+      for (const z of [doors[0] + 0.12, ...(van ? [-0.95] : K.two ? [] : [S.glass[S.glass.length - 2][0] + 0.2])]) rect(M.side, z, B - 0.1, z + 0.17, B - 0.065, '#2a2b2d', 1);
+      if (K.id === 'supercar') poly([M.side(-0.72, 0.74), M.side(-1.02, 0.66), M.side(-1.0, 0.42), M.side(-0.74, 0.5)], '#0e0f10', 1);   // (where its engine breathes)
       if (K.id === 'police') {
         // (the band along it, its word on the doors)
         rect(M.side, -L, 0.74, L - 0.42, 0.56, '#1d3f86', 1); rect(M.side, -L, 0.775, L - 0.42, 0.755, '#d7c23a', 1);
@@ -158,6 +159,8 @@ function car(k, far) {
   const pt = CELL8(300, 190), pU = [...pt, ...pt];
   if (!far && !bus) for (const s of [1, -1]) { const z = S.ws[1] - 0.28, x = s * (W + 0.01); G.box(Math.min(x, x + s * 0.17), S.belt + 0.03, z - 0.05, Math.max(x, x + s * 0.17), S.belt + 0.17, z + 0.06, pU); }
   if (K.id === 'taxi') { const a = CELL8(392, 72), b = CELL8(498, 108); G.box(-0.3, 1.43, -0.22, 0.3, 1.6, -0.06, [...a, ...b]); }
+  // (the supercar's wing on its two feet)
+  if (K.id === 'supercar') { const b = [...dark, ...dark]; G.box(-0.86, 1.09, -2.24, 0.86, 1.12, -1.94, b); if (!far) for (const s of [1, -1]) G.box(s * 0.56 - 0.03, 0.84, -2.14, s * 0.56 + 0.03, 1.1, -2.0, b); }
   // (the police's bar on its roof: two blue lamps, lit in turns)
   if (K.id === 'police') { const d = CELL8(300, 60); G.box(-0.56, 1.42, -0.31, 0.56, 1.455, -0.01, [...d, ...d]); for (const s of [1, -1]) { const n0 = G.w.length / 3, b = CELL8(440, 30); G.box(s > 0 ? 0.12 : -0.55, 1.455, -0.29, s > 0 ? 0.55 : -0.12, 1.56, -0.03, [...b, ...b]); for (let e = n0; e < G.w.length / 3; e++) { G.w[e * 3] = 0; G.w[e * 3 + 1] = 0; G.w[e * 3 + 2] = -5; } } }
   return G.geometry();
