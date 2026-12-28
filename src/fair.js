@@ -2,6 +2,7 @@
 // 23, by the plaza: a shooting gallery, the horseshoes, the strength hammer and the prize stall. Each game is 5 coins and
 // three goes at a bar (press when the mark is in the middle; the hammer, when it is at the top): tickets by how good. The
 // tickets (kept) buy prizes. Drawn by three/fair3d.js: the market's stalls, and the hammer's post with its bell.
+import { sited } from './world/homeat.js';
 import { PLAZA } from './world/village.js';
 import { festivalOn } from './festivals.js';
 import { dressClearance, harvestTiles, harvestOff } from './harvestdeco.js';
@@ -18,7 +19,7 @@ export const GAMES = {
 };
 export const PRIZES = [['pelota', 3], ['lazo', 4], ['sidra', 5], ['rattle', 6], ['tarta_calabaza', 8], ['lasso', 12]];
 // Where the four go, round the plaza (the first ones with room, the nearest that fits to each of these): [x, y]
-const SPOTS = [[7.5, -8], [26, -8], [6, -12.5], [27, -12.5], [6, -2], [22, -13.5], [11, -14]];
+const SPOTS = sited([[7.5, -8], [26, -8], [6, -12.5], [27, -12.5], [6, -2], [22, -13.5], [11, -14]]);
 // A booth's tiles along its counter (the stalls: 2, like the market's; the hammer: 1). Each stands on whole tiles, its front
 // to the plaza, and is solid there (world.fairColliders, scenes.js collidersNear) while the fair is on
 const SIZE = { shoot: 2, shoes: 2, hammer: 1, prizes: 2 };

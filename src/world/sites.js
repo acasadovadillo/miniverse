@@ -11,7 +11,7 @@
 import { ihash } from '../util.js';
 import { CHUNK } from './gen.js';
 import { B, BIOMES, climate, classify, wetness, heightOf, biomeAt as biomeOf, stoneOf } from './biomes.js';
-import { CENTER } from './village.js';
+const CENTER = { x: 16, y: -9 };   // (the Torre de la Sal: the coast's sites are laid out from there, whichever town the game starts in)
 import { wrapIndex, wrapX, dxOf, distOf, inPlanet, W as PLANET_W } from './planet.js';
 import { houseSize } from './blueprints.js';
 import { TOWER_HEIGHTS } from './tower.js';

@@ -189,6 +189,9 @@ export class Coach {
     // (the city, which everybody knows of: the mail coach, one price from anywhere)
     if (!from.city) { const [x, y] = this.cityDoor(); out.push({ name: CITY.name, city: true, d: real(Math.hypot(dxOf(x, fx), y - fy), x, y), x, y, go: () => ({ from: fromStop(), to: null }) }); }
     if (!away && FAR_TOWN) { const [x, y] = FAR_TOWN.spots[0]; out.push({ name: t('coach.tt.train', { name: FAR_TOWN.name }), d: AWAY_KM * 1000, x, y, go: () => ({ from: fromStop(), to: null }) }); }
+    // (the story's, at the other end of Spain: by train too)
+    const F = away && g.tale?.active && g.tale.far;
+    if (F) { const q = HAMLET_LIST.find(h => h.key === F.key); if (q) out.push({ name: t('coach.tt.train', { name: q.name }), d: AWAY_KM * 1000, x: q.spots[0][0], y: q.spots[0][1], go: () => ({ from: fromStop(), to: null }) }); }
     const L = (P?.knownPlaces?.() || []).filter(p => p.kind === 'aldea' && p.key !== from.poi?.key && isAway(p.x, p.y) === away)
       .map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, MAX);
     for (const { p, d } of L) {

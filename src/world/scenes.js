@@ -9,6 +9,7 @@ import { apagada } from '../opciones.js';
 const DOOR_RAIL = !apagada('planta2');   // (a doorway up on an upper floor with nothing outside: a railing across it, world/storey.js)
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
+import { HOME_H } from './homeat.js';
 import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist, HOUSES, houseWho } from './village.js';
 // Why the village says no there, said: «Es terreno del pueblo: …» (townDigWhy's key, with '|name' when it has one)
 export const villageWhy = why => { const [k, name] = why.split('|'), h = k === 'why.dig.house' && Object.values(HOUSES).find(q => q.name === name); return tr('why.village_land', { why: tr(k, { name: h ? houseWho(h, tr) : name }) }); };
@@ -587,7 +588,7 @@ export class Overworld {
     const d = this.meshH(x0 + 1, y0 + 1); return d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
   }
   // A corner of the ground mesh: cornerH's on land and the bottom under water (bedH; cornerH leaves it at 0)
-  meshH(x, y) { const b = this.bedH(x, y); return b < 0 ? b : this.cornerH(x, y); }
+  meshH(x, y) { const b = this.bedH(x, y); return b < 0 || inBounds(x, y) ? b : this.cornerH(x, y); }
   // A tile's natural height for the shovel: the mean of its corners, in steps of LV_STEP
   digBase(tx, ty) { return Math.round((this.cornerH(tx, ty) + this.cornerH(tx + 1, ty) + this.cornerH(tx, ty + 1) + this.cornerH(tx + 1, ty + 1)) / 4 / LV_STEP) * LV_STEP; }
   // How many blocks a tile is below its natural height (above it, negative; 0 if it is as it was)
@@ -799,7 +800,7 @@ export class Overworld {
   // roofs) go at the highest of the tile's corners, in steps, with a stone foundation under them down to
   // the ground; the rest (furniture with no floor, tilled ground), at the ground's height in the centre. What was built
   // before this has no height: it goes at 0, and the ground is levelled around it (padK). In the village everything is
-  // flat: no height, except in dug ground (what is put in a hole in your garden goes to its bottom, and the well notes its
+  // flat, at HOME_H: no height of its own, except in dug ground (what is put in a hole in your garden goes to its bottom, and the well notes its
   // slab to go down to it).
   structAt(d, k) { const v = d?.placed?.[k]; return !!(d && (d.floor?.[k] || d.roof?.[k] || (v && PIECES[parsePlaced(v)[0]]))); }
   builtAt(d, k) { return !!(d && (d.floor?.[k] || d.placed?.[k] || d.roof?.[k] || d.hang?.[k] || d.rug?.[k] || d.tilled?.[k] !== undefined)); }
@@ -812,7 +813,7 @@ export class Overworld {
     if (L === undefined && !built) { for (const l of this.layers) { const v = l.lvlAt?.(x, y, tx, ty); if (v !== null && v !== undefined) return v; } return null; }
     // (the tiles of a deck of theirs: the bridge's height goes on from one to the next)
     if (L !== undefined && (!built || deckSpec(parsePlaced(d.placed?.[k] || '')[0]))) { const q = this.deckOf(tx, ty); if (q) return deckHeight(q, x, y) ?? L; }
-    return !drawn && this.openTile(d, k) ? null : L !== undefined ? L : 0;
+    return !drawn && this.openTile(d, k) ? null : L !== undefined ? L : inBounds(x, y) ? HOME_H : 0;
   }
   // A tile with only a roof over it, or a post (a porch, a shelter): nothing to stand on. It neither lifts a house nor is lifted
   // by it: its post goes from its own ground up to the roof, which is at the height of the house (world3d.js regionLevel).
@@ -826,13 +827,13 @@ export class Overworld {
   }
   // A bed under a glass roof: its soil stays at the height of its ground, whatever the house round it does
   bedTile(d, k) { return d?.tilled?.[k] !== undefined && d.roof?.[k] === GLASS_ROOF; }
-  groundRaw(x, y) { if (inBounds(x, y)) return 0; const h = Math.max(0, this.gen.topAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (the ground as it is seen: levelled next to old buildings)
+  groundRaw(x, y) { if (inBounds(x, y)) return HOME_H; const h = Math.max(0, this.gen.topAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (the ground as it is seen: levelled next to old buildings)
   // The height id would have if put on the tile (to place it and for the preview)
   levelFor(tx, ty, id) {
     const W = wellSpec(id);
     if (watchtower(id)) return this.towerGround(tx, ty, halfOf(watchtower(id)))[0];
     // (a big well across the village's edge: its slab above the ground outside too, from its corners below)
-    if (inBounds(tx + 0.5, ty + 0.5) && !(W?.n > 1)) return W ? 0 : this.digH(tx, ty) ?? 0;
+    if (inBounds(tx + 0.5, ty + 0.5) && !(W?.n > 1)) return W ? HOME_H : this.digH(tx, ty) ?? HOME_H;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`, have = d?.lvl?.[k];
     if (have === undefined && this.builtAt(d, k)) return 0;   // (the old buildings)
     // (the well: its slab, above the tile's four corners, like what is built; the hole stays underneath. The big
@@ -914,7 +915,7 @@ export class Overworld {
     const cache = (this.builtCache ||= new Map()), k = `${wrapIndex(cx, CHUNK)},${cy}`, hit = cache.get(k);
     if (hit && hit.v === d.v) return hit.tiles;
     const tiles = [];
-    for (const src of [d.placed, d.floor, d.tilled]) for (const t of Object.keys(src || {})) { const [a, b] = t.split(','); const tx = parseInt(a, 10), ty = parseInt(b, 10); if (Number.isFinite(tx) && Number.isFinite(ty) && d.lvl?.[`${tx},${ty}`] === undefined) tiles.push(tx, ty); }   // (only what came before heights: the new goes at its own)
+    for (const src of [d.placed, d.floor, d.tilled]) for (const t of Object.keys(src || {})) { const [a, b] = t.split(','); const tx = parseInt(a, 10), ty = parseInt(b, 10); if (Number.isFinite(tx) && Number.isFinite(ty) && d.lvl?.[`${tx},${ty}`] === undefined && !inBounds(tx + 0.5, ty + 0.5)) tiles.push(tx, ty); }   // (only what came before heights: the new goes at its own)
     cache.set(k, { v: d.v, tiles });
     return tiles;
   }
@@ -934,7 +935,7 @@ export class Overworld {
   padK(x, y) { return inBounds(x, y) ? 0 : padCurve(this.padDist(x, y)); }
   // The ground at (x, y) as it is seen, from its own height h (over 0): level round the places that stand at theirs (the
   // layers' padTo), and down to 0 round what stands at 0 (padK)
-  padH(x, y, h) { for (const l of this.layers) if (l.padTo) h = l.padTo(x, y, h, padCurve); return h * this.padK(x, y); }
+  padH(x, y, h) { if (inBounds(x, y)) return h; for (const l of this.layers) if (l.padTo) h = l.padTo(x, y, h, padCurve); return h * this.padK(x, y); }
   // Is there anything to level near this rectangle? (so as not to look tile by tile where there is nothing)
   padNear(x0, y0, x1, y1) {
     for (let cy = Math.floor((y0 - PAD_R) / CHUNK); cy <= Math.floor((y1 + PAD_R) / CHUNK); cy++) for (let cx = Math.floor((x0 - PAD_R) / CHUNK); cx <= Math.floor((x1 + PAD_R) / CHUNK); cx++) if (this.builtTiles(cx, cy).length) return true;

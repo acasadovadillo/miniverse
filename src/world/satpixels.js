@@ -49,7 +49,7 @@ const TWIG = rgbOf('#6a5c4c'), SMALL = { bush: 0.5, cactus: 0.5, boulder: 0.75, 
 const WOOD = { [B.FOREST]: 0.2, [B.PINES]: 0.2, [B.SWAMP]: 0.22, [B.SNOW]: 0.18, [B.MEADOW]: 0.06 };
 
 // The land's height for the shading: flat on water and in the village (the world levels both)
-const heightOf = (gen, x, y) => (village.inBounds(x, y) ? 0 : Math.max(0, gen.groundAt(x, y)));
+const heightOf = (gen, x, y) => (village.inBounds(x, y) ? village.HOME_H : Math.max(0, gen.groundAt(x, y)));
 // How lit the 17 × 17 corners of a chunk are (1: flat; out: steep), from the heights of the 19 × 19 around them; with year, how
 // much snow covers each (snow: earth.js snowCover, null with no snow line)
 function shadeGrid(gen, cx, cy, year = null) {
@@ -298,7 +298,7 @@ export function satHeights(gen, { x0, y0, s, n, mx, my, mw, mh, seen }) {
     for (let i = 0; i < n; i++) {
       const x = x0 + i * s, ki = Math.floor(x / CHUNK) - mx;
       if (ki < 0 || ki >= mw || !seen[kj * mw + ki]) continue;
-      const wx = wrapX(x), h = village.inBounds(wx, y) ? 0 : gen.groundAt(wx, y);
+      const wx = wrapX(x), h = village.inBounds(wx, y) ? village.HOME_H : gen.groundAt(wx, y);
       out[j * n + i] = h < 0 ? WATER_Y : h;
     }
   }

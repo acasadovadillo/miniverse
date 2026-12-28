@@ -10,6 +10,7 @@ import { vnoise, smoothstep } from '../util.js';
 import { STREAMS } from './riverdata.js';
 import { AWAY_STREAMS } from './awayrivers.js';
 import { WATER_Y } from './planet.js';
+import { HX, HY, HOME_H } from './homeat.js';
 
 const PIECES = 6, REACH = 420, BEND = 70, CELL = 512;
 const ax = [], ay = [], dx = [], dy = [], ll = [], la = [], drop = [], steps = [], part = [], sa = [], sd = [], of = [];
@@ -84,8 +85,10 @@ export function valley(r, h, x, y) {
 // (how much of the small invented hills is left near it)
 export const hillsBy = r => smoothstep(0, 360, r.d - r.bed);
 
-// The height of the water at (x, y): the sea's, or the river's that is near
-export const waterY = (x, y) => { const r = riverAt(x, y); return r && r.d < r.bed + 25 ? WATER_Y + r.lv : WATER_Y; };
+// Is (x, y) on the village's land (or some metres round it), where the water, its pool's, stands at its level?
+const atHome = (x, y) => y > HY - 48 && y < HY + 34 && x > HX - 118 && x < HX + 83;
+// The height of the water at (x, y): the sea's, the village pool's, or the river's that is near
+export const waterY = (x, y) => { if (atHome(x, y)) return HOME_H + WATER_Y; const r = riverAt(x, y); return r && r.d < r.bed + 25 ? WATER_Y + r.lv : WATER_Y; };
 // Where a ray (o, d: the camera's) meets the water, as { x, y, lv }, or null: the plane of the water near (x0, y0) first, and then that of
 // where it falls, as a river's level is not the same all along
 export function rayWater(ray, x0, y0) {

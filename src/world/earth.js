@@ -10,6 +10,7 @@
 // undulation of the ground, the beach's width, the rock, the woods, the scrub and the orchards.
 import { vnoise, smoothstep, ihash, lerp } from '../util.js';
 import { CENTER, homeDist } from './village.js';
+import { HOME_H } from './homeat.js';
 import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
@@ -176,9 +177,10 @@ export function climate(x, y, seed, out = {}) {
   if (inCity(x, y) && landAt(x, y)) { out.K = 0; out.M = out.Ml = 0.42; }   // (the city's land: no rock and no wood of the country)
   return out;
 }
-// The ground's height over the water: the real one, with the invented small shapes in step with it. 0 in the village
+// The ground's height over the sea: the real one, with the invented small shapes in step with it. HOME_H in the village
 export function reliefOf(c, u, x, y, seed) {
-  if (c.f <= 0 || u > 0) return 0;
+  if (c.f <= 0) return u > 0 ? 0 : HOME_H;
+  if (u > 0) return 0;
   const { d, H, r, isle } = look(x, y, seed), top = Math.max(0, H);
   if (isle) return isleH(x, y, d, seed);
   const g = hilly(H) * (r ? hillsBy(r) : 1);
@@ -190,11 +192,11 @@ export function reliefOf(c, u, x, y, seed) {
   h += Math.max(0, vnoise(x * 0.028, y * 0.028, seed + 830) * 0.75 + vnoise(x * 0.075, y * 0.075, seed + 831) * 0.25 - 0.32) * (0.9 + 3.1 * g);
   // (the land comes out of the sea with the beach's low bank)
   h = Math.max(0, h) * smoothstep(0, 60, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
-  // (the towns bring the ground's true shape: city.js; and the village of the start, by the sea, is level)
+  // (the towns bring the ground's true shape: city.js; and the village of the start is level)
   h = cityGround((r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h), x, y, () => landHeight(x, y));
   // (a way over a river's bed: half a metre and a bit over its water, sloping down at its sides)
   if (r && r.hw > 0.5 && r.d < r.bed + 4 && h < r.lv + 0.6) h += (r.lv + 0.6 - h) * (1 - smoothstep(0.8, 3, wayAt(x, y))) * (1 - smoothstep(r.bed, r.bed + 4, r.d));
-  return h * smoothstep(3, 80, homeDist(x, y));
+  return HOME_H + (h - HOME_H) * smoothstep(3, 60, homeDist(x, y));
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));

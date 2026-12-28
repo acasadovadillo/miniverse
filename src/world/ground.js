@@ -8,6 +8,7 @@ import { chunkInCity, streetsIn, cityPaint } from './city.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, riverAt, lookSeason, bareSeason, snowRound, landCode } from './biomes.js';
 import { inCountry } from './city.js';
 import { TOWNS_V } from './townindex.js';
+import { HX, HY, HOME_H } from './homeat.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -105,12 +106,12 @@ function roadGround(x, y, col, S, q, biome) {
   return mix3(col, [road[0] * f, road[1] * f, road[2] * f], Math.max(t, verge));
 }
 
-// The ground's depth at a point, continuous (0 on land): the village pond by its distance; the rest, by
+// The ground's depth at a point, continuous (0 on land; in the village, its height: HOME_H): the village pond by its distance; the rest, by
 // the climate (gen.depthAt)
 export function depthOf(gen, x, z) {
   if (village.inBounds(x, z)) {
     const pd = village.pondDist(x, z);
-    return pd < 1 ? -0.7 * (1 - pd * pd) - 0.1 : pd < 1.3 ? -0.1 * (1 - (pd - 1) / 0.3) : 0;
+    return HOME_H + (pd < 1 ? -0.7 * (1 - pd * pd) - 0.1 : pd < 1.3 ? -0.1 * (1 - (pd - 1) / 0.3) : 0);
   }
   return gen.depthAt(x, z);
 }
@@ -237,7 +238,7 @@ export function groundTag(gen) {
   // (test points: all over the planet, around the village and its pond, and a few random ones nearby)
   const P = [];
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);
-  for (const [x, z] of [[village.POND.x, village.POND.y], [16, -9], [-63, -5], [39.5, 21.5], [60, -24], [150, 24], [-120, 40], [400, -300], [-900, 1200], [2000, -1500]]) P.push([x, z]);
+  for (const [x, z] of [[village.POND.x, village.POND.y], [HX + 16, HY - 9], [HX - 63, HY - 5], [HX + 39.5, HY + 21.5], [HX + 60, HY - 24], [HX + 150, HY + 24], [HX - 120, HY + 40], [16, -9], [150, 24], [400, -300], [-900, 1200], [2000, -1500]]) P.push([x, z]);
   for (let k = 0; k < 64; k++) P.push([((k * 2654435761) % 4001) - 2000 + 0.25, ((k * 40503) % 3001) - 1500 + 0.75]);
   inCountry(() => { for (const [x, z] of P) { f[0] = groundOf(gen, x, z); mix(u[0]); mix(biomeAt(x, z, gen.seed)); } });   // (the same whatever has come of the towns)
   mix(BLOCK);

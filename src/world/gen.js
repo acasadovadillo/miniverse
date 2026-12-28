@@ -261,7 +261,7 @@ export class WorldGen {
         const s = this.seed;
         const px = tx + (ihash(tx, ty, s + 50) < 0.5 ? 0 : 1), py = ty + (ihash(tx, ty, s + 51) < 0.5 ? 0 : 1);
         const x = px + 0.5, y = py + 0.5;
-        if (village.keepClear(x, y)) continue;
+        if (village.keepWild(x, y)) continue;
         const b = this.biomeAt(x, y), roll = ihash(tx, ty, s + 52) / village.clearing(x, y);
         { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) k[0] === '=' ? add(k.slice(1), tx, ty, 0.35) : add(k, px, py, 0.35); continue; } }   // (earth.js; = in its row)
         const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // clearings inside the forests
@@ -284,7 +284,7 @@ export class WorldGen {
         const s = this.seed, r = ihash(tx, ty, s + 70);
         if (r > few || taken.has(`${tx},${ty}`)) continue;
         const x = tx + 0.5, y = ty + 0.5;
-        if (village.keepClear(x, y) || (village.clearing(x, y) < 0.3 && r > 0.006)) continue;
+        if (village.keepWild(x, y) || (village.clearing(x, y) < 0.3 && r > 0.006)) continue;
         const b = this.biomeAt(x, y);
         if (BIOMES[b].water || b === B.ICE) continue;   // (nothing grows on the water and the ice)
         if (b === B.DESERT) { add('deadBush', tx, ty, 0); continue; }

@@ -16,7 +16,7 @@ export const worldOfShared = world => world?.planet?.world || world?.shared?.wor
 export const oursSave = save => worldOfSave(save) === WORLD;
 export const oursShared = world => worldOfShared(world) === WORLD;
 // (one of the worlds there have been: any other is of a newer game than this)
-const known = id => id === BEFORE || id.startsWith('earth-1/');
+const known = id => id === BEFORE || id.startsWith('earth-1/') || id.startsWith('earth-2/');
 // A shared world with nothing in it yet is of no world: it can be begun
 export const emptyShared = world => !world || (!world.planet && ![...(world.deltas || [])].length && !Object.keys(world.shared || {}).length);
 // (what each text of the failure is: menus.js, server.js)

@@ -12,6 +12,7 @@
 // the fall of always (entities.js onFall → down.js fell) on foot, and thrown from the saddle (horse.js throwOff) riding; a
 // child is never hurt. Each place has a neighbour's record to beat on foot and on horseback, as the courses do.
 //   Console: pueblo.races.jumps.list(), .tp(n), .sim(n, 'foot' | 'horse' | 'car').
+import { HOME_H } from './world/homeat.js';
 import { dir8 } from './heading.js';
 import { inBounds } from './world/village.js';
 import { wrapX, dxOf, nearX } from './world/planet.js';
@@ -60,7 +61,7 @@ export function flight(H, x, y, dx, dy, v, vz) {
 // The places of a world (Roads of its seed, its gen): searched a road point at a time. The list is the same for a seed, whatever
 // is built (what is built over one only hides it: Jumps.clear)
 function* search(gen, roads, out) {
-  const H = (x, y) => (inBounds(wrapX(x), y) ? 0 : gen.groundAt(wrapX(x), y));
+  const H = (x, y) => (inBounds(wrapX(x), y) ? HOME_H : gen.groundAt(wrapX(x), y));
   // (the Earth's roads are known already, placed.js; another seed's are traced, one a step)
   const makers = roads.around(HOME[0], HOME[1], REACH, false).map(([, make]) => make);
   const found = [];
@@ -310,7 +311,7 @@ export class Jumps {
   sim(n, mode = 'foot') {
     const s = this.spot(n), g = this.game, gen = g.world?.gen;
     if (!s || !gen || !MIN_V[mode]) return null;
-    const H = (x, y) => (inBounds(wrapX(x), y) ? 0 : reliefAt(g, wrapX(x), y));   // (with the dells, as the flight would land: not the list's search, pure)
+    const H = (x, y) => (inBounds(wrapX(x), y) ? HOME_H : reliefAt(g, wrapX(x), y));   // (with the dells, as the flight would land: not the list's search, pure)
     const v = mode === 'foot' ? GAIT.foot[2] : mode === 'horse' ? SPEED.gallop : 14, vz = Math.max(mode === 'car' ? 0 : mode === 'horse' ? JUMP * 1.1 * jumpK(v) : JUMP, v * s.ramp);
     const F = flight(H, s.x, s.y, s.dx, s.dy, v, vz);
     return this.result(s, mode, F.m, F.s);

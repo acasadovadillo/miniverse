@@ -3,15 +3,16 @@
 // pieces as the inn's (storey.js: the upper floor, the stairs): the stairs up the east wall inside (up northwards), and upstairs one open room under a slate roof with a bed, a chest, a lamp, a table and a chair.
 // Bruno lives downstairs as before. All in world metres; walls on the middle line of their tiles.
 import { apagada } from '../opciones.js';
+import { sited } from './homeat.js';
 
 export const FLAT_ON = !apagada('alquiler');
-export const FLAT = {
+export const FLAT = sited({
   house: 'bruno', owner: 'bruno',
   x0: 32.5, y0: -9.5, x1: 43.5, y1: -0.5,   // inside the walls
   UP: 2.0,                                  // feet over this: upstairs
   stairs: [42, -3], foot: [42.5, -1.5],     // the stairs' bottom tile; where one comes down to
   bed: { x: 33.5, y: -8.4 }, chest: { x: 33.45, y: -5.5, at: [32.91, -5.5] },
-};
+});
 export const inFlat = (x, y, m = 0) => x > FLAT.x0 - m && x < FLAT.x1 + m && y > FLAT.y0 - m && y < FLAT.y1 + m;
 export const flatUp = (x, y, z) => z > FLAT.UP && inFlat(x, y, 0.3);
 

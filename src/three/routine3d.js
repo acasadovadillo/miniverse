@@ -1,6 +1,7 @@
 // What is drawn of the neighbours' routines besides themselves (routines.js): the card on Rosa's stall while she is away, what
 // those at a table have before them and their bites and sips, the doors they go through (a closed one opens for them, only to
 // be seen), the dark windows of the houses where everybody sleeps, and the chapel's bell when it calls. All of it local
+import { HOME_H } from '../world/homeat.js';
 import * as THREE from 'three';
 import { HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, STALL, hasBuilding, houseStands } from '../world/village.js';
 import { ROUTINES, bellAt, BELL_S, opensNext, hhmm, weekdayOf } from '../routines.js';
@@ -119,7 +120,7 @@ export class RoutineView {
     const c = document.createElement('canvas'); c.width = 256; c.height = 160;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.29, 0.012), [0, 1, 2, 3, 4, 5].map(i => new THREE.MeshStandardMaterial(i === 4 ? { map: tex, roughness: 0.95 } : { color: '#b49a70', roughness: 0.95 })));
-    mesh.position.set(STALL.x0 + 1, 1.02, STALL.y1 + 0.02); mesh.rotation.x = -0.12; mesh.castShadow = true;
+    mesh.position.set(STALL.x0 + 1, HOME_H + 1.02, STALL.y1 + 0.02); mesh.rotation.x = -0.12; mesh.castShadow = true;
     this.group.add(mesh);
     return { g: c.getContext('2d'), tex, mesh, key: '', text: '' };
   }

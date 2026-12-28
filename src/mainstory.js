@@ -51,10 +51,13 @@
 //   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice),
 //   job?: { w, item, n, pay, to?: { x, y, key, kind, name } (the oar's hamlet), given?: true (the oar handed over) } (Tomás's
 //   job taken), jobW?: the real week the last one was paid, trestles?: 1 (his boat on its trestles tried by the jetty) }
+import { sited } from './world/homeat.js';
 import { talkOptions } from './talk.js';
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
-import { CENTER, TAVERN, DOCK, townDigWhy, isGrass } from './world/village.js';
+import { CENTER, TAVERN, DOCK, townDigWhy, isGrass, HX, HY } from './world/village.js';
+import { HAMLET_LIST } from './world/placed.js';
+import { isAway } from './world/sheets.js';
 import { nearX } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
@@ -87,13 +90,14 @@ const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   
 const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4, JOB_GRACE = 3;   // (epilogue: his hours at the jetty; the rotating lines at each place)
 const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }, { id: 'oar', item: 'oar', n: 1, pay: 85 }];
 // (his boat on its trestles: tried from this near the jetty (m), at the first of these spots [x, y, yaw] that is free)
-const TRESTLE_NEAR = 40, TRESTLE_SPOTS = [[33.4, -27.2, 0], [47.4, -31.8, 0], [34.8, -26.6, Math.PI / 2], [46.6, -28.8, Math.PI / 2]];
+const TRESTLE_NEAR = 40, TRESTLE_SPOTS = sited([[33.4, -27.2, 0], [47.4, -31.8, 0], [34.8, -26.6, Math.PI / 2], [46.6, -28.8, Math.PI / 2]]);
 const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);
 const okJob = v => isMap(v) && Number.isFinite(v.w) && JOBS.some(J => J.item === v.item) && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.pay) && v.pay >= 0
   && (v.item !== 'oar' || (okPlace(v.to) && typeof v.to.key === 'string'));   // (the oar: with the hamlet it goes to)
 const TOMAS_LOOK = { sex: 'chico', skin: '#e8b07a', hair: '#8a8480', eyes: '#3a2a1e', cloth: '#6f5c48', pants: '#4a3f33', hairStyle: 'corto', outfit: 'larga' };
 const SHOWN3 = new Set(['road', 'folk', 'workshop', 'account', 'notary', 'law', 'hide', 'done']);
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const BENASSAL = HAMLET_LIST.find(h => h.name === 'Benassal'), SISTER = HAMLET_LIST.find(h => isAway(h.x, h.y));
 const okPlace = v => isMap(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -105,14 +109,14 @@ export class MainStory {
     this.step = s && (STEPS.includes(s.step) || s.step === 'done') ? s.step : null;
     this.docs = Array.isArray(s?.docs) ? s.docs.filter(d => DOCS.includes(d)) : [];
     this.since = Number.isFinite(s?.since) ? s.since : null;
-    this.hamlet = okPlace(s?.hamlet) ? { ...s.hamlet } : null;
-    this.light = okPlace(s?.light) ? { ...s.light } : null;
+    this.hamlet = okPlace(s?.hamlet) ? this.spotOf('hamlet') : null;
+    this.light = okPlace(s?.light) ? this.spotOf('light') : null;
     this.step2 = this.step === 'done' && (STEPS2.includes(s.step2) || s.step2 === 'done') ? s.step2 : null;
     this.step3 = this.step2 === 'done' && (STEPS3.includes(s.step3) || s.step3 === 'done') ? s.step3 : null;
     this.choice = this.step3 && CHOICES.includes(s.choice) ? s.choice : null;
     if ((this.step3 === 'law' || this.step3 === 'hide') && this.step3 !== this.choice) this.choice = this.step3;   // (a branch step is its choice)
     if (this.step3 === 'done' && !this.choice) this.choice = 'hide';
-    this.far = okPlace(s?.far) ? { ...s.far } : null;
+    this.far = okPlace(s?.far) ? this.spotOf('far') : null;
     this.raw4 = this.step3 === 'done' && s?.step4 !== undefined ? s.step4 : null;   // (as it came: with tale4 off it is written back untouched)
     const L4 = this.list4;
     this.step4 = ON4 && this.step3 === 'done' && (STEPS4.includes(s.step4) || s.step4 === 'done') ? (s.step4 === 'done' || L4.includes(s.step4) ? s.step4 : L4[0]) : null;
@@ -164,11 +168,11 @@ export class MainStory {
     if (four) this.step4 = step; else if (three) this.step3 = step; else if (two) this.step2 = step; else this.step = step;
     const pre = four ? 'tale4' : three ? 'tale3' : two ? 'tale2' : 'tale';
     this.sayT = g.time; this.near = false; this.early = null;
-    if (step === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
-    if (step === 'lighthouse' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
-    if (step === 'cove' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
-    if ((three || four) && AT_PLACE[step] === 'far' && !this.far) this.far = this.findFar();
-    if (four && AT_PLACE[step] === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
+    if (step === 'hamlet' && !this.hamlet) this.hamlet = this.spotOf('hamlet');
+    if (step === 'lighthouse' && !this.light) this.light = this.spotOf('light');
+    if (step === 'cove' && !this.light) this.light = this.spotOf('light');
+    if ((three || four) && AT_PLACE[step] === 'far' && !this.far) this.far = this.spotOf('far');
+    if (four && AT_PLACE[step] === 'hamlet' && !this.hamlet) this.hamlet = this.spotOf('hamlet');
     if (step === 'done') { Audio.unlock(); hud.toast(t(this.endKey(pre)), 'good'); }
     else if (quiet) hud.toast(t(`${pre}.start`, { far: this.placeName(this.far) }), 'good');
     else { Audio.blip(); hud.toast(t('tale.new_goal', { goal: this.goalText() }), 'social'); }
@@ -177,25 +181,12 @@ export class MainStory {
     g.smartHud?.want?.('journal');
     g.onSave?.();
   }
-  findPlace(kinds, from, what) {
-    const P = this.game.places;
-    let p = null;
-    try { p = P?.nearest?.(from.x, from.y, kinds, SEARCH_R) || P?.nearest?.(from.x, from.y, kinds, SEARCH_R * 2) || null; } catch (e) { reportFault(e, `MainStory.${what}`); }
-    return p ? { x: p.x, y: p.y, key: p.key, kind: p.kind, name: String(P.nameOf(p) || '') } : null;
-  }
-  // (chapter 3) Benassal's side of the mountains: the farthest hamlet you know that is not Remedios's; else the nearest other
-  findFar() {
-    const P = this.game.places, skip = this.hamlet?.key;
-    let best = null, bd = -1;
-    try {
-      for (const p of P?.knownPlaces?.() || []) {
-        if (p.kind !== 'aldea' || p.key === skip) continue;
-        const d = Math.hypot(nearX(p.x, CENTER.x) - CENTER.x, p.y - CENTER.y);
-        if (d > bd) { bd = d; best = p; }
-      }
-      if (!best) best = P?.nearest?.(CENTER.x, CENTER.y, ['aldea'], SEARCH_R * 2, skip ? new Set([skip]) : null) || null;
-    } catch (e) { reportFault(e, 'MainStory.far'); }
-    return best ? { x: best.x, y: best.y, key: best.key, kind: best.kind, name: String(P.nameOf(best) || '') } : this.hamlet ? { ...this.hamlet } : null;
+  // Its places on the Earth, the same in every game: Remedios's (the square of the town), the ferryman's hut on the Tiétar and Benassal, at the
+  // other end of Spain (the train: coach.js)
+  spotOf(k) {
+    if (k === 'light') return { x: HX - 2751, y: HY + 3776, key: 'ferry', kind: '', name: t('tale.crossing') };
+    const h = k === 'far' ? BENASSAL : SISTER;
+    return { x: h.x, y: h.y, key: h.key, kind: k === 'far' ? 'aldea' : '', name: h.name };
   }
   endKey(pre) { return pre === 'tale3' || pre === 'tale4' ? `${pre}.end.${this.choice === 'law' ? 'law' : 'hide'}` : `${pre}.end`; }
   // (the hours a scene waits for; with the clock stopped, /gamerule doDaylightCycle false, any hour will do: it never comes)
@@ -208,7 +199,7 @@ export class MainStory {
     if (!this.docs.includes(id)) { this.docs.push(id); this.game.onSave?.(); }
     return hud.say(t(`tale.doc.${id}.title`), t(`tale.doc.${id}`).split(' | '));
   }
-  placeName(v) { return !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? titleWith(v.kind, v.name, t) : v.name; }
+  placeName(v) { return v?.key === 'ferry' ? t('tale.crossing') : v && v === this.hamlet ? t('tale.sister') : !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? titleWith(v.kind, v.name, t) : v.name; }
   get pre() { return this.four ? 'tale4' : this.three ? 'tale3' : this.two ? 'tale2' : 'tale'; }   // (the current chapter's text keys)
   get names() { return { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light), far: this.placeName(this.far) }; }
   goalText() { return t(`${this.pre}.goal.${this.now}`, this.names); }
@@ -479,7 +470,7 @@ export class MainStory {
     let best = null, bd = Infinity;
     try {
       for (const p of P?.knownPlaces?.() || []) {
-        if (p.kind !== 'aldea' || !p.form || P.planOf(p)?.specialty !== 'fishing') continue;
+        if (p.kind !== 'aldea' || !p.form || isAway(p.x, p.y) !== isAway(CENTER.x, CENTER.y) || (p.key !== SISTER.key && P.planOf(p)?.specialty !== 'fishing')) continue;   // (the town's own too: they fish the river)
         const d = Math.hypot(nearX(p.x, CENTER.x) - CENTER.x, p.y - CENTER.y);
         if (d < bd) { bd = d; best = p; }
       }
@@ -568,7 +559,7 @@ const talkStep = (step, run, pre = 'tale') => talkOptions.add({
   label: () => t(`${pre}.opt.${step}`),
   run: async c => {
     const S = c.game.tale;
-    if (step === 'bruno' && !S.hamlet) S.hamlet = S.findPlace(['aldea'], CENTER, 'hamlet');   // (he names the hamlet the chest went to)
+    if (step === 'bruno' && !S.hamlet) S.hamlet = S.spotOf('hamlet');   // (he names the hamlet the chest went to)
     await c.talk.mine(t(`${pre}.ask.${step}`));
     if (!c.T.live) return 'end';
     await c.talk.say(c.id, t(`${pre}.say.${step}`, { name: c.game.player?.name || '', ...S.names }).split(' | '), { wait: true });

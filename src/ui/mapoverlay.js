@@ -11,6 +11,7 @@
 // It reads: the players' deltas (world.deltas, never world.delta(), which fills old chunks with empty fields), the village's
 // own houses (world.village.built) and, of the hamlets, only the discovered ones (places.builtIn): an undiscovered one is not
 // on the map. Roofs are shaded with the shape they have in the world (roof.js), across chunk borders.
+import { HOME_H } from '../world/homeat.js';
 import { CHUNK } from '../world/gen.js';
 import { roofShape } from '../world/roof.js';
 import { PIECES, parsePlaced } from '../pieces.js';
@@ -148,7 +149,7 @@ export class MapOverlay {
     };
     const tiles = (o, fn) => { for (const [t, v] of Object.entries(o || {})) { const c = t.indexOf(','), tx = +t.slice(0, c), ty = +t.slice(c + 1); if (Number.isInteger(tx) && Number.isInteger(ty)) fn(tx, ty, v, t); } };
     // Dug ground and heaps (dry: the water in them is floodOver's), fields with their rows and crops, floors and paths
-    tiles(d?.dig, (tx, ty, h) => { if (typeof h !== 'number') return; const up = h > (inBounds(tx + 0.5, ty + 0.5) ? 0 : this.of.gen.groundAt(tx + 0.5, ty + 0.5)); tile(tx, ty, (i, j) => put(i, j, up ? HEAP : DIRT, 0.9 + ihash(i + x0 * 4, j + y0 * 4, 5) * 0.2)); });
+    tiles(d?.dig, (tx, ty, h) => { if (typeof h !== 'number') return; const up = h > (inBounds(tx + 0.5, ty + 0.5) ? HOME_H : this.of.gen.groundAt(tx + 0.5, ty + 0.5)); tile(tx, ty, (i, j) => put(i, j, up ? HEAP : DIRT, 0.9 + ihash(i + x0 * 4, j + y0 * 4, 5) * 0.2)); });
     tiles(d?.tilled, (tx, ty, v, t) => {
       const c = d.crops?.[t], col = c && (c.dead ? DEAD : c.grow >= (CROPS[c.id]?.days ?? 1e9) ? RIPE : LEAF), k = c ? Math.min(1, 0.35 + (c.grow || 0) / (CROPS[c.id]?.days || 4)) : 0;
       tile(tx, ty, (i, j, u, w) => { const row = w % 2 === 1; put(i, j, row && col && ihash(i + x0 * 4, j + y0 * 4, 6) < k ? col : row ? SOIL : FURROW, 0.92 + ihash(i + x0 * 4, j + y0 * 4, 7) * 0.16); });

@@ -952,11 +952,11 @@ export class World3D {
       // What rests on a corner of its footprint (stalls, pier) is centred on it
       const x = o.fx ? (o.fx[0] + o.fx[1]) / 2 : o.x, z = o.fy ? (o.fy[0] + o.fy[1]) / 2 : o.y;
       const name = 'village:' + o.model;
-      this.placeModel(name, x, z, 0, emit, c, g);
+      this.placeModel(name, x, z, 0, emit, c, g, false, village.HOME_H);
     }
-    this.villageNat = buildNatureChunk(nat, scene.gen.here, () => 0, true);
+    this.villageNat = buildNatureChunk(nat, scene.gen.here, () => village.HOME_H, true);
     g.add(this.villageNat.group);
-    for (const [k, B] of sinks) { const m = B.mesh(this.mat(k)); m.castShadow = m.receiveShadow = true; still(m); g.add(m); }
+    for (const [k, B] of sinks) { const m = B.mesh(this.mat(k)); m.position.y = village.HOME_H; m.castShadow = m.receiveShadow = true; still(m); g.add(m); }
     still(g); still(this.villageNat.group); this.villageNat.group.children.forEach(still);
     g.add(pondDecor());
     for (const l of c.lights) if (l.pool) poolGround(l, l.x, l.z, (x, z) => this.view.groundY(scene, x, z));
@@ -1315,13 +1315,13 @@ function structure(data) {
 function pondDecor() {
   const g = new THREE.Group(), P = village.POND, rnd = (() => { let a = 77; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); })();
   const padGeo = new THREE.CircleGeometry(0.32, 16, 0.4, Math.PI * 2 - 0.5); padGeo.rotateX(-Math.PI / 2);
-  const padMat = modelMat('leaf'), WY = -0.12;
+  const padMat = modelMat('leaf'), WY = village.HOME_H - 0.12;
   for (const [ax, ay, fl] of [[0.3, -0.2, 1], [-0.35, 0.25, 1], [0.1, 0.45, 0], [-0.5, -0.3, 0], [0.55, 0.2, 0], [-0.1, -0.5, 0]]) {
     const m = new THREE.Mesh(padGeo, padMat); m.position.set(P.x + ax * P.rx, WY + 0.012, P.y + ay * P.ry); m.rotation.y = rnd() * 6; m.receiveShadow = true; g.add(m);
     if (fl) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 8, 1, true), modelMat('fruit:#ffb8d8')); f.rotation.x = Math.PI; f.position.set(m.position.x + 0.05, WY + 0.08, m.position.z); g.add(f); }
   }
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), modelMat('rock'), 30), o = new THREE.Object3D();
-  for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, s = 0.12 + rnd() * 0.12; o.position.set(P.x + Math.cos(a) * P.rx * 1.1, s * 0.2 - 0.02, P.y + Math.sin(a) * P.ry * 1.1); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(s * 1.3, s * 0.7, s); o.updateMatrix(); rocks.setMatrixAt(i, o.matrix); }
+  for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, s = 0.12 + rnd() * 0.12; o.position.set(P.x + Math.cos(a) * P.rx * 1.1, village.HOME_H + s * 0.2 - 0.02, P.y + Math.sin(a) * P.ry * 1.1); o.rotation.set(rnd(), rnd() * 6, rnd()); o.scale.set(s * 1.3, s * 0.7, s); o.updateMatrix(); rocks.setMatrixAt(i, o.matrix); }
   rocks.castShadow = rocks.receiveShadow = true; g.add(rocks);
   const reedGeo = new THREE.CylinderGeometry(0.008, 0.014, 1, 4); reedGeo.translate(0, 0.5, 0);
   const reeds = new THREE.InstancedMesh(reedGeo, modelMat('leafD'), 120);

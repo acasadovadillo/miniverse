@@ -4,6 +4,7 @@
 // (+ −), always with smooth acceleration and braking. It does not go through the ground and, if a house comes between
 // it and the player, it rises just enough to see them over the roof. The sun follows the game's hour (and the moon at
 // night), the sky has clouds, and there is rain, snow, storms and fog as the weather says.
+import { HOME_H } from '../world/homeat.js';
 import { NORTH_YAW } from '../heading.js';
 import { CityView } from './city3d.js';
 import { TrafficView } from './traffic3d.js';
@@ -373,7 +374,7 @@ export class View3D {
     this.terrain.onReshape = box => this.shadows.stale(false, box);   // (a new hole: its walls cast shadow)
     this.caves = new Map();       // cave scene → its view
     this.cave = null;
-    this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
+    this.cam = { target: new THREE.Vector3(CENTER.x, HOME_H, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
     this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.camT = { s: 1, scene: null, digV: undefined, terrain: null, looks: 0, at: new Int32Array(CAM_TILES), x: new Int32Array(CAM_TILES), z: new Int32Array(CAM_TILES), kind: new Uint8Array(CAM_TILES), v: new Float64Array(CAM_TILES * 6) }; this.armA = { x: NaN, z: NaN, yaw: 0, vx: 0, vz: 0, w: 0, c: 0, r: Infinity, t: 0, skip: false }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
@@ -659,7 +660,7 @@ export class View3D {
     CAM.dist = Math.max(DIST.min, Math.min(DIST.max, CAM.dist * Math.exp(c.zvel * dt)));
     // Whom it follows: the player, or (in the menu) a slow tour of the village
     let tx, ty, tz;
-    if (menu) { const t = game.time; tx = CENTER.x + Math.sin(t * 0.07) * 6; tz = CENTER.y + Math.cos(t * 0.05) * 5; ty = 0; CAM.yaw += dt * 0.05; }
+    if (menu) { const t = game.time; tx = CENTER.x + Math.sin(t * 0.07) * 6; tz = CENTER.y + Math.cos(t * 0.05) * 5; ty = HOME_H; CAM.yaw += dt * 0.05; }
     else { tx = p.x; tz = p.y; ty = this.feetY(scene, p); }
     // Inside a tower (and not in first person): what would cover the view is cut away (see models.js, TOWER_CUT)
     { const inT = !menu && !cave && !!p.tower?.spiral && p.floor < p.tower.h - 0.3 && !closeView();   // (whichever tower: entities.js; up on the terrace nothing is in the way)

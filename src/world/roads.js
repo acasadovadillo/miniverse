@@ -14,7 +14,7 @@ import { wrapIndex, wrapX, dxOf, nearX } from './planet.js';
 import { unpackPoints, HAMLET_LIST } from './placed.js';
 import { NET } from './roadnet.js';
 import { CITY, ON, CLEAR, wayMask, wayBits, streetsIn, townAt, TRACK as DIRT } from './city.js';
-import { HOME_NODE } from './village.js';
+const HOME_NODE = [15, 4.6];   // (the Torre de la Sal's street, where the coast's roads meet the sea)
 
 export { ON, CLEAR };
 export const DECK = 4;                   // (on a bridge: there are none by themselves, only those anyone builds)

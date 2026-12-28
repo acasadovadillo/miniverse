@@ -5,6 +5,7 @@
 // How they move (herdStep, pure): away from whoever comes near (7 tiles on foot, 12 on a horse), all the same way and together, for a
 // while after being pushed; behind a calm rider ahead of them (or going calmly away from them); off from a creature of the night, but for a torch.
 // 10 times a second, a straight line between two; nothing at all with nobody near.
+import { sited } from '../world/homeat.js';
 import { B } from '../world/biomes.js';
 import { CHUNK } from '../world/gen.js';
 import { YARD, inYard, inBounds } from '../world/village.js';
@@ -28,7 +29,7 @@ const CALM = 3.2, LEAD_R = 10, LEAD_BACK = 3;       // m/s and tiles: a rider th
 const KEEP_GOING = 5, NEAR = 45, STRAY = 9, TOLD = 15, TORCH_R = 6, MOB_R = 6, STUCK_S = 6;
 const STEP = 0.1, IDLE_WALK = 0.45, WALK = 0.95, RUSH = 1.15, SWIM_K = 0.5, DEEP = 2.6;
 const GATHERED = 6, GATHER_S = 2, HAY = 15, SETTLE_S = 25, KEPT_MS = 864e5, LEFT_S = 40;
-const GATE = [-64, 1.9], IN = [-64, -0.3];           // before the yard's gap, and inside
+const GATE = sited([-64, 1.9]), IN = sited([-64, -0.3]);           // before the yard's gap, and inside
 const TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 const me = () => Profile.id || 'me';
 const r2 = v => Math.round(v * 100) / 100;

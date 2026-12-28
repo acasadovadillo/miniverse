@@ -325,7 +325,7 @@ export class World3D {
 function cornerOf(sc, x0, y0) {
   if (!sc.bedH || !sc.padH) return (x, y) => sc.meshH(x, y);
   const pad = !sc.padNear || sc.padNear(x0, y0, x0 + CHUNK, y0 + CHUNK);
-  return (x, y) => { const b = sc.bedH(x, y); return b < 0 ? b : inBounds(x, y) || b <= 0 ? 0 : pad ? sc.padH(x, y, b) : b; };
+  return (x, y) => { const b = sc.bedH(x, y); return b < 0 || inBounds(x, y) ? b : b <= 0 ? 0 : pad ? sc.padH(x, y, b) : b; };
 }
 
 // (a village collider seen from beyond the seam: its x keys moved)

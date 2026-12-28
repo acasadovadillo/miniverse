@@ -169,7 +169,12 @@ export class Builder {
     return g;
   }
   mesh(material, { cast = true, receive = true } = {}) {
+    // (what is built far from the world's 0, 0, in its own coordinates: kept from a corner near it, or its numbers, of a few mm out there,
+    // would not hold its small parts still)
+    const p = this.pos, far = p.length && Math.abs(p[0]) + Math.abs(p[2]) > 4096, ox = far ? Math.round(p[0] / 256) * 256 : 0, oz = far ? Math.round(p[2] / 256) * 256 : 0;
+    if (far) for (let i = 0; i < p.length; i += 3) { p[i] -= ox; p[i + 2] -= oz; }
     const m = new THREE.Mesh(this.geometry(), material);
+    if (far) { for (let i = 0; i < p.length; i += 3) { p[i] += ox; p[i + 2] += oz; } m.position.set(ox, 0, oz); m.updateMatrix(); }
     m.castShadow = cast; m.receiveShadow = receive;
     return m;
   }

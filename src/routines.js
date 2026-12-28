@@ -22,6 +22,7 @@
 //   @bake     the baker before her bread oven (the site 'bakery'); @counter, behind its counter, selling
 //   @away     out of the village (those of the tavern: they come and go down the road); seat, their place in the tavern
 // A neighbour with only `schedule` (or only `seat` and `hours`) gets a day out of it: nothing else has to be written
+import { sited } from './world/homeat.js';
 import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, BAKERY, PHARMACY, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
 import { chapelPews, lawOfficePlan, clinicPlan, bakeryPlan } from './world/blueprints.js';
 import { SHOPS } from './economy.js';
@@ -273,7 +274,7 @@ export const SEATS = 6, BAR_FROM = 3;   // (how many, and from which one on they
 const seatsNow = () => (innUp ? SEATS + 2 : SEATS);   // (with the hall upstairs, its two chairs too)
 export const tavernSpot = (i, meal = true) => spot(`tavern:${i}:${meal ? 1 : 0}`, () => { const q = tavernSeats()[i]; return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', room: 'taberna', meal, ...q, via: [...TD, ...q.via] }; });
 // Their own place there (PEOPLE seat): the way to it
-const SEAT_VIA = { anselmo: [[-96.5, -3.4], [-94.5, -3.7], [-94.5, -6.55]], eusebio: [[-97.6, -3.6], [-99.5, -3.7]], ines: [[-96.5, -3.5], [-95.5, -3.7]], marta: [[-97.6, -3.6], [-100.4, -3.5]], paco: [[-96.4, -2.4]] };
+const SEAT_VIA = sited({ anselmo: [[-96.5, -3.4], [-94.5, -3.7], [-94.5, -6.55]], eusebio: [[-97.6, -3.6], [-99.5, -3.7]], ines: [[-96.5, -3.5], [-95.5, -3.7]], marta: [[-97.6, -3.6], [-100.4, -3.5]], paco: [[-96.4, -2.4]] });
 const seatSpot = id => spot(`seat:${id}`, () => {
   const d = PEOPLE[id], [x, y, yaw] = d.seat, keeper = !!d.shop && !d.sits;
   return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', via: [...TD, ...(SEAT_VIA[id] || []), [x, y]], yaw, pose: d.sits ? sit(yaw, d.sits) : null, tile: d.sits ? [Math.floor(x), Math.floor(y)] : null, room: 'taberna', work: d.work === 'taberna', meal: !keeper && !d.mends, seat: true, keeper };

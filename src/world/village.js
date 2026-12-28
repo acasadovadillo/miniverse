@@ -1,10 +1,11 @@
-// The village where the game starts: the Torre de la Sal (Cabanes), a real fishing hamlet of the coast, on its real streets. Its houses
-// are the real ones (city.js), but for a row of plots between the Carrer dels Mariners and the one behind it: the neighbours' houses, the
-// inn, the shops and the square of the game stand there, their doors on the real street to the south. The same in all worlds.
-// x goes along the streets (north-east), y to the sea (sheets.js).
+// The village where the game starts: a new street at the north edge of Madrigal de la Vera, a real town of the Vera (Cáceres), whose own
+// houses and streets (city.js) begin just south of it. The neighbours' houses, the inn, the shops and the square of the game stand in a row
+// on what was a meadow, their doors on the street to the south. The same in all worlds. Its numbers are those of its plan, round a (0, 0) of
+// its own: homeat.js says where that is in the world, and sited() takes them there. x goes along the street, y down to the town.
 // Everything is on the grid: the houses and the tavern are made of building pieces (walls, windows, door,
 // roof, hearth), the garden fence is fence pieces, and the trees, bushes, street lamp, mailbox,
 // sign, board, display case and stalls take whole tiles.
+import { HX, HY, HOME_H, sited } from './homeat.js';
 import { INN } from './inn.js';
 import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
@@ -14,70 +15,71 @@ import { FLAT, FLAT_ON, flatGroundBlueprint, flatUpperBlueprint } from './flat.j
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, bakeryBlueprint, pharmacyBlueprint, notaryBlueprint, byChunk } from './blueprints.js';
 
-export const VILLAGE_NAME = 'Torre de la Sal';
-export const HOUSE = { x0: -70, y0: -12, x1: -58, y1: -2 };      // footprint of your house (12×10 tiles)
-export const HOUSE_BIG = { x0: -72, y0: -14, x1: -56, y1: -2 };   // the enlarged house (16×12), with the door in the same place
-export const HOUSE_FAMILY = { x0: -73, y0: -15, x1: -55, y1: -1 }; // the family house (18×14), with its rooms: it takes almost all the garden
-export const DOOR = { x: -63.5, y: -1.5 };                     // tile in front of the door of your house
-export const POND = { x: 40.5, y: -33, rx: 3.6, ry: 2.8 };     // (a pool of the marsh behind the village)
-export const YARD = { x0: -74, y0: -16, x1: -54, y1: 1 };
-const GATE = [-65, -63];
-export const SPAWN = { x: 14.5, y: 2.4 };
-export const CENTER = { x: 16, y: -9 };
-export const NILO = { x: 17.4, y: -8.8 };
+export { HX, HY, HOME_H, sited };
+export const VILLAGE_NAME = 'Madrigal de la Vera';
+export const HOUSE = sited({ x0: -70, y0: -12, x1: -58, y1: -2 });      // footprint of your house (12×10 tiles)
+export const HOUSE_BIG = sited({ x0: -72, y0: -14, x1: -56, y1: -2 });   // the enlarged house (16×12), with the door in the same place
+export const HOUSE_FAMILY = sited({ x0: -73, y0: -15, x1: -55, y1: -1 }); // the family house (18×14), with its rooms: it takes almost all the garden
+export const DOOR = sited({ x: -63.5, y: -1.5 });                     // tile in front of the door of your house
+export const POND = sited({ x: 40.5, y: -33, rx: 3.6, ry: 2.8 });     // (a pool of the marsh behind the village)
+export const YARD = sited({ x0: -74, y0: -16, x1: -54, y1: 1 });
+const GATE = [HX - 65, HX - 63];
+export const SPAWN = sited({ x: 14.5, y: 2.4 });
+export const CENTER = sited({ x: 16, y: -9 });
+export const NILO = sited({ x: 17.4, y: -8.8 });
 // The street the village's doors give on to: where people walk along it, in front of the houses, from the inn to the notary's
-export const LANE = 3.6;
+export const LANE = HY + 3.6, STREET = 3.6;   // (in the world, and on the plan)
 // Where the village joins the real roads (roads.js)
-export const HOME_NODE = [15, 4.6];
+export const HOME_NODE = sited([15, 4.6]);
 // Neighbours' houses (12×10 tiles, like yours). Dani's is a sited building (SITES.dani): it stands where its site was
 // chosen (its rectangle is set by setVillage), or not yet if none was free
-export const HOUSES = {
+export const HOUSES = sited({
   rosa: { x0: -47, y0: -10, x1: -35, y1: 0, roof: 'tejado_azul', name: 'Rosa', who: 'house.who.rosa', beds: 2 },   // (and Lía's: who, the key of «Rosa and Lía», houseWho)
   bruno: { x0: 32, y0: -10, x1: 44, y1: 0, roof: 'tejado_gris', name: 'Bruno' },
   dani: { x0: 49, y0: -10, x1: 61, y1: 0, roof: 'tejado_verde', name: 'Dani', site: 'dani' },
-};
+});
 // Whose a house of the village is said to be, in the language of tr (i18n.js t: this file goes in the workers too): «Rosa and
 // Lía» for theirs, the name for the rest
 export const houseWho = (h, tr) => (h.who ? tr(h.who) : h.name);
 // Tile in front of the door of a neighbour's house (the door is at x0+6, in the bottom row)
 export const doorOf = h => ({ x: h.x0 + 6.5, y: h.y1 + 0.5 });
 // The village tavern (10×8), at the west end: Anselmo's, with its bar, its tables and its customers
-export const TAVERN = { x0: -102, y0: -8, x1: -92, y1: 0 };
+export const TAVERN = sited({ x0: -102, y0: -8, x1: -92, y1: 0 });
 export const inTavern = (x, y, m = 0) => x > TAVERN.x0 - m && x < TAVERN.x1 + m && y > TAVERN.y0 - m && y < TAVERN.y1 + m;
 // The inn's bath house behind it (world/inn.js INN.annex: its walls on tiles x0 to x1, rows y0 to y1 - 1), in tiles
 const BATHS = { x0: INN.annex.x0, y0: INN.annex.y0, x1: INN.annex.x1 + 1, y1: INN.annex.y1 };
 const inBaths = (x, y, m = 0) => x > BATHS.x0 - m && x < BATHS.x1 + m && y > BATHS.y0 - m && y < BATHS.y1 + m;
-export const STALL = { x0: 20, y0: -10, x1: 22, y1: -9 };     // Rosa's stall (2×1 tiles)
-export const BOARD = { x: 11.5, y: -10.5 };                     // commission board
-export const FOUNTAIN = { x: 16.5, y: -4.5 };                  // fountain (3×3 tiles)
+export const STALL = sited({ x0: 20, y0: -10, x1: 22, y1: -9 });     // Rosa's stall (2×1 tiles)
+export const BOARD = sited({ x: 11.5, y: -10.5 });                     // commission board
+export const FOUNTAIN = sited({ x: 16.5, y: -4.5 });                  // fountain (3×3 tiles)
 // The mailbox and the lamp by your gate, the square's sign, and Bruno's anvil before him at his forge
-export const MAILBOX = { x: -62.5, y: 1.5 }, LAMP = { x: -65.5, y: 1.5 }, SIGN = { x: 12.5, y: -6.5 }, ANVIL = { x: 42.5, y: 2.3 };
-export const DOCK = { x0: 35, y0: -30, x1: 39, y1: -29 };
+export const MAILBOX = sited({ x: -62.5, y: 1.5 }), LAMP = sited({ x: -65.5, y: 1.5 }), SIGN = sited({ x: 12.5, y: -6.5 }), ANVIL = sited({ x: 42.5, y: 2.3 });
+export const DOCK = sited({ x0: 35, y0: -30, x1: 39, y1: -29 });
 // The fuel pump (fuelpump.js), a fixed piece from day one, at the west end of the street, its front (rot 1: +x) to the filler cap of the
 // village's 4x4 parked in its bay (pumpBay: vehicles.js seed parks it there in a new world). A player's thing on its tile wins (scenes.js addBuilt)
-export const PUMP = { x: -111, y: -4, rot: 1, bay: { x: -107.46, y: -6.17, a: 1.55 }, on: true };
+export const PUMP = sited({ x: -111, y: -4, rot: 1, bay: { x: -107.46, y: -6.17, a: 1.55 }, on: true });
 export const pumpBay = () => (PUMP.on ? { ...PUMP.bay } : null);
 
 // ---------- the village, built from day one (docs/planes/PLAN-pueblo-construido.md) ----------
 // BASE_BOUNDS: the row of plots of the village and its side of the street. BOUNDS: the box round all its land (with the annexes: the pool
 // and the mill behind it); inBounds: in the land itself (BASE_BOUNDS or an annex, not the whole box)
-export const BASE_BOUNDS = Object.freeze({ x0: -114, y0: -17, x1: 79, y1: 5 });
+export const BASE_BOUNDS = Object.freeze(sited({ x0: -114, y0: -17, x1: 79, y1: 5 }));
 export const BOUNDS = { ...BASE_BOUNDS };
 const ANNEX = [];
 // The player's plot: the free land between two houses their garden is on, that the village never takes
-export const PLOT = Object.freeze([{ x0: -78, y0: -17, x1: -49, y1: 1 }].map(Object.freeze));
+export const PLOT = Object.freeze(sited([{ x0: -78, y0: -17, x1: -49, y1: 1 }]).map(Object.freeze));
 export const inPlot = (tx, ty) => { for (const r of PLOT) if (tx >= r.x0 && tx < r.x1 && ty >= r.y0 && ty < r.y1) return true; return false; };
 // The chapel (7×11, its door in the middle of the south row) and the law office (8×9, its door in the south row): where their
 // site was chosen (setVillage keeps these up to date; while one waits, its first site)
-export const CHAPEL = { x0: -88, y0: -11, x1: -81, y1: 0 };
-export const LAW_OFFICE = { x0: -34, y0: -9, x1: -26, y1: 0 };
+export const CHAPEL = sited({ x0: -88, y0: -11, x1: -81, y1: 0 });
+export const LAW_OFFICE = sited({ x0: -34, y0: -9, x1: -26, y1: 0 });
 // The surgeon's clinic (8×9, its door in the south row; blueprints.js clinicBlueprint): where its site was chosen, the same way
-export const CLINIC = { x0: 62, y0: -9, x1: 70, y1: 0 };
+export const CLINIC = sited({ x0: 62, y0: -9, x1: 70, y1: 0 });
 // The village bakery (8×9, its door in the south row; blueprints.js bakeryBlueprint; ?panaderia=0: none), the same way
-export const BAKERY = { x0: -16, y0: -9, x1: -8, y1: 0 };
+export const BAKERY = sited({ x0: -16, y0: -9, x1: -8, y1: 0 });
 // The pharmacy (pharmacy.js; ?medico=0: none) and the notary's office (notary.js; ?lots=0: none), 7×7 each, their door in the south row
-export const PHARMACY = { x0: -7, y0: -7, x1: 0, y1: 0 };
-export const NOTARY = { x0: 71, y0: -7, x1: 78, y1: 0 };
+export const PHARMACY = sited({ x0: -7, y0: -7, x1: 0, y1: 0 });
+export const NOTARY = sited({ x0: 71, y0: -7, x1: 78, y1: 0 });
 // The sited buildings, in the order their sites are chosen, and the ordered candidate sites of each (villagesites.js picks the
 // first one with nothing of any player on it, once per world). A candidate: rect (what it stands on), ways (the paths it
 // brings, as lines of points), nodes and edges (the neighbours' walk to it: the same node names on every candidate), annex
@@ -94,17 +96,17 @@ if (!apagada('lots')) SITE_ORDER.push('notary');
 // (the windmill, with the bakery's switch, and the coach stop's shelter, with the coach's: 2026-12-15, after the others)
 if (!apagada('panaderia')) SITE_ORDER.push('mill');
 if (!apagada('coachtrip')) SITE_ORDER.push('coach_stop');
-const alone = (x, y, margin, annex = []) => ({ rect: { x0: x, y0: y, x1: x + 3, y1: y + 3 }, ways: [], annex, nodes: {}, edges: [], margin, alone: true });
+const alone = (x, y, margin, annex = []) => ({ rect: sited({ x0: x, y0: y, x1: x + 3, y1: y + 3 }), ways: [], annex, nodes: {}, edges: [], margin, alone: true });
 // (a building of the row: its rectangle, its door's column, and its door's node, joined to the street in front of it)
-const inRow = (R, dx, id, more = {}) => ({ rect: { ...R }, ways: [[[dx, 0.5], [dx, LANE]]], annex: [], nodes: { [id]: [dx, 0.9], [`${id}_st`]: [dx, LANE], ...more.nodes }, edges: [[id, `${id}_st`], ...(more.edges || [])], margin: 0 });
+const inRow = (R, dx, id, more = {}) => ({ rect: { ...R }, ways: sited([[[dx, 0.5], [dx, STREET]]]), annex: [], nodes: sited({ [id]: [dx, 0.9], [`${id}_st`]: [dx, STREET], ...more.nodes }), edges: [[id, `${id}_st`], ...(more.edges || [])], margin: 0 });
 export const SITES = {
   chapel: [inRow(CHAPEL, -84.5, 'chapel_door')],
   law_office: [inRow(LAW_OFFICE, -29.5, 'door_law')],
   dani: [inRow(HOUSES.dani, 55.5, 'door_dani')],
-  fountain: [{ rect: { x0: 15, y0: -6, x1: 18, y1: -3 }, ways: [], annex: [], nodes: {}, edges: [], margin: 1 }],
-  market_a: [{ rect: { x0: 21, y0: -6, x1: 23, y1: -5 }, ways: [], annex: [], nodes: { market_a: [22, -6.7], browse_a: [22, -4.1] }, edges: [['shop_front', 'market_a'], ['shop_front', 'browse_a']], margin: 1 }],
-  market_b: [{ rect: { x0: 9, y0: -5, x1: 11, y1: -4 }, ways: [], annex: [], nodes: { market_b: [10, -5.7], browse_b: [10.2, -3.1] }, edges: [['board', 'market_b'], ['p29', 'browse_b']], margin: 1 }],
-  dock: [{ rect: { x0: 35, y0: -30, x1: 39, y1: -29 }, ways: [], annex: [{ x0: 32, y0: -40, x1: 62, y1: -25 }], nodes: {}, edges: [], margin: 1 }],
+  fountain: [sited({ rect: { x0: 15, y0: -6, x1: 18, y1: -3 }, ways: [], annex: [], nodes: {}, edges: [], margin: 1 })],
+  market_a: [sited({ rect: { x0: 21, y0: -6, x1: 23, y1: -5 }, ways: [], annex: [], nodes: { market_a: [22, -6.7], browse_a: [22, -4.1] }, edges: [['shop_front', 'market_a'], ['shop_front', 'browse_a']], margin: 1 })],
+  market_b: [sited({ rect: { x0: 9, y0: -5, x1: 11, y1: -4 }, ways: [], annex: [], nodes: { market_b: [10, -5.7], browse_b: [10.2, -3.1] }, edges: [['board', 'market_b'], ['p29', 'browse_b']], margin: 1 })],
+  dock: [sited({ rect: { x0: 35, y0: -30, x1: 39, y1: -29 }, ways: [], annex: [{ x0: 32, y0: -40, x1: 62, y1: -25 }], nodes: {}, edges: [], margin: 1 })],
   clinic: [inRow(CLINIC, 66.5, 'door_clinic')],
   // (inside, through the door, the place behind the counter: blueprints.js bakeryPlan counter; where Tomasa sells with ?rutinas=0, and
   // her shop's mark on the maps)
@@ -134,13 +136,14 @@ export function setFamilyHouse(on) { const was = family; family = !!on; if (was 
 export const familyHouse = () => family;
 const ownLot = () => (family ? HOUSE_FAMILY : HOUSE_BIG);
 // The village's walk along the street, the lanes to the houses that never move, and those that come with the chosen sites (set by setVillage)
-const PATH = [[-98, LANE], [78, LANE]];
-const BASE_SPURS = [
-  [[-63.5, -2], [-63.5, LANE]],    // (your house)
-  [[-40.5, 0.5], [-40.5, LANE]],   // (Rosa's)
-  [[-96.5, 0.5], [-96.5, LANE]],   // (the tavern)
-  [[38.5, 0.5], [38.5, LANE]],     // (Bruno's)
-];
+const PATH = sited([[-98, STREET], [78, STREET]]);
+const BASE_SPURS = sited([
+  [[-63.5, -2], [-63.5, STREET]],    // (your house)
+  [[-40.5, 0.5], [-40.5, STREET]],   // (Rosa's)
+  [[-96.5, 0.5], [-96.5, STREET]],   // (the tavern)
+  [[38.5, 0.5], [38.5, STREET]],     // (Bruno's)
+  [[15, STREET], [17, 37]],        // (the lane down to the town's own street)
+]);
 const SPURS = [], WAYS = [];
 // The village's paths as lines of points, for the minimap
 export const villagePaths = () => [PATH, ...BASE_SPURS, ...WAYS];
@@ -148,13 +151,13 @@ export const villagePaths = () => [PATH, ...BASE_SPURS, ...WAYS];
 // one to another, almost always along the path; off it (to the stall, to the pond, to Dani's easel) they cross the
 // grass, and there the shovel does not dig either (townDigWhy): so they do not walk into a hole nor over a heap. Those
 // of a sited building are there only while it stands (setVillage)
-const BASE_NODES = {
+const BASE_NODES = sited({
   plaza: [15.4, -9.2], board: [12.6, -9.6], stall: [20.6, -10.9], shop_front: [21.1, -7.7], pond_w: [35.8, -34.2], pond_s: [39.5, -29.4],
   // (along the street, from the inn to the notary's; road_s: where it leaves the village)
-  p41: [-96.5, LANE], p37: [-55, LANE], p43: [-40.5, LANE], p34: [2, LANE], p29: [14, LANE], p46: [28, LANE], p52: [38.5, LANE], p55: [46.6, LANE], p57: [60, LANE], road_s: [78, LANE],
-  back: [46.6, -21], yard_front: [-63.5, LANE],
+  p41: [-96.5, STREET], p37: [-55, STREET], p43: [-40.5, STREET], p34: [2, STREET], p29: [14, STREET], p46: [28, STREET], p52: [38.5, STREET], p55: [46.6, STREET], p57: [60, STREET], road_s: [78, STREET],
+  back: [46.6, -21], yard_front: [-63.5, STREET],
   door_rosa: [-40.5, 0.9], door_bruno: [38.5, 1.1], forge: [42.5, 1.3], easel: [30.4, -28.6], tavern_door: [-96.5, 0.9],
-};
+});
 // The street's nodes in their order from west to east, the doors' among them: each walks to the next (setVillage)
 const BASE_EDGES = [['plaza', 'board'], ['plaza', 'stall'], ['plaza', 'shop_front'], ['shop_front', 'p46'], ['board', 'p29'], ['p55', 'back'], ['back', 'pond_s'], ['pond_s', 'easel'], ['back', 'easel'], ['easel', 'pond_w'],
   ['p41', 'tavern_door'], ['p43', 'door_rosa'], ['p52', 'door_bruno'], ['door_bruno', 'forge']];
@@ -209,7 +212,7 @@ export const inNotary = (x, y, m = 0) => hasBuilding('notary') && x > NOTARY.x0 
 // A neighbour's house stands (Dani's only where its site was chosen)
 export const houseStands = h => !h.site || hasBuilding(h.site);
 // The square: what is around Nilo, Rosa's stall, the board and the fountain
-export const PLAZA = { x: 16.5, y: -7.5, rx: 5.5, ry: 4.5 };
+export const PLAZA = sited({ x: 16.5, y: -7.5, rx: 5.5, ry: 4.5 });
 
 function distSeg(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1);
@@ -274,11 +277,12 @@ export const onOwnLot = (tx, ty) => { const H = ownLot(); return tx >= H.x0 - 1 
 export const inOwnHouse = (x, y) => { const H = ownLot(); return x > H.x0 && x < H.x1 && y > H.y0 && y < H.y1; };
 export const pondDist = (x, y) => Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry);
 export const inYard = (x, y, m = 0) => x > YARD.x0 - m && x < YARD.x1 + m && y > YARD.y0 - m && y < YARD.y1 + m;
-// Metres from (x, y) to the village's flat land (the row of plots with its street, and the pool behind it): 0 in it
-const POOL = { x0: 32, y0: -40, x1: 62, y1: -25 }, toBox = (x, y, R) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.y0 - y, 0, y - R.y1));
-export const homeDist = (x, y) => Math.min(toBox(x, y, BASE_BOUNDS), toBox(x, y, POOL));
+// Metres from (x, y) to the village's flat land (the row of plots with its street, the pool behind it, and the lane down to the town): 0 in it
+const POOL = sited({ x0: 32, y0: -40, x1: 62, y1: -25 }), DOWN = sited({ x0: 12, y0: 5, x1: 21, y1: 33 }), toBox = (x, y, R) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.y0 - y, 0, y - R.y1));
+export const homeDist = (x, y) => Math.min(toBox(x, y, BASE_BOUNDS), toBox(x, y, POOL), toBox(x, y, DOWN));
 export const inBounds = (x, y) => {
   if (x > BASE_BOUNDS.x0 && x < BASE_BOUNDS.x1 && y > BASE_BOUNDS.y0 && y < BASE_BOUNDS.y1) return true;
+  if (x > DOWN.x0 && x < DOWN.x1 && y >= DOWN.y0 && y < DOWN.y1) return true;
   for (let i = 0; i < ANNEX.length; i++) { const r = ANNEX[i]; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; }
   return false;
 };
@@ -293,11 +297,14 @@ export function keepClear(x, y) {
     [...Object.values(HOUSES).filter(houseStands), TAVERN].some(h => x > h.x0 - 2 && x < h.x1 + 2 && y > h.y0 - 2 && y < h.y1 + 3) || inBaths(x, y, 2) ||
     // (the chosen sites)
     Object.values(LOTS).some(h => x > h.x0 - 1.5 && x < h.x1 + 1.5 && y > h.y0 - 1.5 && y < h.y1 + 2.5) ||
-    Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 2.5 || (x > PLAZA.x - 9 && x < PLAZA.x + 9 && y > -16 && y < 0);
+    Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 2.5 || (x > PLAZA.x - 9 && x < PLAZA.x + 9 && y > HY - 16 && y < HY);
 }
+// Nor trees, bushes or loose rocks of the land's own anywhere on the village's flat land, and a little round it: it is a street, not a wood
+// (its garden's are its own: gardenBushes, buildVillage)
+export const keepWild = (x, y) => homeDist(x, y) < 3 || keepClear(x, y);
 // Clearing around the village: 0 at the centre, 1 far away
 // The bushes of the village garden (except those that fall where your house goes)
-const GARDEN_BUSHES = [[-68, -1], [-60, -1], [-73, -3], [-56, -6], [4, -14], [28, -13], [3, -3]];
+const GARDEN_BUSHES = sited([[-68, -1], [-60, -1], [-73, -3], [-56, -6], [4, -14], [28, -13], [3, -3]]);
 export function gardenBushes() { const lot = ownLot(); return GARDEN_BUSHES.filter(([tx, ty]) => !(tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1)); }
 export const clearing = (x, y) => clamp((Math.hypot(x - CENTER.x, y - CENTER.y) - 10) / 6, 0, 1);
 
@@ -310,7 +317,7 @@ export function buildVillage() {
 
   // Trees and bushes of the garden, each on its tile
   const lot = ownLot(), onLot = (tx, ty) => tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1;
-  for (const [tx, ty, kind] of [[-73, -7, 'fruit'], [-56, -11, 'oak'], [4, -10, 'oak'], [27, -14, 'oak']]) {
+  for (const [tx, ty, kind] of sited([[-73, -7, 'fruit'], [-56, -11, 'oak'], [4, -10, 'oak'], [27, -14, 'oak']])) {
     if (onLot(tx, ty)) continue;
     const x = tx + 0.5, y = ty + 0.5;
     add(x, y, { nature: kind });

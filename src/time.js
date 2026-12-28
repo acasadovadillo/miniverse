@@ -4,6 +4,7 @@
 // plays at night, in the game it is night. The admin can move it forward or back (/time set) and return to
 // Madrid's (/time reset). The days count from when the game started; those that pass without playing are lived on
 // returning.
+import { HX, HY } from './world/homeat.js';
 import { mk, ihash } from './util.js';
 import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
@@ -96,7 +97,7 @@ export const CHANCES = [
   [['nieve', 0.45], ['niebla', 0.15], ['nubes', 0.15]],
 ];
 // Fixed lights of the village: the street lamp (the windows of the houses give light by themselves, being pieces)
-const VILLAGE_LIGHTS = [{ x: -65.5, y: 1.5, z: 52, r: 64 }];
+const VILLAGE_LIGHTS = [{ x: HX - 65.5, y: HY + 1.5, z: 52, r: 64 }];
 
 // Madrid's time, in milliseconds as if it were UTC (so the day and the hour come out with divisions). The
 // difference with UTC is checked again every minute, because of the clock change.
