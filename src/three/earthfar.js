@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { seasonalPalette } from '../art/seasons.js';
 import { B, BIOMES, lookSeason } from '../world/biomes.js';
-import { rgbOf } from '../util.js';
+import { rgbOf, vnoise } from '../util.js';
+import { isAway, inNear, awayHeight } from '../world/away.js';
 
 const R0 = 50, FAR = 40000, RINGS = 98, SECTORS = 360, STEP = Math.pow(FAR / R0, 1 / (RINGS - 1));   // (metres; a ring every 7 %)
 const MOVE = 90, LOST = 1200, SLICE_MS = 1.2, EARTH_R = 6371000;   // (metres walked before it is made again, ms a frame for it, and the planet's radius: the far sea sinks)
@@ -19,6 +20,9 @@ const farLand = (b, s) => { const k = b * 4 + s; if (!seen.has(k)) { const p = s
 const WOODS = { [B.FOREST]: 3, [B.PINES]: 3.5 };      // (the tops of the trees are what is seen of a wood)
 const HAZE = [150, 850];                              // the haze of the near ground in clear weather, m (as made: 60 and 150)
 const CLEAR = 20000;                                  // the real haze: what is this far keeps 37 % of its colour
+
+// What grows on a hill nobody goes to, by its height: oaks and pines, the broom and the bare granite
+const wild = (x, y, h) => { const n = vnoise(x * 0.0009, y * 0.0009, 1561) * 0.6 + vnoise(x * 0.004, y * 0.004, 1562) * 0.4; return h > 1750 + n * 500 ? B.ROCKY : h > 1250 + n * 500 ? B.MEADOW : n > 0.52 ? (h > 700 ? B.PINES : B.FOREST) : B.MEADOW; };
 
 export class FarEarth {
   constructor(view) {
@@ -75,11 +79,12 @@ export class FarEarth {
     if (this.job) this.work(gen, off > LOST ? 12 : off > MOVE * 3 ? SLICE_MS * 2.5 : SLICE_MS);
   }
   work(gen, ms) {
-    const J = this.job, t0 = performance.now(), n = RINGS * SECTORS, sea = this.c;
+    const J = this.job, t0 = performance.now(), n = RINGS * SECTORS, sea = this.c, away = isAway(J.x, J.y);
     while (J.k < n) {
       if (!(J.k & 31) && performance.now() - t0 > ms) return;
       const k = J.k++, r = Math.floor(k / SECTORS), d = R0 * Math.pow(STEP, r), a = ((k % SECTORS) / SECTORS) * Math.PI * 2, x = J.x + Math.sin(a) * d, y = J.y + Math.cos(a) * d;
-      const g = gen.groundAt(x, y), wet = g < 0, b = wet ? 0 : gen.biomeAt(x, y), c = wet ? null : farLand(b, lookSeason(J.season, x, y));
+      // (from each of the two lands, only its own: away.js. Past the ground the other one has, the hills there are beyond, with their woods up to where they stop)
+      const own = away === isAway(x, y) && (!away || inNear(x, y)), g = own ? gen.groundAt(x, y) : away ? awayHeight(x, y) : -1, wet = own ? g < 0 : !away, b = wet ? 0 : own ? gen.biomeAt(x, y) : wild(x, y, g), c = wet ? null : farLand(b, lookSeason(J.season, x, y));
       // (a little lower close by, where the world itself is drawn; and the far one under the curve of the Earth)
       J.O[k * 2] = x - Math.floor(J.x / 4096) * 4096; J.O[k * 2 + 1] = y - Math.floor(J.y / 4096) * 4096;   // (small numbers, for the graphics card's noise)
       J.P[k * 3] = x; J.P[k * 3 + 2] = y; J.P[k * 3 + 1] = (wet ? -0.12 : g + (WOODS[b] || 0) * Math.min(1, d / 400)) - (d < 300 ? 1.6 * (1 - d / 300) : 0) - d * d / (2 * EARTH_R);

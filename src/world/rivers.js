@@ -8,12 +8,13 @@
 // The course is the baked one bent a little with noise (invented: no data here knows a river's curves), never in the sea.
 import { vnoise, smoothstep } from '../util.js';
 import { STREAMS } from './riverdata.js';
+import { AWAY_STREAMS } from './awayrivers.js';
 import { WATER_Y } from './planet.js';
 
 const PIECES = 6, REACH = 420, BEND = 70, CELL = 512;
 const ax = [], ay = [], dx = [], dy = [], ll = [], la = [], drop = [], steps = [], part = [], sa = [], sd = [], of = [];
 export const COURSES = [];   // (for the maps: { pts: [x, y, size…] } of each stream, from its spring down, without the bend)
-STREAMS.forEach((q, r) => {
+STREAMS.concat(AWAY_STREAMS).forEach((q, r) => {
   const n = q.length / 4, X = [], Y = [], L = [], S = []; let x = 0, y = 0, l = 0;
   for (let i = 0; i < n; i++) { X.push((x += q[i * 4]) * 10); Y.push((y += q[i * 4 + 1]) * 10); L.push((l += q[i * 4 + 2]) / 10); S.push(q[i * 4 + 3]); }
   const pts = [X[0], Y[0], S[0]];

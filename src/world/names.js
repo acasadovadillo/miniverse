@@ -7,6 +7,7 @@ import { ihash } from '../util.js';
 import { B } from './biomes.js';
 import { townOf } from './placed.js';
 import { TOPONYMS } from './toponyms.js';
+import { AWAY_TOPONYMS } from './awayplaces.js';
 
 // What of the land a site is named after
 export function featureOf(s) {
@@ -22,7 +23,7 @@ const B90 = c => (c > 92 ? c - 36 : c - 35), lists = {};
 function listOf(land) {
   let L = lists[land];
   if (L) return L;
-  const all = TOPONYMS[land].split('~'), at = new Float64Array(all.length * 2);
+  const all = [TOPONYMS[land], AWAY_TOPONYMS[land]].filter(Boolean).join('~').split('~'), at = new Float64Array(all.length * 2);
   const names = all.map((q, i) => { for (const k of [0, 1]) at[i * 2 + k] = (B90(q.charCodeAt(k * 2)) * 90 + B90(q.charCodeAt(k * 2 + 1))) * 17 - 65992; return q.slice(4); });
   return (lists[land] = { at, names });
 }

@@ -8,6 +8,7 @@
 //     (public domain)
 import { vnoise } from '../util.js';
 import { TABLE, HOME, lonLatOf } from './sheets.js';
+import { inAway } from './away.js';
 
 // The version of the world: what the saves and the players say to each other, so that two different worlds never mix (worldversion.js).
 // It changes if a tile stops being where it was or the ground under what is built moves; not when the land only grows
@@ -27,7 +28,7 @@ export const dxOf = (a, b) => a - b;                                   // from b
 export const distOf = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 export const nearX = x => x;                                           // (x as seen from another one)
 export const wrapIndex = i => i;                                       // (the same with chunks and blocks)
-export const inPlanet = (x, y) => { const dx = x - HOME.x, dy = y - HOME.y; return dx * dx + dy * dy < LIMIT * LIMIT; };
+export const inPlanet = (x, y) => { const dx = x - HOME.x, dy = y - HOME.y; return dx * dx + dy * dy < LIMIT * LIMIT || inAway(x, y); };   // (away.js: the other land there is)
 
 // Latitude and longitude, degrees (more than 0: north, east)
 export const latOf = (x, y) => lonLatOf(x, y)[1];

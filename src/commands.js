@@ -18,6 +18,7 @@ import { RECIPES } from './recipes.js';
 import { ACH } from './progress.js';
 import { placeKind } from './explore.js';
 import { wrapX, dxOf, distOf, inPlanet } from './world/planet.js';
+import { HAMLET_LIST } from './world/placed.js';
 import { WEATHER } from './time.js';
 
 // Named hours for /time set (besides HH:MM)
@@ -67,6 +68,8 @@ export const SUMMON = {
 const MARK_WORDS = new Set(['destination', 'dest', 'marker', 'route', 'waypoint', 'destino', 'marcador', 'ruta']);
 // … and for the city (its Plaza Mayor)
 const CITY_WORDS = new Set(['city', 'castello', 'castellon', 'ciudad']);
+// … and for any town, by its name or how it begins: /tp Madrigal, /tp Alcalà de Xivert
+const townBy = s => { const q = plain(s); return q.length < 3 ? null : HAMLET_LIST.find(h => plain(h.name) === q) || HAMLET_LIST.find(h => plain(h.name).startsWith(q)) || null; };
 const FILL_MAX = 4096;   // tiles a /fill can touch
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
 const r2 = v => Math.round(v * 100) / 100;
@@ -446,8 +449,10 @@ export const COMMANDS = {
       if (args.length === 2 && isCoord(args[0]) && isCoord(args[1])) { who = '@s'; at = args; }
       else if (args.length === 3 && isCoord(args[1]) && isCoord(args[2])) { who = args[0]; at = args.slice(1); }
       else [who = '', to = ''] = args.length === 1 ? ['@s', args[0]] : args;   // (with a single one, the one who goes is you: /tp home, /tp <player>)
+      const live = game.live, town = at || live.playersNamed(args[0] || '').length || MARK_WORDS.has(plain(args[0] || '')) || CITY_WORDS.has(plain(args[0] || '')) || args[0]?.toLowerCase() === 'home' ? null : townBy(args.join(' '));
+      if (town) { who = '@s'; to = town.name; }
       if (!who || (!to && !at)) { say(t('cmd.tp.usage', W), 'err'); return; }
-      const live = game.live, movers = live.playersNamed(who), home = !at && to.toLowerCase() === 'home';
+      const movers = live.playersNamed(who), home = !at && to.toLowerCase() === 'home';
       const mark = !at && !home && MARK_WORDS.has(plain(to));   // (/tp destination: where your marked route goes, the pin on the map)
       const city = !at && !home && !mark && CITY_WORDS.has(plain(to)) && !live.playersNamed(to).length;
       if (!movers.length) { say(t('cmd.nobody', { who }), 'err'); return; }
@@ -456,6 +461,8 @@ export const COMMANDS = {
         const [x, y] = coords(game, at[0], at[1]);
         if (!inPlanet(x, y)) { say(t('cmd.off_planet'), 'err'); return; }
         where = { x: r2(x), y: r2(y) }; dest = { to: 'at', at: shown(x, y) };
+      } else if (town) {
+        const [x, y] = town.spots[0]; where = { x: r2(x), y: r2(y) }; dest = { to: 'at', at: town.name };
       } else if (city) {
         where = { x: CITY.x + 8.1, y: CITY.y + 5.0 }; dest = { to: 'at', at: CITY.name };
       } else if (mark) {

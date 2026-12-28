@@ -18,6 +18,7 @@ import { itemIcon } from './art/items.js';
 import { FolkSpace } from './folkspace.js';
 import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { dxOf, wrapIndex, LIMIT } from './world/planet.js';
+import { isAway, awayEdge, holdAway, AWAY_EDGE } from './world/away.js';
 import { WORLD } from './world/planet.js';
 import { HOME as EARTH_HOME } from './world/sheets.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids, pruneFires } from './world/scenes.js';
@@ -818,11 +819,13 @@ export class Game {
   }
   // As far as the world goes for now (planet.js LIMIT): there one stops, and can go on along the edge; a vehicle is left where it is
   aroundPlanet() {
-    const p = this.player, dx = p.x - EARTH_HOME.x, dy = p.y - EARTH_HOME.y, d = Math.hypot(dx, dy);
+    const p = this.player, dx = p.x - EARTH_HOME.x, dy = p.y - EARTH_HOME.y, d = Math.hypot(dx, dy), away = isAway(p.x, p.y);
     if (d < LIMIT - 1) return;
+    if (away && awayEdge(p.x, p.y).d > 1 - AWAY_EDGE) return;   // (the other land: as far as its municipality)
     if (this.vehicles?.seat) this.vehicles.getOut(true);
     const k = (LIMIT - 1.01) / d;
-    p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; p.vx = p.vy = 0;
+    if (away) [p.x, p.y] = holdAway(p.x, p.y, AWAY_EDGE - 1.01); else { p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; }
+    p.vx = p.vy = 0;
     if (!(this.time - this.edgeTold < 8)) { this.edgeTold = this.time; hud.toast(t('earth.edge'), 'warn'); }
   }
   // The spectator following someone (/spectate) goes where they go (if they are gone, or stop being a spectator, it
@@ -1633,7 +1636,7 @@ export class Game {
   teleport(x, y, cover = false) {
     const p = this.player;
     if (!p || !this.world || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-    { const dx = x - EARTH_HOME.x, dy = y - EARTH_HOME.y, k = (LIMIT - 2) / Math.hypot(dx, dy); if (k < 1) { x = EARTH_HOME.x + dx * k; y = EARTH_HOME.y + dy * k; } }   // (within the world)
+    if (isAway(x, y)) [x, y] = holdAway(x, y, AWAY_EDGE - 2); else { const dx = x - EARTH_HOME.x, dy = y - EARTH_HOME.y, k = (LIMIT - 2) / Math.hypot(dx, dy); if (k < 1) { x = EARTH_HOME.x + dx * k; y = EARTH_HOME.y + dy * k; } }   // (within the world)
     if (this.barrow?.pushing) this.barrow.park(true);   // (the wheelbarrow stays where you were)
     if (this.cart?.rec) this.cart.getDown(true);   // (and the cart, with its horse)
     if (cover) this.law?.freed();   // (an op takes you out of the cell)

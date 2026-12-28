@@ -1,6 +1,7 @@
 // What is on the Earth once and for all, as the planet is one and the same for every game: its towns and hamlets, the real ones of the land
 // (localities.js, made by tools/towns/places.py), as the places the game has people in. Pure, and it reads nothing of the land.
 import { LOCALITIES } from './localities.js';
+import { AWAY_LOCALITIES } from './awayplaces.js';
 
 export const HOME_WORLD = 20261216;    // gen.js WORLD_SEED, the seed they are made for (written out: gen.js would close a cycle)
 export const HAMLET_CELL = 40;         // the side of a cell of hamlets, in chunks (sites.js): one a cell at most
@@ -9,7 +10,7 @@ const HALF = 128;
 // quarter), n (houses round it), name, yaw (which way its street goes), spots: [[x, y, yaw]…] open places by the street, doors: [[x, y (before
 // it), x, y (the middle of its wall)]…] }
 const cells = new Map(), byKey = new Map();
-export const HAMLET_LIST = LOCALITIES.map((q, i) => {
+export const HAMLET_LIST = LOCALITIES.concat(AWAY_LOCALITIES).map((q, i) => {
   const [at, off, rank, n, name, deg, spots, doors] = q.split('|'), [cx, cy] = at.split(',').map(Number), [ox, oy] = off.split(',').map(Number), x = cx * 16 + ox, y = cy * 16 + oy;
   const list = s => s.split(';').map(o => o.split(',').map(Number));
   const h = { i, key: at, cx, cy, x, y, rank: +rank, n: +n, name, yaw: deg * Math.PI / 180, spots: list(spots).map(([a, b, r]) => [x + a / 2, y + b / 2, r / 10]), doors: list(doors).map(([a, b, c, d]) => [x + a / 2, y + b / 2, x + c / 2, y + d / 2]) };

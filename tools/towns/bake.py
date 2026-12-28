@@ -5,7 +5,7 @@ Run: python tools/towns/bake.py <data folder> [workers] [i_j i_j ...]"""
 import os, sys, glob, pickle, time, math, collections, struct, re, html, random, json
 import numpy as np
 from multiprocessing import Pool
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, CITY
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, CITY, AWAY   # (LAND=away: the other land, region.py)
 D = sys.argv[1] + '/pueblos'; ROOT = os.path.join(HERE, '..', '..'); OUT = D + '/horno'   # (pack.py makes the game's files of them)
 B, MG = 2048, 48; N = B + 2 * MG; CELL = 64; NC = B // CELL
 FOOT, STREET, ROAD, TRACK = 0, 1, 2, 3
@@ -13,7 +13,9 @@ SPOT = json.load(open(HERE + '/home.json')) if os.path.exists(HERE + '/home.json
 SQUARE = [(1, -16, 31, 1)]
 # --- the game's coarse land (earth.js landHeight), to say how far the ground of a town is from it
 def coarse():
-    s = open(ROOT + '/src/world/earthdata.js').read(); m = re.search(r"LAND = \{ x: (-?\d+), y: (-?\d+), n: (\d+), step: (\d+), z: '(.*)' \};", s); x, y, n, st = map(int, m.groups()[:4]); z = [c - 36 if c > 92 else c - 35 for c in m[5].replace("\\'", "'").encode()]; H = np.zeros(n * n); k = o = p = 0
+    if AWAY: m = re.search(r"NEAR = \{ x: (-?\d+), y: (-?\d+), w: (\d+), h: (\d+), step: (\d+), z: '(.*)' \};", open(ROOT + '/src/world/awaydata.js').read()); x, y, n, nh, st = map(int, m.groups()[:5]); m = [0] * 5 + [m[6]]
+    else: m = re.search(r"LAND = \{ x: (-?\d+), y: (-?\d+), n: (\d+), step: (\d+), z: '(.*)' \};", open(ROOT + '/src/world/earthdata.js').read()); x, y, n, st = map(int, m.groups()[:4]); nh = n
+    z = [c - 36 if c > 92 else c - 35 for c in m[5].replace("\\'", "'").encode()]; H = np.zeros(nh * n); k = o = p = 0
     while k < len(z):
         v = z[k]; k += 1
         if v < 88: p += v - 43; H[o] = p; o += 1
@@ -21,9 +23,9 @@ def coarse():
             q = z[k] * 90 + z[k + 1]; k += 2
             if v == 88: o += q; p = 0
             else: H[o] = p = q; o += 1
-    return H.reshape(n, n), x, y, st
+    return H.reshape(nh, n), x, y, st
 def land_height(x, y):   # (tiles)
-    H, X, Y, st = LANDH; a, b = (x - X) / st, (y - Y) / st; i, j = np.floor(a).astype(int), np.floor(b).astype(int); n = H.shape[0]; out = (i < 1) | (j < 1) | (i > n - 3) | (j > n - 3); a, b, i, j = np.where(out, 1, a), np.where(out, 1, b), np.where(out, 1, i), np.where(out, 1, j); c = lambda t: ((2 * t * t - t - t ** 3) / 2, (3 * t ** 3 - 5 * t * t + 2) / 2, (4 * t * t + t - 3 * t ** 3) / 2, (t ** 3 - t * t) / 2); u, v = c(a - i), c(b - j)
+    H, X, Y, st = LANDH; a, b = (x - X) / st, (y - Y) / st; i, j = np.floor(a).astype(int), np.floor(b).astype(int); nh, n = H.shape; out = (i < 1) | (j < 1) | (i > n - 3) | (j > nh - 3); a, b, i, j = np.where(out, 1, a), np.where(out, 1, b), np.where(out, 1, i), np.where(out, 1, j); c = lambda t: ((2 * t * t - t - t ** 3) / 2, (3 * t ** 3 - 5 * t * t + 2) / 2, (4 * t * t + t - 3 * t ** 3) / 2, (t ** 3 - t * t) / 2); u, v = c(a - i), c(b - j)
     return np.where(out, 0, np.maximum(0, sum(v[r] * u[k] * H[j + r - 1, i + k - 1] for r in range(4) for k in range(4))))   # (off the table: 0, as in the game)
 # --- where it is a town: squares of 64 m with ten houses or more in the nine round them
 def urban():

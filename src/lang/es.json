@@ -8664,7 +8664,7 @@
   "gui.saves.copy_title": "¿Recuperar esta copia?",
   "gui.saves.copy_text": "{name} se añadirá como otra partida: su personaje viene al mundo de ahora, con todo lo que lleva. Tus otras partidas y la copia se quedan como están.",
   "gui.saves.copy_yes": "Recuperarla",
- "earth.edge": "Hasta aquí llega el mundo por ahora: 65 km alrededor del pueblo",
+ "earth.edge": "Hasta aquí llega el mundo por ahora",
  "earth.globe.name": "La Tierra",
  "earth.globe.coords": "{lat}° {ns, select, north {N} other {S}}, {lon}° {ew, select, east {E} other {O}}",
  "earth.globe.looking": "Mirando {at}",
@@ -9112,7 +9112,7 @@
  "cmd.achievement.help": "logros (solo los op): /achievement grant|revoke <{player}> <{achievement}|*>",
  "cmd.spectate.help": "seguir a alguien siendo espectador: /spectate <{player}>; /spectate solo, dejar de seguirlo",
  "cmd.gamerule.help": "las reglas del mundo: /gamerule (las dice); /gamerule <{rule}> true|false (solo los op): {rules}",
- "cmd.tp.help": "teletransporta (solo los op): /tp home · /tp destination (o /tp destino) · /tp ciudad · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y> (~ desde donde estás); @a son todos. También /teleport",
+ "cmd.tp.help": "teletransporta (solo los op): /tp home · /tp destination (o /tp destino) · /tp ciudad · /tp <localidad> · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y> (~ desde donde estás); @a son todos. También /teleport",
  "cmd.account.help": "cuentas (solo el admin, siendo op): /account create <{user}>, /account reset <{user}>, /account delete <{user}>, /account list",
  "cmd.time.help": "la hora (la de Madrid): /time dice qué hora es; /time set HH:MM (o sunrise, day, noon, sunset, night, midnight) pone esa hora del día; /time add <{minutes}> la adelanta; /time reset vuelve a la de Madrid (solo los op)",
  "cmd.sit.help": "sentarse en el suelo (también manteniendo Shift)",
@@ -9136,7 +9136,7 @@
  "cmd.fill.usage": "Uso: /fill <x1> <y1> <x2> <y2> <{piece}|air>",
  "cmd.setblock.usage": "Uso: /setblock <x> <y> <{piece}|air>",
  "cmd.recipe.usage": "Uso: /recipe give|take <{player}> <{item}|*>",
- "cmd.tp.usage": "Uso: /tp home · /tp destination (o /tp destino) · /tp ciudad · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y>",
+ "cmd.tp.usage": "Uso: /tp home · /tp destination (o /tp destino) · /tp ciudad · /tp <localidad> · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y>",
  "cmd.account.usage": "Uso: /account create <{user}> · /account reset <{user}> · /account delete <{user}> · /account list",
  "cmd.time.usage": "Uso: /time set HH:MM (por ejemplo, /time set 18:30) · /time add <{minutes}> · /time reset",
  "cmd.time.add_usage": "Uso: /time add <{minutes}>",
@@ -10244,5 +10244,6 @@
  "names.now": "Ahora: tus nombres, en {n} vehículos.",
  "names.done": "Hecho: tus nombres están puestos en {n} vehículos.",
  "names.not_kept": "Tus nombres están puestos, pero este navegador no los guardará para la próxima vez.",
- "names.bad": "Ese archivo no sirve. No ha cambiado nada."
+ "names.bad": "Ese archivo no sirve. No ha cambiado nada.",
+ "coach.tt.train": "{name} (en coche y tren)"
 }

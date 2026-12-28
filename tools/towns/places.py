@@ -4,8 +4,13 @@ And the names of the land round them, with the towers, castles, lighthouses, min
 Run: python tools/towns/places.py <data folder>"""
 import os, sys, glob, pickle, math, time, collections, heapq, random, json
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, to, CITY
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'earth')); from region import Ground, to, CITY, AWAY, SHIFT
 D = sys.argv[1] + '/pueblos'; OUT = os.path.join(HERE, '..', '..', 'src', 'world'); B = 2048; CX, CY = CITY; t0 = time.time(); LIM = 64200
+# (LAND=away: of the other land, region.py; only what is in its municipality, and all in one file, src/world/awayplaces.js; no net of roads: there is one town)
+if AWAY: T_ = np.load(sys.argv[1] + '/term.npy') + SHIFT
+def out_of(x, y):
+    if not AWAY: return math.hypot(x, y) > LIM
+    a, b = T_, np.roll(T_, 1, 0); return int((((a[:, 1] > y) != (b[:, 1] > y)) & (x < a[:, 0] + (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / np.where(b[:, 1] == a[:, 1], 1e-9, b[:, 1] - a[:, 1]))).sum()) % 2 == 0
 # --- the houses: middle, floors, front walls when wanted
 H = []; 
 for f in sorted(glob.glob(D + '/bloques/*.pk')):
@@ -30,7 +35,7 @@ for typ, lon, lat, names in pickle.load(open(D + '/nombres.pickle', 'rb')):
     k = next((v for q, v in KIND.items() if typ.startswith(q)), None)
     if k is None: continue
     x, y = to(np.array([lon]), np.array([lat])); x, y = float(x[0]) - CX, float(y[0]) - CY
-    if math.hypot(x + CX, y + CY) > LIM: continue
+    if out_of(x + CX, y + CY): continue
     nm = names[0][1] if names else ''; ar = [q for q in names if q[0] in ('spa', 'es', 'cat', 'ca')]; rows.append((k, x, y, nm.strip(), names))
 print(collections.Counter(r[0] for r in rows), len(rows))
 if '--look' in sys.argv: [print(r) for r in random.Random(1).sample(rows, 25)]; sys.exit()
@@ -133,15 +138,16 @@ def spots8(i, S):
 rows = []
 for i, o in enumerate(out):
     S = spots8(i, o['spots']); rows.append(f"'{o['cx']},{o['cy']}|{o['tx'] - o['cx'] * 16:g},{o['ty'] - o['cy'] * 16:g}|{o['kind']}|{o['n']}|{named(o['name'])}|{round(math.degrees(math.atan2(o['u'][0], o['u'][1])))}|" + ';'.join(f"{q(a - o['x'])},{q(b - o['y'])},{round(c * 10)}" for a, b, c in S) + '|' + ';'.join(','.join(str(q(v)) for v in (a - o['x'], b - o['y'], c - o['x'], d - o['y'])) for a, b, c, d in o['doors']) + "'")
-open(OUT + '/localities.js', 'w').write("// The towns of the land one can go to, as places (placed.js). " + SRC + "// Each: its chunk | where in it | 0 a municipality's main town, 1 a town, 2 a hamlet, 3 a quarter | how many houses | its name | which way its\n// street goes (degrees, as a yaw) | open spots of the street (half metres from its middle, and where they look, tenths of a radian) | doors of its\n// houses (and the middle of their wall)\nexport const LOCALITIES = [\n" + ',\n'.join(rows) + '\n];\n')
-print('localities.js', os.path.getsize(OUT + '/localities.js'), 'bytes')
+if AWAY: ROWS = rows
+else: open(OUT + '/localities.js', 'w').write("// The towns of the land one can go to, as places (placed.js). " + SRC + "// Each: its chunk | where in it | 0 a municipality's main town, 1 a town, 2 a hamlet, 3 a quarter | how many houses | its name | which way its\n// street goes (degrees, as a yaw) | open spots of the street (half metres from its middle, and where they look, tenths of a radian) | doors of its\n// houses (and the middle of their wall)\nexport const LOCALITIES = [\n" + ',\n'.join(rows) + '\n];\n')
+if not AWAY: print('localities.js', os.path.getsize(OUT + '/localities.js'), 'bytes')
 # --- the names of the land, by what they are of
 import re
 URB = pickle.load(open(D + '/urban.pk', 'rb')); GRP = {k: [] for k in ('high', 'water', 'coast', 'cave', 'tower', 'land')}; GREAT = {}; free = []
 for typ, lon, lat, nms in pickle.load(open(D + '/nombres.pickle', 'rb')):
     if not nms: continue
     x, y = to(np.array([lon]), np.array([lat])); x, y = float(x[0]), float(y[0]); nm = nms[0][1].strip()
-    if math.hypot(x, y) > LIM or len(nm) > 34 or not nm: continue
+    if out_of(x, y) or len(nm) > 34 or not nm: continue
     g = None; ed = typ.startswith(('Edific', 'Constr'))
     if re.match(r"(la |el |les |las )?(cov(a|es|eta)|cuevas?|avenc|sima)\b", nm, re.I) and not typ.startswith(('Camino', 'Curso', 'Núc', 'Bar', 'Ent')): g = 'cave'
     elif ed and re.match(r"(la )?(torre|torreta|castell?|castillo)\b", nm, re.I): g = 'tower'
@@ -181,6 +187,8 @@ for g, l in GRP.items():
         cell[c] = 1; keep.append((x, y, nm))
     lines.append(f'  {g}: "' + '~'.join(b90(int((x + 66000) // 17)) + b90(int((y + 66000) // 17)) + nm for x, y, nm in sorted(keep)) + '",'); print(g, len(keep))
 m = lambda v: f'{math.floor(v) + .5:g}'
+if AWAY:
+    open(OUT + '/awayplaces.js', 'w').write("// The town, the names and the great places of the other land (away.js), as in localities.js, toponyms.js and greatplaces.js. " + SRC + "export const AWAY_LOCALITIES = [\n" + '\n'.join(rows) + '\n];\nexport const AWAY_TOPONYMS = {\n' + '\n'.join(lines) + '\n};\nexport const AWAY_GREAT = {\n' + '\n'.join(f"  '{a},{b}': ['{k}', {m(x)}, {m(y)}, '{nm}']," for (a, b), (k, x, y, nm) in sorted(GREAT.items())) + '\n};\n'); sys.exit()
 open(OUT + '/toponyms.js', 'w').write("// The names of the land, by what they are of, each with where it is (two letters a number, base 90, squares of 17 m from -66000): names.js.\n// " + SRC + "export const TOPONYMS = {\n" + '\n'.join(lines) + '\n};\n')
 open(OUT + '/greatplaces.js', 'w').write("// The lighthouses, towers, castles, mines and hermitages of the land, one a square of 1024 m: what it is in the game, where, its name. " + SRC + "export const GREAT = {\n" + '\n'.join(f"  '{a},{b}': ['{k}', {m(x)}, {m(y)}, '{nm}']," for (a, b), (k, x, y, nm) in sorted(GREAT.items())) + '\n};\n')
 print('toponyms.js', os.path.getsize(OUT + '/toponyms.js'), 'bytes', round(time.time() - t0, 1), 's')

@@ -13,6 +13,7 @@ import { CENTER, homeDist } from './village.js';
 import { B } from './biomes.js';
 import { GRID, LAND, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
+import { isAway, awayHeight } from './away.js';
 import { cityGround, inCity, landAt, inCountry, wayAt } from './city.js';
 
 // The height at (x, y) by the squares of ETOPO, metres (below 0: the sea bed): the cubic B-spline of earthdata.js
@@ -39,6 +40,7 @@ for (let k = 0, z = 0, p = 0, S = LAND.z; k < S.length;) {
 const cubic = (o, t) => { const u = t * t, v = u * t; o[0] = (2 * u - t - v) / 2; o[1] = (3 * v - 5 * u + 2) / 2; o[2] = (4 * u + t - 3 * v) / 2; o[3] = (v - u) / 2; };   // (Catmull-Rom: it goes through every point)
 const RIM = 65200, RIM2 = 66200;   // (m from home, from where the land goes over to ETOPO's)
 export function landHeight(x, y) {
+  if (isAway(x, y)) return awayHeight(x, y);
   const a = (x - LX) / STEP, b = (y - LY) / STEP, i = Math.floor(a), j = Math.floor(b);
   if (i < 1 || j < 1 || i > LN - 3 || j > LN - 3) return 0;
   cubic(WX, a - i); cubic(WY, b - j);
@@ -48,6 +50,7 @@ export function landHeight(x, y) {
 }
 // The real height at (x, y), metres: of the land, or below 0, the sea bed
 export function realHeight(x, y) {
+  if (isAway(x, y)) return awayHeight(x, y);
   const r = Math.sqrt(x * x + y * y);
   if (r >= RIM2) return farHeight(x, y);
   const h = landHeight(x, y);
@@ -87,6 +90,7 @@ function stretches(ci, cj) {
   return L;
 }
 export function toCoast(x, y, seed) {
+  if (isAway(x, y)) return FAR;
   const L = stretches(Math.floor(x / CELL), Math.floor(y / CELL));
   if (!L.length) return L === LAND_ ? FAR : -FAR;
   let d = Infinity, b = 0;
@@ -105,7 +109,7 @@ function look(x, y, seed) {
   at.r = riverRaw(x, y);   // (one object for everybody: asked again each time, which costs nothing for the same point)
   if (at.x === x && at.y === y && at.seed === seed) return at;
   at.x = x; at.y = y; at.seed = seed; at.d = toCoast(x, y, seed); at.H = realHeight(x, y);
-  const i = isleAt(x, y); at.isle = i > -FAR;
+  const i = isAway(x, y) ? -FAR : isleAt(x, y); at.isle = i > -FAR;
   if (at.isle) at.d = Math.max(at.d, i);
   return at;
 }
@@ -152,7 +156,7 @@ export function climate(x, y, seed, out = {}) {
   const r = at.r, isle = at.isle;
   const sand = isle ? 0.5 : BEACH_W * (0.75 + 0.5 * vnoise(x * 0.006, y * 0.006, seed + 1510));
   out.C = d >= 0 ? 0.36 + Math.min(0.4, d < sand ? 0.05 * d / sand : 0.05 + (d - sand) * 0.0016) : 0.36 + Math.max(-0.34, d * 0.02 / 12);
-  const warm = COAST_T - top * LAPSE, damp = Math.min(0.58, 0.27 + (0.24 + 0.2 * g) * blur(x, y, 0.0034, seed + 1511) + 0.09 * g);   // (never a marsh)
+  const warm = COAST_T - top * LAPSE, away = isAway(x, y), damp = Math.min(0.58, 0.27 + (0.24 + 0.2 * g) * blur(x, y, 0.0034, seed + 1511) + 0.09 * g + (away ? 0.11 * smoothstep(1700, 1100, H) : 0));   // (never a marsh; the Vera, at the foot of Gredos, is green: oaks, chestnuts and pines up to the broom of the heights)
   out.T = lerp(0.52, warm + (vnoise(x * 0.03, y * 0.03, seed + 101) - 0.5) * 0.03, f);
   const lush = r && r.hw > 0.5 ? 0.16 * (1 - smoothstep(r.bed, r.bed + 22, r.d)) : 0;   // (the trees along a river with water)
   out.M = lerp(0.42, Math.min(0.6, damp + lush) + (vnoise(x * 0.035, y * 0.035, seed + 201) - 0.5) * 0.06, f);
@@ -164,7 +168,7 @@ export function climate(x, y, seed, out = {}) {
     if (r.hw > 0.5) { out.R = r.d < r.hw + 2 && wayAt(x, y) < 0.8 ? 1 : Math.min(1, 0.5 + 0.008 * r.d / r.hw); out.z = Math.max(Math.min(1, Math.max(0.1, (r.hw - 1) / 4)), smoothstep(0, -15, d)); }
   }
   // (rock: the limestone that shows on the high ground, in patches)
-  out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H)) * f;
+  out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H) - (away ? 0.24 * smoothstep(1500, 800, H) : 0)) * f;   // (away: little rock below, the granite of the heights)
   if (out.G > 0) out.K = Math.max(out.K, out.G * 0.95);
   if (isle) out.K = Math.max(out.K, 0.66 + 0.1 * vnoise(x * 0.02, y * 0.02, seed + 1553));
   out.P = 0.5;

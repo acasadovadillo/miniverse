@@ -25,9 +25,14 @@ function northIn(p) { const q = unit([-p[2] * p[0], -p[2] * p[1], 1 - p[2] * p[2
 export const NORTH_AT_HOME = unit([0.8729, -0.4879, 0]);
 const [hu, hv] = toSheet(V), [nu, nv] = northIn(V), c = nu * NORTH_AT_HOME[0] + nv * NORTH_AT_HOME[1], s = nu * NORTH_AT_HOME[1] - nv * NORTH_AT_HOME[0], X = HOME.x - (c * hu - s * hv), Y = HOME.y - (s * hu + c * hv);
 
+// The other land that is open, 468 km off (away.js): all of the plane past (x, y) is not the sea that lies there, but the land dx, dy tiles
+// before it, moved whole. Its true place is worked out here, so that its north, its hours of sun and its place on the globe are its own
+export const AWAY = { x: 46000, y: 50000, dx: 267264, dy: 477184 };
+const FARTHEST = 24000;
+export const isAway = (x, y) => x > AWAY.x && y > AWAY.y;
 // The unit vector of a point of the plane, and the point of the plane of a unit vector
-export function toUnit(x, y) { const a = (c * (x - X) + s * (y - Y)) / S, b = (c * (y - Y) - s * (x - X)) / S; return unit([C[0] + E[0] * a + D[0] * b, C[1] + E[1] * a + D[1] * b, C[2] + D[2] * b]); }
-export function fromUnit(p) { const [u, v] = toSheet(p); return [c * u - s * v + X, s * u + c * v + Y]; }
+export function toUnit(x, y) { if (isAway(x, y)) { x -= AWAY.dx; y -= AWAY.dy; } const a = (c * (x - X) + s * (y - Y)) / S, b = (c * (y - Y) - s * (x - X)) / S; return unit([C[0] + E[0] * a + D[0] * b, C[1] + E[1] * a + D[1] * b, C[2] + D[2] * b]); }
+export function fromUnit(p) { const [u, v] = toSheet(p); const x = c * u - s * v + X, y = s * u + c * v + Y, ax = x + AWAY.dx, ay = y + AWAY.dy; return isAway(ax, ay) && ax < AWAY.x + FARTHEST && ay < AWAY.y + FARTHEST ? [ax, ay] : [x, y]; }
 // The north at a tile, as a direction of the plane: [x, y], one long. And how far a direction of the plane (dx, dy) is turned from it, clockwise
 // (radians, 0 to 2π: 0 north, π/2 east): with this every word of a compass, the sun and the maps go
 export function northAt(x, y) { const [u, v] = northIn(toUnit(x, y)); return [c * u - s * v, s * u + c * v]; }

@@ -27,9 +27,21 @@ def utm(lon, lat, l0=-3):
     return 5e5 + k * N * (A + (1 - T + K) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * K - 58 * ep) * A ** 5 / 120), k * (M + N * np.tan(p) * (A * A / 2 + (5 - T + 9 * K + 4 * K * K) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * K - 330 * ep) * A ** 6 / 720))
 def fromUtm(e, n, l0=-3): return to(*lonlat(e, n, l0))
 CITY = tuple(int(round(float(v))) for v in to(-0.0376, 39.9860))   # the frame of the houses: local metres are tiles from here (src/world/city.js CITY)
-E0, N0, CELL = 700000, 4535000, 25
+E0, N0, CELL, NE, NN = 700000, 4535000, 25, 139800, 159800
+# The other land of the world: Madrigal de la Vera, 468 km off, which the game keeps in a corner of its plane (src/world/sheets.js AWAY, the same
+# numbers). With LAND=away in the environment all of these scripts work on it: the same plane, shifted, and its own relief (mosaic.py)
+AWAY = os.environ.get('LAND') == 'away'; SHIFT = (267264, 477184)
+if AWAY:
+    _to, _back = to, back; E0, N0, CELL, NE, NN = 288000, 4466000, 5, 19800, 27800
+    def to(lon, lat): x, y = _to(lon, lat); return x + SHIFT[0], y + SHIFT[1]
+    def back(x, y): return _back(np.asarray(x, float) - SHIFT[0], np.asarray(y, float) - SHIFT[1])
 def blur(A, sig):
     r = int(sig * 3 + .5); k = np.exp(-.5 * (np.arange(-r, r + 1) / sig) ** 2); k = (k / k.sum()).astype(np.float32); P = np.pad(A, r, mode='edge'); T = sum(k[i] * P[i:i + A.shape[0], :] for i in range(2 * r + 1)); return sum(k[i] * T[:, i:i + A.shape[1]] for i in range(2 * r + 1))
+# (a table of heights A by UTM, its corner (e0, n0) and its cell, asked at tiles x, y: bilinear)
+def sample(A, e0, n0, cell, x, y):
+    e, n = utm(*back(x, y)); a, b = (e - e0) / cell - .5, (n0 - n) / cell - .5; i, j = np.clip(np.floor(a).astype(int), 0, A.shape[1] - 2), np.clip(np.floor(b).astype(int), 0, A.shape[0] - 2); u, v = np.clip(a - i, 0, 1), np.clip(b - j, 0, 1)
+    if (a < -1).any() or (b < -1).any() or (a > A.shape[1]).any() or (b > A.shape[0]).any(): print('!! past the data')
+    return (A[j, i] * (1 - u) + A[j, i + 1] * u) * (1 - v) + (A[j + 1, i] * (1 - u) + A[j + 1, i + 1] * u) * v
 class Ground:
     def __init__(g, data):
         g.raw = np.load(data + '/pueblos/relief.npy'); f = data + '/pueblos/suave.npy'
@@ -46,12 +58,12 @@ class Ground:
             for o in (row - 1, row + 1):
                 if 0 <= o < len(runs): st += [(o, q) for q in np.flatnonzero((runs[o][:, 0] < b) & (runs[o][:, 1] > a) & ~done[o])]
         g.sea = lab
-        land = (~lab).astype(np.float32); s1, w1 = blur(A * land, 2.4), blur(land, 2.4); far = s1 / np.maximum(w1, .02); s0, w0 = blur(A * land, .7), blur(land, .7); near = s0 / np.maximum(w0, .02)
+        land = (~lab).astype(np.float32); K = 25 / CELL; s1, w1 = blur(A * land, 2.4 * K), blur(land, 2.4 * K); far = s1 / np.maximum(w1, .02); s0, w0 = blur(A * land, .7 * K), blur(land, .7 * K); near = s0 / np.maximum(w0, .02)
         gy, gx = np.gradient(far, CELL); t = np.clip((np.hypot(gx, gy) - .02) / .06, 0, 1); g.H = np.where(lab, 0, far * (1 - t) + near * t).astype(np.float32); np.save(f, g.H); np.save(data + '/pueblos/mar.npy', g.sea)
     def at(g, x, y, A=None):   # (bilinear, of the smoothed land)
         A = g.H if A is None else A; e, n = utm(*back(x, y)); a, b = (e - E0) / CELL - .5, (N0 - n) / CELL - .5; i, j = np.clip(np.floor(a).astype(int), 0, A.shape[1] - 2), np.clip(np.floor(b).astype(int), 0, A.shape[0] - 2); u, v = np.clip(a - i, 0, 1), np.clip(b - j, 0, 1)
         return (A[j, i] * (1 - u) + A[j, i + 1] * u) * (1 - v) + (A[j + 1, i] * (1 - u) + A[j + 1, i + 1] * u) * v
-    def inside(g, x, y): e, n = utm(*back(x, y)); return (e > E0 + 100) & (e < E0 + 139800) & (n < N0 - 100) & (n > N0 - 159800)
+    def inside(g, x, y): e, n = utm(*back(x, y)); return (e > E0 + 100) & (e < E0 + NE) & (n < N0 - 100) & (n > N0 - NN)
 if __name__ == '__main__':
     g = Ground(sys.argv[1]); print('CITY', CITY, 'sea km2', g.sea.sum() * 625 / 1e6)
     for nm, lo, la in (('Penyagolosa', -.3506, 40.2233), ('Morella', -.1014, 40.6186), ('Castello', -.0376, 39.9864), ('Torre', .165365, 40.134417)): x, y = to(lo, la); print(nm, x, y, g.at(x, y))

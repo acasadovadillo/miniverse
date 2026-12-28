@@ -38,6 +38,8 @@ import { CITY } from './world/city.js';
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
 import { along } from './world/travel.js';
+import { isAway, AWAY_KM } from './world/away.js';
+import { HAMLET_LIST } from './world/placed.js';
 import { dxOf, nearX, wrapX } from './world/planet.js';
 import { obb, bounds, distTo } from './world/fit.js';
 import { Person } from './entities.js';
@@ -59,6 +61,8 @@ export const fare = d => BASE + Math.round(d * PER_M);
 
 // The city's: what it costs at most, from anywhere, and where it may wait on the Plaza Mayor ([x, y] from CITY, which way)
 const CITY_FARE = 80, CITY_STOPS = [[0.4, -6.7, 2.081], [-3.5, -3.4, 2.081], [6.2, 1.5, 2.081], [2.9, 7.9, 0.51], [9.1, 6.7, -1.061]];
+// The town of the other land, 468 km off (world/away.js): by coach to the railway, the train and another coach at the far end; so much money, and so many minutes
+const FAR_TOWN = HAMLET_LIST.find(h => isAway(h.x, h.y)), FAR_FARE = 120, FAR_MINS = 600;
 const OFF = apagada('coachtrip');
 // (DAY, coachstop.js: the local hours it waits at the village stop; any other time it is fetched when a ticket is bought)
 const DRIVE = 14;                    // s of driving before the screen goes dark
@@ -176,22 +180,23 @@ export class Coach {
   // Where it goes from a stop (from: { home } the village's, or { poi } a hamlet's): [{ name, d, n (fare), mins, x, y, go() }]
   destinations(from) {
     const g = this.game, P = g.places, at0 = from.home ? BOARD : from.city ? CITY : from.poi, fx = at0.x, fy = at0.y;
-    const out = [];
+    const out = [], away = isAway(fx, fy), real = (d, x, y) => (isAway(x, y) === away ? d : AWAY_KM * 1000);   // (from one land to the other, what there truly is between them)
     const fromStop = () => from.home ? this.villageStop() : from.city ? null : this.hamletStop(from.poi);   // (out of the city, in the dark: its streets are not of the net of roads)
     if (!from.home) {
-      const d = Math.hypot(dxOf(BOARD.x, fx), BOARD.y - fy);
+      const d = real(Math.hypot(dxOf(BOARD.x, fx), BOARD.y - fy), BOARD.x, BOARD.y);
       out.push({ name: t('coach.tt.village'), d, x: BOARD.x, y: BOARD.y + 1.6, go: () => ({ from: fromStop(), to: this.villageStop() }) });
     }
     // (the city, which everybody knows of: the mail coach, one price from anywhere)
-    if (!from.city) { const [x, y] = this.cityDoor(); out.push({ name: CITY.name, city: true, d: Math.hypot(dxOf(x, fx), y - fy), x, y, go: () => ({ from: fromStop(), to: null }) }); }
-    const L = (P?.knownPlaces?.() || []).filter(p => p.kind === 'aldea' && p.key !== from.poi?.key)
+    if (!from.city) { const [x, y] = this.cityDoor(); out.push({ name: CITY.name, city: true, d: real(Math.hypot(dxOf(x, fx), y - fy), x, y), x, y, go: () => ({ from: fromStop(), to: null }) }); }
+    if (!away && FAR_TOWN) { const [x, y] = FAR_TOWN.spots[0]; out.push({ name: t('coach.tt.train', { name: FAR_TOWN.name }), d: AWAY_KM * 1000, x, y, go: () => ({ from: fromStop(), to: null }) }); }
+    const L = (P?.knownPlaces?.() || []).filter(p => p.kind === 'aldea' && p.key !== from.poi?.key && isAway(p.x, p.y) === away)
       .map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, MAX);
     for (const { p, d } of L) {
       const at = P.planOf?.(p)?.trader || [p.x, p.y];
       out.push({ name: P.title(p), d, x: at[0] + 1.5, y: at[1] + 1.5, go: () => ({ from: fromStop(), to: this.hamletStop(p) }) });
     }
-    if (FAST) this.coast(from, fx, fy, fromStop, out);
-    for (const s of out) { s.n = s.city || from.city ? Math.min(fare(s.d), CITY_FARE) : fare(s.d); s.mins = rideMins(s.d); }
+    if (FAST && !away) this.coast(from, fx, fy, fromStop, out);
+    for (const s of out) { const far = isAway(s.x, s.y) !== away; s.n = far ? FAR_FARE : s.city || from.city ? Math.min(fare(s.d), CITY_FARE) : fare(s.d); s.mins = far ? FAR_MINS : rideMins(s.d); }
     return out;
   }
   // (destinations) The lighthouses and wrecks you have found: by their track, or to the hamlet you know nearest and then on foot

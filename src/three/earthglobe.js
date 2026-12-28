@@ -12,6 +12,7 @@ import { Globe3D, patchFS, PIC, clamp, wrapPi, LOW } from './globe3d.js';
 import { R as RE, HOME, lonLatOf, fromLonLat } from '../world/sheets.js';
 import { NAMES } from '../world/earthnames.js';
 import { TOWNS } from '../world/towns.js';
+import { isAway } from '../world/away.js';
 import { LIMIT } from '../world/planet.js';
 import { t, getLang, fmt } from '../i18n.js';
 import { distText } from '../ui/compass.js';
@@ -92,12 +93,13 @@ export class EarthGlobe extends Globe3D {
   away(lon, lat, lon0 = LON, lat0 = LAT) { const a = Math.sin((lat - lat0) / 2), b = Math.sin(wrapPi(lon - lon0) / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(a * a + Math.cos(lat) * Math.cos(lat0) * b * b))); }
   // (the flat map has only the land one can go to: farther, the point of its edge that way)
   leave() {
+    { const q = this.tileOf(this.lon, this.lat); if (isAway(...q)) return this.edge = { x: q[0], y: q[1] }; }   // (the other land there is: world/away.js)
     const d = this.away(this.lon, this.lat);
     if (d > HALF_PI * R) return this.edge ||= { x: HOME.x, y: HOME.y };
     const [x, y] = this.tileOf(this.lon, this.lat), dx = x - HOME.x, dy = y - HOME.y, k = LIMIT * 0.999 / Math.max(LIMIT * 0.999, Math.hypot(dx, dy));
     return this.edge = { x: HOME.x + dx * k, y: HOME.y + dy * k };
   }
-  pick(sx, sy) { return this.under(sx, sy) && this.away(this.pLon, this.pLat) < LIMIT ? this.tileOf(this.pLon, this.pLat) : null; }
+  pick(sx, sy) { if (!this.under(sx, sy)) return null; const q = this.tileOf(this.pLon, this.pLat); return this.away(this.pLon, this.pLat) < LIMIT || isAway(...q) ? q : null; }
   // What the map says of the point under the pointer, and of the one looked at (ui/mapscreen.js)
   coords(lon, lat) { const n = v => fmt.num(Math.abs(v) / RAD, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); lon = wrapPi(lon); return t('earth.globe.coords', { lat: n(lat), ns: lat < 0 ? 'south' : 'north', lon: n(lon), ew: lon < 0 ? 'west' : 'east' }); }
   tell(sx, sy) { return this.under(sx, sy) ? `${this.coords(this.pLon, this.pLat)}\n${distText(this.away(this.pLon, this.pLat))}` : t('earth.globe.name'); }

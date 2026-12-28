@@ -17,6 +17,7 @@ import { houseSize } from './blueprints.js';
 import { TOWER_HEIGHTS } from './tower.js';
 import { hamletIn, HAMLET_CELL, HOME_WORLD } from './placed.js';
 import { GREAT } from './greatplaces.js';
+import { AWAY_GREAT } from './awayplaces.js';
 import { townAt, inCountry } from './city.js';
 import { waterLift } from './rivers.js';
 
@@ -233,7 +234,7 @@ export class Sites {
   // The great places, one per cell: a lighthouse, a temple or a watchtower (or the spot of a mine), in this order
   major(T, ix, iy, force) {
     // (of the Earth, the real ones: a lighthouse, a tower, a castle, a hermitage, a mine that stands there; and none where there is none)
-    if (this.seed === HOME_WORLD) { const g = GREAT[`${ix},${iy}`]; return g ? this.great(T, ix, iy, ...g) : null; }
+    if (this.seed === HOME_WORLD) { const g = GREAT[`${ix},${iy}`] || AWAY_GREAT[`${ix},${iy}`]; return g ? this.great(T, ix, iy, ...g) : null; }
     const on = k => force || this.roll(ix, iy, 9100 + T.kinds.indexOf(k)) < T.chance[k];
     if (!T.kinds.some(on)) return null;
     // (the cell every two chunks, and two more steps round it, which are the 64 m of a tower's outlook)
