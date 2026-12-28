@@ -2060,6 +2060,7 @@ export class Overworld {
   upperWalk(tx, ty, S = this.stairsNear(tx + 0.5, ty + 0.5)) { return this.upperAt(tx, ty) && !S.some(q => stairCovers(q, tx, ty)); }
   // The upper floor under the feet at (x, y, z): its height (above the tile's level, as z), or null (none, or one is below it)
   upperFloor(x, y, z) {
+    if (this.homeUp?.(x, y, z)) return null;   // (in a home of the towns: its own floors hold one, cityrooms.js homeFloors)
     let f = null;
     const tx = Math.floor(x), ty = Math.floor(y);
     for (let S = this, n = 1; n < STOREYS && z > n * UP_H - UP_NEAR; n++, S = S.upper) if (S.upperWalk(tx, ty)) f = n * UP_H;
@@ -2068,6 +2069,7 @@ export class Overworld {
   // Is one up there, on an upper floor or coming up through its hole? (what is under it no longer serves nor is aimed at)
   // How many floors up: 0, on the ground
   upstairs(x, y, z) {
+    const H = z > 1 && this.homeUp?.(x, y, z); if (H) return H[0];   // (a home of the towns: city.js)
     let up = 0;
     for (let S = this, n = 1; n < STOREYS && z > n * UP_H - UP_NEAR; n++, S = S.upper) if (S.upperAt(Math.floor(x), Math.floor(y))) up = n;
     return up;
@@ -2230,7 +2232,7 @@ export class Overworld {
   storey(n) { let s = this; for (let i = 0; i < n; i++) s = s.upper; return s; }
   storeyAt(x, y, z) { return this.storey(this.upstairs(x, y, z || 0)); }
   collidersNear(x, y) {
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.trafficColliders || []), ...(this.vehicleColliders || []), ...(this.coachColliders || []), ...(this.fairColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls; the stagecoaches standing, coach.js walls; the travelling fair's booths while it is on, fair.js)
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.trafficColliders || []), ...(this.homeColliders || []), ...(this.vehicleColliders || []), ...(this.coachColliders || []), ...(this.fairColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls; the stagecoaches standing, coach.js walls; the travelling fair's booths while it is on, fair.js)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
     return out;
   }

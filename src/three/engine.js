@@ -813,7 +813,7 @@ export class View3D {
   camHits(c, x, y, z, g0, trunk, wall, cave) {
     if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.obb && c.city ? hitsCircle(c.obb, x, z, wall) : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
     const g = cave ? 0 : g0 ?? this.camGround(x, z);
-    if (c.city) return c.ceil !== undefined ? y > c.ceil - 0.2 && y < c.ceil + 1.5 : y < (c.tall ?? c.camTop ?? Infinity) + 0.2;   // (camTop: a wall or a thing of a floor up there, cityflats.js)
+    if (c.city) return c.ceil !== undefined ? y > c.ceil - 0.2 && y < c.ceil + (c.over ?? 1.5) : y < (c.tall ?? c.camTop ?? Infinity) + 0.2;   // (camTop: a wall or a thing of a floor up there, cityflats.js)
     const top = c.top !== undefined ? g + c.top : c.mattress ? g + c.mattress.over : c.low ? g + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
     return !(y > top + 0.1 || (c.zmax !== undefined && y > g + c.zmax + 0.1) || (c.zmin !== undefined && y < g + c.zmin));   // (zmin, zmax: a storey's, world/storey.js)
   }
@@ -875,7 +875,7 @@ export class View3D {
       for (const c of this.shCols) {
         // (a trunk or a post: CAM_ROOM.trunk round it, so the lens never stands against one; a box, as close as before)
         if (!this.camHits(c, q.x, q.y, q.z, cave ? 0 : g ?? undefined, isTrunk(c) ? CAM_ROOM.trunk : CAM_ROOM.wall, CAM_ROOM.wall, cave)) continue;
-        return Math.max(0.5, d - M);
+        return Math.max(c.city ? 0.18 : 0.5, d - M);   // (a room of a town's house: never out through its wall, however close one stands to it)
       }
     }
     return max;

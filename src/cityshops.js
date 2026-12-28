@@ -14,7 +14,8 @@ import { CityHalls } from './cityhalls.js';
 import { inRects } from './citygrand.js';
 import { isAway } from './world/away.js';
 import { inBull } from './world/bullring.js';
-import { at, yawOf, doorSpan, roomOf } from './cityrooms.js';
+import { at, yawOf, doorSpan, roomOf, flatRoom, homeFloors } from './cityrooms.js';
+import { flightOf, flightBox, riseOf, holeFrom, upperOf } from './homes.js';
 import { SHOPS } from './economy.js';
 import { BUYS } from './bizrules.js';
 import { Person } from './entities.js';
@@ -92,6 +93,13 @@ const NEAR = 8.5, KEEP = 11, FAR = 16, HOME_NEAR = 4.5, HOME_KEEP = 7.5, SHUTS =
 const NAMES = { chica: ['Carme', 'Empar', 'Lledó', 'Amparo', 'Neus', 'Rosana'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste'] };
 const NAMES_ES = { chica: ['Pilar', 'Teresa', 'Rosario', 'Carmen', 'Milagros', 'Isabel'], chico: ['Julián', 'Félix', 'Andrés', 'Tomás', 'Eugenio', 'Marcelino'] };
 const SKIN = ['#f0c8a8', '#e8b07a', '#f6c9a0', '#c98a5a'], HAIR = ['#2a1e1e', '#5a3a24', '#8a8480', '#a8442a'], CLOTH = ['#3a5ab8', '#2e8a8a', '#7a3a4a', '#4a4a5a', '#5c6b48', '#8a5a34'];
+// (the floors over it, each open where its stair comes up, and its roof: from one floor the camera does not go into another)
+function homeCeilings(o) {
+  const L = [], F = flightOf(o), top = o.up - 1, put = (a, c, b, d, y, over) => { if (b - a < 0.05 || d - c < 0.05) return; const [x, z] = at(o, (a + b) / 2, (c + d) / 2), q = obb(x, z, (b - a) / 2, (d - c) / 2, yawOf(o)); L.push({ ...bounds(q), obb: q, wall: true, city: true, ceil: y, over }); };
+  for (let n = 1; n <= top; n++) { const [a, b, c, d] = flightBox(F, holeFrom(o, n), F.L), y = o.f + riseOf(o, n); put(o.i0, 0, o.i1, b, y, 0.12); put(o.i0, d, o.i1, o.d, y, 0.12); put(o.i0, b, a, d, y, 0.12); put(c, b, o.i1, d, y, 0.12); }
+  put(o.i0, 0, o.i1, o.d, o.f + riseOf(o, top) + 2.9, 1.5);
+  return L;
+}
 export class CityShops {
   constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); this.trades = new CityTrades(this); }
   get game() { return this.city.game; }
@@ -106,13 +114,20 @@ export class CityShops {
     if (L) for (const o of L) { const u = x - CITY.x - o.x, v = y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy; if (s >= (o.i0 || 0) + m && s <= (o.i1 ?? o.w) - m && q >= m && q <= o.d - m && (!o.rects || inRects(o, s, q, m))) return o; }
     return null;
   }
+  // In a home with floors over its ground one: [which one is on with the feet at z, its height], or null (not in one)
+  homeUp(x, y, z) {
+    const o = this.city.ready && !this.flats.up && this.shopAt(x, y);
+    if (!o || !o.home || !flightOf(o)) return null;
+    let n = 0; while (n < o.up - 1 && z > riseOf(o, n + 1) - 1) n++;
+    return [n, riseOf(o, n)];
+  }
   // (their ceilings, for the camera: three/engine.js camHits)
-  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= (o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
+  ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= o.home && flightOf(o) ? homeCeilings(o) : (o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
   nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); if (!o && this.city.ready && inBull(x, y, -0.5)) return t('city.place.bullring'); return o ? o.kind === PORTAL || o.home ? this.flats.address(o) : titleOf(o) : null; }
   // The height of the floor at (x, y), over the sea: a shop's, a hall's, or the house's whose flat one is in; null: none
   floorAt(x, y) { const U = this.flats.up; return U && this.flats.holds(U, x, y, 0.9) ? U.P.h.y : this.shopAt(x, y)?.f ?? null; }
   // What is over tile (tx, ty) on storey n, as a roof: the floor of the flat one is in, or a ceiling
-  roofAt(tx, ty, n) { const U = this.flats.up; if (U) return this.flats.holds(U, tx + 0.5, ty + 0.5, 0.8) ? (n < U.n ? 'upper_floor' : 'tejado_gris') : null; return !n && this.shopAt(tx + 0.5, ty + 0.5) ? 'tejado_gris' : null; }
+  roofAt(tx, ty, n) { const U = this.flats.up; if (U) return this.flats.holds(U, tx + 0.5, ty + 0.5, 0.8) ? (n < U.n ? 'upper_floor' : 'tejado_gris') : null; const o = this.shopAt(tx + 0.5, ty + 0.5), top = o?.home && flightOf(o) ? o.up - 1 : 0; return !o || n > top ? null : n < top ? 'upper_floor' : 'tejado_gris'; }
   isOpen(o) { return o.kind === PORTAL || o.home || this.game.gamemode === 'creative' || opensNow(o.kind, ((this.game.days?.hour ?? 12) + 24) % 24); }
   doorOf(o) { const [a, b] = doorSpan(o); return at(o, (a + b) / 2, 0); }
   // The walls that take the place of its front (city.js wall's, put out of the way: 'lid')
@@ -123,10 +138,12 @@ export class CityShops {
   get most() { return this.game.view3d?.low ? 2 : 4; }
   update(dt) {
     const g = this.game, p = g.player;
+    g.world.homeColliders = null;
     if (!this.city.ready || !p || g.scene !== g.world || !this.city.near(p, 20)) { if (this.open.length) this.clear(); if (this.flats.up) this.flats.leave(); return; }
     this.flats.update(dt);
     if (this.flats.up) { if (this.open.length) this.clear(); this.here = null; return; }
     this.here = this.shopAt(p.x, p.y);
+    if (this.here?.home) g.world.homeColliders = homeFloors(this.here);   // (its stairs and what is over them)
     if ((this.lookT -= dt) > 0 && !(this.here && !this.open.includes(this.here))) return;
     this.lookT = LOOK;
     const L = [], cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
@@ -185,7 +202,10 @@ export class CityShops {
     const F = this.flats.aimables(p, this.here);
     if (F && this.flats.up) return F;
     const out = F || [], o = this.here;
-    if (F && !o.home) return F;
+    if (F) return F;
+    // (on an upper floor of a home: the seats there are on it, and nothing of what is under it)
+    const up = o?.home && this.homeUp(p.x, p.y, p.z || 0);
+    if (up?.[0]) { const U = upperOf(o, up[0]); for (const s of flatRoom(U).seats) { const [x, y] = at(U, s.m ?? s.s, s.q); if (Math.hypot(dxOf(x, p.x), y - p.y) < 3) out.push({ kind: 'sys', o: s, box: { ...obb(nearX(x, p.x), y, 0.3, 0.3, yawOf(U)), y0: up[1], y1: up[1] + 0.9 }, act: () => this.seat(U, s) }); } return out; }
     // (a home's door, from the street and from inside, if one looks towards it: not through it, from behind one's back)
     for (const q of this.open) if (q.home) { const [a, b, h] = q.hole, [x, y] = at(q, (a + b) / 2, 0.1); const dx = dxOf(x, p.x), dy = y - p.y, m = Math.hypot(dx, dy); if (m < 2.6 && (m < 0.6 || -dx * Math.sin(CAM.yaw) - dy * Math.cos(CAM.yaw) > m * 0.2)) out.push({ kind: 'sys', o: q, box: { ...obb(nearX(x, p.x), y, (b - a) / 2, 0.12, yawOf(q)), y0: 0, y1: h }, act: () => ({ text: t(q.door ? 'act.door.close' : 'act.door.open'), run: () => this.door(q) }) }); }
     if (o?.on) {

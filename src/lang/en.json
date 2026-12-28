@@ -9697,8 +9697,6 @@
  "names.not_kept": "Your names are on, but this browser will not keep them for next time.",
  "names.bad": "That file is no use here. Nothing has changed.",
  "coach.tt.train": "{name} (by coach and train)",
- "city.home.up": "Go upstairs",
- "city.home.down": "Go downstairs",
  "city.home.hello": ["Come in, come in, make yourself at home.", "Hello! Mind the step.", "Were you looking for somebody? Sit down a while.", "The door is always open here."],
  "city.home.vera": ["Come in, come in, make yourself at home.", "In summer the whole town goes down to the gorge to bathe.", "The water of the Alardos comes down from Gredos: it is cold even in August.", "My parents grew tobacco. The drying sheds of brick are still there, out in the fields.", "Smell that? Paprika of the Vera, smoked with oak.", "If you go up to the mountains, take a coat: up there it is another season.", "On clear days you see Almanzor from the road."],
  "city.home.office": ["Good morning. What can I do for you?", "Take a seat, please, somebody will see you.", "Have a look round, there is no hurry."],

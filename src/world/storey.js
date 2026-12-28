@@ -64,7 +64,7 @@ export function stairHeight(S, x, y) {
 // What one stands on at (x, y) with the feet at z: its ramp, or null (off it, or below it: beside it on the ground)
 export function stairFloor(S, x, y, z) {
   const h = stairHeight(S, x, y);
-  return h !== null && z >= h - ON_RAMP ? h : null;
+  return h !== null && z >= h - (S.near ?? ON_RAMP) ? h : null;   // (near: a home's of the towns, steeper: cityrooms.js homeFloors)
 }
 // Does it take the middle of tile (tx, ty)? (an upper floor over it opens there)
 export function stairCovers(S, tx, ty) {
@@ -139,4 +139,6 @@ export function scaffoldColliders(x, y, a) {
   return out;
 }
 // Standing on a deck at (x, y) with the feet at z: its height, or null
-export const deckFloor = (c, x, y, z) => (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 && z >= c.deck - ON_RAMP ? c.deck : null);
+// (one of a home of the towns, turned as its house is and with a hole over its stair: cityrooms.js homeFloors)
+const inBox = (b, x, y) => { const u = x - b.x, v = y - b.y; return Math.abs(u * b.ux + v * b.uy) <= b.hx && Math.abs(u * b.vx + v * b.vy) <= b.hy; };
+export const deckFloor = (c, x, y, z) => (c.hole ? (z >= c.deck - c.near && inBox(c.obb, x, y) && !inBox(c.hole, x, y) ? c.deck : null) : x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 && z >= c.deck - ON_RAMP ? c.deck : null);

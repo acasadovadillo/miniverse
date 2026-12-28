@@ -11,6 +11,7 @@ import { L, FRONT, GATE, frontLayer, windowLayer, lookOf } from '../citylook.js'
 import { grandShell, stained, dayGlass } from './citygrand3d.js';
 import { Showroom } from './showroom3d.js';
 import { homeShell, upperShell, doorSkin, SKIN, JAMB } from './homes3d.js';
+import { flightOf, upperOf } from '../homes.js';
 import { setFloors } from './terrain.js';
 import { roomOf, fitOf, doorSpan, windowSpans, yawOf, flatRoom } from '../cityrooms.js';
 
@@ -100,7 +101,8 @@ export class RoomsView {
   constructor(view, parent) { this.view = view; this.parent = parent; this.made = new Map(); this.lights = []; this.ms = 0; }
   // Each frame: those of cityrooms.js open, made and shown; openN: whose fronts the houses do not draw. → true if a shadow has changed
   update(game, rooms, mat, openN) {
-    const list = rooms?.flats.up ? NONE : rooms?.open || NONE, U = rooms?.flats.up || null;
+    const list = rooms?.flats.up ? NONE : rooms?.open || NONE, U = rooms?.flats.up || null, p = game.player, here = rooms?.here;
+    const on = here?.home && p ? rooms.homeUp(p.x, p.y, p.z || 0)?.[0] || 0 : 0;   // (which floor of a home one is on)
     let made = 0, k = 0, changed = false;
     if (this.up !== U) { if (this.flat) { this.parent.remove(this.flat); this.flat.traverse(q => q.geometry?.dispose()); this.flat = null; } this.up = U; if (U && mat) { this.flat = this.makeFlat(U, mat); this.lights = this.flat.lights; } else this.n = -1; changed = true; }
     if (U && !this.flat && mat) this.up = null;
@@ -113,12 +115,16 @@ export class RoomsView {
       o.drawn = true; g.seen = game.time;
       openN[k++] = o.n;
       this.swing(game, o, g);
+      // (the floors over a home's: the one one is on and those next to it, one at a time, as its door is opened)
+      const top = o.home && (o === here || o.door) && flightOf(o) ? o.up - 1 : 0, cur = o === here ? on : 0;
+      for (let n = 1; n <= top; n++) if (Math.abs(n - cur) < 2 && !g.ups[n] && !made++ && mat) { g.ups[n] = this.makeUpper({ P: upperOf(o, n), n }, mat); changed = true; }
+      for (const [n, u] of g.ups.entries()) if (u) { const see = n <= top && Math.abs(n - cur) < 2; if (u.visible !== see) { u.visible = see; changed = true; } if (see && u.more?.next().done) { u.more = null; changed = true; } }
     }
     while (k < openN.length) openN[k++] = -9;
     setFloors(list, CITY);   // (the ground is not seen inside the homes: on a slope it would come up through their floors)
-    if (!U && (this.n !== list.length || changed)) { this.n = list.length; this.lights = list.filter(o => o.drawn).flatMap(o => this.made.get(o).lights); }
+    if (!U && (this.n !== list.length || this.on !== on || changed)) { this.n = list.length; this.on = on; this.lights = list.filter(o => o.drawn).flatMap(o => { const g = this.made.get(o); return ((o === here && on && g.ups[on]) || g).lights; }); }
     dayGlass(this.view.night || 0);
-    for (const [o, g] of this.made) if (g.visible && !list.includes(o)) { g.visible = false; o.drawn = false; changed = true; this.n = -1; }
+    for (const [o, g] of this.made) if (g.visible && !list.includes(o)) { g.visible = false; for (const u of g.ups) if (u) u.visible = false; o.drawn = false; changed = true; this.n = -1; }
     if (this.made.size > KEPT) for (const [o, g] of this.made) if (!g.visible) { this.drop(o, g); break; }
     return changed;
   }
@@ -135,8 +141,9 @@ export class RoomsView {
   make(o, mat) {
     const S = o.grand ? grandShell(o) : o.home ? homeShell(o, roomOf(o)) : shell(o), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; to.add(q); return q; };
     g.position.set(CITY.x + o.x, o.f, CITY.y + o.y); g.rotation.y = yawOf(o); g.updateMatrix(); g.matrixAutoUpdate = false;
-    M(S.main, mat); if (S.frame) M(S.frame, modelMat('dark'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); if (S.stained) M(S.stained, stained(), g, false); if (S.lamps) M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
+    M(S.main, mat); if (S.frame) M(S.frame, modelMat('dark'), g, false); if (S.steps) M(S.steps, modelMat('wood'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); if (S.stained) M(S.stained, stained(), g, false); if (S.lamps) M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
     // (its leaves: one, or a great building's two)
+    g.ups = [];
     g.leaves = (S.leaves || [{ ...S, sign: 1 }]).map(l => {
       const leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.userData.sign = l.skin ? -l.sign : l.sign; leaf.userData.roll = l.roll; leaf.position.set(l.hinge, 0, l.skin ? -SKIN : -(o.T || T) + (o.grand ? 0.12 : 0.06)); leaf.updateMatrix(); g.add(leaf);
       if (l.skin) M(l.skin, mat, leaf);
@@ -168,7 +175,6 @@ export class RoomsView {
     for (const [key, B] of by) if (!B.empty) { M(geo(B), modelMat(key)).updateMatrixWorld(true); if (late()) { yield; t0 = performance.now(); } }
   }
   makeFlat(U, mat) {
-    if (U.home) return this.makeUpper(U, mat);
     const P = U.P, S = flatShell(P), g = new THREE.Group(), M = (geometry, m, cast = false) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; g.add(q); };
     g.position.set(CITY.x + P.x, P.h.y + U.n * 3, CITY.y + P.y); g.rotation.y = yawOf(P); g.updateMatrix(); g.matrixAutoUpdate = false;
     M(S.main, mat); M(S.frame, modelMat('white')); M(S.glass, modelMat('shopGlass')); M(S.door, modelMat('wood')); M(S.knob, modelMat('brass'));
@@ -179,15 +185,15 @@ export class RoomsView {
   }
   // A floor of a home, furnished
   makeUpper(U, mat) {
-    const P = U.P, R = flatRoom(P), S = upperShell(P, R), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; g.add(q); return q; };
+    const P = U.P, R = flatRoom(P), S = upperShell(P, R), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; to.add(q); return q; };
     g.position.set(CITY.x + P.x, P.h.y + U.n * 3, CITY.y + P.y); g.rotation.y = yawOf(P); g.updateMatrix(); g.matrixAutoUpdate = false;
-    M(S.main, mat, g, false); M(S.frame, modelMat('dark'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
-    for (const _ of this.furnish(R.items, g, M, 60)); // (all at once: the screen is dark while one goes up)
+    M(S.main, mat, g, false); M(S.frame, modelMat('dark'), g, false); M(S.steps, modelMat('wood'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
+    g.more = this.furnish(R.items, g, M, 2.5);   // (little by little)
     const c = Math.cos(yawOf(P)), n = Math.sin(yawOf(P));
     g.lights = S.pts.map(([x, q], i) => ({ x: g.position.x + x * c - q * n, y: g.position.y + 2.4, z: g.position.z - x * n - q * c, color: '#fff0d6', range: i ? 5.5 : 8, intensity: i ? 2.2 : 3.4 }));
     this.parent.add(g); g.updateMatrixWorld(true);
     return g;
   }
-  drop(o, g) { g.show?.drop(); this.parent.remove(g); g.traverse(q => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); o.drawn = false; this.made.delete(o); }
+  drop(o, g) { g.show?.drop(); for (const u of [g, ...g.ups]) if (u) { this.parent.remove(u); u.traverse(q => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); } o.drawn = false; this.made.delete(o); }
   clear() { for (const [o, g] of [...this.made]) this.drop(o, g); if (this.flat) this.parent.remove(this.flat); this.flat = this.up = null; this.lights = []; this.n = -1; }
 }

@@ -12,7 +12,6 @@ import { bounds, obb } from './world/fit.js';
 import { UP_H, STOREYS } from './world/storey.js';
 import { flatPlan, PORTAL } from './citylook.js';
 import { at, yawOf, roomOf, flatRoom, flatWalls } from './cityrooms.js';
-import { upperOf } from './homes.js';
 import { ihash } from './util.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
@@ -31,7 +30,7 @@ export class CityFlats {
   join(w) {
     for (let n = 1; n < STOREYS; n++) {
       const S = w.storey(n);
-      S.layers.push({ add: (cx, cy, d, out) => { if (this.up?.n === n) this.walls(cx, cy, c => out.colliders.push({ ...c, zmin: undefined, zmax: undefined, up: undefined, tall: undefined, camTop: c.tall })); }, baseAt: (layer, tx, ty) => (layer === 'roof' && this.up ? this.shops.roofAt(tx, ty, n) : null), inner: (tx, ty) => !!this.up && !!this.shops.roofAt(tx, ty, n), blocks: (tx, ty) => !this.up || !this.shops.flats.holds(this.up, tx + 0.5, ty + 0.5, 0.8) || this.up.look });
+      S.layers.push({ add: (cx, cy, d, out) => { if (this.up?.n === n) this.walls(cx, cy, c => out.colliders.push({ ...c, zmin: undefined, zmax: undefined, up: undefined, tall: undefined, camTop: c.tall })); }, baseAt: (layer, tx, ty) => (layer === 'roof' ? this.shops.roofAt(tx, ty, n) : null), inner: (tx, ty) => !!this.shops.roofAt(tx, ty, n), blocks: (tx, ty) => !this.up || !this.shops.flats.holds(this.up, tx + 0.5, ty + 0.5, 0.8) || this.up.look });
     }
   }
   walls(cx, cy, f) { for (const c of (this.up.cols ||= flatWalls(this.up.P, this.up.n))) if (Math.floor(c.obb.x / CHUNK) === cx && Math.floor(c.obb.y / CHUNK) === cy) f(c); }
@@ -54,7 +53,7 @@ export class CityFlats {
   offers(o) { const P = flatPlan(o.h, o), L = []; if (P) for (let n = 1; n <= P.floors; n++) if (!this.mine[`${o.h.id}:${n}`]) L.push([ihash(o.n, n, 57), n]); return L.sort((a, b) => a[0] - b[0]).slice(0, SHOWN).map(l => l[1]).sort((a, b) => a - b); }
   own(o) { return Object.keys(this.mine).filter(id => id.startsWith(`${o.h.id}:`)).map(id => +id.split(':')[1]).sort((a, b) => a - b); }
   address(o) { const [x, y] = at(o, o.w / 2, -2); return cityStreet(x, y) || t('city.flat.hall'); }
-  title() { if (this.up.home) return this.address(this.up.o); return t(this.mine[this.up.id] ? 'city.flat.yours' : 'city.flat.for_sale', { n: this.up.n }); }
+  title() { return t(this.mine[this.up.id] ? 'city.flat.yours' : 'city.flat.for_sale', { n: this.up.n }); }
   ceiling() { const U = this.up; return (U.over ||= (() => { const P = U.P, [x, y] = at(P, P.w / 2, P.d / 2), b = obb(x, y, P.w / 2, P.d / 2, yawOf(P)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: P.h.y + (U.n + 1) * UP_H - 0.1 }; })()); }
 
   // ---------- up and down ----------
@@ -65,17 +64,6 @@ export class CityFlats {
     this.put(U, s + 0.7, q, U.n * UP_H); this.game.player.faceTo?.(U.P.ux, U.P.uy);
     if (this.mine[U.id]?.new) { this.fit(U); delete this.mine[U.id].new; }
     this.refresh(U);
-  }
-  // Up a home's own stair to its floor n, or down to its ground floor (n 0): no more than a moment (homes.js)
-  climb(o, n) {
-    const P = n ? upperOf(o, n) : null, was = this.up;
-    if (n && !P) return;
-    return this.ride(() => {
-      if (was) this.leave(was);
-      if (!P) { const f = roomOf(o).foot; this.put(o, f[0], f[1], 0); this.game.player.faceTo?.(-o.vx, -o.vy); return; }
-      const U = { id: `${o.h.id}:h${n}`, n, P, o, home: true, look: true }, R = flatRoom(P);
-      this.up = U; this.put(U, R.land[0], R.land[1], n * UP_H); this.game.player.faceTo?.(-o.vx, -o.vy); this.refresh(U);
-    }, 0);
   }
   leave(U = this.up) { this.up = null; if (U) this.refresh(U); }
   async ride(go, floors) {
@@ -99,15 +87,8 @@ export class CityFlats {
     const B = (o, s, q, hs, hq, y0, y1) => { const [x, y] = at(o, s, q); return { ...obb(x, y, hs, hq, yawOf(o)), y0, y1 }; };
     if (this.up) {
       const U = this.up, [s, q] = flatRoom(U.P).exit;
-      if (U.home) {
-        const R = flatRoom(U.P), H = R.hole || [R.way[0] - 0.5, R.way[1] - 0.3, R.way[0] + 0.5, R.way[1] + 0.3], z = U.n * UP_H, down = { text: t('city.home.down'), run: () => { this.climb(U.o, U.n - 1); } };
-        const L = [{ kind: 'sys', o: U, box: B(U.P, (H[0] + H[2]) / 2, (H[1] + H[3]) / 2, (H[2] - H[0]) / 2, (H[3] - H[1]) / 2, z, z + 1), act: () => (R.more ? { text: t('city.home.up'), run: () => { this.climb(U.o, U.n + 1); }, alt: down } : down) }];
-        for (const e of R.seats) L.push({ kind: 'sys', o: e, box: B(U.P, e.m ?? e.s, e.q, 0.3, 0.3, z, z + 0.9), act: () => this.shops.seat(U.P, e) });
-        return L;
-      }
       return [{ kind: 'sys', o: U, box: B(U.P, s, q, 0.12, 0.5, U.n * UP_H, U.n * UP_H + 2.1), act: () => ({ text: t('city.flat.down'), run: () => { this.goDown(); }, alt: this.mine[U.id] ? undefined : { text: t('city.flat.terms'), run: () => { this.deal(U); } } }) }];
     }
-    if (here?.home) { const w = here.on && roomOf(here).way; return w ? [{ kind: 'sys', o: here.h, box: B(here, w[0], w[1], w[2], w[3], 0, 2.1), act: () => ({ text: t('city.home.up'), run: () => { this.climb(here, 1); } }) }] : null; }
     if (here?.kind !== PORTAL || !here.on) return null;
     const w = roomOf(here).way;
     return [{ kind: 'sys', o: here, box: B(here, w[0], w[1] + 0.1, w[2], w[3], 0, 2.1), act: () => {

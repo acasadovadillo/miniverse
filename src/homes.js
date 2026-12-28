@@ -170,7 +170,7 @@ class Plan {
     const S = 0.1, w = Math.ceil(this.W / S), d = Math.ceil(this.D / S), R = 0.34, B = new Int16Array(w * d);   // (0 free, -1 a wall, n the thing n - 1)
     const fill = ([a, b, c, e], v) => { for (let j = Math.max(0, Math.ceil((b - R) / S)); j <= Math.min(d - 1, Math.floor((e + R) / S)); j++) for (let i = Math.max(0, Math.ceil((a - R) / S)); i <= Math.min(w - 1, Math.floor((c + R) / S)); i++) if (B[j * w + i] !== -1) B[j * w + i] = v; };
     this.items.forEach((it, i) => { if (it.box && !FLAT(it.id)) fill(it.box, it.fixed ? -1 : i + 1); });
-    for (const x of [[-1, 0, 0.1, this.D], [this.W - 0.1, 0, this.W + 1, this.D], [0, this.D - 0.05, this.W, this.D + 1], ...(this.hole ? [this.hole] : [])]) fill(x, -1);
+    for (const x of [[-1, 0, 0.1, this.D], [this.W - 0.1, 0, this.W + 1, this.D], [0, this.D - 0.05, this.W, this.D + 1], ...(this.solid || [])]) fill(x, -1);
     for (const [a, b, c, e] of this.walls) fill([a - 0.06, b - 0.06, c + 0.06, e + 0.06], -1);
     const cell = (x, y) => Math.max(0, Math.min(d - 1, Math.round(y / S))) * w + Math.max(0, Math.min(w - 1, Math.round(x / S))), from = new Int32Array(w * d), cost = new Float32Array(w * d), out = new Set();
     // (the ways between rooms are narrow: whatever the squares say, one goes through their middle)
@@ -193,15 +193,35 @@ class Plan {
     const W = this.W, m = q => { q.a = -q.a; if (!q.k) { q.s = W - q.s; return; } const c = Math.round(Math.cos(q.a)), n = Math.round(Math.sin(q.a)); q.m = W - q.m; q.s = q.m - q.k[0] * c - q.k[1] * n; q.q = q.k[2] - q.k[0] * n + q.k[1] * c; };
     for (const it of new Set([...this.items, ...this.seats])) m(it);
     for (const k of ['walls', 'ways', 'full']) this[k] = this[k].map(([a, b, c, d]) => [W - c, b, W - a, d]);
-    for (const k of ['way', 'foot', 'hole', 'land', 'stand']) if (this[k]) { const v = this[k]; this[k] = k === 'hole' ? [W - v[2], v[1], W - v[0], v[3]] : [W - v[0], ...v.slice(1)]; }
+    for (const k of ['foot', 'land', 'stand']) if (this[k]) { const v = this[k]; this[k] = [W - v[0], ...v.slice(1)]; }
   }
 }
-// The stair: up along the left wall to the back, along the back one, or a ladder where there is no more room. mouth: what one touches to go
-// up, [s, q, half, half]; foot: where one stands there; hole: what it opens in the floor over it, and land: where one comes out
-function stairOf(W, D) {
-  if (D >= 4.5 && W >= 2.7) return { id: 'stairs', s: 0.64, q: D - 1.62, a: IN, zone: [0.1, D - 3.9, 1.18, D], mouth: [0.64, D - 3.05, 0.5, 0.25], foot: [0.64, D - 3.6], hole: [0.12, D - 3.05, 1.15, D - 1], land: [0.64, D - 0.55] };
-  if (W >= 4.3 && D >= 2.7) return { id: 'stairs', s: 1.62, q: D - 0.6, a: LEFT, zone: [0, D - 1.14, 3.9, D], mouth: [3.05, D - 0.6, 0.25, 0.5], foot: [3.6, D - 0.6], hole: [1, D - 1.1, 3.05, D - 0.1], land: [0.55, D - 0.6] };
-  return { id: 'ladder', s: 0.5, q: D - 0.7, a: OUT, zone: [0.1, D - 1.7, 1, D], mouth: [0.5, D - 0.7, 0.3, 0.4], foot: [0.6, D - 1.5], hole: [0.12, D - 1.05, 0.95, D - 0.1], land: [Math.min(1.35, (0.85 + W) / 2), D - 0.6] };
+// The stair, a real one: a flight that one walks up, along the left wall to the back or along the back one, its top a landing's length (T) from
+// the wall it goes to; those of the floors over it, one on top of another. { s, q (the middle of its foot), ds, dq (which way it goes), L (how long),
+// w (how wide), T }; null: no room for one
+function flightIn(W, D) {
+  const along = (n, T) => Math.min(3, n - T - 0.85);
+  if (D >= 5 && W >= 2.7) { const L = along(D, 1); return { s: 0.6, q: D - 1 - L, ds: 0, dq: 1, L, w: 1, T: 1 }; }
+  if (W >= 4.3 && D >= 2.7) { const L = along(W, 1); return { s: 1 + L, q: D - 0.6, ds: -1, dq: 0, L, w: 1, T: 1 }; }
+  // (a steep one, of a small house)
+  const deep = D >= W, n = deep ? D : W, T = 0.78, L = Math.min(2.4, n - T - 0.92), w = 0.72;
+  if (L < 1.2 || (deep ? W : D) < 1.5) return null;
+  return deep ? { s: 0.1 + w / 2, q: D - T - L, ds: 0, dq: 1, L, w, T } : { s: T + L, q: D - 0.05 - w / 2, ds: -1, dq: 0, L, w, T };
+}
+// What it takes up from a to b m of its length: [s0, q0, s1, q1]
+export const flightBox = (F, a = 0, b = F.L) => { const u = F.s + F.ds * a, v = F.q + F.dq * a, x = F.s + F.ds * b, y = F.q + F.dq * b, m = F.w / 2; return F.dq ? [F.s - m, Math.min(v, y), F.s + m, Math.max(v, y)] : [Math.min(u, x), F.q - m, Math.max(u, x), F.q + m]; };
+// Where one gets off it (and where one gets on)
+const topOf = F => [F.s + F.ds * (F.L + F.T / 2), F.q + F.dq * (F.L + F.T / 2)], footOf = F => [F.s - F.ds * 0.42, F.q - F.dq * 0.42];
+const HEAD = 2.05;   // m of room over one's head on a flight: from there on the floor over it is open
+// The height of floor n of a home over its ground floor (that is at its street's: o.f), and how much of the flight that comes up to it is open there
+export const riseOf = (o, n) => (n ? o.h.y - o.f + n * 3 : 0);
+export const holeFrom = (o, n) => { const H = riseOf(o, n) - riseOf(o, n - 1); return Math.max(0, Math.min(0.6, (H - HEAD) / H)) * o.flight.L; };
+// Its flight, as its room is (turned round if it is, and from the left of its front), or null: it is all on the ground
+export function flightOf(o) {
+  if (o.flight !== undefined) return o.flight;
+  const W = o.i1 - o.i0, F = o.up > 1 ? flightIn(W, o.d) : null;
+  if (F) { if (o.c - o.i0 > W / 2) { F.s = W - F.s; F.ds = -F.ds; } F.s += o.i0; }
+  return (o.flight = F);
 }
 function kitchen(P, R, side) { for (const id of ['encimera', 'fregadero', 'cocina', 'encimera']) P.any(R, side, id); P.any(R, side, 'alacena'); }
 function bath(P, R) { P.any(R, ['b', 'r'], 'inodoro'); P.any(R, ['b', 'r', 'f', 'l'], 'lavabo'); P.any(R, ['r', 'f', 'b'], 'banera'); }
@@ -217,11 +237,13 @@ function parlour(P, R) {
   P.any(R, ['r', 'b', 'l', 'f'], 'estanteria'); if (P.r() < 0.5) P.any(R, ['f', 'r', 'l', 'b'], 'maceta');
   P.hang(R, ['cuadro_valle', 'cuadro_flores', 'cuadro_mar', 'cuadro_noche'][Math.floor(P.r(4))]);
 }
+// (a flight's foot on a floor: nothing on it, nor where one gets on it)
+function climbs(P, F) { const [a, b, c, d] = flightBox(F, -0.75); P.keep(a - 0.06, b - 0.06, c + 0.06, d + 0.06); (P.solid ||= []).push(flightBox(F)); P.foot = footOf(F); }
 // The ground floor of a home. (All as if its door were on the left half: turned round after if it is not)
 function dwelling(P, c, up) {
-  const { W, D } = P, st = up > 1 ? (P.stair = stairOf(W, D)) : null;
+  const { W, D } = P, st = up > 1 ? flightIn(W, D) : null;
   P.keep(c - 0.7, 0, c + 0.7, 1.25);
-  if (st) { P.keep(...st.zone); P.put(st.id, st.s, st.q, st.a, { free: true }).fixed = true; Object.assign(P, { way: st.mouth, foot: st.foot }); }
+  if (st) climbs(P, st);
   const sm = Math.max(W * 0.54, c + 0.85, W - 4.6), big = W >= 5.8 && D >= 5 && W - sm > 2.1;
   if (big) {
     const qm = D - (D > 8 ? 2.4 : 2);
@@ -231,7 +253,7 @@ function dwelling(P, c, up) {
     kitchen(P, [0, 0, sm, D], ['b', 'r', 'l']);
     P.table([0, 0, sm, D], sm > 4 ? 'mesa_grande' : 'mesa'); P.any([0, 0, sm, D], ['l', 'f'], P.r() < 0.5 ? 'comoda' : 'estanteria');
   } else {
-    const br = W >= (st && st.id === 'stairs' ? 3.9 : 3.3) && D >= 4.6;
+    const br = W >= (st ? 3.9 : 3.3) && D >= 4.6 && !st?.ds;
     if (br) { const s0 = W - 1.75, q0 = D - 2.05; P.wall(s0, q0, s0, D, D - 1.5, D - 0.65); P.wall(s0, q0, W, q0); bath(P, [s0, q0, W, D]); }
     const R = [0, 0, W, br ? D - 2.05 : D];
     kitchen(P, R, st ? ['r', 'b', 'l'] : ['b', 'r', 'l']);
@@ -245,9 +267,9 @@ function dwelling(P, c, up) {
 function stock(P, R, list, n, sides = ['b', 'l', 'r', 'f']) { for (let i = 0, k = Math.floor(P.r(list.length)); i < n; i++) P.any(R, [sides[i % sides.length], ...sides], list[(k + i) % list.length], { end: i % 2 === 1 }); }
 function middle(P, id, a = OUT) { for (const [x, y] of [[0.5, 0.5], [0.5, 0.62], [0.4, 0.55], [0.6, 0.55]]) if (P.put(id, P.W * x, P.D * y, a, { gap: 0.7 })) return true; return false; }
 function others(P, c, up, home) {
-  const { W, D } = P, R = [0, 0, W, D], a = W * D, st = up > 1 ? (P.stair = stairOf(W, D)) : null;
+  const { W, D } = P, R = [0, 0, W, D], a = W * D, st = up > 1 ? flightIn(W, D) : null;
   P.keep(c - 0.8, 0, c + 0.8, 1.4);
-  if (st) { P.keep(...st.zone); P.put(st.id, st.s, st.q, st.a, { free: true }).fixed = true; Object.assign(P, { way: st.mouth, foot: st.foot }); }
+  if (st) climbs(P, st);
   if (home === 'barn') {
     if (a > 26) middle(P, P.r() < 0.5 ? 'cart' : 'hay_pile', P.r() < 0.5 ? IN : OUT);
     P.any(R, ['b', 'l', 'r'], 'hay_pile'); if (a > 45) P.any(R, ['l', 'r', 'b'], 'hay_pile');
@@ -261,8 +283,8 @@ function others(P, c, up, home) {
   } else stock(P, R, ['tool_bench', 'sack', 'goods_crate', 'barril', 'wheelbarrow', 'estanteria', 'sack', 'apple_basket'], Math.min(9, 2 + Math.floor(a / 2.5)));
 }
 // (from the room's own metres to those of its front, which starts further to the left)
-function shift(P, i0) { if (i0) { for (const it of new Set([...P.items, ...P.seats])) it.s += i0; for (const k of ['walls', 'ways']) P[k] = P[k].map(([a, b, c, d]) => [a + i0, b, c + i0, d]); for (const k of ['way', 'foot', 'stand']) if (P[k]) P[k] = [P[k][0] + i0, ...P[k].slice(1)]; } return P; }
-// The ground floor, as cityrooms.js roomOf: { items, seats, walls, ways, way, foot, posts: who is at home }
+function shift(P, i0) { if (i0) { for (const it of new Set([...P.items, ...P.seats])) it.s += i0; for (const k of ['walls', 'ways']) P[k] = P[k].map(([a, b, c, d]) => [a + i0, b, c + i0, d]); for (const k of ['foot', 'stand']) if (P[k]) P[k] = [P[k][0] + i0, ...P[k].slice(1)]; } return P; }
+// The ground floor, as cityrooms.js roomOf: { items, seats, walls, ways, foot (of its stair), posts: who is at home }
 export function homeRoom(o) {
   const W = o.i1 - o.i0, D = o.d, seed = lookOf(o.h).seed + o.part, c = o.c - o.i0, turn = c > W / 2, P = new Plan(W, D, seed), k = turn ? W - c : c;
   if (o.home === 'home') dwelling(P, k, o.up); else others(P, k, o.up, o.home);
@@ -273,20 +295,20 @@ export function homeRoom(o) {
   shift(P, o.i0);
   const posts = P.stand ? [{ s: P.stand[0], q: P.stand[1], fs: 0, fq: -1, act: 'home', c: [P.stand[0], P.stand[1], 0.2, 0.2] }] : [];
   // (the seats are drawn with the rest)
-  return { items: P.items, seats: P.seats, walls: P.walls, ways: P.ways, way: P.way || null, foot: P.foot || null, posts, post: null };
+  return { items: P.items, seats: P.seats, walls: P.walls, ways: P.ways, foot: P.foot || null, posts, post: null };
 }
 // The floors above: floor n of a home as one of the city's flats (cityflats.js): { x, y… (its left corner), w, d, h, floors, home, n }
 export function upperOf(o, n) {
-  const top = o.up - 1; if (n < 1 || n > top || !roomFoot(o)) return null;
+  const top = o.up - 1; if (n < 1 || n > top || !flightOf(o)) return null;
   o.plans ||= []; return (o.plans[n] ||= { x: o.x + o.ux * o.i0, y: o.y + o.uy * o.i0, ux: o.ux, uy: o.uy, vx: o.vx, vy: o.vy, w: o.i1 - o.i0, d: o.d, b0: o.b0, bays: o.bays, bay: o.bay, st: lookOf(o.h).st, h: o.h, floors: top, home: o, n });
 }
-const roomFoot = o => (o.room ||= homeRoom(o)).foot;
 export function upperRoom(U) {
-  const o = U.home, { w: W, d: D, n } = U, seed = lookOf(o.h).seed + o.part + n * 31, c = o.c - o.i0, turn = c > W / 2, P = new Plan(W, D, seed), st = stairOf(W, D), more = n < U.floors, farm = o.home !== 'home';
-  P.keep(...st.zone); if (more) P.put(st.id, st.s, st.q, st.a, { free: true }).fixed = true; else P.hole = st.hole;
-  P.land = more && st.id === 'stairs' ? (st.a === IN ? [1.6, D - 0.6] : [0.55, D - 1.65]) : st.land;   // (where there is another flight over the one that came up, beside it)
-  P.way = st.mouth; P.keep(P.land[0] - 0.4, P.land[1] - 0.45, P.land[0] + 0.8, P.land[1] + 0.45);
-  const side = st.id === 'stairs' && st.a === IN, sm = Math.max(W * 0.5, 2.4), big = W >= 5.6 && D >= 5 && W - sm > 2.1, qm = D - (D > 7 ? D * 0.42 : 2.1), ql = Math.min(side ? D - 4 : more && st.id === 'stairs' ? D - 2.25 : D - 1.9, big ? qm - 1.15 : D);
+  const o = U.home, { w: W, d: D, n } = U, seed = lookOf(o.h).seed + o.part + n * 31, c = o.c - o.i0, turn = c > W / 2, P = new Plan(W, D, seed), st = flightIn(W, D), more = n < U.floors, farm = o.home !== 'home';
+  flightOf(o); const from = holeFrom(o, n), [h0, h1, h2, h3] = flightBox(st, from, st.L + st.T), [x, y] = topOf(st);
+  if (more) climbs(P, st); else (P.solid ||= []).push(flightBox(st, from));
+  // (its landing, and the way off it: along the wall it comes to)
+  P.keep(h0 - 0.06, h1 - 0.06, h2 + 0.06, h3 + 0.06); P.land = [x, y]; if (st.dq) P.keep(0.1, D - st.T, st.s + st.w / 2 + 0.75, D); else P.keep(0, D - st.w - 0.8, st.T, D);
+  const sm = Math.max(W * 0.5, 2.4), big = W >= 5.6 && D >= 5 && W - sm > 2.1, qm = D - (D > 7 ? D * 0.42 : 2.1), ql = Math.min(st.dq ? (more ? st.q - 0.85 : h1 - 0.12) : D - st.w - 0.95, big ? qm - 1.15 : D);
   if (farm) stock(P, [0, 0, W, D], ['sack', 'goods_crate', 'hay_pile', 'barril', 'estanteria', 'apple_basket'], Math.min(12, 3 + Math.floor(W * D / 7)));
   else if (big) {
     P.wall(sm, 0, sm, qm, qm - 1, qm - 0.15); P.wall(sm, qm, sm, D, qm + 0.35, qm + 1.2); P.wall(sm, qm, W, qm);
@@ -295,9 +317,9 @@ export function upperRoom(U) {
     if (ql > 2.5) { P.wall(0, ql, sm, ql, sm - 1.15, sm - 0.3); bedroom(P, [0, 0, sm, ql], P.r() < 0.4); } else P.any([0, 0, sm, D], ['l', 'f'], 'comoda');
   } else if (ql > 2.2) { P.wall(0, ql, W, ql, W - 1.15, W - 0.3); bedroom(P, [0, 0, W, ql], W > 2.9); P.any([1.2, ql, W, D], ['r', 'b'], 'armario'); P.any([1.2, ql, W, D], ['b', 'r'], n % 2 ? 'lavabo' : 'estanteria'); }
   else bedroom(P, [0, 0, W, D], false);
-  P.clear(P.land[0], P.land[1], P.ways.map(w => [(w[0] + w[2]) / 2, (w[1] + w[3]) / 2]));
+  P.clear(P.land[0], P.land[1], [...P.ways.map(w => [(w[0] + w[2]) / 2, (w[1] + w[3]) / 2]), ...(more ? [P.foot] : [])]);
   if (turn) P.mirror();
   const wins = [], low = U.st === 'old' || U.st === 'modern' || U.st === 'long' || U.st === 'today', hw = low ? 0.55 : U.st === 'vera' ? 0.5 : 0.72;
   for (let b = 0; b < U.bays; b++) { const m = (b + 0.5) * U.bay - o.i0, r = Math.min(hw, U.bay * 0.3); if (m - r > 0.2 && m + r < W - 0.2 && !P.walls.some(([a, q]) => q < 0.1 && Math.abs(a - m) < r + 0.1)) wins.push([m - r, m + r, low ? 0.06 : 0.95, 2.2]); }
-  return { items: P.items, seats: P.seats, walls: P.walls, ways: P.ways, wins, hole: P.hole || null, land: P.land, way: P.way, more, exit: [P.land[0] - 0.7, P.land[1]] };
+  return { items: P.items, seats: P.seats, walls: P.walls, ways: P.ways, wins, land: P.land, more };
 }

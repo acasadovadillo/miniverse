@@ -47,7 +47,7 @@ export class City {
     };
   }
   get world() { return this.game.world; }
-  join(w) { if (!w.layers.includes(this.layer)) { w.layers.push(this.layer); this.rooms.flats.join(w); } w.ceilings = () => this.rooms.ceilings(); }
+  join(w) { if (!w.layers.includes(this.layer)) { w.layers.push(this.layer); this.rooms.flats.join(w); } w.ceilings = () => this.rooms.ceilings(); w.homeUp = (x, y, z) => this.rooms.homeUp(x, y, z); }
   entities(sc) { return this.rooms.entities(sc); }
   aimables(p, sc, box) { return this.rooms.aimables(p, sc, box); }
   // Is p within m metres of a block that is open?

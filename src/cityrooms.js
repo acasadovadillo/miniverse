@@ -6,7 +6,7 @@ import { CITY } from './world/city.js';
 import { solidsOf, hull, placeBoxes, bounds, obb } from './world/fit.js';
 import { KINDS, FRONT, PORTAL } from './citylook.js';
 import { grandRoom, grandWalls } from './citygrand.js';
-import { homeRoom, upperRoom } from './homes.js';
+import { homeRoom, upperRoom, upperOf, flightOf, flightBox, riseOf, holeFrom } from './homes.js';
 
 // By kind: along the side walls, at the back, the counter (as many as fit, up to n), in the window, and in the middle where there is room
 const FIT = {
@@ -127,7 +127,8 @@ export function roomOf(o) {
 export function roomWalls(o) {
   if (o.cols) return o.cols;
   if (o.grand) return (o.cols = grandWalls(o, roomOf(o)));
-  const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top, zmax: LOW }); };
+  const high = o.home && flightOf(o) ? riseOf(o, 1) - 0.6 : LOW;   // (as far as those of the floor over it start)
+  const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top, zmax: high }); };
   const a = o.i0 ?? 0, z = o.i1 ?? o.w;   // (a home's room may be narrower than the front that is drawn of it)
   wall(a - 0.1, a + 0.1, 0, o.d); wall(z - 0.1, z + 0.1, 0, o.d); wall(a - 0.1, z + 0.1, o.d - 0.05, o.d + 0.15);
   if (o.home) for (const w of roomOf(o).walls) wall(w[0] - 0.06, w[2] + 0.06, w[1] - 0.06, w[3] + 0.06);
@@ -136,8 +137,8 @@ export function roomWalls(o) {
   for (const it of roomOf(o).items) {
     if (HUNG(it.id) || it.id.startsWith('alfombra')) continue;
     const [x, y] = at(o, it.s, it.q);
-    if (it.id === 'silla' || it.id === 'maceta' || it.id === 'taburete') { L.push({ x, y, r: it.id === 'maceta' ? 0.2 : 0.24, zmax: LOW }); continue; }
-    const b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, free: true, zmax: LOW });
+    if (it.id === 'silla' || it.id === 'maceta' || it.id === 'taburete') { L.push({ x, y, r: it.id === 'maceta' ? 0.2 : 0.24, zmax: Math.min(LOW, high) }); continue; }
+    const b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, free: true, zmax: Math.min(LOW, high) });
   }
   return (o.cols = L);
 }
@@ -174,15 +175,38 @@ export function flatRoom(P) {
   return (P.room = { walls, ways, items, wins, exit: [0.1, Math.max(1, D - 1.5)] });
 }
 // What one runs into in it, on its floor n: its walls, for whoever is up there
-export function flatWalls(P, n) {
-  const L = [], yaw = yawOf(P), z = { zmin: n * 3 - 0.6, zmax: n * 3 + LOW, wall: true, city: true, tall: P.h.y + n * 3 + 3, up: n };
+// (z0: the height of its floor over the ground's there; a home's may start from its door's step; high: how far up its walls go)
+export function flatWalls(P, n, z0 = n * 3, high = LOW) {
+  const y0 = P.h.y + n * 3, L = [], yaw = yawOf(P), z = { zmin: z0 - 0.6, zmax: z0 + high, wall: true, city: true, tall: y0 + 3, up: n };
   const wall = (s0, s1, q0, q1) => { const [x, y] = at(P, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, ...z }); };
   wall(-0.3, 0.1, -0.1, P.d); wall(P.w - 0.1, P.w + 0.3, -0.1, P.d); wall(-0.1, P.w + 0.1, P.d - 0.1, P.d + 0.4); wall(-0.1, P.w + 0.1, -0.3, 0.2);
   for (const [a, b, c, d] of flatRoom(P).walls) wall(Math.min(a, c) - 0.06, Math.max(a, c) + 0.06, Math.min(b, d) - (a === c ? 0 : 0.06), Math.max(b, d) + (a === c ? 0 : 0.06));
-  if (P.home) {   // (a home's floor is furnished, and has a rail round its stair)
-    const R = flatRoom(P);
-    for (const it of R.items) { if (HUNG(it.id)) continue; const [x, y] = at(P, it.s, it.q), B = boxOf(it.id), b = placeBoxes([B], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, ...z, tall: P.h.y + n * 3 + B[4] }); }
-    if (R.hole) wall(R.hole[0], R.hole[2], R.hole[1], R.hole[3]);
+  if (P.home) {   // (a home's floor is furnished)
+    for (const it of flatRoom(P).items) { if (HUNG(it.id) || it.id.startsWith('alfombra')) continue; const [x, y] = at(P, it.s, it.q), B = boxOf(it.id), b = placeBoxes([B], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, ...z, tall: y0 + B[4] }); }
   }
   return L;
+}
+
+// What there is over the ground floor of a home, for whoever is in it (world/scenes.js homeColliders): its flights, that one walks up as a slope
+// (world/storey.js stairFloor), with a rail on their open side; its floors, each with its hole over the flight, a rail across where it starts
+// if no other goes up over it; and their walls and furniture
+export function homeFloors(o) {
+  if (o.over2) return o.over2;
+  const F = flightOf(o), L = [], yaw = yawOf(o), top = o.up - 1;
+  if (!F) return (o.over2 = L);
+  const box = (s0, q0, s1, q1, more) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, city: true, ...more }); };
+  const [x0, y0] = at(o, F.s, F.q), vx = o.ux * F.ds + o.vx * F.dq, vy = o.uy * F.ds + o.vy * F.dq, W = (o.i0 + o.i1) / 2;
+  // (its open side: the one towards the middle of the room; the other is against a wall)
+  const side = (a, b, more) => { const [c, d, e, f] = flightBox(F, a, b); if (F.dq) { const s = F.s < W ? e : c; box(s - 0.03, d, s + 0.03, f, more); } else box(c, d - 0.03, e, d + 0.03, more); };
+  const across = (a, more) => { const [c, d, e, f] = flightBox(F, a, a); box(c - 0.03 * Math.abs(F.ds), d - 0.03 * F.dq, e + 0.03 * Math.abs(F.ds), f + 0.03 * F.dq, more); };
+  for (let n = 1; n <= top; n++) {
+    const B = riseOf(o, n - 1), Z = riseOf(o, n), H = Z - B, a = holeFrom(o, n);
+    box(...flightBox(F), { up: n, top: Z, free: true, stair: { x0, y0, vx, vy, ux: -vy, uy: vx, L: F.L, W: F.w, H, B, near: 1.2 } });
+    box(o.i0, 0, o.i1, o.d, { up: n, top: Z, free: true, deck: Z, near: 1.2, hole: (([c, d, e, f]) => { const [x, y] = at(o, (c + e) / 2, (d + f) / 2); return obb(x, y, (e - c) / 2, (f - d) / 2, yaw); })(flightBox(F, a, F.L)) });
+    side(0, a, { zmin: B - 0.6, zmax: B + H * a / F.L + 0.5, up: n }); side(a, F.L, { zmin: B - 0.6, zmax: Z + LOW, up: n });
+    if (n === 1) across(F.L - 0.05, { zmax: Z - 1, up: 1 });
+    if (n === top) across(a, { zmin: Z - 0.6, zmax: Z + LOW, up: n });
+    for (const c of flatWalls(upperOf(o, n), n, Z, n < top ? riseOf(o, n + 1) - Z - 0.6 : LOW)) L.push(c);
+  }
+  return (o.over2 = L);
 }
