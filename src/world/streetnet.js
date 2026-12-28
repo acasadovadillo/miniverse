@@ -11,6 +11,7 @@
 //   nodesNear(x, y, r), linksNear(x, y, r)
 import { streetsIn, onLand, wayOf, parkOf, STREET, FOOT, ROAD, TRACK } from './city.js';
 import { inBounds } from './village.js';
+import { isAway } from './sheets.js';
 
 const nodes = new Map(), MANY = 5000;
 onLand(() => { nodes.clear(); posts.clear(); });
@@ -104,7 +105,7 @@ const wide = n => n.L.length > 2 && n.L.filter(q => q.l.kind === STREET && q.l.h
 export function lightOf(n) {
   if (n.light !== undefined) return n.light;
   n.light = null;
-  if (!wide(n)) return null;
+  if (!wide(n) || isAway(n.x, n.y)) return null;   // (none in the Vera: there are none for miles round)
   for (const o of nodesNear(n.x, n.y, APART)) if (o !== n && wide(o) && (o.h < n.h || (o.h === n.h && o.k < n.k))) return null;
   // (the first group: the widest street and what goes on from it)
   const m = n.L.reduce((a, q) => (q.l.half > a.l.half + 0.01 ? q : a));

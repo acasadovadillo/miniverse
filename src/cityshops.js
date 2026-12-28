@@ -11,6 +11,7 @@ import { CityFlats } from './cityflats.js';
 import { LOOKS, COPS } from './passers.js';
 import { CityHalls } from './cityhalls.js';
 import { inRects } from './citygrand.js';
+import { isAway } from './world/away.js';
 import { inBull } from './world/bullring.js';
 import { at, yawOf, doorSpan, roomOf } from './cityrooms.js';
 import { SHOPS } from './economy.js';
@@ -18,6 +19,7 @@ import { BUYS } from './bizrules.js';
 import { Person } from './entities.js';
 import { ihash } from './util.js';
 import { hud } from './ui/hud.js';
+import { CAM } from './camera.js';
 import { Audio } from './audio.js';
 import { t, tList } from './i18n.js';
 
@@ -50,7 +52,7 @@ export const shopId = kind => `city_${KINDS[kind]}`;
 export const hoursOf = kind => HOURS[KINDS[kind]] || USUAL;
 // Its name, and who attends in it: { s, q, fs, fq (where they look), shop (what they sell) or act, c: its counter }
 export const titleOf = o => (o.grand ? t(`city.place.${KINDS[o.kind]}`) : SHOPS[shopId(o.kind)].title);
-const postsOf = o => { const R = roomOf(o); return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : undefined, c: [...R.counter] }]); };
+const postsOf = o => { const R = roomOf(o); if (o.home) return R.posts; return (R.posts ||= [{ s: R.post[0], q: R.post[1], fs: 0, fq: -1, shop: shopId(o.kind), act: KINDS[o.kind] === 'tattoo' ? 'tattoo' : undefined, c: [...R.counter] }]); };
 export const opensNow = (kind, h) => hoursOf(kind).some(([a, b]) => h >= a && h < b);
 for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...['fish', 'meat', 'cheese', 'spices', 'post'].map(k => [KINDS.indexOf(k === 'post' ? 'post' : 'market'), k])]) {
   const id = `city_${k}`; let S = null;
@@ -61,8 +63,9 @@ for (const [i, k] of [...KINDS.slice(0, PORTAL).entries(), ...['fish', 'meat', '
 const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 
 // ---------- which ones are open to the player ----------
-const NEAR = 8.5, KEEP = 11, FAR = 16, LOOK = 0.2, FOLK = 6;   // m from its door a shop is made real, and is kept so (and a great building, further); s between looks; how many different people serve
+const NEAR = 8.5, KEEP = 11, FAR = 16, HOME_NEAR = 4.5, HOME_KEEP = 7.5, SHUTS = 4, LOOK = 0.2, FOLK = 6;   // m from its door a shop is made real, and is kept so (and a great building, further; a home, only from by its door: they are one next to another), and how far one goes before a home's door shuts; s between looks; how many different people serve
 const NAMES = { chica: ['Carme', 'Empar', 'Lledó', 'Amparo', 'Neus', 'Rosana'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste'] };
+const NAMES_ES = { chica: ['Pilar', 'Teresa', 'Rosario', 'Carmen', 'Milagros', 'Isabel'], chico: ['Julián', 'Félix', 'Andrés', 'Tomás', 'Eugenio', 'Marcelino'] };
 const SKIN = ['#f0c8a8', '#e8b07a', '#f6c9a0', '#c98a5a'], HAIR = ['#2a1e1e', '#5a3a24', '#8a8480', '#a8442a'], CLOTH = ['#3a5ab8', '#2e8a8a', '#7a3a4a', '#4a4a5a', '#5c6b48', '#8a5a34'];
 export class CityShops {
   constructor(city) { this.city = city; this.open = []; this.lookT = 0; this.floors = new Map(); this.folk = new Map(); this.people = []; this.sold = 0; this.flats = new CityFlats(this); this.halls = new CityHalls(this); }
@@ -75,21 +78,21 @@ export class CityShops {
   // The shop whose floor (x, y) is on, or null (m: that much in from its walls)
   shopAt(x, y, m = 0) {
     const L = this.floors.get(this.city.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK)));
-    if (L) for (const o of L) { const u = x - CITY.x - o.x, v = y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy; if (s >= m && s <= o.w - m && q >= m && q <= o.d - m && (!o.rects || inRects(o, s, q, m))) return o; }
+    if (L) for (const o of L) { const u = x - CITY.x - o.x, v = y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy; if (s >= (o.i0 || 0) + m && s <= (o.i1 ?? o.w) - m && q >= m && q <= o.d - m && (!o.rects || inRects(o, s, q, m))) return o; }
     return null;
   }
   // (their ceilings, for the camera: three/engine.js camHits)
   ceilings() { if (this.flats.up) return [this.flats.ceiling()]; return this.open.length ? this.open.flatMap(o => (o.over ||= (o.zones || [[0, o.w, 0, o.d, o.top - o.f]]).map(([a, c, d, e, h]) => { const [x, y] = at(o, (a + c) / 2, (d + e) / 2), b = obb(x, y, (c - a) / 2, (e - d) / 2, yawOf(o)); return { ...bounds(b), obb: b, wall: true, city: true, ceil: o.f + h }; }))) : null; }
-  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); if (!o && this.city.ready && inBull(x, y, -0.5)) return t('city.place.bullring'); return o ? o.kind === PORTAL ? this.flats.address(o) : titleOf(o) : null; }
+  nameAt(x, y) { if (this.flats.up) return this.flats.title(); const o = this.city.ready && this.shopAt(x, y); if (!o && this.city.ready && inBull(x, y, -0.5)) return t('city.place.bullring'); return o ? o.kind === PORTAL || o.home ? this.flats.address(o) : titleOf(o) : null; }
   // The height of the floor at (x, y), over the sea: a shop's, a hall's, or the house's whose flat one is in; null: none
   floorAt(x, y) { const U = this.flats.up; return U && this.flats.holds(U, x, y, 0.9) ? U.P.h.y : this.shopAt(x, y)?.f ?? null; }
   // What is over tile (tx, ty) on storey n, as a roof: the floor of the flat one is in, or a ceiling
   roofAt(tx, ty, n) { const U = this.flats.up; if (U) return this.flats.holds(U, tx + 0.5, ty + 0.5, 0.8) ? (n < U.n ? 'upper_floor' : 'tejado_gris') : null; return !n && this.shopAt(tx + 0.5, ty + 0.5) ? 'tejado_gris' : null; }
-  isOpen(o) { return o.kind === PORTAL || this.game.gamemode === 'creative' || opensNow(o.kind, ((this.game.days?.hour ?? 12) + 24) % 24); }
+  isOpen(o) { return o.kind === PORTAL || o.home || this.game.gamemode === 'creative' || opensNow(o.kind, ((this.game.days?.hour ?? 12) + 24) % 24); }
   doorOf(o) { const [a, b] = doorSpan(o); return at(o, (a + b) / 2, 0); }
   // The walls that take the place of its front (city.js wall's, put out of the way: 'lid')
   lid(o, on) { for (const c of o.lid || []) { if (!on && !c.was) { c.was = [c.x0, c.x1, c.obb.x]; c.x0 = c.x1 = c.obb.x = 1e9; } else if (on && c.was) { [c.x0, c.x1, c.obb.x] = c.was; c.was = null; } } }
-  shut(o) { o.on = false; this.lid(o, true); for (const w of this.folk.values()) if (w.shop === o) { w.post.who = w.post = null; w.shop = null; } }
+  shut(o) { o.on = o.door = false; this.lid(o, true); for (const w of this.folk.values()) if (w.shop === o) { w.post.who = w.post = null; w.shop = null; } }
   clear() { for (const o of this.open) this.shut(o); this.open.length = 0; this.people.length = 0; }
   // How many at once: each is some fifteen draws (three/cityrooms3d.js)
   get most() { return this.game.view3d?.low ? 2 : 4; }
@@ -105,7 +108,8 @@ export class CityShops {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of this.city.doors.get(this.city.key(cx + i, cy + j)) || []) {
       if (o === this.here) { L.push([-1, o]); continue; }
       const [x, y] = this.doorOf(o), d = Math.hypot(dxOf(x, p.x), y - p.y);
-      if (d < (o.on ? KEEP : NEAR) + (o.grand ? FAR - NEAR : 0) && !this.here && this.isOpen(o)) L.push([d - (o.on ? 1.5 : 0), o]);
+      if (o.door && !this.here && d > SHUTS) { o.door = false; Audio.door?.(); }
+      if (d < (o.home ? (o.on ? HOME_KEEP : HOME_NEAR) : (o.on ? KEEP : NEAR) + (o.grand ? FAR - NEAR : 0)) && !this.here && this.isOpen(o)) L.push([d - (o.on ? 1.5 : 0), o]);
     }
     // (in one of them, that one alone, and those that were open while they are not in the way)
     L.sort((a, b) => a[0] - b[0]);
@@ -115,7 +119,7 @@ export class CityShops {
     for (const o of want) if (!o.on) o.on = true;
     this.open = want;
     // (the way in is free once it is drawn: three/cityrooms3d.js)
-    for (const o of want) if (o.drawn || o === this.here || !g.view3d) this.lid(o, false);
+    for (const o of want) if (o.home) this.lid(o, !o.door); else if (o.drawn || o === this.here || !g.view3d) this.lid(o, false);
     this.staff(p);
   }
   // Who serves: a few people, always the same, that go from one shop to the next (making a person anew costs a tenth of a second)
@@ -124,7 +128,7 @@ export class CityShops {
     // (the posts one may see somebody at, the nearest first: no more than there are people for)
     const L = [];
     for (const o of this.open) {
-      if (o.kind === PORTAL) continue;
+      if (o.kind === PORTAL || (o.home && !o.door && o !== this.here)) continue;
       const [x, y] = this.doorOf(o);
       if (o !== this.here && !(Math.hypot(dxOf(x, p.x), y - p.y) < 6)) continue;
       for (const [i, P] of postsOf(o).entries()) { const [a, b] = at(o, P.s, P.q), d = Math.hypot(dxOf(a, p.x), b - p.y); if (d < 24) L.push({ o, P, i, x: a, y: b, d: d - (P.who ? 1.5 : 0) }); }
@@ -136,7 +140,7 @@ export class CityShops {
       const cop = KINDS[l.o.kind] === 'police'; for (let j = 0; !w && j < (cop ? 2 : FOLK); j++) { const k = cop ? FOLK + (l.i + j) % 2 : (l.o.n + l.i + j) % FOLK, q = this.folk.get(k); if (!q) w = this.hire(k, l.x, l.y); else if (!used.has(q)) w = q; }
       if (!w) continue;
       used.add(w);
-      if (w.post !== l.P) { const o = l.o, P = l.P, N = NAMES[w.look.sex]; if (w.post) w.post.who = null; w.post = P; P.who = w; w.shop = o; w.x = l.x; w.y = l.y; this.face(w); w.name = N[Math.floor(ihash(o.n, 3 + l.i, 41) * N.length)]; }
+      if (w.post !== l.P) { const o = l.o, P = l.P, N = (isAway(l.x, l.y) ? NAMES_ES : NAMES)[w.look.sex]; if (w.post) w.post.who = null; w.post = P; P.who = w; w.shop = o; w.x = l.x; w.y = l.y; this.face(w); w.name = N[Math.floor(ihash(o.n, 3 + l.i, 41) * N.length)]; }
       this.people.push(w);
     }
   }
@@ -154,8 +158,11 @@ export class CityShops {
   aimables(p, sc, box) {
     if (!this.city.ready || sc !== this.game.world) return null;
     const F = this.flats.aimables(p, this.here);
-    if (F) return F;
-    const out = [], o = this.here;
+    if (F && this.flats.up) return F;
+    const out = F || [], o = this.here;
+    if (F && !o.home) return F;
+    // (a home's door, from the street and from inside, if one looks towards it: not through it, from behind one's back)
+    for (const q of this.open) if (q.home) { const [a, b, h] = q.hole, [x, y] = at(q, (a + b) / 2, 0.1); const dx = dxOf(x, p.x), dy = y - p.y, m = Math.hypot(dx, dy); if (m < 2.6 && (m < 0.6 || -dx * Math.sin(CAM.yaw) - dy * Math.cos(CAM.yaw) > m * 0.2)) out.push({ kind: 'sys', o: q, box: { ...obb(nearX(x, p.x), y, (b - a) / 2, 0.12, yawOf(q)), y0: 0, y1: h }, act: () => ({ text: t(q.door ? 'act.door.close' : 'act.door.open'), run: () => this.door(q) }) }); }
     if (o?.on) {
       const R = roomOf(o), yaw = yawOf(o), near = (s, q, m = 5) => { const [x, y] = at(o, s, q); return Math.hypot(dxOf(x, p.x), y - p.y) < m; }, B = (s, q, hs, hq, y0, y1) => { const [x, y] = at(o, s, q); return { ...obb(nearX(x, p.x), y, hs, hq, yaw), y0, y1 }; };
       for (const P of postsOf(o)) {
@@ -175,9 +182,17 @@ export class CityShops {
     }
     return out.length ? out : null;
   }
+  // Whoever lives there asks one in, or says what there is to see round about
+  async greet(o, w) {
+    const g = this.game, p = g.player, L = tList(o.home === 'public' ? 'city.home.office' : isAway(p.x, p.y) ? 'city.home.vera' : 'city.home.hello');
+    if (g.busy || g.law?.jailed) return;
+    w.faceTo(dxOf(p.x, w.x), p.y - w.y); g.social?.emote?.(w, 'nod'); g.busy = true;
+    try { await hud.say(w.name, [L[(o.n + w.said++) % (L.length || 1)] || ''], { e: w }); } finally { g.busy = false; if (w.shop) this.face(w); }
+  }
   tellHours(o) { hud.toast(t('city.shop.hours', { hours: hoursOf(o.kind).map(([a, b]) => `${clock(a)}–${clock(b)}`).join(', ') })); Audio.click?.(); }
   serve(o, P, w) {
     if (!w || w.post !== P) return null;
+    if (P.act === 'home') return { text: t('city.shop.talk', { name: w.name }), run: () => { this.greet(o, w); } };
     if (P.act && P.act !== 'tattoo') return this.halls.serve(o, P, w);
     const tattoo = P.act === 'tattoo';
     return { text: t(tattoo ? 'city.shop.tattoo' : 'city.shop.talk', { name: w.name }), run: () => { this.buy(o, w, tattoo); }, alt: tattoo ? { text: t('city.shop.things', { name: w.name }), run: () => { this.buy(o, w, false); } } : undefined };
@@ -193,6 +208,12 @@ export class CityShops {
     try { await hud.say(w.name, [L[w.said++ % (L.length || 1)] || ''], { e: w }); } finally { g.busy = false; if (w.shop) this.face(w); }
     if (this.here !== o || !w.post?.shop) return;
     this.sold++; g.onShop?.(w.post.shop);
+  }
+  // A home's door, opened or shut by hand. (Not on oneself: from the middle of the doorway it stays open)
+  door(o) {
+    const p = this.game.player, u = dxOf(p.x, CITY.x) - o.x, v = p.y - CITY.y - o.y, s = u * o.ux + v * o.uy, q = u * o.vx + v * o.vy;
+    if (o.door && q > -0.4 && q < 0.65 && s > o.hole[0] - 0.3 && s < o.hole[1] + 0.3) return;
+    o.door = !o.door; Audio.door?.(); this.lid(o, !o.door); this.lookT = 0;
   }
   seat(o, s) {
     const g = this.game, [x, y] = at(o, s.s, s.q);

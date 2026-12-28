@@ -603,9 +603,13 @@ export const groundDetail = () => (DETAIL ||= { grass: { value: grassDetail() },
 // (what multiplies the ground's colour at the end: the knob to calibrate it without touching the light or the tone
 // curve)
 export const GROUND_GAIN = { value: 1.0 };
+// The floors of the homes that are open (cityrooms3d.js): inside them the ground is not drawn. Up to four: [corner, axis], [from, to, depth]
+const FLOORS = 4, FLOOR_A = { value: Array.from({ length: FLOORS }, () => new THREE.Vector4()) }, FLOOR_B = { value: Array.from({ length: FLOORS }, () => new THREE.Vector4()) }, FLOOR_N = { value: 0 };
+export function setFloors(list, at) { let n = 0; for (const o of list) if (o.home && o.drawn && n < FLOORS) { FLOOR_A.value[n].set(at.x + o.x, at.y + o.y, o.ux, o.uy); FLOOR_B.value[n++].set(o.i0 + 0.02, o.i1 - 0.02, o.d, 0); } FLOOR_N.value = n; }
+const FLOOR_GLSL = `for (int i = 0; i < ${FLOORS}; i++) { if (i >= uFloorN) break; vec2 fd = vGP.xz - uFloorA[i].xy; float fs = dot(fd, uFloorA[i].zw), fq = dot(fd, vec2(uFloorA[i].w, -uFloorA[i].z)); if (fs > uFloorB[i].x && fs < uFloorB[i].y && fq > 0.0 && fq < uFloorB[i].z) discard; }\n`;
 function groundMaterial(map) {
   const m = mat({ roughness: 0.96, map }), D = groundDetail();
-  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos-c' : 'suelo-v3-c');
+  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos-d' : 'suelo-v3-d');
   m.onBeforeCompile = (sh, r) => {
     // (the contact shadow: it reads the world position the detail already declares, without another varying. Only in
     // the game's renderer; the order with what is below does not matter, each one leaves '#include <common>' before its
@@ -617,6 +621,7 @@ function groundMaterial(map) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, ${REFL ? 'uWetGloss' : '0.42'}, uWet * 0.75);   // (mojado: brilla un poco)`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n        diffuseColor.rgb *= 1.0 - 0.24 * uWet;   // (y más oscuro)');
     if (SUELO_V2) { oldDetail(sh); return; }
+    sh.uniforms.uFloorA = FLOOR_A; sh.uniforms.uFloorB = FLOOR_B; sh.uniforms.uFloorN = FLOOR_N;
     sh.uniforms.rockMap = D.rock; sh.uniforms.rockCol = D.rockCol; sh.uniforms.uGain = GROUND_GAIN;
     if (CAUSTICS) { CAUST.map.value ||= causticMap(); sh.uniforms.uCaust = CAUST.k; sh.uniforms.uCaustT = CAUST.t; sh.uniforms.caustMap = CAUST.map; }
     if (BEDFIX) sh.uniforms.uUnder = CAUST.u;
@@ -636,9 +641,9 @@ function groundMaterial(map) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGP;\nvarying vec3 vGN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGN = mat3(modelMatrix) * objectNormal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D grassMap;\nuniform sampler2D soilMap;\nuniform sampler2D rockMap;\nuniform vec3 rockCol;\nuniform float uGain;\nuniform vec3 uMean;\nvarying vec3 vGP;\nvarying vec3 vGN;\n' + NOISE + (CAUSTICS ? 'uniform float uCaust;\nuniform float uCaustT;\nuniform sampler2D caustMap;\n' : '') + (BEDFIX ? 'uniform float uUnder;\n' : ''))
+      .replace('#include <common>', '#include <common>\nuniform vec4 uFloorA[4];\nuniform vec4 uFloorB[4];\nuniform int uFloorN;\nuniform sampler2D grassMap;\nuniform sampler2D soilMap;\nuniform sampler2D rockMap;\nuniform vec3 rockCol;\nuniform float uGain;\nuniform vec3 uMean;\nvarying vec3 vGP;\nvarying vec3 vGN;\n' + NOISE + (CAUSTICS ? 'uniform float uCaust;\nuniform float uCaustT;\nuniform sampler2D caustMap;\n' : '') + (BEDFIX ? 'uniform float uUnder;\n' : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, 0.82, rockK);   // (la roca, algo menos mate)')
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <map_fragment>', `${FLOOR_GLSL}#include <map_fragment>
         vec3 base = diffuseColor.rgb;
         // (what is laid in the city, by the alpha of its paint, ground.js: urb 1 slabs or tarmac, tarK 1 tarmac)
         float urb = 1.0 - smoothstep(0.93, 0.985, sampledDiffuseColor.a), tarK = 1.0 - smoothstep(0.85, 0.91, sampledDiffuseColor.a);

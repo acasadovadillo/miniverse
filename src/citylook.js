@@ -6,7 +6,9 @@ export const GROUND = 3, FLOOR = 3;   // m: how high the ground floor is, and ea
 export const heightOf = n => n * FLOOR;
 
 // The pictures of the fronts, by their layer (city3d.js paints them)
-export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, N: 67 };
+export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, vera: 67, vdoor: 69, vwin: 70, vbare: 71, masonry: 72, barn: 73, lattice: 74, gate: 75, N: 76 };
+// (from vera on, those of the villages of the Vera and of the small towns: the timber frame of the floors above, two of them; the ground floor's
+// door, window and bare wall; rough stone, a barn's door in it, the brick lattice of the sheds where tobacco dries, and a gate of sheet)
 // (the shops' fronts, with their door: the first six at shop, the next six at MORE, the tattooist's at tattoo; from window on, the
 // same shops' second bay, all window)
 export const MORE = 44;
@@ -15,25 +17,40 @@ export const SIGNS = [['Moda Enmig', '#6d2430'], ['Forn de Pa', '#7a4a22'], ['Ll
 // ---------- the houses ----------
 export const PAINT = {
   old: ['#efdfbf', '#e8c79c', '#dfb48c', '#f0ead9', '#d9c6a4', '#e2b59b', '#e9e2d0'], modern: ['#e9d3a6', '#c9d2c0', '#e6bfae', '#b9c7cf', '#f1e6cf'], plain: ['#f1ede3', '#e7dcc6', '#dcd3c4', '#efd9b9', '#e4d2b4'],
-  long: ['#e9e4d8', '#d8cfbf', '#cfc4b2', '#e4dac8', '#d9c3a8'], brick: ['#ffffff'], today: ['#f2f1ed', '#dcdad4', '#c9c3b8', '#e9e2d6'], glass: ['#ffffff'], plant: ['#dcd9cf', '#cfd3d2', '#d8cdb8'],
+  long: ['#e9e4d8', '#d8cfbf', '#cfc4b2', '#e4dac8', '#d9c3a8'], brick: ['#ffffff'], today: ['#f2f1ed', '#dcdad4', '#c9c3b8', '#e9e2d6'], glass: ['#ffffff'], plant: ['#dcd9cf', '#cfd3d2', '#d8cdb8'], vera: ['#f4efe2', '#efe6d2', '#e9d9bb', '#f6f3ea', '#dcc7a4'],
 };
-export const BAY = { old: 3, modern: 3, plain: 3.2, long: 4.2, brick: 3.4, today: 3.8, glass: 3.4, plant: 6 };
+export const BAY = { old: 3, modern: 3, plain: 3.2, long: 4.2, brick: 3.4, today: 3.8, glass: 3.4, plant: 6, vera: 3.1 };
 export const AWN = ['#8f2f36', '#2f5b45', '#2e4c6b', '#c79a43', '#d9d2c2'];
-// How a house looks, by its year, its use and its height: { st (its style), tint, bay, seed, shop (shops below), roof }
+// How a house looks, by its year, its use and its height: { st (its style), tint, bay, seed, shop (shops below), roof }. h.rural: 'town' in a small
+// town, whose ground floors are homes and not shops; 'vera' in the Vera of Cáceres (world/away.js), with its own way of building
 export function lookOf(h) {
   if (h.look) return h.look;
   const s = h.seed, r = ihash(s, 1, 9), top = h.parts.reduce((m, p) => Math.max(m, p.up), 0), y = h.year;
+  if (h.rural === 'vera' && !h.own) return (h.look = veraLook(h, s, r, top, y));
   const st = h.use === 1 || h.use === 2 ? 'plant' : h.use >= 4 && y > 1985 ? 'glass' : y < 1900 ? 'old' : y < 1942 ? (top > 2 && r < 0.45 ? 'modern' : 'old') : y < 1960 ? 'plain' : y < 1984 ? (top < 3 ? 'plain' : r < 0.42 ? 'long' : r < 0.72 ? 'brick' : 'plain') : y < 2002 ? (r < 0.5 ? 'brick' : r < 0.75 ? 'long' : 'today') : 'today';
   const P = PAINT[st];
   if (h.own?.look) { const o = h.own.look; return (h.look = { top, bay: BAY[o.st], seed: s % 977, roof: o.st === 'glass' ? L.gravel : L.teja, ...o }); }
-  return (h.look = { st, top, tint: P[Math.floor(ihash(s, 2, 9) * P.length)], bay: BAY[st], seed: s % 977, shop: st !== 'plant' && (h.use === 3 || (top > 2 && ihash(s, 3, 9) < 0.72)), roof: st === 'plant' ? L.sheet : (st === 'old' || (st === 'plain' && top < 3)) && top < 5 ? L.teja : ihash(s, 4, 9) < 0.55 ? L.tile : L.gravel });
+  return (h.look = { st, top, tint: P[Math.floor(ihash(s, 2, 9) * P.length)], bay: BAY[st], seed: s % 977, shop: st !== 'plant' && (h.use === 3 || (top > 2 && ihash(s, 3, 9) < (h.rural ? 0.06 : 0.72))), roof: st === 'plant' ? L.sheet : (st === 'old' || (st === 'plain' && top < 3)) && top < 5 ? L.teja : ihash(s, 4, 9) < 0.55 ? L.tile : L.gravel });
+}
+
+// The old houses of the Vera, of a timber frame and adobe over a ground floor of stone, whitewashed; the plain ones of the last century; and,
+// for the fields, barns of stone, the sheds of brick lattice where tobacco dries, and those of sheet. All of them under tiles
+function veraLook(h, s, r, top, y) {
+  const o = (st, k = {}) => { const P = PAINT[st]; return { st, top, tint: P[Math.floor(ihash(s, 2, 9) * P.length)], bay: BAY[st], seed: s % 977, shop: h.use === 3 || (h.use === 0 && top > 1 && ihash(s, 3, 9) < 0.02), roof: L.teja, ...k }; };
+  if (h.use === 1 || h.use === 2) return y < 1945 ? o('plant', { low: L.masonry, hi: L.masonry, step: 4, tint: '#ffffff' }) : y < 1995 && r < (h.use === 2 ? 0.6 : 0.2) ? o('plant', { low: L.lattice, hi: L.lattice, step: 3, tint: '#ffffff' }) : y < 1975 ? o('plant', { low: L.masonry, hi: L.masonry, step: 4, tint: '#ffffff' }) : o('plant', { roof: L.sheet });
+  if (h.use >= 4) return y < 1950 ? o('vera') : o('plain');
+  if (top > 3) return o(y < 1950 ? 'vera' : r < 0.5 ? 'brick' : 'long');
+  return y < 1955 ? o('vera') : r < 0.2 ? o('brick') : o('plain');
 }
 
 // ---------- the ground floors ----------
 // The kinds of shop, as SIGNS: 0 clothes, 1 bakery, 2 books, 3 pharmacy, 4 wine, 5 fruit, 6 shoes, 7 optician, 8 watches, 9 hardware,
 // 10 café, 11 flowers, 12 tattooist. Its front (with the door), and the bay beside it (a window)
-export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre', 'police', 'dealer'];   // (from market on, the great buildings: citygrand.js)
+// (the same signs in Spanish, for the shops of the Vera)
+export const SIGNS_ES = ['Modas', 'Panadería', 'Librería', 'Farmacia', 'Bodega', 'Frutería', 'Zapatería', 'Óptica', 'Relojería', 'Ferretería', 'Bar', 'Floristería', 'Tatuajes'];
+export const KINDS = ['clothes', 'bakery', 'books', 'chemist', 'cellar', 'fruit', 'shoes', 'optician', 'watches', 'hardware', 'cafe', 'flowers', 'tattoo', 'portal', 'market', 'church', 'town_hall', 'casino', 'post', 'theatre', 'police', 'dealer', 'home'];   // (from market on, the great buildings: citygrand.js)
 export const PORTAL = 13;   // (not a shop: the hall of a house, in by its street door)
+export const HOME = 22;     // (nor this one: a home, a shed, a workshop: homes.js)
 export const frontLayer = k => (k < 6 ? L.shop + k : k < 12 ? MORE + k - 6 : L.tattoo), windowLayer = k => L.window + k;
 // Where a shop's front has its things, in parts of the bay with the door: its window from A to B, its door from C to D; and, in parts of
 // its height, the foot of the window, the lintel and the sign (S0 to S1)
@@ -116,24 +133,24 @@ export function shopsOf(h, ground, n0, grand = null) {
   h.shops = [];
   const K = lookOf(h);
   if (h.own) { const o = grand?.(h, ground, n0 + 1); if (o) h.shops.push(o); return o ? n0 + 1 : n0; }
-  h.parts.forEach((p, pi) => { const D = doorOf(h, p), o = D && hallOf(h, p, pi, D, ground); if (o) { o.n = ++n0; h.shops.push(o); } });
+  if (!h.rural || K.top > 3) h.parts.forEach((p, pi) => { const D = doorOf(h, p), o = D && hallOf(h, p, pi, D, ground); if (o) { o.n = ++n0; h.shops.push(o); } });
   if (!K.shop) return n0;
   h.parts.forEach((p, pi) => {
-    const D = doorOf(h, p);
+    const D = doorOf(h, p); let made = 0;
     p.walls.forEach(([from, kind, ax, ay, bx, by], i) => {
       const l = Math.hypot(bx - ax, by - ay);
       if (from || kind || l < 1.7) return;
       const nb = Math.max(1, Math.round(l / K.bay)), s = l / nb, ux = (ax - bx) / l, uy = (ay - by) / l, vx = -(by - ay) / l, vy = (bx - ax) / l, door = D && D[0] === i ? D[1] : -1;
-      if (s < 2.5) return;
+      if (s < 2.5 || (h.rural && made)) return;
       for (let b = 0; b < nb;) {
-        if (b === door) { b++; continue; }
+        if (b === door || (h.rural && made)) { b++; continue; }
         const r = ihash(K.seed, i * 64 + b, 7), two = b + 1 < nb && b + 1 !== door && s < 3.7 ? 2 : 1;
-        if (r < 0.2) { b += 1; continue; }   // (to let: its shutter down)
+        if (r < 0.2 && !h.rural) { b += 1; continue; }   // (to let: its shutter down)
         const at = two === 2 && ihash(K.seed, i * 64 + b, 8) < 0.5 ? 1 : 0, o = { n: 0, kind: 0, part: pi, wall: i, b0: b, bays: two, at, x: bx + ux * b * s, y: by + uy * b * s, ux, uy, vx, vy, w: s * two, d: 0, bay: s, f: 0, top: h.y + GROUND, h };
         b += two;
         if (!settle(o, p, ground, DEEP, LEAST)) continue;
         o.n = ++n0; o.kind = ihash(K.seed, i * 64 + b, 9) < 0.025 ? 12 : Math.floor(ihash(K.seed, i * 64 + b, 10) * 12);
-        h.shops.push(o);
+        h.shops.push(o); made++;
       }
     });
   });

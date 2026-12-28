@@ -10,7 +10,10 @@ import { CHUNK } from './world/gen.js';
 import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
 import { OWN, FADRI } from './three/monuments3d.js';
-import { heightOf, shopsOf, meet } from './citylook.js';
+import { heightOf, shopsOf, meet, PORTAL } from './citylook.js';
+import { homeOf } from './homes.js';
+import { TOWNS } from './world/towns.js';
+import { isAway } from './world/away.js';
 import { grandOf } from './citygrand.js';
 import { roomWalls, at, yawOf } from './cityrooms.js';
 import { obb, bounds } from './world/fit.js';
@@ -118,16 +121,16 @@ export class City {
     for (let n = uv(), x0 = 0, y0 = 0; n > 0; n--) {
       x0 += vi(); y0 += vi(); const t = B[k++], u = X + x0 / 10, v = Y + y0 / 10, x = Math.floor(CITY.x + u) + 0.5, y = Math.floor(CITY.y + v) + 0.5;
       if (n % 300 === 0) yield;
-      // (in most streets, the orange trees of the Plana; in the others and in the parks, planes and hackberries)
+      // (in most streets, the orange trees of the Plana; in the others and in the parks, planes and hackberries; in the Vera, oaks)
       if (tower(u, v)) continue;
-      const s = t === 0 && streetAt(x, y, 14), kind = s && s.s.half < 3.5 && ihash(s.s.name.length, s.s.id >> 3, 5) < 0.6 ? 'fruit' : TREES[t] || 'oak';
+      const s = t === 0 && streetAt(x, y, 14), vera = isAway(x, y), kind = vera ? (t === 1 ? 'pine' : 'oak') : s && s.s.half < 3.5 && ihash(s.s.name.length, s.s.id >> 3, 5) < 0.6 ? 'fruit' : TREES[t] || 'oak';
       this.put(b, this.trees, chunk(u, v), { kind, x, y, key: `${x.toFixed(2)},${y.toFixed(2)}`, col: { x, y, r: 0.3 } });
     }
     let shopN = ((b.i & 31) * 32 + (b.j & 31)) * 16384;   // (a shop's number: the same for everybody, whichever blocks they have open)
     const grand = [];
     for (let left = uv(), cc = 0; left > 0; left--) {
       cc = uv();
-      const ci = b.i * NC + cc % NC, cj = b.j * NC + Math.floor(cc / NC), cell = { houses: [], ox: ci * SIDE, oy: cj * SIDE, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, N = uv();
+      const ci = b.i * NC + cc % NC, cj = b.j * NC + Math.floor(cc / NC), cell = { houses: [], ox: ci * SIDE, oy: cj * SIDE, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, N = uv(), rural = ruralAt(CITY.x + cell.ox, CITY.y + cell.oy);
       for (let n = 0; n < N; n++) {
         const id = `${ci},${cj}/${n}`, h = { y: 0, year: 1700 + uv() * 5, use: uv(), seed: ((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663)) + n * 17) >>> 1, id, parts: [], own: OWN[id] || null };
         let px = cell.ox * 10, py = cell.oy * 10;
@@ -141,9 +144,11 @@ export class City {
           for (let w = uv(); w > 0; w--) { const t = uv(), ax = px += vi(), ay = py += vi(), bx = px += vi(), by = py += vi(); p.walls.push([t >> 2, t & 3, ax / 10, ay / 10, bx / 10, by / 10]); }
           h.parts.push(p);
         }
-        h.y = floorOf(h, ground);
+        h.y = floorOf(h, ground); h.rural = rural;
         if (h.own) { this.monuments.set(id, h); b.monuments.push(id); }
         shopN = shopsOf(h, ground, shopN, grandOf);
+        // (and every other house, a door to its own ground floor: homes.js)
+        if (!h.own && !h.shops.some(o => o.kind === PORTAL)) { const o = homeOf(h, ground, shopN + 1); if (o) { h.shops.push(o); shopN++; } }
         for (const o of h.shops) { this.shops.set(o.n, o); b.shops.push(o); this.rooms.put(o, b); if (o.grand) grand.push(o); }
         this.b = b; h.parts.forEach((p, pi) => !(h.id === BULL.id && BULL.parts.includes(pi)) && p.walls.forEach((W, wi) => { if (W[0] === 0) this.fence(W, h, p, h.shops.filter(o => o.part === pi && o.wall === wi).sort((a, b) => a.b0 - b.b0)); }));
         cell.houses.push(h);
@@ -186,7 +191,7 @@ export class City {
     const L1 = s1 - s0, n = Math.ceil(L1 / PIECE), ux = (bx - ax) / l, uy = (by - ay) / l, vx = -uy, vy = ux, hx = L1 / n / 2 + (lid ? 0 : 0.04), made = [];
     for (let i = 0; i < n; i++) {
       const t = s0 + L1 * (i + 0.5) / n, band = { x: ax + ux * (t - hx), y: ay + uy * (t - hx), ux, uy, vx, vy, w: hx * 2, d: THICK * 2 };
-      const hy = !lid && h.shops.some(o => meet(o, band)) ? 0.1 : THICK, x = CITY.x + ax + ux * t + vx * hy, y = CITY.y + ay + uy * t + vy * hy, ex = Math.abs(ux) * hx + Math.abs(vx) * hy, ey = Math.abs(uy) * hx + Math.abs(vy) * hy;
+      const hy = lid ? (lid.home ? 0.1 : THICK) : h.shops.some(o => meet(o, band)) ? 0.1 : THICK, x = CITY.x + ax + ux * t + vx * hy, y = CITY.y + ay + uy * t + vy * hy, ex = Math.abs(ux) * hx + Math.abs(vx) * hy, ey = Math.abs(uy) * hx + Math.abs(vy) * hy;
       const c = { x0: x - ex, y0: y - ey, x1: x + ex, y1: y + ey, obb: { x, y, hx, hy, ux, uy, vx, vy }, wall: true, city: true, tall: h.y + heightOf(up) }, k = this.key(Math.floor(x / CHUNK), Math.floor(y / CHUNK));
       this.put(this.b, this.walls, k, c); made.push(c);
     }
@@ -238,11 +243,19 @@ export class City {
     return null;
   }
 }
+// Is it a small town, or the open country ('town'), or the Vera of Cáceres ('vera')? null: a city, whose ground floors are shops
+function ruralAt(x, y) {
+  if (isAway(x, y)) return 'vera';
+  let r = 0, best = 700;
+  for (const q of TOWNS) { const d = Math.hypot(q.x - x, q.y - y) - q.r; if (d < best) { best = d; r = q.r; } }
+  return r < 560 ? 'town' : null;
+}
 // The floor a house stands at: the ground's by its fronts, so that its street door is a step up at most (the shops have each their own)
 function floorOf(h, ground) {
   const L = [];
-  for (const p of h.parts) for (const [from, kind, ax, ay, bx, by] of p.walls) { if (from || kind > 1) continue; const l = Math.hypot(bx - ax, by - ay); if (l < 1.5) continue; const n = Math.max(1, Math.round(l / 6)), ox = (by - ay) / l * 0.6, oy = -(bx - ax) / l * 0.6; for (let i = 0; i < n; i++) L.push([ground(ax + (bx - ax) * (i + 0.5) / n + ox, ay + (by - ay) * (i + 0.5) / n + oy), kind]); }
+  for (const p of h.parts) for (const [from, kind, ax, ay, bx, by] of p.walls) { if (from || kind > 1) continue; const l = Math.hypot(bx - ax, by - ay); if (l < 1.5) continue; const n = Math.max(1, Math.round(l / 4)), ox = (by - ay) / l * 0.6, oy = -(bx - ax) / l * 0.6; for (let i = 0; i < n; i++) L.push([ground(ax + (bx - ax) * (i + 0.5) / n + ox, ay + (by - ay) * (i + 0.5) / n + oy), kind]); }
   if (!L.length) { const r = h.parts[0].rings[0]; return ground(r[0], r[1]) + 0.05; }
+  h.base = L.reduce((m, q) => Math.min(m, q[0]), 1e9) - 0.5;   // (how far down its walls have to go: city3d.js foot)
   const F = L.filter(q => q[1] === 0).map(q => q[0]), S = (F.length ? F : L.map(q => q[0])).sort((a, b) => a - b);
   return Math.round((S[Math.floor(S.length * 0.6)] + 0.08) * 100) / 100;
 }

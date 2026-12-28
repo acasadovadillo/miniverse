@@ -6,6 +6,7 @@ import { CITY } from './world/city.js';
 import { solidsOf, hull, placeBoxes, bounds, obb } from './world/fit.js';
 import { KINDS, FRONT, PORTAL } from './citylook.js';
 import { grandRoom, grandWalls } from './citygrand.js';
+import { homeRoom, upperRoom } from './homes.js';
 
 // By kind: along the side walls, at the back, the counter (as many as fit, up to n), in the window, and in the middle where there is room
 const FIT = {
@@ -37,6 +38,7 @@ export const at = (o, s, q) => [CITY.x + o.x + o.ux * s + o.vx * q, CITY.y + o.y
 export function roomOf(o) {
   if (o.room) return o.room;
   if (o.grand) return (o.room = grandRoom(o));
+  if (o.home) return (o.room = homeRoom(o));
   if (o.kind === PORTAL) return (o.room = hallRoom(o));
   const F = fitOf(o), W = o.w, D = o.d, items = [], seats = [], [d0, d1] = doorSpan(o), doorRight = d0 > W / 2;
   // (put by the middle of what it takes up, from s, q)
@@ -77,11 +79,13 @@ export function roomWalls(o) {
   if (o.cols) return o.cols;
   if (o.grand) return (o.cols = grandWalls(o, roomOf(o)));
   const L = [], yaw = yawOf(o), [d0, d1] = doorSpan(o), wall = (s0, s1, q0, q1) => { const [x, y] = at(o, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, wall: true, city: true, tall: o.top, zmax: LOW }); };
-  wall(-0.1, 0.1, 0, o.d); wall(o.w - 0.1, o.w + 0.1, 0, o.d); wall(-0.1, o.w + 0.1, o.d - 0.05, o.d + 0.15);
+  const a = o.i0 ?? 0, z = o.i1 ?? o.w;   // (a home's room may be narrower than the front that is drawn of it)
+  wall(a - 0.1, a + 0.1, 0, o.d); wall(z - 0.1, z + 0.1, 0, o.d); wall(a - 0.1, z + 0.1, o.d - 0.05, o.d + 0.15);
+  if (o.home) for (const w of roomOf(o).walls) wall(w[0] - 0.06, w[2] + 0.06, w[1] - 0.06, w[3] + 0.06);
   if (d0 > 0.02) wall(-0.05, d0, 0, PIER);
   if (o.w - d1 > 0.02) wall(d1, o.w + 0.05, 0, PIER);
   for (const it of roomOf(o).items) {
-    if (HUNG(it.id)) continue;
+    if (HUNG(it.id) || it.id.startsWith('alfombra')) continue;
     const [x, y] = at(o, it.s, it.q);
     if (it.id === 'silla' || it.id === 'maceta' || it.id === 'taburete') { L.push({ x, y, r: it.id === 'maceta' ? 0.2 : 0.24, zmax: LOW }); continue; }
     const b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, free: true, zmax: LOW });
@@ -103,6 +107,7 @@ function hallRoom(o) {
 // and the kitchen, along the back; exit: [s, q], its door, in its left wall. Its windows, one a bay: wins: [[s0, s1, y0, y1]…]
 export function flatRoom(P) {
   if (P.room) return P.room;
+  if (P.home) return (P.room = upperRoom(P));
   const W = P.w, D = P.d, walls = [], items = [], big = W >= 6.4 && D >= 6.4, sm = big ? Math.max(W * 0.52, W - 4.4) : Math.max(2.2, W - 2.3), qm = D - (big ? 2.5 : 2.1), low = P.st === 'old' || P.st === 'modern' || P.st === 'long' || P.st === 'today';
   // (a wall between rooms from a to b, along s or along q, with a way through from o0 to o1)
   const cut = (x0, y0, x1, y1, o0, o1) => { const alongQ = x0 === x1; if (alongQ) { if (o0 - y0 > 0.05) walls.push([x0, y0, x0, o0]); if (y1 - o1 > 0.05) walls.push([x0, o1, x0, y1]); } else { if (o0 - x0 > 0.05) walls.push([x0, y0, o0, y0]); if (x1 - o1 > 0.05) walls.push([o1, y0, x1, y0]); } };
@@ -125,5 +130,10 @@ export function flatWalls(P, n) {
   const wall = (s0, s1, q0, q1) => { const [x, y] = at(P, (s0 + s1) / 2, (q0 + q1) / 2), b = obb(x, y, (s1 - s0) / 2, (q1 - q0) / 2, yaw); L.push({ ...bounds(b), obb: b, ...z }); };
   wall(-0.3, 0.1, -0.1, P.d); wall(P.w - 0.1, P.w + 0.3, -0.1, P.d); wall(-0.1, P.w + 0.1, P.d - 0.1, P.d + 0.4); wall(-0.1, P.w + 0.1, -0.3, 0.2);
   for (const [a, b, c, d] of flatRoom(P).walls) wall(Math.min(a, c) - 0.06, Math.max(a, c) + 0.06, Math.min(b, d) - (a === c ? 0 : 0.06), Math.max(b, d) + (a === c ? 0 : 0.06));
+  if (P.home) {   // (a home's floor is furnished, and has a rail round its stair)
+    const R = flatRoom(P);
+    for (const it of R.items) { if (HUNG(it.id)) continue; const [x, y] = at(P, it.s, it.q), b = placeBoxes([boxOf(it.id)], x, y, yaw + it.a)[0]; L.push({ ...bounds(b), obb: b, ...z }); }
+    if (R.hole) wall(R.hole[0], R.hole[2], R.hole[1], R.hole[3]);
+  }
   return L;
 }

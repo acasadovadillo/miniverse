@@ -17,6 +17,7 @@ import { POLICE } from './carshapes.js';
 import { townSize } from './world/towns.js';
 import { newId, track } from './townshare.js';
 import { titleOf } from './cityshops.js';
+import { PORTAL } from './citylook.js';
 import { ITEMS } from './items.js';
 import { nearX } from './world/planet.js';
 import { fullLook } from './looks.js';
@@ -467,7 +468,7 @@ export class Passers {
   // The places one may ask for: the great buildings by here, and the nearest shop of a few kinds
   places(p) {
     const S = this.game.city?.shops, by = new Map(); if (!S) return [];
-    for (const o of S.values()) { const [x, y] = this.game.city.rooms.doorOf(o), d = Math.hypot(x - p.x, y - p.y), had = by.get(o.kind); if (d < 900 && (!had || d < had.d)) by.set(o.kind, { o, x, y, d }); }
+    for (const o of S.values()) { if (o.kind === PORTAL || o.home) continue; const [x, y] = this.game.city.rooms.doorOf(o), d = Math.hypot(x - p.x, y - p.y), had = by.get(o.kind); if (d < 900 && (!had || d < had.d)) by.set(o.kind, { o, x, y, d }); }
     const L = [...by.values()].filter(q => q.d > 12).sort((a, b) => (b.o.grand ? 1 : 0) - (a.o.grand ? 1 : 0) || a.d - b.d);
     return L.slice(0, 6).map(q => ({ ...q, title: titleOf(q.o) }));
   }

@@ -12,16 +12,18 @@ import { GFX } from '../settings.js';
 import { CITY } from '../world/city.js';
 import { monuments } from './monuments3d.js';
 import { SIDE, cellKey } from '../city.js';
-import { L, MORE, SIGNS, AWN, GROUND, FLOOR, heightOf, lookOf, doorOf, frontLayer, windowLayer, PORTAL } from '../citylook.js';
+import { isAway } from '../world/away.js';
+import { besideLayer } from '../homes.js';
+import { L, MORE, SIGNS, SIGNS_ES, AWN, GROUND, FLOOR, heightOf, lookOf, doorOf, frontLayer, windowLayer, PORTAL } from '../citylook.js';
 
 const S = 256, NEAR = 58, FAR = 175, BUDGET = 3;   // px of a picture; m from which one sees what stands out, and the houses at all (by the view distance); ms a frame
 
 // ---------- the pictures ----------
 // The colour of each layer, and in its alpha what it is: 1 a wall (it takes the colour of its house), ½ anything else, 0 glass
-let stack = null;
-function* paintStack() {
+let stack = null, spanish = false;   // (spanish: the shops' signs, in Spanish)
+function* paintStack(only = false) {
   const c = document.createElement('canvas'), k = document.createElement('canvas'); c.width = c.height = k.width = k.height = S;
-  const g = c.getContext('2d', { willReadFrequently: true }), m = k.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(S * S * 4 * L.N);
+  const g = c.getContext('2d', { willReadFrequently: true }), m = k.getContext('2d', { willReadFrequently: true }), data = only ? stack.image.data : new Uint8Array(S * S * 4 * L.N);   // (only: no more than the shops' fronts, again)
   let R = rng(7);
   const U = S / 128, fill = (f, x = 0, y = 0, w = 128, h = 128, what = 0.5) => { g.fillStyle = f; g.fillRect(x * U, y * U, w * U, h * U); if (what !== null) { m.fillStyle = what === 1 ? '#fff' : what === 0 ? '#000' : '#808080'; m.fillRect(x * U, y * U, w * U, h * U); } };
   const grain = (n, a, x = 0, y = 0, w = 128, h = 128) => { for (let i = 0; i < n; i++) { g.fillStyle = R() < 0.55 ? `rgba(60,50,40,${a * R()})` : `rgba(255,255,255,${a * R()})`; g.fillRect((x + R() * w) * U, (y + R() * h) * U, 1 + R() * 2, 1 + R() * 2); } };
@@ -34,9 +36,26 @@ function* paintStack() {
   // (a balcony door, shut in part of the houses: two leaves with their panes, a frame, louvred shutters)
   const doorWin = (x, y, w, h, shut, wood = '#5d4636') => { fill('#d6cfc0', x - 5, y - 6, w + 10, h + 6); fill(wood, x, y, w, h); if (shut) { slats(x + 2, y + 2, w / 2 - 3, h - 2, '#7c6a52', '#4f4130', 3); slats(x + w / 2 + 1, y + 2, w / 2 - 3, h - 2, '#7c6a52', '#4f4130', 3); } else for (const s of [x + 3, x + w / 2 + 1.5]) { glass(s, y + 4, w / 2 - 4.5, h * 0.68); fill('#46341f', s, y + h * 0.76, w / 2 - 4.5, h * 0.2); fill(wood, s, y + h * 0.36, w / 2 - 4.5, 2); } shade(x, y, w, 9); };
   const win = (x, y, w, h, shut, frame = '#ece9e2') => { fill('#c9c3b6', x - 3, y - 3, w + 6, h + 6); fill('#d9d4c8', x - 5, y + h + 2, w + 10, 4); if (shut) slats(x, y, w, h, '#ddd8cb', '#b2ac9c'); else { glass(x, y, w, h); fill(frame, x + w / 2 - 1.5, y, 3, h); fill(frame, x, y, w, 2); fill(frame, x, y + h - 2, w, 2); fill(frame, x, y, 2, h); fill(frame, x + w - 2, y, 2, h); slats(x, y, w, h * 0.22, '#ddd8cb', '#b2ac9c'); } shade(x, y, w, 7); };
+  // (courses of stones of all sizes, each with its corners knocked off, and lime between)
+  const rubble = (y0, h) => {
+    fill('#a69a86', 0, y0, 128, h); grain(900, 0.2, 0, y0, 128, h);
+    for (let y = y0 + 0.6; y < y0 + h - 1.5;) {
+      const t = Math.min(y0 + h - 0.6 - y, 6 + R() * 7);
+      for (let x = -R() * 8, x0 = x; x < 128 + x0;) {
+        const w = Math.min(7 + R() * 17, 128 + x0 - x), v = R() * 42, warm = R() * 10, k = Math.min(t, w) * (0.18 + R() * 0.16), J = () => (R() - 0.5) * 1.3;
+        const pts = [[x + k + 0.5, y + J() * 0.4], [x + w - k, y + J() * 0.4 + 0.3], [x + w - 0.7, y + k], [x + w - 0.7 + J() * 0.5, y + t - k], [x + w - k, y + t - 0.7], [x + k, y + t - 0.7 + J() * 0.3], [x + 0.5, y + t - k], [x + 0.5 + J() * 0.4, y + k]];
+        for (const X of [0, 128]) { g.beginPath(); pts.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo']((a + X) * U, b * U)); g.closePath(); g.fillStyle = `rgb(${128 + v + warm},${122 + v + warm * 0.5},${112 + v})`; g.fill(); g.strokeStyle = 'rgba(58,48,38,.35)'; g.lineWidth = 0.7 * U; g.stroke(); }
+        x += w;
+      }
+      y += t;
+    }
+    blot(10, 0.07);
+  };
+  const granite = (x, y, w, h) => { fill('#b9b4aa', x, y, w, h); for (let q = y; q < y + h; q += 15) { fill('rgba(70,64,56,.4)', x, q, w, 0.8, null); } fill('rgba(70,64,56,.35)', x, y + 11, w, 1, null); grain(500, 0.25, x, y, w, h); };
+  const boards = (x, y, w, h, nails) => { for (let i = 0, n = Math.round(w / 7), b = w / n; i < n; i++) { const v = R() * 18; fill(`rgb(${98 + v},${68 + v},${44 + v})`, x + i * b, y, b - 0.7, h); fill('#3b2919', x + (i + 1) * b - 0.7, y, 0.7, h); if (nails) for (const q of [0.1, 0.45, 0.62, 0.94]) fill('#2b2622', x + i * b + b / 2 - 0.8, y + h * q, 1.8, 1.8); } };
   const rails = (y, h, x = 6, w = 116) => { fill('#26231f', x, y, w, 2.4); fill('#26231f', x, y + h - 3, w, 2); for (let i = x; i < x + w; i += 6) fill('#26231f', i, y, 1.5, h - 1); };
   const shopFront = (i, door = true) => {
-    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], door ? 5 : 0, 14, door ? 118 : 128, 18); if (door) { g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px ${i % 3 === 1 ? 'Helvetica, Arial, sans-serif' : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SIGNS[i][0], 64 * U, 23.5 * U); }
+    fill('#8d867a', 0, 0, 128, 128, 1); fill(SIGNS[i][1], door ? 5 : 0, 14, door ? 118 : 128, 18); if (door) { g.fillStyle = '#f5ead0'; g.font = `600 ${13 * U}px ${i % 3 === 1 ? 'Helvetica, Arial, sans-serif' : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(spanish ? SIGNS_ES[i] : SIGNS[i][0], 64 * U, 23.5 * U); }
     const W = door ? 72 : 112;   // (how wide its window is)
     const q = g.createLinearGradient(0, 36 * U, 0, 116 * U); q.addColorStop(0, '#d9c08e'); q.addColorStop(0.4, '#8a7454'); q.addColorStop(1, '#3a322a'); fill(q, 8, 36, W, 80, 0);
     if (i === 11) { for (let y = 70; y < 116; y += 15) for (let x = 12; x < 4 + W; x += 6) { fill('#3f6b35', x, y, 4, 9, null); fill(`hsl(${R() * 70 + 300},70%,65%)`, x, y - 4, 4, 5, null); } }
@@ -81,17 +100,33 @@ function* paintStack() {
     [L.planks]: () => { fill('#6b4a30'); for (let y = 0; y < 128; y += 16) { const cut = R() * 128; for (const x of [cut - 128, cut]) { const v = R() * 26; fill(`rgb(${188 + v},${152 + v},${112 + v})`, x + 0.5, y + 0.5, 127, 15); for (let k = 0; k < 7; k++) fill('rgba(90,58,30,.13)', x + R() * 90, y + 1 + R() * 13, 20 + R() * 50, 0.7); } } },
     [L.slab]: () => { fill('#b9b6ae'); for (let y = 0; y < 128; y += 64) for (let x = 0; x < 128; x += 64) { const v = R() * 7; fill(`rgb(${232 + v},${229 + v},${222 + v})`, x + 0.6, y + 0.6, 62.8, 62.8); } grain(5000, 0.06); },
     [L.none]: () => { fill('#000', 0, 0, 128, 128, 0); },
+    // (of the villages: rough stone in lime; the front whitewashed over a foot of stone, with its door and window in granite; a frame of chestnut
+    // with adobe between, whitewashed; a barn's door; and the brick lattice of the tobacco sheds, with the dark behind it)
+    [L.masonry]: () => rubble(0, 128),
+    [L.vbare]: () => { plaster(24); rubble(98, 30); },
+    [L.vdoor]: () => { plaster(20); rubble(98, 30); granite(30, 20, 68, 108); boards(38, 32, 52, 96, true); fill('#33251a', 38, 78, 52, 2); fill('#a58a52', 84, 86, 3, 7); },
+    [L.vwin]: () => { plaster(20); rubble(98, 30); granite(33, 29, 62, 62); fill('#4a3526', 40, 36, 48, 48); for (const x of [43, 66]) glass(x, 39, 19, 42); for (let x = 42; x < 88; x += 7.5) fill('#1f1c19', x, 34, 1.5, 52); fill('#1f1c19', 38, 58, 52, 1.6); },
+    [L.vera]: s => {
+      plaster(26); const beam = (x, y, w, h) => { const v = R() * 14; fill(`rgb(${92 + v},${66 + v},${45 + v})`, x, y, w, h); for (let k = 0; k < 5; k++) fill('rgba(30,18,8,.25)', w > h ? x + R() * w * 0.6 : x + R() * w, w > h ? y + R() * h : y + R() * h * 0.6, w > h ? w * 0.3 : 0.7, w > h ? 0.7 : h * 0.3, null); };
+      beam(0, 0, 128, 7); beam(0, 119, 128, 9); beam(0, 7, 7, 112); beam(63, 7, 6, 18); beam(28, 24, 74, 5); beam(28, 24, 6, 95); beam(96, 24, 6, 95); beam(7, 66, 21, 5); beam(102, 66, 26, 5);
+      if (s) { fill('#4a3526', 40, 34, 50, 60); slats(42, 36, 22, 56, '#6b4c33', '#3a281a', 5); slats(66, 36, 22, 56, '#6b4c33', '#3a281a', 5); } else { fill('#4a3526', 40, 34, 50, 60); glass(43, 37, 20, 54); glass(67, 37, 20, 54); fill('#4a3526', 43, 62, 44, 2.5); }
+    },
+    [L.barn]: () => { rubble(0, 128); granite(14, 14, 100, 114); boards(22, 24, 84, 104, false); fill('#241a12', 63, 24, 2, 104); for (const y of [38, 100]) fill('#2b2622', 24, y, 80, 3); fill('#8d8a84', 60, 78, 8, 5); },
+    [L.lattice]: () => { fill('#1c1613'); const h = 128 / 32, w = 128 / 12; for (let q = 0; q < 32; q++) for (let x = -(q % 2) * w * 0.5; x < 128; x += w) { const v = R() * 26, solid = q % 16 > 12; fill(`rgb(${162 + v},${92 + v * 0.7},${62 + v * 0.5})`, x, q * h + 0.3, solid ? w - 0.5 : w * 0.66, h - 0.6); } blot(10, 0.08); },
+    [L.gate]: () => { fill('#c9ccca', 0, 0, 128, 128, 1); for (let x = 0; x < 128; x += 8) { fill('rgba(70,76,80,.35)', x, 0, 1.6, 128, null); fill('rgba(255,255,255,.35)', x + 3, 0, 2, 128, null); } fill('#4d5a55', 20, 22, 88, 106); fill('#5f6f68', 22, 24, 41, 104); fill('#5f6f68', 65, 24, 41, 104); for (const y of [50, 88]) fill('#4d5a55', 22, y, 84, 2.5); fill('#24292a', 58, 76, 4, 8); },
     [L.awning]: () => { for (let x = 0, i = 0; x < 128; x += 16, i++) fill(i % 2 ? '#e9e4d8' : '#ffffff', x, 0, 16, 128, i % 2 ? 0.5 : 1); },
   };
   for (let i = 0; i < L.N; i++) {
+    if (only && !((i >= L.shop && i < L.door) || (i >= MORE && i <= L.tattoo))) continue;
     R = rng(77 + i * 13);
-    const pair = i >= L.old && i < L.party && (i - L.old) % 2 === 1;
+    const pair = (i >= L.old && i < L.party && (i - L.old) % 2 === 1) || i === L.vera + 1;
     if (i >= L.window && i < L.paint) shopFront(i - L.window, false); else if (i === L.tattoo) shopFront(12); else if (i >= L.shop && i < L.door) shopFront(i - L.shop); else if (i >= MORE && i < L.tattoo) shopFront(6 + i - MORE); else D[pair ? i - 1 : i](pair);
     // (row 0 of a layer is its foot)
     const p = g.getImageData(0, 0, S, S).data, q = m.getImageData(0, 0, S, S).data, o0 = i * S * S * 4;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = (y * S + x) * 4, o = o0 + ((S - 1 - y) * S + x) * 4; data[o] = p[a]; data[o + 1] = p[a + 1]; data[o + 2] = p[a + 2]; data[o + 3] = q[a]; }
     yield;
   }
+  if (only) { stack.needsUpdate = true; return; }
   const t = new THREE.DataArrayTexture(data, S, S, L.N);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   stack = t;
@@ -174,7 +209,7 @@ function shell(cell, ox, oz) {
     for (const p of h.parts) {
       if (h.own?.parts?.includes(h.parts.indexOf(p))) continue;
       const T = Y + heightOf(p.up);
-      const D = doorOf(h, p), pi = h.parts.indexOf(p);
+      const D = h.shops?.some(o => o.home) ? null : doorOf(h, p), pi = h.parts.indexOf(p);   // (a home's door is its own: homes.js)
       p.walls.forEach(([from, kind, ax, ay, bx, by], i) => {
         const l = Math.hypot(bx - ax, by - ay), n = [(by - ay) / l, 0, -(bx - ax) / l], a = [bx - ox, by - oz], b = [ax - ox, ay - oz], nb = Math.max(1, Math.round(l / K.bay)), blank = l < 1.7;
         const wall = (y0, y1, uv, lay) => B.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, uv, lay);
@@ -185,22 +220,33 @@ function shell(cell, ox, oz) {
           const y0 = from ? Y + heightOf(from) - 1.2 : Y - 1.6; B.tint(K.st === 'brick' && !blank ? '#d9cfbf' : K.tint, kind === 2 ? 0.94 : 1);
           wall(y0, T, [0, 0, l / 4, (T - y0) / 4], [kind === 2 ? L.party : L.wall, 1, id, 0]); return;
         }
-        if (kind === 3) { wall(Y + heightOf(from) - 0.05, T, [0, from, nb, p.up], [K.st === 'plant' ? L.sheet : K.st === 'glass' ? L.glass : K.st === 'brick' ? L.brick : L.plain, K.st === 'plant' ? 1 : 2, id, 0]); return; }
+        if (kind === 3) { wall(Y + heightOf(from) - 0.05, T, [0, from, nb, p.up], [K.st === 'plant' ? K.hi ?? L.sheet : K.st === 'glass' ? L.glass : K.st === 'brick' ? L.brick : L.plain, K.st === 'plant' ? 1 : 2, id, 0]); return; }
         // (its foot, down into the slope)
-        const foot = (s0, s1, y) => { B.tint(K.st === 'plant' ? K.tint : '#ffffff', 0.9); bit(s0, s1, y - 1.6, y + 0.02, [s0 * l / 2.6, 0, s1 * l / 2.6, 0.62], [L.stone, 1, id, 0]); B.tint(K.tint); };
+        const foot = (s0, s1, y) => { const y0 = Math.min(y - 1.6, h.base ?? y); B.tint(K.st === 'plant' ? K.tint : '#ffffff', 0.9); bit(s0, s1, y0, y + 0.02, [s0 * l / 2.6, 0, s1 * l / 2.6, (y - y0) / 2.6], [K.st === 'vera' || K.low === L.masonry ? L.masonry : L.stone, 1, id, 0]); B.tint(K.tint); };
         if (kind || K.st === 'plant') foot(0, 1, Y);
-        if (kind === 1) { wall(Y, T, [0, 0, nb, p.up], K.st === 'plant' ? [L.sheet, 1, id, 0] : [L.court, 2, id, 0]); return; }
+        // (a wall with a home's door in it, of those that are otherwise all one: what is beside it, its bays, and what is over)
+        const hm = (kind === 1 || K.st === 'plant') && (h.shops || []).find(o => o.home && o.part === pi && o.wall === i);
+        if (hm) {
+          const s0 = hm.b0 * hm.bay / l, s1 = (hm.b0 + hm.bays) * hm.bay / l, plant = K.st === 'plant', low = plant ? [K.low ?? L.plant, 1, id, 0] : [L.court, 2, id, 0], w = plant ? (K.low ? K.step : 8) : K.bay, side = (a, b) => { const n = (b - a) * l / w; if (n > 0.02) bit(a, b, Y, Y + GROUND, [0, 0, plant && K.low ? n : Math.max(1, Math.round(n)), 1], low); };
+          side(0, s0); side(s1, 1);
+          for (let e = 0; e < hm.bays; e++) bit((hm.b0 + e) * hm.bay / l, (hm.b0 + e + 1) * hm.bay / l, hm.f, Y + GROUND, hm.layers[e] === L.masonry || hm.layers[e] === L.wall ? [0, 0, 0.8, 0.8] : [0, 0, 1, 1], [hm.layers[e], 1, id, hm.n]);
+          foot(s0, s1, hm.f);
+          if (p.up > 1) { if (plant) wall(Y + GROUND, T, [0, 1, l / (K.low ? K.step : 4), p.up], [K.hi ?? L.sheet, 1, id, 0]); else wall(Y + GROUND, T, [0, 1, nb, p.up], [L.court, 2, id, 0]); }
+          return;
+        }
+        if (kind === 1) { wall(Y, T, [0, 0, nb, p.up], K.st === 'plant' ? [K.hi ?? L.sheet, 1, id, 0] : [L.court, 2, id, 0]); return; }
+        if (K.st === 'plant' && K.low) { wall(Y, T, [0, 0, l / K.step, p.up], [K.low, 1, id, 0]); return; }
         if (K.st === 'plant') { wall(Y, Y + GROUND, [0, 0, Math.max(1, Math.round(l / 8)), 1], [L.plant, 1, id, 0]); if (p.up > 1) wall(Y + GROUND, T, [0, 0, l / 4, p.up - 1], [L.sheet, 1, id, 0]); return; }
         // (bay by bay: the street door, the shops, each with its floor at the street's, and what is shut)
-        const door = D && D[0] === i ? D[1] : -1, shops = (h.shops || []).filter(o => o.part === pi && o.wall === i), under = K.shop && !h.own ? L.shut : ihash(id, i, 4) < 0.35 ? L.garage : L.grille;
+        const door = D && D[0] === i ? D[1] : -1, shops = (h.shops || []).filter(o => o.part === pi && o.wall === i), village = h.rural && !h.own, under = K.shop && !h.own && !village ? L.shut : ihash(id, i, 4) < 0.35 ? L.garage : L.grille;
         for (let q = 0; q < nb;) {
           const o = shops.find(o => o.b0 === q);
           if (o) {
-            for (let e = 0; e < o.bays; e++) bit((q + e) / nb, (q + e + 1) / nb, o.f, Y + GROUND, o.layer === L.wall ? [0, 0, 0.8, 0.75] : [0, 0, 1, 1], [o.layer ?? (e === o.at ? frontLayer(o.kind) : windowLayer(o.kind)), 1, id, o.n]);
+            for (let e = 0; e < o.bays; e++) bit((q + e) / nb, (q + e + 1) / nb, o.f, Y + GROUND, o.layer === L.wall ? [0, 0, 0.8, 0.75] : o.layers?.[e] === L.wall || o.layers?.[e] === L.masonry ? [0, 0, 0.8, 0.8] : [0, 0, 1, 1], [o.layers?.[e] ?? o.layer ?? (e === o.at ? frontLayer(o.kind) : windowLayer(o.kind)), 1, id, o.n]);
             foot(q / nb, (q + o.bays) / nb, o.f); q += o.bays; continue;
           }
-          let e = q + 1; if (q !== door) while (e < nb && e !== door && !shops.some(o => o.b0 === e)) e++;   // (as many alike as there are)
-          bit(q / nb, e / nb, Y, Y + GROUND, [0, 0, e - q, 1], [q === door ? (K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? L.door : L.portal) : under, 1, id, 0]);
+          let e = q + 1; if (q !== door && !village) while (e < nb && e !== door && !shops.some(o => o.b0 === e)) e++;   // (as many alike as there are)
+          bit(q / nb, e / nb, Y, Y + GROUND, [0, 0, e - q, 1], [q === door ? (K.st === 'old' || K.st === 'modern' || K.st === 'plain' ? L.door : K.st === 'vera' ? L.vdoor : L.portal) : village ? besideLayer(h, K, i, q) : under, 1, id, 0]);
           foot(q / nb, e / nb, Y); q = e;
         }
         if (p.up > 1) wall(Y + GROUND, T, [0, 1, nb, p.up], [L[K.st], 2, id, 0]);
@@ -240,7 +286,9 @@ function relief(cell, ox, oz) {
           if (K.st === 'old' || K.st === 'modern') for (let b = 0; b < nb; b++) { const c = (b + 0.5) * s; B.tint('#d9d0bd'); box(c - 0.95, c + 0.95, y - 0.02, y + 0.12, 0, 0.55, L.wall); rail(c - 0.92, c + 0.92, y + 0.1, 0.02, 0.52); }
           else if (K.st === 'long') { const e = Math.min(0.4, l * 0.1); B.tint('#ded6c6'); box(e, l - e, y - 0.12, y + 0.06, 0, 1.15, L.wall); if (id % 3) { B.tint(K.tint); box(e, l - e, y + 0.06, y + 0.95, 1.05, 1.15, id % 3 === 1 ? L.wall : L.stone); } else rail(e, l - e, y + 0.02, 0.02, 1.12); }
           else if (K.st === 'today') { for (let b = f % 2; b < nb; b += 2) { B.tint('#e6e4de'); box(b * s + 0.15, (b + 1) * s - 0.15, y - 0.1, y + 0.08, 0, 1.2, L.wall); rail(b * s + 0.17, (b + 1) * s - 0.17, y + 0.06, 0.02, 1.17); } }
-          else for (let b = 0; b < nb; b++) if (ihash(id + f, b, 31) < 0.13) { B.tint('#e4e4e0'); box((b + 1) * s - 0.75, (b + 1) * s - 0.05, y + 0.35, y + 0.9, 0.02, 0.32, L.wall); }   // (the air conditioning)
+          else if (K.st === 'vera') {   // (a balcony of wood along some of them, on its brackets)
+            if ((id + f) % 3 && l > 3) { const e = Math.min(0.5, l * 0.08), y0 = y + 0.12; B.tint('#7a5a3e'); box(e, l - e, y0 - 0.1, y0, 0, 0.95, L.wall); for (let x = e + 0.05; x < l - e; x += 1.2) { box(x, x + 0.09, y0 - 0.24, y0 - 0.1, 0, 0.9, L.wall, false); } box(e, l - e, y0 + 0.86, y0 + 0.94, 0.86, 0.94, L.wall); for (let x = e; x < l - e; x += 0.34) box(x, x + 0.045, y0, y0 + 0.86, 0.88, 0.925, L.wall, false); for (const x of [e, l - e - 0.1]) { box(x, x + 0.1, y0, y0 + 2.4, 0.85, 0.95, L.wall, false); } }
+          } else for (let b = 0; b < nb; b++) if (!h.rural && ihash(id + f, b, 31) < 0.13) { B.tint('#e4e4e0'); box((b + 1) * s - 0.75, (b + 1) * s - 0.05, y + 0.35, y + 0.9, 0.02, 0.32, L.wall); }   // (the air conditioning)
         }
       }
     }
@@ -262,7 +310,10 @@ export class CityView {
     if (!city.near(game.player, reach + 60)) { if (this.cells.size) this.clear(); return; }
     // (the pictures, a layer a frame, or all at once on arriving in the middle of it)
     const t0 = performance.now(), snap = t0 - (this.view.snapT ?? -1e9) < 2500;
-    if (!stack) { this.job ||= paintStack(); do if (this.job.next().done) break; while (snap || performance.now() - t0 < BUDGET); if (!stack) return; U.cityMap.value = stack; MAT = material(THREE.FrontSide); MAT2 = material(THREE.DoubleSide); this.view.renderer.initTexture?.(stack); }
+    if (!stack) { if (!this.job) { spanish = isAway(t.x, t.z); this.job = paintStack(); } do if (this.job.next().done) break; while (snap || performance.now() - t0 < BUDGET); if (!stack) return; U.cityMap.value = stack; MAT = material(THREE.FrontSide); MAT2 = material(THREE.DoubleSide); this.view.renderer.initTexture?.(stack); }
+    // (the shops' signs, in the language of the place)
+    if (stack && isAway(t.x, t.z) !== spanish) { spanish = !spanish; this.job = paintStack(true); }
+    if (stack && this.job && this.job.next().done) this.job = null;
     const night = this.view.night || 0, hour = ((game.days?.hour ?? 12) + 24) % 24, late = hour > 23 || hour < 6.5;
     U.cLit.value = night * (late ? 0.06 : 0.42); U.cShop.value = night * (hour > 21.5 || hour < 7 ? 0.12 : 1);
     const want = [], R = Math.ceil(reach / SIDE) + 1, ci = Math.floor(x / SIDE), cj = Math.floor(y / SIDE);

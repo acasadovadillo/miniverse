@@ -8586,7 +8586,7 @@
  "cmd.achievement.help": "achievements (ops only): /achievement grant|revoke <{player}> <{achievement}|*>",
  "cmd.spectate.help": "follow someone as a spectator: /spectate <{player}>; /spectate alone, stop following them",
  "cmd.gamerule.help": "the world's rules: /gamerule (says them); /gamerule <{rule}> true|false (ops only): {rules}",
- "cmd.tp.help": "teleport (ops only): /tp home · /tp destination · /tp city · /tp <town> · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y> (~ from where you are); @a is everyone. Also /teleport",
+ "cmd.tp.help": "teleport (ops only): /tp home · /tp destination · /tp city · /tp (a town) · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y> (~ from where you are); @a is everyone. Also /teleport",
  "cmd.account.help": "accounts (admin only, as an op): /account create <{user}>, /account reset <{user}>, /account delete <{user}>, /account list",
  "cmd.time.help": "the time (Madrid's): /time says what time it is; /time set HH:MM (or sunrise, day, noon, sunset, night, midnight) sets that time of the day; /time add <{minutes}> moves it on; /time reset goes back to Madrid's (ops only)",
  "cmd.sit.help": "sit on the ground (also by holding Shift)",
@@ -8610,7 +8610,7 @@
  "cmd.fill.usage": "Usage: /fill <x1> <y1> <x2> <y2> <{piece}|air>",
  "cmd.setblock.usage": "Usage: /setblock <x> <y> <{piece}|air>",
  "cmd.recipe.usage": "Usage: /recipe give|take <{player}> <{item}|*>",
- "cmd.tp.usage": "Usage: /tp home · /tp destination · /tp city · /tp <town> · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y>",
+ "cmd.tp.usage": "Usage: /tp home · /tp destination · /tp city · /tp (a town) · /tp <{player}> · /tp <x> <y> · /tp <{player}> <{player}> · /tp <{player}> home · /tp <{player}> <x> <y>",
  "cmd.account.usage": "Usage: /account create <{user}> · /account reset <{user}> · /account delete <{user}> · /account list",
  "cmd.time.usage": "Usage: /time set HH:MM (for example, /time set 18:30) · /time add <{minutes}> · /time reset",
  "cmd.time.add_usage": "Usage: /time add <{minutes}>",
@@ -9696,5 +9696,10 @@
  "names.done": "Done: your names are on {n} vehicles.",
  "names.not_kept": "Your names are on, but this browser will not keep them for next time.",
  "names.bad": "That file is no use here. Nothing has changed.",
- "coach.tt.train": "{name} (by coach and train)"
+ "coach.tt.train": "{name} (by coach and train)",
+ "city.home.up": "Go upstairs",
+ "city.home.down": "Go downstairs",
+ "city.home.hello": ["Come in, come in, make yourself at home.", "Hello! Mind the step.", "Were you looking for somebody? Sit down a while.", "The door is always open here."],
+ "city.home.vera": ["Come in, come in, make yourself at home.", "In summer the whole town goes down to the gorge to bathe.", "The water of the Alardos comes down from Gredos: it is cold even in August.", "My parents grew tobacco. The drying sheds of brick are still there, out in the fields.", "Smell that? Paprika of the Vera, smoked with oak.", "If you go up to the mountains, take a coat: up there it is another season.", "On clear days you see Almanzor from the road."],
+ "city.home.office": ["Good morning. What can I do for you?", "Take a seat, please, somebody will see you.", "Have a look round, there is no hurry."]
 }
