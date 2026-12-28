@@ -120,7 +120,9 @@ export function lampOf(h, g, now) {
   if (t < G) { OUT[0] = 0; OUT[1] = G - t; } else if (t < G + Y) { OUT[0] = 1; OUT[1] = G + Y - t; } else { OUT[0] = 2; OUT[1] = ROUND - t; }
   return OUT;
 }
-export const clock = () => Date.now() / 1000;   // (everybody's: the lights are the same for all who play)
+let late = 0;
+export const clock = () => Date.now() / 1000 + late;   // (everybody's: the lights are the same for all who play)
+export const setClock = now => { late = now - Date.now() / 1000; };   // (townshare.js: two computers' clocks never agree)
 const posts = new Map();
 // The posts of a chunk: [x, y, the way its light looks (yaw), the node's number h, its group]
 export function postsIn(cx, cy) {

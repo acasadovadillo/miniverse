@@ -1,6 +1,7 @@
 // The game's core: state, the fixed-step loop and interactions. The drawing is in 3D (src/three/engine.js).
 import { cityStreet } from './world/city.js';
 import { City } from './city.js';
+import { TownShare } from './townshare.js';
 import { Traffic } from './traffic.js';
 import { Passers } from './passers.js';
 import { innUp, inInn, INN } from './world/inn.js';
@@ -446,6 +447,7 @@ export class Game {
     this.bounty = apagada('cazarrecompensas') ? null : this.addSystem(new Bounty(this));   // (bounty hunters after you, and outlaws to bring in: src/bounty.js)
     this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
     this.city = this.addSystem(new City(this, CityShops));   // (Castelló, 26 km from the village: src/city.js)
+    this.townshare = this.addSystem(new TownShare(this));   // (the same cars and people for all who play: src/townshare.js; before both)
     this.traffic = this.addSystem(new Traffic(this));   // (the cars of the towns, driving and parked: src/traffic.js)
     this.passers = this.addSystem(new Passers(this));   // (the people on their pavements: src/passers.js; after the traffic, whose cars they look at)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)

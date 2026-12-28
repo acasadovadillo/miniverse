@@ -99,7 +99,7 @@ export class CrowdView {
       P.hAt += (P.hTo - P.hAt) * 0.2;
       SP.center.set(P.x, P.hAt + 0.9, P.y); if (!FR.intersectsSphere(SP)) continue;
       const d = Math.hypot(P.x - cam.position.x, P.y - cam.position.z), l = d < FAR ? 0 : 1, b = S.mesh[l], i = n[k][l]; if (i >= MANY) continue; n[k][l]++; drawn++;
-      const a = b.instanceMatrix.array, o = i * 16, s = P.ux, c = P.uy, z = 0.965 + (P.id * 0.618 % 1) * 0.07;   // (some a little taller)
+      const a = b.instanceMatrix.array, o = i * 16, s = P.ux, c = P.uy, z = 0.965 + (P.id % 997 * 0.618 % 1) * 0.07;   // (some a little taller)
       a[o] = c * z; a[o + 1] = 0; a[o + 2] = -s * z; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = z; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = s * z; a[o + 9] = 0; a[o + 10] = c * z; a[o + 11] = 0; a[o + 12] = P.x - ox; a[o + 13] = P.hAt; a[o + 14] = P.y - oz; a[o + 15] = 1;
       P.wk = (P.wk ?? 1) + ((P.v > 0.2 ? 1 : 0) - (P.wk ?? 1)) * 0.15;
       const F = b.geometry.attributes.iF.array; F[i * 2] = (P.s / (S.len * z * (P.flee > 0 ? 1.6 : 1))) % 1 * FRAMES; F[i * 2 + 1] = P.wk;

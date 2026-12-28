@@ -8,6 +8,7 @@
 // (assets/towns/land), asked for before anything of that ground is worked out (needLand, fetchLand). What is asked of a region not here yet
 // is answered as if it were open country. A block is opened when it is first wanted, and only the last ones used are kept open.
 import { REGIONS, TOWNS_V, URBAN0, URBAN } from './townindex.js';
+import { ONEWAY } from './oneway.js';
 import { vnoise as vn } from '../util.js';
 
 export const CITY = { x: -22725, y: -7032, half: 1700, name: 'Castelló de la Plana' };   // (its Plaza Mayor)
@@ -229,15 +230,30 @@ export function cityStreet(x, y) {
 export const PARK_W = 2.05, SLOT = 5.7;   // m wide, and long, a place to park
 export function wayOf(s) {
   if (s.way) return s.way;
-  if (s.kind !== STREET) return (s.way = { one: 0, park: 0 });
+  let w = wayWanted(s);
+  // (only where one still gets everywhere, and out again: at random they shut off half the centre. tools/towns/oneway.mjs works out which)
+  if (w.one) { const o = oneWay(s); w = o ? { one: w.one * o, park: o > 0 || w.park === 3 || !w.park ? w.park : 3 - w.park } : { one: 0, park: 0 }; }
+  return (s.way = w);
+}
+// Its number among the one way ones: by its two ends
+export const wayKey = s => { const p = s.pts, n = p.length, r = v => Math.round(v * 10); return ((Math.imul(r(p[0]), 73856093) ^ Math.imul(r(p[1]), 19349663) ^ Math.imul(r(p[n - 2]), 83492791) ^ Math.imul(r(p[n - 1]), 50331653)) >>> 0) % 531441000; };
+let ones = null;
+// (1: the way it would like; -1: the other; 0: both)
+function oneWay(s) {
+  if (!ones) { ones = new Set(); for (let k = 0, v = 0; k < ONEWAY.length;) { let d = 0, c; do { c = B90(ONEWAY.charCodeAt(k++)); d = d * 45 + c % 45; } while (c >= 45); ones.add(v += d); } }
+  const k = wayKey(s) * 2;
+  return ones.has(k) ? 1 : ones.has(k + 1) ? -1 : 0;
+}
+export function wayWanted(s) {
+  if (s.kind !== STREET) return { one: 0, park: 0 };
   let h = 11; if (s.name) for (let i = 0; i < s.name.length; i++) h = (Math.imul(h, 33) ^ s.name.charCodeAt(i)) >>> 0; else h = (Math.imul(Math.round(s.pts[0]), 73856093) ^ Math.imul(Math.round(s.pts[1]), 19349663)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; const r = (h % 1000) / 1000, p = s.pts, n = p.length;
-  if (s.half >= 3 && r > 0.42) return (s.way = { one: 0, park: 0 });
+  if (s.half >= 3 && r > 0.42) return { one: 0, park: 0 };
   // (its direction: by the axis of the plan it goes nearest to, so that all its links agree)
   const dx = p[n - 2] - p[0], dy = p[n - 1] - p[1], a = dx * 0.88 + dy * 0.47, b = dy * 0.88 - dx * 0.47, along = Math.abs(a) > Math.abs(b) ? a : b * (h & 4096 ? 1 : -1);
   const one = (along >= 0) === !!(h & 8192) ? 1 : -1, side = (h & 16384 ? 1 : 2);
   const park = s.half < 2.3 || s.len < 24 ? 0 : s.half >= 3.5 ? 3 : one > 0 ? side : 3 - side;
-  return (s.way = { one, park });
+  return { one, park };
 }
 // Its places to park, along it: { m0 (where the first begins), n } (of each side that has them), or null
 export function parkOf(s) {

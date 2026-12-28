@@ -261,5 +261,5 @@ export class TrafficView {
 }
 export const LENS = [3.06, 2.8, 2.54];
 // (which way it is about to turn: the indicators, from some way before)
-function turnOf(c) { const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
+function turnOf(c) { if (c.far != null) return c.tb || 0; const B = c.curve || (c.next && c.l.len - c.m < 26 ? c.path : null); return !B || B.on > 0.8 ? 0 : B.turn > 0 ? 1 : -1; }
 const M4 = new THREE.Matrix4(), FR = new THREE.Frustum(), SP = new THREE.Sphere(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Q4 = new THREE.Quaternion(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), CO = new THREE.Color();

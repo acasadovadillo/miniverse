@@ -470,6 +470,7 @@ export class Brawl {
   // gun: 1 a shot, 2 a shot in the head (shot)
   hitNpc(c, n, dir, by = null, k = 'punch', z = null, gun = 0) {
     const g = this.game, id = keyOf(c), e = c.e;
+    if (e.passer) g.passers?.take(e.passer);   // (another game moved them till now: this one does, townshare.js)
     // (another game moves them now: it is told, and it counts the punch)
     const R = this.remote.get(id);
     if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]), k, z: z || undefined }); this.lastHn = { id, t: g.time }; if (!e.down) this.hitOn(e, dir, k); return; }
@@ -979,6 +980,7 @@ export class Brawl {
     const n = F.n, L = this.game.live;
     if (!L?.joined || Profile.server) return;
     const yaw = Math.atan2(n.dir?.[0] ?? 0, n.dir?.[1] ?? 1), D = n.down;
+    if (n.passer) { this.game.passers?.fought(F, now, F.emK === 'windup' && STRIKES[F.k] ? STRIKES[F.k].arm ?? undefined : undefined); if (now) F.emK = null; return; }   // (somebody of a town's pavements: townshare.js tells it)
     if (!own(PEOPLE, F.id)) return;   // (a stranger's fight is this game's only: the others do not have that body)
     // (dn's fifth: 1, dead; a game from before reads a knock-out)
     this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined, wa: now && F.emK === 'windup' && STRIKES[F.k] ? STRIKES[F.k].arm ?? undefined : undefined });

@@ -1,6 +1,7 @@
 // The people of the towns (city phase 3): they walk along the pavements of the real streets, alone or in twos, turn at the corners, stop
 // now and then, and cross at the zebra crossings (with the traffic light, where there is one; the cars stop for them). As the traffic
-// (traffic.js), only round the player and only in this game: strangers with no name one knows, never saved nor sent, all of them grown up.
+// (traffic.js), only round the players, and the same for all who play (townshare.js; far: another game moves them, here they only
+// follow): strangers with no name one knows, never saved, all of them grown up.
 // How many, by the hour, the rain, how many streets there are round one and the graphics.
 // The nearest few are whole people as any other (Person, three/actors.js): one may greet them, ask them the way (E), or hit them; the rest
 // are drawn all together (three/crowd3d.js), with the very same looks. ?peatones=0: none.
@@ -13,6 +14,7 @@ import { inCity, streetsIn, landAt, WILD, FOOT, ROAD, STREET, onLand } from './w
 import { at, linkOf, nodeOf, insetOf, zebraAt, zebraM, lightOf, lampOf, clock, linksNear, postsIn } from './world/streetnet.js';
 import { busy } from './traffic.js';
 import { townSize } from './world/towns.js';
+import { newId, track } from './townshare.js';
 import { titleOf } from './cityshops.js';
 import { ITEMS } from './items.js';
 import { nearX } from './world/planet.js';
@@ -24,7 +26,6 @@ import { apagada } from './opciones.js';
 
 const OFF = apagada('peatones');
 const Q = { performance: { n: 20, r: 62, near: 4, d: 11 }, balanced: { n: 36, r: 82, near: 7, d: 18 }, quality: { n: 60, r: 105, near: 12, d: 28 } };
-export const passersLevel = () => Q[Settings.v.people] || Q.balanced;
 const WALK = 1.32, RUN = 3.7, TALK_R = 2.4;
 const HER = (skin, hair, style, wear) => ({ sex: 'chica', skin, hair, hairStyle: style, eyes: '#4a3524', cloth: wear.torso.color, pants: '#33373f', outfit: 'chaleco', beard: 'no', wear });
 const HIM = (skin, hair, style, beard, wear) => ({ sex: 'chico', skin, hair, hairStyle: style, eyes: '#3a2a1e', cloth: wear.torso.color, pants: '#33373f', outfit: 'chaleco', beard, wear });
@@ -48,23 +49,25 @@ export const LOOKS = [
 export const LOOKS_LOW = 8;
 export const looksNow = () => (Settings.v.people === 'performance' ? LOOKS_LOW : LOOKS.length);
 const NAMES = { chica: ['Carme', 'Empar', 'Amparo', 'Neus', 'Rosana', 'Marta', 'Pilar', 'Lucía', 'Aitana', 'Sofía'], chico: ['Vicent', 'Ximo', 'Pasqual', 'Andreu', 'Quique', 'Batiste', 'Javi', 'Hugo', 'Manel', 'Toni'] };
-const O = { x: 0, y: 0, ux: 0, uy: 0 }, TEMPERS = ['kind', 'kind', 'kind', 'shy', 'wry', 'gruff'];
+const PT = [0, 0, 0], O = { x: 0, y: 0, ux: 0, uy: 0 }, TEMPERS = ['kind', 'kind', 'kind', 'shy', 'wry', 'gruff'];
 const any = l => l[Math.floor(Math.random() * l.length)];
 const POSTS = { get: k => { const cy = Math.floor(k / 65536 + 0.5); return postsIn(k - cy * 65536, cy); } };   // (the traffic lights, by city.js key)
-let uid = 0;
 
 export class Passers {
   constructor(game) { this.game = game; this.list = []; this.people = []; this.fresh = true; this.was = null; this.spawnT = 0; this.sayT = 0; this.stats = { ms: 0 }; this.sides = new WeakMap(); onLand(() => { this.sides = new WeakMap(); }); }
   get world() { return this.game.world; }
   get off() { return OFF || !!Profile.server; }
   reset() { this.clear(); }
-  clear() { this.list.length = 0; this.people.length = 0; this.fresh = true; this.was = null; this.after = null; }
+  mine() { return Q[Settings.v.people] ? Settings.v.people : 'balanced'; }
+  get share_() { return this.game.townshare; }
+  hid(x, y) { return !this.game.traffic?.seen(x, y) && !this.share_?.watched(x, y, 60); }   // (nobody sees them come or go)
+  clear() { if (this.list.some(P => P.far == null)) this.share_?.left(2); this.list.length = 0; this.people.length = 0; this.fresh = true; this.was = null; this.after = null; }
 
   update(dt) {
     const g = this.game, p = g.player, W = this.world, t0 = performance.now();
     if (this.off || !p || g.scene !== W || g.city?.rooms.flats.up || !(dt >= 0)) { if (this.list.length) this.clear(); return; }
-    const L = passersLevel();
-    if (this.was && Math.hypot(p.x - this.was[0], p.y - this.was[1]) > 60) { this.list.length = 0; this.fresh = true; this.lookT = 0; }
+    const S = this.share_, lv = S ? S.least(this.mine()) : this.mine(), L = Q[lv]; this.many = lv === 'performance' ? LOOKS_LOW : LOOKS.length;
+    if (this.was && Math.hypot(p.x - this.was[0], p.y - this.was[1]) > 60) { this.clear(); this.lookT = 0; }
     if ((this.lookT = (this.lookT || 0) - dt) <= 0) {
       this.lookT = 0.7; this.on = inCity(p.x, p.y, 60);
       let m = 0; if (this.on) for (const l of linksNear(p.x, p.y, L.r)) if (!l.shut && l.kind !== ROAD) m += l.len * (l.kind === FOOT ? 1.6 : 1);
@@ -76,15 +79,19 @@ export class Passers {
     const car = this.driven();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const P = this.list[i], d = Math.hypot(P.x - p.x, P.y - p.y); P.d = d;
+      if (P.far != null) { if (P.lost || d > L.r * 1.4 + 6) this.list.splice(i, 1); else this.follow(P, dt, p, car, L); continue; }
       if (P.e && g.brawl?.drive(P.e, dt)) { this.held(P); if (P.e.dead && P.gone) this.list.splice(i, 1); continue; }
       if (P.held) this.free(P);
-      if (P.e?.dead || (d > L.r * 1.15 + 6) || P.lost) { this.list.splice(i, 1); continue; }
+      if (P.e?.dead || (d > L.r * 1.15 + 6 && (d > L.r * 2.2 || !S?.watched(P.x, P.y, L.r))) || P.lost) { this.list.splice(i, 1); continue; }
       this.walk(P, dt, p, car);
     }
     const hour = g.days?.hour ?? 12, want = Math.round(L.n * this.share * Math.max(0.05, busy(hour) * 1.1 - 0.05) * (g.days.info?.rain ? 0.5 : 1));
-    if (this.fresh) { this.fresh = false; for (let i = 0; i < want * 4 && this.list.length < want; i++) this.spawn(p, L.r, true); }
-    else if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.3; for (let i = 0; i < 6 && this.list.length < want; i++) if (this.spawn(p, L.r, false)) break; }
-    if (this.list.length > want + 2) { const P = this.list.find(q => q.d > 25 && !q.held && !g.traffic?.seen(q.x, q.y)); if (P) P.lost = true; }
+    let n = 0; for (const P of this.list) if (P.d < L.r * 1.2) n++;   // (another player's too)
+    if (this.fresh) {
+      if (S?.near.length && (this.firstT = (this.firstT ?? 0.9) - dt) > 0) { /* first those of whoever is here already */ }
+      else { this.fresh = false; this.firstT = undefined; for (let i = 0; i < want * 4 && n < want; i++) n += this.spawn(p, L.r, true); }
+    } else if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.3; for (let i = S?.near.length ? -6 : 0; i < 6 && n < want; i++) if (this.spawn(p, L.r, false)) break; }
+    if (n > want + 2) { const P = this.list.find(q => q.far == null && q.d > 25 && !q.held && this.hid(q.x, q.y)); if (P) P.lost = true; }
     this.nearest(L, p);
     this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05;
   }
@@ -139,14 +146,17 @@ export class Passers {
     const o = this.sideOf(L, side); at(L, m, side * o, O);
     if (L.noWalk?.[side > 0 ? 1 : 0]) return false;
     const dp = Math.hypot(O.x - p.x, O.y - p.y);
-    if (landAt(O.x, O.y) === WILD || dp > R || dp < 5 || (!first && dp < R * 0.92 && this.game.traffic?.seen(O.x, O.y)) || this.game.city?.inHouse(O.x, O.y)) return false;
-    const P = { id: ++uid, k: Math.floor(Math.random() * looksNow()), l: L, end: Math.random() < 0.5 ? 1 : 0, side, m, o, jit: (Math.random() - 0.5) * 0.9, q: [], n: null, sector: 0, x: O.x, y: O.y, ux: O.ux, uy: O.uy, v: 0, s: Math.random() * 10, pace: WALK * (0.86 + Math.random() * 0.3),
-      hold: 0, flee: 0, dx: 0, dy: 0, road: false, e: null, d: dp, lead: null, wait: 0, gx: O.x, gy: O.y, temper: any(TEMPERS), said: 0, tint: Math.random() };
+    if (landAt(O.x, O.y) === WILD || dp > R || dp < 5 || (!first && dp < R * 0.92 && this.game.traffic?.seen(O.x, O.y)) || this.share_?.watched(O.x, O.y, R * 0.8) || this.game.city?.inHouse(O.x, O.y)) return false;
+    const many = this.many || looksNow(), P = { ...this.make(newId(), Math.floor(Math.random() * many), O.x, O.y), l: L, end: Math.random() < 0.5 ? 1 : 0, side, m, o, ux: O.ux, uy: O.uy, d: dp };
     if (!P.end) { P.m = L.len - m; P.ux *= -1; P.uy *= -1; }
     this.list.push(P);
     // (some go in twos, side by side)
-    if (Math.random() < 0.22 && L.kind !== FOOT ? o > L.half + 0.9 : Math.random() < 0.3) { const k = (P.k + 1 + Math.floor(Math.random() * (looksNow() - 1))) % looksNow(); this.list.push({ ...P, id: ++uid, k, q: [], lead: P, tint: Math.random(), temper: any(TEMPERS) }); }
+    if (Math.random() < 0.22 && L.kind !== FOOT ? o > L.half + 0.9 : Math.random() < 0.3) { const k = (P.k + 1 + Math.floor(Math.random() * (many - 1))) % many; this.list.push({ ...P, id: newId(), k, q: [], lead: P }); }
     return true;
+  }
+  make(id, k, x, y) {
+    return { id, k, far: null, ver: 0, l: null, end: 1, side: 1, m: 0, o: 0, jit: (Math.random() - 0.5) * 0.9, q: [], n: null, sector: 0, x, y, ux: 0, uy: 1, v: 0, s: Math.random() * 10, pace: WALK * (0.86 + Math.random() * 0.3),
+      hold: 0, flee: 0, dx: 0, dy: 0, sx: 0, sy: 0, road: false, e: null, d: 0, lead: null, wait: 0, gx: x, gy: y };
   }
   // Where it goes next, at a corner: on round it, or across one of the streets that meet there
   turn(P) {
@@ -182,7 +192,7 @@ export class Passers {
     if (e && P.set) { const mx = e.x - P.ex, my = e.y - P.ey; if (Math.abs(mx) + Math.abs(my) < 2) { P.dx += mx; P.dy += my; } }
     const talk = e && (g.talk?.cur?.e === e || this.after === e || e.hold > 0); if (e?.hold > 0) e.hold -= dt;
     if (P.lead) {
-      const A = P.lead; if (A.lost || !this.list.includes(A) || A.held || A.flee > 0) { P.lead = null; P.l = A.l; P.end = A.end; P.side = A.side; P.m = A.m; P.o = A.o; P.n = A.n; P.sector = A.sector; P.out = A.out; P.q = []; if (!A.n && A.q.length) P.q = A.q.slice(); return; }
+      const A = P.lead; if (A.lost || A.far != null || !this.list.includes(A) || A.held || A.flee > 0) { P.lead = null; P.l = A.l; P.end = A.end; P.side = A.side; P.m = A.m; P.o = A.o; P.n = A.n; P.sector = A.sector; P.out = A.out; P.q = []; if (!A.n && A.q.length) P.q = A.q.slice(); return; }
       if (talk) { A.hold = Math.max(A.hold, 0.3); v = 0; }
       const k = A.q.length ? 0.45 : 0.72; tx = A.gx - A.uy * k * -1 * A.side * (A.end ? 1 : -1); ty = A.gy + A.ux * k * -1 * A.side * (A.end ? 1 : -1); P.road = A.road;
       const ex = tx - P.gx, ey = ty - P.gy, d = Math.hypot(ex, ey);
@@ -288,7 +298,7 @@ export class Passers {
   wake(P) {
     if (P.e) return P.e;
     const look = LOOKS[P.k], e = new Person({ x: P.x, y: P.y, look });
-    Object.assign(e, { id: `ped:${P.id}`, eid: `ped:${P.id}`, name: (P.name ||= any(NAMES[look.sex])), temper: P.temper, encounter: true, passer: P, hidden: false, step: P.s * 3.2, gait: 0, hold: 0, said: 0 });
+    Object.assign(e, { id: `ped:${P.id}`, eid: `ped:${P.id}`, name: NAMES[look.sex][P.id % 10], temper: TEMPERS[Math.floor(P.id / 7) % 6], encounter: true, passer: P, hidden: false, step: P.s * 3.2, gait: 0, hold: 0, said: 0 });
     e.faceTo(P.ux, P.uy); P.e = e; P.ex = P.x; P.ey = P.y; this.people.push(e);
     return e;
   }
@@ -297,20 +307,87 @@ export class Passers {
   held(P) { const e = P.e; P.held = true; P.x = P.gx = e.x; P.y = P.gy = e.y; P.dx = P.dy = 0; P.v = 0; P.down = !!e.down; P.road = true; if (e.dead && P.d > 70) P.gone = true; }
   free(P) {
     const e = P.e; P.held = P.down = false; if (!e) return;
-    P.gx = e.x; P.gy = e.y; P.ex = e.x; P.ey = e.y; P.dx = P.dy = 0; P.q = []; P.lead = null; P.flee = 5;
+    if (!e.dead) { e.down = null; e.fight = false; }
+    P.x = e.x; P.y = e.y; P.flee = 5; this.settle(P);
+  }
+  // On along the streets from wherever one is
+  settle(P) {
+    const e = P; P.gx = P.ex = P.x; P.gy = P.ey = P.y; P.dx = P.dy = 0; P.q = []; P.lead = null; P.set = true; P.wait = 0; P.ok = false;
     // (to the nearest pavement, and on)
     let b = null, bd = 1e9; const pt = { x: 0, y: 0, ux: 0, uy: 0 };
     for (const L of linksNear(e.x, e.y, 24)) if (!L.shut) for (let m = 1; m < L.len; m += 3) for (const side of [1, -1]) { at(L, m, side * this.sideOf(L, side), pt); const d = Math.hypot(pt.x - e.x, pt.y - e.y); if (d < bd) { bd = d; b = [L, m, side]; } }
     if (!b) { P.lost = true; return; }
-    P.l = b[0]; P.side = b[2]; P.o = this.sideOf(P.l, P.side); P.n = null; P.last = false; P.m = P.end ? b[1] : P.l.len - b[1]; at(P.l, b[1], P.side * P.o, O); P.q.push([O.x, O.y, 0]);
+    P.l = b[0]; P.side = b[2]; P.o = this.sideOf(P.l, P.side); P.n = null; P.last = false; at(P.l, b[1], P.side * P.o, O); P.end = O.ux * P.ux + O.uy * P.uy >= 0 ? 1 : 0; P.m = P.end ? b[1] : P.l.len - b[1]; P.q.push([O.x, O.y, 0]);
   }
+
+  // ---------- the same for all who play (townshare.js) ----------
+  byId(id) { return this.list.find(P => P.id === id) || null; }
+  busy(P) { const e = P.e; return !!e && (this.game.talk?.cur?.e === e || this.after === e); }
+  // What is told of one: the look, which way, how fast, what they are doing; and in a fight or on the ground, how
+  told(P) {
+    const p = this.game.player, e = P.e, D = e?.down, talk = this.busy(P), a = talk || e?.hold > 0 ? Math.atan2(p.x - P.x, p.y - P.y) : P.held && e?.dir ? Math.atan2(e.dir[0], e.dir[1]) : Math.atan2(P.ux, P.uy);
+    const out = [P.k, Math.round(a * 100) / 100, Math.round((P.held ? Math.hypot(e?.vx || 0, e?.vy || 0) : P.v) * 10) / 10, (P.road ? 1 : 0) | (P.q[0]?.[2] === 1 ? 2 : 0) | (P.flee > 0 || (P.held && e?.gait > 0) ? 4 : 0) | (P.held ? 8 : 0) | (talk ? 16 : 0) | (e?.fight ? 32 : 0)];
+    if (P.held) { const r = v => Math.round((v || 0) * 100) / 100; out.push(Math.round(this.game.brawl?.npcs.get(e?.id)?.hp ?? 0)); if (D) out.push(D.seq, D.kind === 'dead' ? 1 : 0, D.v.map(r), D.hit === 'torso' ? 1 : 0, (D.hv || D.v).map(r)); }
+    return out;
+  }
+  told_(conn, id, ver, x, y, [k, a, v, fl, hp, seq, dead, dv, hit, hv], at, ts) {
+    if (!LOOKS[k] || !Number.isFinite(a) || !Number.isFinite(v) || !Number.isInteger(fl)) return;
+    let P = this.byId(id); const g = this.game, p = g.player, S = this.share_;
+    if (P && !S.wins(P, conn, ver)) return;
+    if (!P) {
+      if (this.list.length > 180 || Math.hypot(x - p.x, y - p.y) > Q[S.least(this.mine())].r * 1.35) return;
+      P = this.make(id, k, x, y); P.ux = Math.sin(a); P.uy = Math.cos(a); P.set = true; this.list.push(P);
+    } else if (P.far == null) { if (P.e) { g.brawl?.npcs.delete(P.e.id); P.e.kbUntil = 0; } if (this.after === P.e) this.after = null; }
+    if (P.far !== conn) { P.far = conn; P.tr = track(); P.sx = P.x - x; P.sy = P.y - y; }
+    P.ver = ver; P.tr.push(x, y, 0, at, ts); P.to = a; P.v = Math.max(0, Math.min(8, v)); P.fl = fl; P.road = !!(fl & 1); P.flee = fl & 4 ? 1 : 0; P.hp = Number.isFinite(hp) ? hp : undefined;
+    const three = l => (Array.isArray(l) && l.length === 3 && l.every(Number.isFinite) ? l.map(q => Math.max(-12, Math.min(12, q))) : [0, 0.2, 0]);
+    if (fl & 8) {
+      const e = this.wake(P); P.held = true; e.fight = !!(fl & 32);
+      if (Number.isFinite(seq)) { if (P.raw !== seq || (dead && !e.dead)) { P.raw = seq; e.down = { seq: 2e6 + seq + Math.random(), kind: dead ? 'dead' : 'ko', v: three(dv), hit: hit ? 'torso' : 'head', hv: three(hv) }; e.dead = !!dead; } } else { P.raw = null; e.down = null; }
+      P.down = !!e.down;
+    } else if (P.held) { P.held = P.down = false; P.raw = null; if (P.e && !P.e.dead) { P.e.down = null; P.e.fight = false; } }
+  }
+  gone(conn, ids) { for (const P of this.list) if (P.far === conn && ids.has(P.id)) P.lost = true; }
+  only(conn, ids) { for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].far === conn && !ids.has(this.list[i].id)) this.list.splice(i, 1); }
+  // One another game moves, this frame of them
+  follow(P, dt, p, car, L) {
+    const s = P.tr.sample(performance.now(), PT); if (!s) return;
+    const g = this.game, e = P.e, x = P.x, y = P.y, k = Math.exp(-dt * 3); P.sx *= k; P.sy *= k;
+    P.x = P.gx = s[0] + P.sx; P.y = P.gy = s[1] + P.sy; const d = Math.hypot(P.x - x, P.y - y); P.s += d;
+    this.face(P, Math.sin(P.to), Math.cos(P.to), dt);
+    if (e) {
+      e.x = P.ex = P.x; e.y = P.ey = P.y; e.vx = P.v > 0.1 && !e.down ? P.ux * P.v : 0; e.vy = P.v > 0.1 && !e.down ? P.uy * P.v : 0; e.step += d * 3.2; e.gait = P.flee ? 1 : 0;
+      if (!e.down) e.faceTo(P.ux, P.uy);
+    }
+    // (your car coming at them: this game's from now on, dodge)
+    if (car && !P.held) { const v = Math.abs(car.v), q = Math.sign(car.v) || 1, fx = Math.sin(car.yaw) * q, fy = Math.cos(car.yaw) * q, dx = P.x - car.x, dy = P.y - car.y, f = dx * fx + dy * fy; if (v > 2 && f > -car.l && f < car.l + v * 1.7 + 2 && Math.abs(dy * fx - dx * fy) < car.w + 1.6) { this.take(P); return; } }
+    if ((P.farT = (P.farT || Math.random() * 0.3) - dt) > 0) return;
+    P.farT = 0.3;
+    // (crossing, or waiting to: the cars of this game stop for them)
+    if (P.fl & 3) for (const l of linksNear(P.x, P.y, 14)) for (const end of [0, 1]) if (zebraAt(l, end)) { at(l, end ? l.len - zebraM(l) : zebraM(l), 0, O); if (Math.hypot(O.x - P.x, O.y - P.y) < l.half + 2.4) (P.fl & 1 ? l.zebraOn : l.zebraWait)[end] = g.time; }
+    // (its game's player is far from them now, and one is nearer: this game's)
+    const o = this.share_.near.find(q => q.conn === P.far), far = o ? Math.hypot(P.x - o.x, P.y - o.y) : 0; if (!P.held && o && far > L.r && P.d < L.r && P.d < far - 12) this.take(P);
+  }
+  // This game moves them from now on
+  take(P) {
+    if (P.far == null) return;
+    const e = P.e, B = this.game.brawl;
+    P.far = null; P.ver++; P.tr = null; P.hold = 0; P.flee = P.flee ? 4 : 0; this.share_?.hurry();
+    if (e && P.held && !e.dead && B) B.sore.set(e.id, { hp: P.hp || 1, at: this.game.time, gave: !e.fight && !e.down });   // (a fight that was on goes on as it was)
+    this.settle(P);
+  }
+  orphans(conn) { for (const P of this.list) if (P.far === conn) this.take(P); }
+  // brawl.js sendNpc: how a fight of this game goes; now: a gesture (arm: the hand of a warning), seen in the others too
+  fought(F, now, arm) { const P = F.n.passer; if (P.far != null) return; if (now && F.emK) this.share_?.tell('em', [P.id, F.emK, arm]); if (now) this.share_?.hurry(); }
+
   entities(sc) { return sc === this.world && this.people.length ? this.people : null; }
 
   // ---------- what they do about things ----------
-  alarm(x, y, r, except = null, level = 2) {
-    let said = 0;
+  // (told: another game says so; each one sees to those it moves)
+  alarm(x, y, r, except = null, level = 2, told = false) {
+    let said = 0; if (!told) this.share_?.tell('al', [Math.round(x * 10) / 10, Math.round(y * 10) / 10, r, level]);
     for (const P of this.list) {
-      if (P === except || P.held) continue;
+      if (P === except || P.held || P.far != null) continue;
       const dx = P.x - x, dy = P.y - y, d = Math.hypot(dx, dy); if (d > r) continue;
       if (level > 1) {
         if (!(P.flee > 0) && !P.q.length && !P.n && !P.lead) { at(P.l, P.end ? P.m : P.l.len - P.m, 0, O); const s = P.end ? 1 : -1; if ((O.ux * dx + O.uy * dy) * s < 0) { P.end = 1 - P.end; P.m = P.l.len - P.m; P.last = false; } }
@@ -319,15 +396,19 @@ export class Passers {
       if (said < 2 && d < 16 && Math.random() < 0.7) { said++; this.game.social?.later?.(() => this.say(P, level > 1 ? 'passer.scared' : 'passer.shock'), Math.random() * 0.6); }
     }
   }
-  say(P, key) { const e = P.e, l = tList(key); if (e && !e.dead && !e.down && l.length) this.game.social?.say(e, any(l), { name: e.name }); }
+  say(P, key) { const e = P.e, l = tList(key), i = Math.floor(Math.random() * l.length); if (!e || e.dead || e.down || !l.length) return; this.game.social?.say(e, l[i], { name: e.name }); this.share_?.tell('sy', [P.id, key, i]); }
   // brawl.js: one of them was hit by you
   hit(e, F, first) { const P = e.passer; if (!P) return; P.held = true; if (first) this.alarm(e.x, e.y, 13, P, F.st === 'fight' ? 1 : 2); }
   died(e) { if (e.passer) this.alarm(e.x, e.y, 30, e.passer, 2); }
   // social.js: their answer to a greeting (a 0) or to being provoked (1)
-  answer(e, a) { const l = tList(a ? 'passer.insulted' : this.game.days.info?.rain && Math.random() < 0.5 ? 'passer.greet.rain' : 'passer.greet'); if (e.passer) e.passer.hold = Math.max(e.passer.hold, 2); return { text: any(l), gesture: a ? 'dismiss' : 'nod' }; }
+  answer(e, a) {
+    const P = e.passer, key = a ? 'passer.insulted' : this.game.days.info?.rain && Math.random() < 0.5 ? 'passer.greet.rain' : 'passer.greet', l = tList(key), i = Math.floor(Math.random() * l.length);
+    if (P) { if (!(P.far != null && P.fl & 16)) this.take(P); P.hold = Math.max(P.hold, 2); if (P.far == null) this.share_?.tell('sy', [P.id, key, i]); }
+    return { text: l[i], gesture: a ? 'dismiss' : 'nod' };
+  }
 
   // ---------- asking them the way (E) ----------
-  can(e, p) { return !e.hidden && !e.down && !e.dead && !e.passer.held && !(e.passer.flee > 0) && Math.hypot(e.x - p.x, e.y - p.y) < TALK_R; }
+  can(e, p) { return !(e.passer.far != null && e.passer.fl & 16) && !e.hidden && !e.down && !e.dead && !e.passer.held && !(e.passer.flee > 0) && Math.hypot(e.x - p.x, e.y - p.y) < TALK_R; }
   aimables(p, sc, box) {
     if (sc !== this.world || !this.people.length) return null;
     const out = [], g = this.game;
@@ -342,7 +423,7 @@ export class Passers {
   action(e) { return { text: t('passer.ask'), who: e, run: () => this.talk(e) }; }   // (who: whom it is about, game.js npcOf)
   talk(e) {
     const g = this.game; if (!g.talk?.stranger) return;
-    e.passer.hold = 1; this.after = e;
+    this.take(e.passer); e.passer.hold = 1; this.after = e;
     g.talk.stranger({ id: `tv:${e.id}`, e, name: t('passer.name'), temper: e.temper, say: k => any(tList(k.startsWith('bye') ? 'passer.bye' : k === 'so' ? 'passer.so' : 'passer.cut')) || '', run: T => this.chat(T, e) }).finally(() => { if (this.after === e) this.after = null; });
   }
   // The places one may ask for: the great buildings by here, and the nearest shop of a few kinds

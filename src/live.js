@@ -739,6 +739,7 @@ export class Live {
       case 'noise': if (peer && this.joined && !this.guest) g.wildlife?.presence.heard(peer, m); break;   // (a loud thing where another player is, for the wild animals: presence.js)
       case 'ice': if (this.joined && peer.playing) heardIce(g, m); break;   // (holes broken in a pond's ice: dells.js)
       case 'fz': if (this.joined && peer.playing) g.fauna2?.share.heard(conn, peer, m); break;   // (another player's wild rabbits and gulls: faunashare.js)
+      case 'tn': if (!Profile.server && this.joined && peer.playing) g.townshare?.heard(conn, peer, m); break;   // (the cars and the people of a town: townshare.js)
       case 'fzhit': if (this.joined && peer.playing) g.fauna2?.share.taken(m); break;   // (one of mine, shot by them)
       case 'mobs': if (fromHost && Array.isArray(m.m)) g.mobs.netList(m.m); break;
       case 'wild': if (fromHost && Array.isArray(m.w)) g.wildlife.netList(m.w); break;
