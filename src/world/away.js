@@ -7,7 +7,7 @@ import { isAway } from './sheets.js';
 
 export { isAway };
 export const AWAY_KM = 468;        // from the village, on the ball
-export const AWAY_EDGE = 120;      // m one can go past the line of the municipality
+export const AWAY_EDGE = 0;        // m one can go past the line of the municipality (there is a wall on it: boundary.js)
 const B90 = c => (c > 92 ? c - 36 : c - 35);
 function table(T) {
   const h = new Int16Array(T.w * T.h), S = T.z;
@@ -45,4 +45,4 @@ export const AWAY_LINE = LINE;     // (for the maps: x, y…)
 // Is (x, y) within what one can walk of it?
 export const inAway = (x, y, m = AWAY_EDGE) => isAway(x, y) && awayEdge(x, y).d > -m;
 // The nearest place to (x, y) that is: [x, y]
-export function holdAway(x, y, m = AWAY_EDGE - 1) { const e = awayEdge(x, y); if (e.d > -m) return [x, y]; const k = m / -e.d; return [e.x + (x - e.x) * k, e.y + (y - e.y) * k]; }
+export function holdAway(x, y, m = AWAY_EDGE - 1) { const e = awayEdge(x, y); if (e.d > -m) return [x, y]; const k = m / -(e.d || 1e-6); return [e.x + (x - e.x) * k, e.y + (y - e.y) * k]; }

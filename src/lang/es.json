@@ -10353,5 +10353,16 @@
  "item.dentist_chair": "Sillón de dentista",
  "item.dentist_chair.desc": "Un sillón reclinado con su lámpara, su bandeja de instrumental y su escupidera.",
  "item.cash_machine": "Cajero automático",
- "item.cash_machine.desc": "Un armario de acero con pantalla y teclado, como los de los bancos. Solo de adorno."
+ "item.cash_machine.desc": "Un armario de acero con pantalla y teclado, como los de los bancos. Solo de adorno.",
+ "edge.wall": "De momento no se puede salir de Madrigal. Para ir a las otras zonas: Mapa › Viajar",
+ "map.places.tab.travel": "Viajar",
+ "map.travel.title": "Viajar",
+ "map.travel.home": "Casa",
+ "map.travel.coast": "Torre de la Sal",
+ "map.travel.find": "Busca un pueblo…",
+ "map.travel.none": "Ningún pueblo se llama así",
+ "map.travel.go": "Ir ahora",
+ "map.travel.jail": "Desde el calabozo, no",
+ "map.travel.not_now": "Ahora no se puede",
+ "map.travel.there": "Estás en {place}"
 }

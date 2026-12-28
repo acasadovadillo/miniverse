@@ -9803,5 +9803,16 @@
  "item.dentist_chair": "Dentist's chair",
  "item.dentist_chair.desc": "A reclining chair with its lamp, its tray of instruments and its basin.",
  "item.cash_machine": "Cash machine",
- "item.cash_machine.desc": "A steel cabinet with a screen and a keypad, as in a bank. Only for show."
+ "item.cash_machine.desc": "A steel cabinet with a screen and a keypad, as in a bank. Only for show.",
+ "edge.wall": "For now one cannot leave Madrigal. To go to the other places: Map › Travel",
+ "map.places.tab.travel": "Travel",
+ "map.travel.title": "Travel",
+ "map.travel.home": "Home",
+ "map.travel.coast": "Torre de la Sal",
+ "map.travel.find": "Find a town…",
+ "map.travel.none": "No town with that name",
+ "map.travel.go": "Go now",
+ "map.travel.jail": "Not from a cell",
+ "map.travel.not_now": "Not now",
+ "map.travel.there": "You are in {place}"
 }

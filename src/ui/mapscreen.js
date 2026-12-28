@@ -5,6 +5,7 @@
 // of what you know, nearest first, which flies there. R puts a mark of your own (src/mapmarks.js).
 // With the keyboard alone: the arrows or WASD move the map under the ring, in the middle, and Enter is the click.
 // Nothing runs by itself: frame() is called once a frame while the map is open (map.drawBig), and writes to the page only what changed.
+import { travelList, travelFar, travelTo } from './travel.js';
 import { CENTER, inBounds } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES } from '../world/biomes.js';
@@ -33,7 +34,7 @@ const HOLD_MS = 500, SURE_MS = 5000, FLY_WAIT = 140;                        // (
 // (the biomes' own names, biomes.js, are in Spanish)
 const landName = b => { if (getLang() === 'es') return BIOMES[b].name; const n = t(`nature.biome.${b}`); return n.charAt(0).toUpperCase() + n.slice(1); };
 const GROUPS = ['places', 'village', 'people', 'animals', 'boats', 'markers', 'jobs', 'hunting'];
-const TABS = ['all', 'village', 'places', 'mine'], ROWS_MAX = 400, INDEX_MS = 1000;
+const TABS = ['all', 'village', 'places', 'mine', 'travel'], ROWS_MAX = 400, INDEX_MS = 1000;
 const MINE = new Set(['mark', 'horse', 'dog', 'cat', 'boat', 'trap']), VILLAGE = new Set(['home', 'tavern', 'shop', 'house']), FIRM = new Set([...VILLAGE, 'place']);
 
 const CSS = `
@@ -112,6 +113,9 @@ const CSS = `
 #mx-rows .ml { min-height: 32px; cursor: pointer; font-size: 16px; }
 #mx-rows .ml.dim > span { color: var(--ink-2); } #mx-rows .ml.sel.dim > span { color: rgba(12, 14, 18, .6); }
 #mx-rows .ml.here > em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--route, var(--accent)); }
+.mx-find { flex: none; margin: 8px 8px 0; padding: 7px 10px; color: var(--ink); background: rgba(255, 255, 255, .08); border: 0; border-radius: var(--r-s); font: 500 16px/1.2 var(--font-ui); } .mx-find[hidden] { display: none; }
+#mx-rows .ml.main > span { font-weight: 700; }
+#map-tools button.travel svg { width: 18px; height: 18px; vertical-align: middle; }
 #mx-rows p { margin: 10px; font: 500 15px/1.4 var(--font-ui); color: var(--ink-2); }
 #s-pause.on-map #ps-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.big-text .ml, body.big-text #map-info, body.big-text #map-card > em, body.big-text #map-card > div { font-size: 16.5px; }
@@ -324,10 +328,10 @@ export function initMapScreen(game) {
 
   // ---------- the index of places (left) ----------
   let flyTimer = 0;
-  function openIndex() {
+  function openIndex(tab = null) {
     setFilters(false);
     fresh();
-    list = { tab: list?.tab || openIndex.tab || 'all', sel: -1, rows: [], at: 0, v: -1 };
+    list = { tab: tab || list?.tab || openIndex.tab || 'all', sel: -1, rows: [], at: 0, v: -1 };
     index.hidden = false;
     $('map-where').hidden = true;
     Audio.ui('open');
@@ -348,6 +352,8 @@ export function initMapScreen(game) {
     const tabs = $('mx-tabs'), box = $('mx-rows'), was = list.rows, sel = was[list.sel]?.id, order = keep ? new Map(was.map((q, i) => [q.id, i])) : null;
     if (tabs.said !== getLang()) { tabs.said = getLang(); tabs.replaceChildren(...TABS.map(k => { const b = make('button', '', t(`map.places.tab.${k}`)); b.dataset.k = k; b.onclick = () => { b.blur(); pickTab(k); }; return b; })); }
     for (const b of tabs.children) b.classList.toggle('on', b.dataset.k === list.tab);
+    find.hidden = list.tab !== 'travel';
+    if (list.tab === 'travel') { fillTravel(); return; }
     const seen = new Map();
     let all = [];
     for (const b of blips.list) {
@@ -380,8 +386,37 @@ export function initMapScreen(game) {
     box.scrollTop = keep ? top : 0;
     mark();
   }
+  // The places one can go to at once (ui/travel.js): a click chooses one, another goes
+  const find = make('input', 'mx-find');
+  find.type = 'search'; find.autocomplete = 'off'; find.spellcheck = false; find.hidden = true; $('mx-rows').before(find);
+  find.addEventListener('input', () => { if (list) { list.sel = -1; list.sure = null; fillIndex(); } });
+  for (const k of ['keydown', 'keyup', 'keypress']) find.addEventListener(k, e => { if (e.code === 'Escape') { find.blur(); return; } if (e.code === 'Enter' || e.code === 'NumpadEnter') { find.blur(); if (k === 'keydown' && list?.rows.length) select(0, true); } e.stopPropagation(); });
+  function fillTravel() {
+    const box = $('mx-rows'), all = travelList(game, find.value), p = game.player;
+    const s = JSON.stringify(['travel', getLang(), find.value, all.length]), sure = () => all.forEach((q, i) => { const e = box.children[i]?.lastChild, w = list.sure === q.id ? t('map.travel.go') : travelFar(p, q); if (e && e.textContent !== w) e.textContent = w; });
+    list.rows = all; list.at = performance.now(); list.v = blips.v;
+    find.placeholder = t('map.travel.find'); find.setAttribute('aria-label', find.placeholder);
+    if (s !== box.said) {
+      box.said = s;
+      box.replaceChildren(...all.map((q, i) => {
+        const el = make('div', `ml${q.main ? ' main' : ''}`), face = make('i');
+        face.innerHTML = svg(q.home ? 'home' : 'place', q.main ? 'var(--accent)' : 'currentColor');
+        el.append(face, make('span', '', q.name), make('em'));
+        el.onpointermove = e => { if (e.pointerType === 'mouse' && list.sel !== i) { list.sel = i; mark(); } };
+        el.onclick = () => { list.sel = i; go(); };
+        return el;
+      }));
+      if (!all.length) box.append(make('p', '', t('map.travel.none')));
+      box.scrollTop = 0;
+    }
+    sure(); mark();
+  }
+  function travel(q) {
+    if (list.sure !== q.id) { list.sure = q.id; Audio.ui('tick'); fillTravel(); return; }
+    closeIndex(); game.pauseHub.close(); travelTo(game, q);
+  }
   function mark() { [...$('mx-rows').children].forEach((el, i) => el.classList.toggle('sel', !!list && i === list.sel)); }
-  function pickTab(k) { if (list.tab === k) return; list.tab = k; list.sel = -1; list.rows = []; Audio.ui('tab'); fillIndex(); }
+  function pickTab(k) { if (list.tab === k) return; list.tab = k; list.sure = null; list.sel = -1; list.rows = []; Audio.ui('tab'); fillIndex(); }
   function select(i, byKeys) {
     if (!list.rows[i]) return;
     list.sel = i;
@@ -390,10 +425,12 @@ export function initMapScreen(game) {
     byKey = true; cursor.said = null;   // (the ring waits for it in the middle)
     clearTimeout(flyTimer);
     const q = list.rows[i];
+    if (list.tab === 'travel') return;
     flyTimer = setTimeout(() => { if (open) map.flyTo(q.x, q.y); }, byKeys ? 0 : FLY_WAIT);
   }
   function go() {
     const q = list?.rows[list.sel], R = map.route;
+    if (q && list.tab === 'travel') { travel(q); return; }
     if (!q || !R || R.off) return;
     clearTimeout(flyTimer);
     map.flyTo(q.x, q.y);
@@ -547,23 +584,28 @@ export function initMapScreen(game) {
   // A phone's column of buttons (index.html body.mobile #map-tools): the map itself has all the screen, and each thing comes when asked for
   const LAYERS = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 2.500 18 7l-8 4.500L2 7z"/><path d="m2.500 11 7.500 4.200L17.500 11"/></svg>';
   const ME = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="5"/><path d="M10 1.500v4M10 14.500v4M1.500 10h4M14.500 10h4"/></svg>';
+  const AWAY = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2.500 10 17.500 3 13 17l-3.500-5z"/><path d="M9.500 12 17 3.500"/></svg>';
   const touch = {};
   const phoneButton = (id, face, key, fn, el = make('button', 'mt')) => { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); el.innerHTML = face; el.append(s); el.type = 'button'; el.onclick = () => { el.blur(); fn(); }; touch[id] = el; $('map-tools').append(el); };
   if (phone) {
     phoneButton('me', ME, 'map.touch.me', () => map.recenter(true), $('map-home'));
-    phoneButton('places', svg('place', 'currentColor'), 'map.touch.places', () => (list ? closeIndex() : openIndex()));
+    phoneButton('places', svg('place', 'currentColor'), 'map.touch.places', () => (list && list.tab !== 'travel' ? closeIndex() : openIndex(openIndex.tab === 'travel' || list ? 'all' : null)));
+    phoneButton('travel', AWAY, 'map.travel.title', () => (list?.tab === 'travel' ? closeIndex() : openIndex('travel')));
     phoneButton('layers', LAYERS, 'map.touch.layers', () => setFilters(!filters));
     phoneButton('mark', svg('star', 'currentColor'), 'map.touch.mark', () => dropMark());
     phoneButton('solid', '<b></b>', 'map.view.3d', solid);
     touch.solid.lastChild.remove();
+  } else {
+    const b = make('button', 'travel'); b.type = 'button'; b.innerHTML = AWAY; b.dataset.i18nAttr = 'title:map.travel.title;aria-label:map.travel.title'; b.title = t('map.travel.title'); b.setAttribute('aria-label', b.title);
+    b.onclick = () => { b.blur(); if (list?.tab === 'travel') closeIndex(); else openIndex('travel'); }; $('map-tools').append(b);
   }
   function phoneTools() {
     if (!touch.me) return;
-    const near = map.step >= SOLID && map.canSolid, s = `${filters}${!!list}${near}${!!Settings.v.mapFlat}${!!map.globe?.on}`;
+    const near = map.step >= SOLID && map.canSolid, s = `${filters}${list?.tab}${near}${!!Settings.v.mapFlat}${!!map.globe?.on}`;
     if (s === phoneTools.said) return;
     phoneTools.said = s;
     $('s-pause').classList.toggle('map-layers', filters);
-    touch.layers.classList.toggle('on', filters); touch.places.classList.toggle('on', !!list);
+    touch.layers.classList.toggle('on', filters); touch.places.classList.toggle('on', !!list && list.tab !== 'travel'); touch.travel.classList.toggle('on', list?.tab === 'travel');
     touch.solid.style.display = near && !map.globe?.on ? '' : 'none';
     touch.solid.firstChild.textContent = Settings.v.mapFlat ? '3D' : '2D';
   }
@@ -612,7 +654,7 @@ export function initMapScreen(game) {
         const here = !!spot();   // (nothing is offered where it would do nothing)
         if (!R?.off) { if (here) L('map.keys.dest', ['mouse:l']); if (R?.active && innerWidth > 1360) L('map.keys.clear', ['mouse:r']); }   // (in a narrow window, its button says it)
         if (here) L('map.keys.marker', ['R']);
-        L('map.keys.places', ['L'], { onClick: openIndex });
+        L('map.keys.places', ['L'], { onClick: () => openIndex() });
         L('map.keys.filters', ['F'], { onClick: () => setFilters(true) });
         if (map.globe?.on) L('map.globe.turn', ['mouse:l', '←', '→']);
         else if (map.relief || map.canSolid) {

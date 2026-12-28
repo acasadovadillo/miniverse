@@ -18,6 +18,7 @@ import { itemIcon } from './art/items.js';
 import { FolkSpace } from './folkspace.js';
 import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { dxOf, wrapIndex, LIMIT } from './world/planet.js';
+import { Boundary } from './boundary.js';
 import { isAway, awayEdge, holdAway, AWAY_EDGE } from './world/away.js';
 import { WORLD } from './world/planet.js';
 import { HOME as EARTH_HOME } from './world/sheets.js';
@@ -459,6 +460,7 @@ export class Game {
     this.loans = this.addSystem(new Loans(this));   // (homes and vehicles by instalments: src/loans.js)
     this.dealer = this.addSystem(new CarDealer(this));   // (new cars for coins, in Castelló: src/cardealer.js)
     this.streetTheft = this.addSystem(new StreetTheft(this));   // (taking a car of the street: src/streettheft.js)
+    this.boundary = this.addSystem(new Boundary(this));   // (the wall round Madrigal, for now: src/boundary.js)
     this.passers = this.addSystem(new Passers(this));   // (the people on their pavements: src/passers.js; after the traffic, whose cars they look at)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
@@ -826,12 +828,12 @@ export class Game {
   aroundPlanet() {
     const p = this.player, dx = p.x - EARTH_HOME.x, dy = p.y - EARTH_HOME.y, d = Math.hypot(dx, dy), away = isAway(p.x, p.y);
     if (d < LIMIT - 1) return;
-    if (away && awayEdge(p.x, p.y).d > 1 - AWAY_EDGE) return;   // (the other land: as far as its municipality)
+    if (away && awayEdge(p.x, p.y).d > 0.05 - AWAY_EDGE) return;   // (the other land: as far as its municipality)
     if (this.vehicles?.seat) this.vehicles.getOut(true);
     const k = (LIMIT - 1.01) / d;
-    if (away) [p.x, p.y] = holdAway(p.x, p.y, AWAY_EDGE - 1.01); else { p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; }
+    if (away) [p.x, p.y] = holdAway(p.x, p.y, AWAY_EDGE - 0.5); else { p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; }
     p.vx = p.vy = 0;
-    if (!(this.time - this.edgeTold < 8)) { this.edgeTold = this.time; hud.toast(t('earth.edge'), 'warn'); }
+    if (!(this.time - this.edgeTold < 8)) { this.edgeTold = this.time; hud.toast(t(away ? 'edge.wall' : 'earth.edge'), 'warn'); }
   }
   // The spectator following someone (/spectate) goes where they go (if they are gone, or stop being a spectator, it
   // ends)

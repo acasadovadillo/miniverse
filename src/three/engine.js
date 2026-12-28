@@ -9,6 +9,7 @@ import { NORTH_YAW } from '../heading.js';
 import { CityView } from './city3d.js';
 import { TrafficView } from './traffic3d.js';
 import { CrowdView } from './crowd3d.js';
+import { BoundaryView } from './boundary3d.js';
 import { hitsCircle } from '../world/fit.js';
 import { TOWER_CUT, modelMats } from './models.js';
 import { baseMaterials } from './build3d.js';
@@ -365,7 +366,7 @@ export class View3D {
     this.trades3d = new TradeView(this);      // (their trades at their posts: the anvil, the counter, the rod, the bar…)
     this.visitors3d = new VisitorsView(this);   // (the birds that come down to the garden: src/visitors.js)
     this.fauna3d = new Fauna3D(this);   // (the wild rabbits and the gulls: src/fauna2.js; nothing while ?fauna2=0, as game.fauna2 is null)
-    this.city3d = new CityView(this); this.traffic3d = new TrafficView(this); this.crowd3d = new CrowdView(this);   // (the city's houses: city3d.js)
+    this.city3d = new CityView(this); this.traffic3d = new TrafficView(this); this.crowd3d = new CrowdView(this); this.boundary3d = new BoundaryView(this);   // (the city's houses: city3d.js)
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
     this.tracks3d = new Tracks3D(this);   // (prints, blood and bent grass on the ground: src/tracks.js, Plan G)
     this.glow = new Glow(this);   // (the halos, the windows and the pools of light at night)
@@ -1330,7 +1331,7 @@ export class View3D {
     this.tables3d.update(game, scene, dt);
     this.city3d.update(game, scene);
     this.traffic3d.update(game, scene);
-    this.crowd3d.update(game, scene);
+    this.crowd3d.update(game, scene); this.boundary3d.update(game);
     this.landmarks.update(game, scene, t);   // (before fx: it gives the far beams)
     this.fx.update(game, scene, sdt, t);
     (this.marks ||= new AnimalMarks(this)).update(game, scene);   // (a heart and a fork and knife over the animals: animalmarks.js)
