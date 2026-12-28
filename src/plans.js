@@ -59,7 +59,7 @@ export const HITS = {
   muro_entramado: 4, ventana: 4, ventana_contraventanas: 4, muro_cuadro: 4, puerta: 4, stone_pillar: 4, limewash_wall: 4,
   iron_bars: 4, cell_door: 4,
   muro_piedra: 5, bell_gable: 5, ashlar_wall: 5, stone_column: 5, slab_roof: 3, glass_wall: 3, glass_roof: 2, upper_floor: 3,
-  brick_wall: 5, shop_window: 4, french_window: 4, rose_window: 5, stone_arch: 5, glass_door: 4, street_door: 4, iron_balcony: 4, tile_floor: 2,
+  brick_wall: 5, shop_window: 4, french_window: 4, rose_window: 5, stone_arch: 5, glass_door: 4, street_door: 4, iron_balcony: 4, wood_balcony: 4, tile_floor: 2,
 };
 export const hitsOf = id => HITS[id] || 3;   // (a roof of tiles or thatch: its rafters and battens, half covered, done)
 const STONE = new Set(['suelo_piedra', 'camino', 'valla_piedra', 'muro_piedra', 'stone_pillar', 'bell_gable', 'ashlar_wall', 'limewash_wall', 'stone_column', 'slab_roof', 'brick_wall', 'rose_window', 'stone_arch', 'iron_balcony', 'tile_floor']);

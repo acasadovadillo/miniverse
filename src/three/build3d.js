@@ -727,7 +727,7 @@ export function floorTile(scene, tx, ty, id, emit) {
 // edges (mask: 1 +x, 2 −x, 4 +y, 8 −y). Over a stairs (mask 'h') nothing: it is open. All of it fades as the roof does
 export function upperTile(tx, ty, mask, emit, id) {
   if (mask === 'h') return;
-  if (id === 'iron_balcony') return balconyTile(tx, ty, mask, emit);   // (citypieces3d.js)
+  if (id === 'iron_balcony' || id === 'wood_balcony') return balconyTile(tx, ty, mask, emit, id === 'wood_balcony');   // (citypieces3d.js)
   const x0 = tx, x1 = tx + 1, z0 = ty, z1 = ty + 1, top = UP_H, bot = UP_H - UP_SLAB;
   emit('floor_madera', 'roof').quad([x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0], [0, 1, 0], [[x0 * 0.5, -z1 * 0.5], [x1 * 0.5, -z1 * 0.5], [x1 * 0.5, -z0 * 0.5], [x0 * 0.5, -z0 * 0.5]]);
   emit('timber', 'roof').box(x0, bot, z0, x1, top - 0.002, z1, { skip: 'py' });

@@ -5164,7 +5164,7 @@ async function soloTests(game) {
   await test('city (english): its pieces and things are built by anyone: a recipe or a cost, names, a tab; the lift finds its floors', async () => {
     const { shaftOf, floorName } = await import('./lift.js'), { CITY_ITEMS } = await import('./items.js'), { BUILD_CATS } = await import('./buildables.js');
     for (const id of Object.keys(CITY_ITEMS)) check(RECIPES.some(r => r.out === id) && BUILD_CATS.City.includes(id) && t(`item.${id}`) !== `item.${id}`, `${id}: recipe, tab or name`);
-    for (const id of ['tile_floor', 'brick_wall', 'shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony']) check(PIECES[id]?.cost?.length, `${id}: no cost`);
+    for (const id of ['tile_floor', 'brick_wall', 'shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony', 'wood_balcony']) check(PIECES[id]?.cost?.length, `${id}: no cost`);
     const W = w(), S1 = W.storey(1), [x, y] = freeTile(game, [[64, 42], [66, 42], [68, 42]]), put = S => S.placeFree('elevator', { anchor: [x, y], ox: x + 0.5, oy: y + 0.5, a: 0 });
     try {
       put(W); const o = W.placedNear(x + 0.5, y + 0.5, 1).find(q => q.placed === 'elevator');

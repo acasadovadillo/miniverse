@@ -70,6 +70,7 @@ const CITY_PIECES = {
   glass_door: { cat: 'Muros', layer: 'placed', kind: 'door', leaf: 'glass', cost: [['glass', 2], ['lingote_hierro', 1]], needs: 'cantero' },
   street_door: { cat: 'Muros', layer: 'placed', kind: 'door', leaf: 'panel', cost: [['tablas', 4], ['lingote_hierro', 1]], needs: 'banco' },
   iron_balcony: { cat: 'Tejados', layer: 'roof', deck: true, cost: [['piedra', 2], ['lingote_hierro', 1]], needs: 'cantero' },
+  wood_balcony: { cat: 'Tejados', layer: 'roof', deck: true, cost: [['tablas', 4], ['madera', 1]], needs: 'banco' },   // (those of the houses of the Vera, with turned balusters)
 };
 // (a water pipe, PLAN-construccion-realista §3.2: drawn with B and dragged like a fence, laid low along the floor or half buried
 // outside, walked over. A chain of them from beside a well to beside a sink, a basin or a tub gives it running water: pipes.js.

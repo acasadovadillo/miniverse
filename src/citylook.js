@@ -1,12 +1,16 @@
 // How the city's houses look and what is on their ground floors, worked out from their plan alone (src/city.js opens it; what is drawn,
 // three/city3d.js; the rooms one walks into, cityrooms.js). No THREE here. Metres from CITY (x east, y south); heights over the sea.
 import { ihash } from './util.js';
+import { FRONTS } from './madrigal.js';
 
 export const GROUND = 3, FLOOR = 3;   // m: how high the ground floor is, and each one over it (a storey's: world/storey.js UP_H)
 export const heightOf = n => n * FLOOR;
 
 // The pictures of the fronts, by their layer (city3d.js paints them)
-export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, vera: 67, vdoor: 69, vwin: 70, vbare: 71, masonry: 72, barn: 73, lattice: 74, gate: 75, N: 76 };
+export const L = { wall: 0, old: 1, modern: 3, plain: 5, brick: 7, long: 9, today: 11, glass: 13, court: 15, party: 17, shop: 18, door: 24, garage: 25, grille: 26, portal: 27, shut: 28, tile: 29, gravel: 30, teja: 31, sheet: 32, rail: 33, stone: 34, plant: 35, awning: 36, glassy: 37, dark: 38, door1: 39, french: 40, rose: 41, names: 42, none: 43, tattoo: 50, window: 51, paint: 64, planks: 65, slab: 66, vera: 67, vdoor: 69, vwin: 70, vbare: 71, masonry: 72, barn: 73, lattice: 74, gate: 75, bdoor: 76, gwin: 78, owin: 80, attic: 82, loggia: 83, pdoor: 84, pwin: 89, pgar: 90, mdoor: 93, mwin: 94, mgar: 95, arch: 96, wrail: 97, N: 98 };
+// (from bdoor on, what the real fronts of Madrigal have, realLook: a balcony's door, a window framed in granite, one framed in colour, a low one
+// under the roof, a terrace set in; on the ground, in plaster, the street door in five colours, a window, a garage's door in three; in stone, the
+// same three; an arch of an arcade, and the turned balusters of a gallery of wood)
 // (from vera on, those of the villages of the Vera and of the small towns: the timber frame of the floors above, two of them; the ground floor's
 // door, window and bare wall; rough stone, a barn's door in it, the brick lattice of the sheds where tobacco dries, and a gate of sheet)
 // (the shops' fronts, with their door: the first six at shop, the next six at MORE, the tattooist's at tattoo; from window on, the
@@ -26,7 +30,7 @@ export const AWN = ['#8f2f36', '#2f5b45', '#2e4c6b', '#c79a43', '#d9d2c2'];
 export function lookOf(h) {
   if (h.look) return h.look;
   const s = h.seed, r = ihash(s, 1, 9), top = h.parts.reduce((m, p) => Math.max(m, p.up), 0), y = h.year;
-  if (h.rural === 'vera' && !h.own) return (h.look = veraLook(h, s, r, top, y));
+  if (h.rural === 'vera' && !h.own) return (h.look = realLook(h, s, top) || veraLook(h, s, r, top, y));
   const st = h.use === 1 || h.use === 2 ? 'plant' : h.use >= 4 && y > 1985 ? 'glass' : y < 1900 ? 'old' : y < 1942 ? (top > 2 && r < 0.45 ? 'modern' : 'old') : y < 1960 ? 'plain' : y < 1984 ? (top < 3 ? 'plain' : r < 0.42 ? 'long' : r < 0.72 ? 'brick' : 'plain') : y < 2002 ? (r < 0.5 ? 'brick' : r < 0.75 ? 'long' : 'today') : 'today';
   const P = PAINT[st];
   if (h.own?.look) { const o = h.own.look; return (h.look = { top, bay: BAY[o.st], seed: s % 977, roof: o.st === 'glass' ? L.gravel : L.teja, ...o }); }
@@ -41,6 +45,35 @@ function veraLook(h, s, r, top, y) {
   if (h.use >= 4) return y < 1950 ? o('vera') : o('plain');
   if (top > 3) return o(y < 1950 ? 'vera' : r < 0.5 ? 'brick' : 'long');
   return y < 1955 ? o('vera') : r < 0.2 ? o('brick') : o('plain');
+}
+
+// The real fronts of the main streets of Madrigal (madrigal.js, noted down one by one): their look, or null for any other house. In real: floors
+// (what each has, from the first up), door, foot, dado [its picture, its tint, its height] and the pictures of the windows
+const COLOUR = { w: '#f4f1e8', c: '#ecdfc4', y: '#ecd08a', o: '#dda878', r: '#d79a86', b: '#cf8748', g: '#c2bdb2', e: '#c9a878', n: '#a9b592', s: '#e6cdb8', d: '#93313a' };
+const FOOT = { G: '#8f897d', R: '#8e3b34', O: '#c39347', V: '#77754f', y: '#dcae4e', b: '#c97b3e', k: '#a85f42' }, DOORS = 'wrbRm', GARAGE = { W: 0, G: 1, B: 2 };
+let fronts = null;
+function realLook(h, s, top) {
+  if (!fronts) { fronts = new Map(); for (const c in FRONTS) { const a = FRONTS[c].split(' '); for (let i = 0; i < a.length; i += 2) fronts.set(`${c}/${a[i]}`, a[i + 1]); } }
+  const code = fronts.get(h.id);
+  if (!code) return null;
+  const [body, more = ''] = code.split('/'), [w, c, f, d] = body, F = [...body.slice(4)], st = w === 't' || w === 'a' ? 'vera' : w === 'k' ? 'brick' : 'plain', stone = f === 'm' || f === 'c' || (w === 's' && f === '-');
+  while (F.length < top - 1) F.splice(F.length - (F.at(-1) === 'w' ? 1 : 0), 0, '-');   // (a gallery is under the roof, however many floors the plan says)
+  if (F.length > top - 1) F.splice(Math.max(0, top - 2), F.length - top + 1);
+  const G = GARAGE[d], tint = COLOUR[c];
+  return { st, top, tint, tint0: FOOT[f] || (w === 'k' ? '#e9e2d4' : tint), bay: st === 'vera' ? BAY.vera : BAY.plain, seed: s % 977, shop: more.includes('S'), roof: L.teja, real: {
+    wall: w, floors: F, stone, door: stone ? L.mdoor : L.pdoor + Math.max(0, DOORS.indexOf(d)), garage: G === undefined ? 0 : stone ? L.mgar : L.pgar + G, arcade: more.includes('A'),
+    dado: f === 'M' ? [L.masonry, '#ffffff', 0.95] : f === 'g' ? [L.wall, '#98938a', 0.9] : f === 'a' ? [L.wall, '#7f95ad', 1] : null, win: more.includes('G') ? L.gwin : more.includes('O') ? L.owin : L.plain } };
+}
+// What a real front has at bay b (of nb) of its floor f (1: the first over the street): 'i', 'l', 'w', 't' or '-'; and its picture
+export function realBay(K, f, b, nb) { const k = K.real.floors[f - 1] || '-'; return k === 'i' && nb > 2 && b !== K.seed % nb && ihash(K.seed + f, b, 41) > 0.55 ? '-' : k; }
+export function realLayer(K, f, b, nb) {
+  const R = K.real, k = realBay(K, f, b, nb);
+  if (k === 't') return [L.loggia, 1];
+  if (K.st === 'vera') return [L.vera, 2];
+  if (R.wall === 'k') return [L.brick, 2];
+  if (k !== '-') return [L.bdoor, 2];
+  if (R.wall === 's') return [L.mwin, 1];
+  return f > 1 && f === K.top - 1 ? [L.attic, 1] : [R.win, 2];
 }
 
 // ---------- the ground floors ----------

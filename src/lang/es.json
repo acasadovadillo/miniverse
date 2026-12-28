@@ -10288,5 +10288,7 @@
  "phone.bank.owed": "Quedan {left, money} · {fee, money} al mes · {n} cuotas · atrasado: {o, money}",
  "phone.bank.pay": "Saldar",
  "guide.dealer.bank": "Mira cómo se paga a plazos",
- "guide.dealer.bank.hint": "Abre el Banco del teléfono, o pregunta por un coche o una casa llevando una quinta parte de su precio: el resto se paga mes a mes."
+ "guide.dealer.bank.hint": "Abre el Banco del teléfono, o pregunta por un coche o una casa llevando una quinta parte de su precio: el resto se paga mes a mes.",
+ "piece.wood_balcony": "Balcón de madera",
+ "piece.wood_balcony.g": "m"
 }

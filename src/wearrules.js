@@ -13,7 +13,7 @@ const RULES = {
   muro_madera: WOOD_WALL, ventana: WOOD_WALL, puerta: WOOD_WALL, valla: WOOD, puerta_valla: WOOD, post: WOOD, suelo_madera: WOOD,
   muro_entramado: FRAMED, ventana_contraventanas: FRAMED, muro_cuadro: FRAMED, limewash_wall: FRAMED,
   muro_piedra: STONE, valla_piedra: STONE, suelo_piedra: STONE, camino: STONE, stone_pillar: STONE, bell_gable: STONE,
-  ashlar_wall: STONE, stone_column: STONE, slab_roof: STONE, upper_floor: WOOD,
+  ashlar_wall: STONE, stone_column: STONE, slab_roof: STONE, upper_floor: WOOD, wood_balcony: WOOD,
   brick_wall: STONE, rose_window: STONE, stone_arch: STONE, iron_balcony: STONE, tile_floor: STONE, french_window: FRAMED, street_door: WOOD_WALL,
   iron_bars: STONE, cell_door: STONE,
 };

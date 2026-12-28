@@ -133,8 +133,21 @@ export function archTop({ emit, side, X, c: k0, u, half, y1 }) {
 // ---------- the balcony ----------
 // A tile of it, at UP_H: a stone slab with a moulded edge, tiled on top, and iron bars round its open sides (mask as the upper
 // floor's: build3d.js upperTile)
-export function balconyTile(tx, ty, mask, emit) {
+export function balconyTile(tx, ty, mask, emit, wood = false) {
   const x0 = tx, x1 = tx + 1, z0 = ty, z1 = ty + 1, y = UP_H, uv = (x, z) => [x / TILE_M, -z / TILE_M];
+  if (wood) {   // (of boards on their joists, a railing of turned balusters and a post at each corner of it)
+    const T = emit('timber', 'roof'), top = y + RAIL_H, f = v => v * 0.5;
+    emit('floor_madera', 'roof').quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [[f(x0), -f(z1)], [f(x1), -f(z1)], [f(x1), -f(z0)], [f(x0), -f(z0)]]);
+    T.box(x0, y - 0.05, z0, x1, y - 0.002, z1, { skip: 'py' }); for (const u of [0.18, 0.72]) T.box(x0 + u, y - 0.17, z0, x0 + u + 0.1, y - 0.05, z1, { skip: 'py' });
+    for (const [bit, alongZ, at, o] of [[1, true, x1, 1], [2, true, x0, -1], [4, false, z1, 1], [8, false, z0, -1]]) {
+      if (!(mask & bit)) continue;
+      const bx = (a, b, v0, v1, k0, k1) => { const lo = at + Math.min(o * k0, o * k1), hi = at + Math.max(o * k0, o * k1); if (alongZ) T.box(lo, v0, z0 + a, hi, v1, z0 + b); else T.box(x0 + a, v0, lo, x0 + b, v1, hi); };
+      bx(0, 1, y - 0.12, y - 0.002, -0.05, 0.02); bx(0, 1, top - 0.06, top, -0.1, -0.01); bx(0, 1, y + 0.08, y + 0.13, -0.085, -0.025);
+      for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6; bx(u - 0.02, u + 0.02, y + 0.13, top - 0.06, -0.075, -0.035); bx(u - 0.034, u + 0.034, y + 0.28, y + 0.5, -0.089, -0.021); bx(u - 0.03, u + 0.03, top - 0.2, top - 0.14, -0.085, -0.025); }
+      for (const u of [0, 0.93]) bx(u, u + 0.07, y, top + 0.04, -0.09, -0.02);
+    }
+    return;
+  }
   emit('floor_tiles', 'roof').quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [uv(x0, z1), uv(x1, z1), uv(x1, z0), uv(x0, z0)]);
   const S = emit('ashlarV', 'roof'), I = emit('iron', 'roof'), top = y + RAIL_H;
   S.box(x0, y - 0.13, z0, x1, y - 0.002, z1, { skip: 'py' });

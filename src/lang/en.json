@@ -9739,5 +9739,6 @@
  "phone.bank.owed": "{left, money} left · {fee, money} a month · {n} instalments · overdue: {o, money}",
  "phone.bank.pay": "Pay off",
  "guide.dealer.bank": "See how instalments work",
- "guide.dealer.bank.hint": "Open the Bank on your phone, or ask for a car or a house with a fifth of its price on you: the rest can be paid month by month."
+ "guide.dealer.bank.hint": "Open the Bank on your phone, or ask for a car or a house with a fifth of its price on you: the rest can be paid month by month.",
+ "piece.wood_balcony": "Wooden balcony"
 }

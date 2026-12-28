@@ -50,13 +50,14 @@ function bulbs(Z, W, pts, H) { for (const [x, q] of pts) { W.box(x - 0.012, H - 
 
 // The ground floor of a home: { main, wood, glass, lamps, leaves, lights }, as cityrooms3d.js make takes it
 export function homeShell(o, R) {
-  const B = new Build(), W = new Builder(), G = new Builder(), Z = new Builder(), H = o.top - o.f, s = o.bay, N = o.n % 977, id = lookOf(o.h).seed, F = lookIn(o), D = o.d, { i0, i1 } = o, tint = lookOf(o.h).tint, [d0, d1, dh] = o.hole, wins = homeWindows(o);
+  const B = new Build(), W = new Builder(), G = new Builder(), Z = new Builder(), H = o.top - o.f, s = o.bay, N = o.n % 977, id = lookOf(o.h).seed, F = lookIn(o), D = o.d, { i0, i1 } = o, tint = lookOf(o.h).tint0 ?? lookOf(o.h).tint, dado = lookOf(o.h).real?.dado, [d0, d1, dh] = o.hole, wins = homeWindows(o);
   const q = (a, b, c, d, n, uv, lay) => B.quad(a, b, c, d, n, uv, [lay, 1, id, 0]);
   // (a stretch of the front, with the picture the house has there, and its back, plastered, where there is room behind it)
   const front = (x0, x1, y0, y1, X, lay) => {
     if (x1 - x0 < 0.005 || y1 - y0 < 0.005) return;
     const u = lay === L.wall || lay === L.masonry ? 0.8 : 1;
     B.tint(tint); q([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [0, 0, 1], [(x0 - X) / s * u, y0 / H * u, (x1 - X) / s * u, y1 / H * u], lay);
+    if (dado && y0 < dado[2]) { const t = Math.min(y1, dado[2]), k = 2.6; B.tint(dado[1]); q([x0, y0, 0.014], [x1, y0, 0.014], [x1, t, 0.014], [x0, t, 0.014], [0, 0, 1], [x0 / k, y0 / k, x1 / k, t / k], dado[0]); }
     const a = Math.max(x0, i0), b = Math.min(x1, i1);
     if (b - a > 0.005) { B.tint(F.wall); q([b, y0, -T], [a, y0, -T], [a, y1, -T], [b, y1, -T], [0, 0, -1], [0, y0 / 4, (b - a) / 4, y1 / 4], L.paint); }
   };

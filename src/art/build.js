@@ -489,7 +489,7 @@ export function barsSprite(door = false, q = 0) {
 }
 
 // The city's pieces with an opening (their icons): a piece of wall and, in it, what they have
-export const CITY_ICONS = new Set(['shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony']);
+export const CITY_ICONS = new Set(['shop_window', 'french_window', 'rose_window', 'stone_arch', 'glass_door', 'street_door', 'iron_balcony', 'wood_balcony']);
 export function citySprite(id, q = 0) {
   return cached(`city:${id}:${q}`, () => {
     const [c, g, I] = canvas(q), st = boxCol('#d6cdba'), wall = boxCol('#ece8de'), iron = boxCol('#3b4144'), H = WALL_H, at = T + 0.001, F = (u0, u1, v0, v1, col) => I.faceL(at, u0, u1, v0, v1, col, 1);
@@ -498,6 +498,13 @@ export function citySprite(id, q = 0) {
       I.box(-0.5, -0.5, 0.5, 0.5, 8, 12, st);
       for (let i = 0; i < 7; i++) { const u = -0.46 + i * 0.153; I.box(u - 0.015, 0.45, u + 0.015, 0.48, 12, 30, iron); I.box(0.45, u - 0.015, 0.48, u + 0.015, 12, 30, iron); }
       I.box(-0.5, 0.44, 0.5, 0.49, 30, 32, iron); I.box(0.44, -0.5, 0.49, 0.5, 30, 32, iron);
+      I.flush(); return outlined(c);
+    }
+    if (id === 'wood_balcony') {
+      const wd = boxCol('#8a5f3c'), dk = boxCol('#6a4a31');
+      I.box(-0.5, -0.5, 0.5, 0.5, 8, 11, wd);
+      for (let i = 0; i < 6; i++) { const u = -0.42 + i * 0.165; I.box(u - 0.025, 0.44, u + 0.025, 0.48, 11, 28, wd); I.box(0.44, u - 0.025, 0.48, u + 0.025, 11, 28, wd); }
+      I.box(-0.5, 0.42, 0.5, 0.5, 28, 32, dk); I.box(0.42, -0.5, 0.5, 0.5, 28, 32, dk);
       I.flush(); return outlined(c);
     }
     if (id === 'stone_arch') {

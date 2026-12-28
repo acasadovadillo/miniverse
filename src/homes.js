@@ -10,9 +10,10 @@ import { solidsOf, hull } from './world/fit.js';
 const DEEP = 10, WIDE = 12, LEAST = 1.5, BACK = 0.25, STRIP = 0.25, LOWER = 2.2, UPPER = 0.75;   // m: the largest a room is and the least; the wall behind it; how fine its front is looked at; how far its floor may be under the house's, and over it
 const PI = Math.PI, OUT = 0, RIGHT = PI / 2, LEFT = -PI / 2, IN = PI;   // (which way a thing faces)
 // The holes of the pictures of the fronts (city3d.js), in parts of the bay and of its height: windows, [from, to, foot, lintel]
-export const WINDOW = { [L.grille]: [36 / 128, 92 / 128, 34 / 128, 88 / 128], [L.vwin]: [40 / 128, 88 / 128, 44 / 128, 92 / 128] };
+export const WINDOW = { [L.grille]: [36 / 128, 92 / 128, 34 / 128, 88 / 128], [L.vwin]: [40 / 128, 88 / 128, 44 / 128, 92 / 128], [L.pwin]: [40 / 128, 88 / 128, 44 / 128, 92 / 128], [L.mwin]: [40 / 128, 88 / 128, 44 / 128, 92 / 128] };
 // Doors: [their width in parts of the bay, their height in parts of the ground floor's]
-export const DOOR = { [L.door]: [52 / 128, 110 / 128], [L.vdoor]: [52 / 128, 96 / 128], [L.barn]: [84 / 128, 104 / 128], [L.gate]: [84 / 128, 104 / 128] };
+export const DOOR = { [L.door]: [52 / 128, 110 / 128], [L.vdoor]: [52 / 128, 96 / 128], [L.barn]: [84 / 128, 104 / 128], [L.gate]: [84 / 128, 104 / 128], [L.mdoor]: [52 / 128, 96 / 128] };
+for (let i = 0; i < 5; i++) DOOR[L.pdoor + i] = DOOR[L.mdoor];   // (the street doors of the real fronts, in their colours)
 
 // ---------- where it goes ----------
 // How far in from a wall of a part it is clear, strip by strip of its length
@@ -89,11 +90,12 @@ export function homeOf(h, ground, n, hard = false) {
   return o;
 }
 const ux2 = (o, s, q) => o.ux * s + o.vx * q, uy2 = (o, s, q) => o.uy * s + o.vy * q;
-function doorLayer(h, K) { return K.st === 'plant' ? (K.low === L.sheet || K.low === undefined ? L.gate : L.barn) : K.st === 'vera' ? L.vdoor : L.door; }
+function doorLayer(h, K) { return K.real ? K.real.door : K.st === 'plant' ? (K.low === L.sheet || K.low === undefined ? L.gate : L.barn) : K.st === 'vera' ? L.vdoor : L.door; }
 // What there is on the ground floor of a house beside its door: a window, a garage's door or bare wall
 export function besideLayer(h, K, wall, b) {
   if (K.st === 'plant') return K.low ?? L.sheet;
-  const r = ihash(K.seed, wall * 64 + b, 12);
+  const r = ihash(K.seed, wall * 64 + b, 12), R = K.real;
+  if (R) return R.arcade ? L.arch : R.garage && r < 0.4 ? R.garage : r < 0.78 ? (R.stone ? L.mwin : L.pwin) : R.stone ? L.masonry : L.wall;
   if (K.st === 'vera') return r < 0.62 ? L.vwin : L.vbare;
   return r < 0.2 && h.year > 1960 ? L.garage : r < 0.85 ? L.grille : L.wall;
 }
