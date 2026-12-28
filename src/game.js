@@ -7,6 +7,7 @@ import { Passers } from './passers.js';
 import { Police } from './police.js';
 import { StreetTheft } from './streettheft.js';
 import { CarDealer } from './cardealer.js';
+import './townblips.js';   // (a real town's shops on the maps)
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H, splitUp } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';

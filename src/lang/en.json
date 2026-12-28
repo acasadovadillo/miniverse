@@ -9823,5 +9823,15 @@
  "city.trade.garage.mend": "Mend my car",
  "city.trade.garage.cars": "Buy or sell a car",
  "city.hall.plan.vera": "Do walk down to the Roman bridge and the pool of the gorge. And the church is at the end of its street.",
- "city.place.guards": "Civil Guard post"
+ "city.place.guards": "Civil Guard post",
+ "map.legend.premise.food": "Food shops",
+ "map.legend.premise.bars": "Bars and restaurants",
+ "map.legend.premise.sleep": "Hostels",
+ "map.legend.premise.health": "Health",
+ "map.legend.premise.offices": "Bank and public offices",
+ "map.legend.premise.trades": "Garage and trades",
+ "map.legend.premise.others": "Other shops",
+ "map.premise.open": "Open · {hours}",
+ "map.premise.shut": "Closed · {hours}",
+ "map.premise.always": "all day"
 }

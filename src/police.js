@@ -312,8 +312,8 @@ export class Police {
 }
 blips.source('police', (out, { game }) => {
   const P = game.police; if (!P?.on) return;
-  const D = P.station(1800);
-  if (D) { const b = out.add('place', D.x, D.y); b.glyph = 'law'; b.color = '#8fb8ff'; b.name = t(D.name); b.to = { x: D.x, y: D.y, kind: 'place', id: 'police' }; }
+  const D = P.station(1800);   // (Madrigal's post is among its premises: townblips.js)
+  if (D === DOORS[0]) { const b = out.add('place', D.x, D.y); b.glyph = 'law'; b.color = '#8fb8ff'; b.name = t(D.name); b.to = { x: D.x, y: D.y, kind: 'place', id: 'police' }; }
   if (!P.stars) return;
   for (const c of game.traffic.cars) if (c.siren) { out.add('police', c.x, c.y); }
   for (const q of game.passers?.list || []) if (q.k >= COPS && (q.cop)) { const b = out.add('police', q.x, q.y); b.color = '#9cc0ff'; b.small = true; }

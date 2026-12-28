@@ -70,7 +70,7 @@ const EVERY = 0.25, BOATS_S = 2;
 export const FIXED = new Set(['route', 'goal']);
 // (the dog and the cat are one row of the legend, "Pets", and one filter; a saved filter of either is that one: oldLayer)
 const LAYER = { dog: 'pets', cat: 'pets' };
-export const layerOf = b => (b.kind === 'place' ? `place:${b.glyph}` : LAYER[b.kind] || b.kind);
+export const layerOf = b => (b.kind === 'place' ? `place:${b.glyph}` : b.kind === 'premise' ? `premise:${b.group}` : LAYER[b.kind] || b.kind);
 export const oldLayer = k => LAYER[k] || k;
 // How big they are drawn (Settings › Interface › Icon size), on both maps
 const SIZES = { s: 0.82, l: 1.24 };

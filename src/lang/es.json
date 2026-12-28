@@ -10373,5 +10373,15 @@
  "city.trade.garage.mend": "Arreglar mi coche",
  "city.trade.garage.cars": "Comprar o vender un coche",
  "city.hall.plan.vera": "Baja andando hasta el puente romano y la piscina de la garganta. Y la iglesia está al final de su calle.",
- "city.place.guards": "Cuartel de la Guardia Civil"
+ "city.place.guards": "Cuartel de la Guardia Civil",
+ "map.legend.premise.food": "Alimentación",
+ "map.legend.premise.bars": "Bares y restaurantes",
+ "map.legend.premise.sleep": "Hostales",
+ "map.legend.premise.health": "Salud",
+ "map.legend.premise.offices": "Banco y oficinas públicas",
+ "map.legend.premise.trades": "Taller y oficios",
+ "map.legend.premise.others": "Otras tiendas",
+ "map.premise.open": "Abierto · {hours}",
+ "map.premise.shut": "Cerrado · {hours}",
+ "map.premise.always": "todo el día"
 }

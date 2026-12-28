@@ -42,6 +42,7 @@ export const MAP_GLYPHS = {
   you: 'M12 2 20 21 12 17 4 21z',
   goal: 'M12 2 20 12 12 22 4 12z',
   // (the bakery: a scored loaf; a garage: a low house with its up-and-over door)
+  bed: 'M2 5h2.600v8H11V8.500h7.500A3.500 3.500 0 0 1 22 12v7h-2.600v-2.800H4.600V19H2zM7.800 8a2.100 2.100 0 1 1 0 4.200 2.100 2.100 0 1 1 0-4.200z',
   bread: 'M3 15.5C3 10.300 7 6.500 12 6.500s9 3.800 9 9V18H3zM8 10.200l1.600.900-1.800 3.100-1.600-.900zM11.600 9.400l1.700.600-1.300 3.400-1.700-.600zM15.300 10.100l1.600.800-1.600 3.200-1.600-.800z',
   garage: 'M12 3 2 9v12h3.500v-9h13v9H22V9zM7 13.500h10v1.600H7zM7 16.500h10v1.600H7zM7 19.500h10V21H7z',
   // (the pharmacy: a stoppered jar with its cross cut out; the notary's: a sheet with its lines and seal)
