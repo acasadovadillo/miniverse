@@ -55,7 +55,8 @@ export class Police {
     const C = CRIMES[kind];
     if (!C || !this.on || this.busted || this.game.dying) return;
     if ((this.last_[kind] ?? -99) > this.game.time - C[4]) return;
-    const by = this.witness(x, y, C[2]); if (by) this.last_[kind] = this.game.time;
+    const by = this.witness(x, y, C[2]) || (kind === 'carjack' || kind === 'steal_patrol' ? 1 : 0);   // (whoever was at the wheel tells, at least)
+    if (by) this.last_[kind] = this.game.time;
     if (by === 2) this.add(kind); else if (by === 1 && !this.calls.some(q => q.kind === kind)) this.calls.push({ kind, t: this.stars ? 0.4 : CALL });
   }
   // Who sees what is done at (x, y)? 2 the police, 1 somebody on foot or at the wheel, 0 nobody
@@ -123,7 +124,7 @@ export class Police {
   units(p) {
     const T = this.T, L = this.cops(), want = (this.low ? CARS_LOW : CARS)[this.stars], to = this.last || p;
     let n = 0;
-    for (const c of L) { const d = Math.hypot(c.x - p.x, c.y - p.y); if ((d > 170 || (c.cop.stuck > 7 && d > 28) || (!c.cop.crew && d > 60)) && T.hid(c.x, c.y)) c.lost = true; else if (c.cop.crew) n++; }
+    for (const c of L) { const d = Math.hypot(c.x - p.x, c.y - p.y); if ((d > 170 || c.cop.stuck > (d > 70 ? 3 : 7) && d > 28 || (!c.cop.crew && d > 60)) && T.hid(c.x, c.y)) c.lost = true; else if (c.cop.crew) n++; }
     // (first the patrols that happen to be near)
     if (n < want) for (const c of T.cars) if (n < want && c.k === POLICE && !c.cop && c.far == null && !c.lost && Math.hypot(c.x - to.x, c.y - to.y) < 130) { this.enlist(c); n++; }
     for (let i = 0; i < 10 && n < want; i++) { const c = T.call(p, POLICE); if (c) { this.enlist(c); n++; break; } }
