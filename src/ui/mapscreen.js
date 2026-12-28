@@ -129,6 +129,7 @@ export function initMapScreen(game) {
   const cursor = $('map-cursor'), card = $('map-card'), index = $('map-index');
   cursor.innerHTML = '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="rgba(8,9,12,.75)" stroke-width="4.4"/><circle cx="13" cy="13" r="10" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="13" cy="13" r="2.6" fill="#fff" stroke="rgba(8,9,12,.75)" stroke-width="1.4"/></svg>';
   $('map-north').innerHTML = '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.4" fill="none" stroke="rgba(255,255,255,.28)"/><path d="M15 1.5 19 15h-8z" fill="var(--accent)"/><path d="M15 28.500 11 15h8z" fill="rgba(255,255,255,.5)"/></svg>';
+  const phone = document.body.classList.contains('mobile');
   let open = false, mouse = null, byKey = true, drag = null, at = null, hover = null;   // (at: where the ring is; hover: what it is over, of map.hits)
   let filters = false, fsel = 0, list = null, editing = null, held = null, sureAt = -Infinity;
   const say = (id, fn) => { const el = $(id); return v => { if (el.said !== v) { el.said = v; (fn || (x => { el.textContent = x; }))(v, el); } }; };
@@ -164,7 +165,10 @@ export function initMapScreen(game) {
         face.style.color = q ? q.col : 'var(--ink)';
         face.innerHTML = svg(q?.pin ? 'pin' : q?.glyph || game.marks.last, 'currentColor');
         sub.textContent = sure ? t('map.marker.full') : [distText(far(q)), q.sub].filter(Boolean).join(' · ');
-        if (sure) does.append(keyed('R', t('map.marker.replace')));
+        // (a phone: a tap has already marked the route; what can be done with a mark of yours, as buttons)
+        const act = (key, fn) => { const b = make('button', '', t(key)); b.type = 'button'; b.onclick = fn; return b; };
+        if (phone && !sure) { if (m) does.append(act('map.touch.change', () => { game.marks.cycle(m); Audio.ui('tick'); fresh(); }), act('map.touch.rename', rename), act('map.touch.remove', () => { game.marks.remove(m); Audio.ui('back'); fresh(); })); }
+        else if (sure) does.append(keyed('R', t('map.marker.replace')));
         else {
           does.append(keyed('mouse:l', t(q.pin === 'route' ? 'map.keys.clear' : 'map.keys.dest')));
           if (m) does.append(keyed('R', t('map.marker.change'), 'mc-r'), keyed('N', t('map.marker.rename')), keyed('R', t('map.marker.remove'), 'mc-hold'));
@@ -179,8 +183,8 @@ export function initMapScreen(game) {
     if (!o) { card.hidden = true; return; }
     card.hidden = false;
     card.size ||= [card.offsetWidth, card.offsetHeight];
-    const [w, h] = card.size, rim = innerWidth - 40, bottom = innerHeight - 56;
-    const x = Math.round(o[0] + 22 + w > rim - 270 ? Math.max(8, o[0] - 22 - w) : o[0] + 22), y = Math.round(Math.max(124, Math.min(bottom - h, o[1] + 14)));
+    const [w, h] = card.size, rim = innerWidth - 40, bottom = innerHeight - (phone ? 70 : 56);
+    const x = Math.round(o[0] + 22 + w > rim - (phone ? 40 : 270) ? Math.max(8, o[0] - 22 - w) : o[0] + 22), y = Math.round(Math.max(phone ? 64 : 124, Math.min(bottom - h, o[1] + 14)));
     const place = `translate(${x}px, ${y}px)`;
     if (card.style.transform !== place) card.style.transform = place;
   }
@@ -217,7 +221,7 @@ export function initMapScreen(game) {
     if (box.said === s) return;
     box.said = s;
     box.children[0].textContent = main;
-    box.children[1].textContent = route ? ' · ' + route : '';
+    box.children[1].textContent = route ? (phone ? '' : ' · ') + route : '';
     box.children[1].classList.toggle('mi-help', help);
   }
   // Each frame, after the map was drawn (map.drawBig)
@@ -226,7 +230,7 @@ export function initMapScreen(game) {
     point();
     paintCard();
     under(); info();
-    $('map-route').hidden = !R?.active;
+    $('map-route').hidden = !R?.active; $('map-where').classList.toggle('bare', !R?.active);
     $('map-share').hidden = !(R?.active && R.canShare);
     homeButton(R);
     $('map-home').disabled = !moved;
@@ -240,6 +244,7 @@ export function initMapScreen(game) {
     const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}${!!map.globe?.on}${!spot()}`;
     if (s !== frame.keys) { frame.keys = s; game.pauseHub?.keys?.(); }
     game.marks?.update();
+    phoneTools();
   }
 
   // ---------- what there is (right) ----------
@@ -395,7 +400,7 @@ export function initMapScreen(game) {
     if (q.conn !== undefined) { const s = R.pins.get(q.conn); if (s) { R.pins.delete(q.conn); R.pinsVersion++; R.set({ x: s.x, y: s.y, kind: 'point', name: s.name || s.by }, { from: q.conn }); } }
     else R.set({ ...q.to, name: q.name });
     Audio.ui('select');
-    fillIndex(true);
+    if (phone) closeIndex(); else fillIndex(true);   // (a phone: the map is seen again, with its route)
   }
 
   // ---------- your marks ----------
@@ -461,7 +466,8 @@ export function initMapScreen(game) {
     look(e);
     if (e.button !== 0 && e.pointerType === 'mouse') return;   // (only the left button drags or clicks)
     if (editing) { endEdit(true); return; }
-    if (filters) setFilters(false);
+    if (list && phone) { closeIndex(); return; }
+    if (filters) { setFilters(false); if (phone) return; }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false };
     try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ }
   });
@@ -538,6 +544,29 @@ export function initMapScreen(game) {
   // (the foot of the pause, its keys: how tall it is, for the boxes above it; only when it changes size, not on every frame)
   { const foot = $('ps-legend').parentElement, root = $('s-pause'); let was = -1;
     if (foot && root && window.ResizeObserver) new ResizeObserver(() => { const h = Math.round(foot.offsetHeight); if (h !== was && h > 0) { was = h; root.style.setProperty('--map-foot', `${h}px`); } }).observe(foot); }
+  // A phone's column of buttons (index.html body.mobile #map-tools): the map itself has all the screen, and each thing comes when asked for
+  const LAYERS = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 2.500 18 7l-8 4.500L2 7z"/><path d="m2.500 11 7.500 4.200L17.500 11"/></svg>';
+  const ME = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="5"/><path d="M10 1.500v4M10 14.500v4M1.500 10h4M14.500 10h4"/></svg>';
+  const touch = {};
+  const phoneButton = (id, face, key, fn, el = make('button', 'mt')) => { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); el.innerHTML = face; el.append(s); el.type = 'button'; el.onclick = () => { el.blur(); fn(); }; touch[id] = el; $('map-tools').append(el); };
+  if (phone) {
+    phoneButton('me', ME, 'map.touch.me', () => map.recenter(true), $('map-home'));
+    phoneButton('places', svg('place', 'currentColor'), 'map.touch.places', () => (list ? closeIndex() : openIndex()));
+    phoneButton('layers', LAYERS, 'map.touch.layers', () => setFilters(!filters));
+    phoneButton('mark', svg('star', 'currentColor'), 'map.touch.mark', () => dropMark());
+    phoneButton('solid', '<b></b>', 'map.view.3d', solid);
+    touch.solid.lastChild.remove();
+  }
+  function phoneTools() {
+    if (!touch.me) return;
+    const near = map.step >= SOLID && map.canSolid, s = `${filters}${!!list}${near}${!!Settings.v.mapFlat}${!!map.globe?.on}`;
+    if (s === phoneTools.said) return;
+    phoneTools.said = s;
+    $('s-pause').classList.toggle('map-layers', filters);
+    touch.layers.classList.toggle('on', filters); touch.places.classList.toggle('on', !!list);
+    touch.solid.style.display = near && !map.globe?.on ? '' : 'none';
+    touch.solid.firstChild.textContent = Settings.v.mapFlat ? '3D' : '2D';
+  }
   for (const el of [$('map-in'), $('map-out'), $('map-home'), $('map-route'), $('map-share'), $('map-gohome')]) el.addEventListener('click', () => el.blur());
   // (looked at twice a second, not on every frame: where home is is worked out)
   function homeButton(R) {

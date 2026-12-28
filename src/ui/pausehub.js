@@ -109,6 +109,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
   // (a phone: the ✕ at the start of the bar goes back to play, there being no Esc; the tabs, scrolled sideways when they do not
   // fit, bring the one entered into sight: index.html body.mobile #s-pause)
   $('ps-close').onclick = () => close();
+  $('ps-more').onclick = () => tabs.pick('game');   // (on a phone the map has the whole screen, without the tabs)
   const tabInSight = id => { const S = $('ps-tabs'), b = S.querySelector(`[data-tab="${id}"]`); if (b && S.scrollWidth > S.clientWidth) S.scrollTo({ left: Math.max(0, b.offsetLeft - (S.clientWidth - b.offsetWidth) / 2), behavior: 'smooth' }); };
 
   // What each tab shows when it is entered
@@ -190,6 +191,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     L('tabs', ['Q', 'E'], { touch: false });   // (on a phone the tabs are tapped: frontend.js legend)
     L('back', ['Esc'], { onClick: () => FE.back() });
     legend($('ps-legend'), out);
+    $('ps-legend').lastChild.classList.add('fe-back');
   }
   const faceOf = new Map();   // canvas → the look drawn in it
   function portrait(cv) {
@@ -235,7 +237,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
 
   // ---------- open, change tab, close ----------
   const lastKey = () => LAST_KEY + (Profile.id || '');
-  function last() { try { const v = localStorage.getItem(lastKey()); return PAUSE_TABS.includes(v) ? v : 'map'; } catch { return 'map'; } }
+  function last() { try { const v = localStorage.getItem(lastKey()); return v === 'map' && document.body.classList.contains('mobile') ? 'game' : PAUSE_TABS.includes(v) ? v : 'map'; } catch { return 'map'; } }
   function enter(id) {
     if (tab === id) return;
     leave();
@@ -244,7 +246,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     panes.get(id).classList.add('on');
     for (const L of Object.values(lists)) L.el.classList.remove('dim');
     game.mode = id === 'map' ? 'map' : 'pause';
-    root.classList.toggle('on-map', id === 'map');
+    root.classList.toggle('on-map', id === 'map'); root.classList.toggle('on-settings', id === 'settings');
     if (id !== 'map' && !fresh) takeShot();
     try { fills[id](); } catch (e) { reportFault(e, `PauseHub.${id}`); }
     if (bodies[id] && !PAGED[id]) bodies[id].scrollTop = 0;

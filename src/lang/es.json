@@ -10250,5 +10250,13 @@
  "city.home.down": "Bajar por la escalera",
  "city.home.hello": ["Pasa, pasa, estás en tu casa.", "¡Hola! Cuidado con el escalón.", "¿Buscabas a alguien? Siéntate un rato.", "Aquí la puerta está siempre abierta."],
  "city.home.vera": ["Pasa, pasa, estás en tu casa.", "En verano todo el pueblo baja a la garganta a bañarse.", "El agua de Alardos baja de Gredos: está fría hasta en agosto.", "Mis padres cultivaban tabaco. Los secaderos de ladrillo siguen ahí, en el campo.", "¿Hueles? Pimentón de la Vera, ahumado con encina.", "Si subes a la sierra, llévate un abrigo: allí arriba es otra estación.", "Los días claros se ve el Almanzor desde la carretera."],
- "city.home.office": ["Buenos días. ¿Qué necesitas?", "Siéntate, por favor, ahora te atienden.", "Mira lo que quieras, no hay prisa."]
+ "city.home.office": ["Buenos días. ¿Qué necesitas?", "Siéntate, por favor, ahora te atienden.", "Mira lo que quieras, no hay prisa."],
+ "map.touch.layers": "Capas",
+ "map.touch.places": "Lugares",
+ "map.touch.mark": "Marca",
+ "map.touch.me": "Aquí",
+ "map.touch.menu": "Menú",
+ "map.touch.remove": "Quitar",
+ "map.touch.change": "Cambiar",
+ "map.touch.rename": "Nombre"
 }

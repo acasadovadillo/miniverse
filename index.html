@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- The published version: it changes on every publish (so the game knows it has to ask for the new code) -->
-<meta name="miniverse-version" content="2026-12-28.8">
+<meta name="miniverse-version" content="2026-12-28.9">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1172,17 +1172,24 @@
   body.mobile #ps-close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; color: var(--ink); background: rgba(255, 255, 255, .1); border: 0; border-radius: var(--r-s); font: 500 20px/1 var(--font-ui); cursor: pointer; }
   body.mobile #s-pause .ps-head { display: contents; }
   body.mobile #s-pause .ps-mark, body.mobile #ps-name, body.mobile #ps-face, body.mobile #ps-online, body.mobile #ps-when .w-sun { display: none; }
-  body.mobile #s-pause .ps-info { order: 3; flex: none; max-width: 34vw; margin-left: 0; font-size: 12px; line-height: 1.3; letter-spacing: .03em; }
-  body.mobile #s-pause .ps-info > div { overflow: hidden; text-overflow: ellipsis; }
-  body.mobile #ps-tabs { order: 2; flex: 1; min-width: 0; height: 44px; justify-content: flex-start; gap: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+  /* (2026-12-28, the user: «it looks too crammed»: the day and the money are in play and on the character's page, not here; what is only a way
+     back is the ✕; the list of a page is plain words, the one open with a mark, and the page takes all the rest) */
+  body.mobile #s-pause .ps-info { display: none; }
+  #ps-more { display: none; }
+  body.mobile #ps-tabs { order: 2; flex: 1; min-width: 0; height: 44px; justify-content: space-between; gap: 0; padding: 0 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
   body.mobile #ps-tabs::-webkit-scrollbar, body.mobile #st-tabs::-webkit-scrollbar, body.mobile #ps-legend::-webkit-scrollbar { display: none; }
   body.mobile #ps-tabs > .chip, body.mobile #st-tabs > .chip { display: none; }
   body.mobile #ps-tabs .fe-tab { flex: none; height: 44px; padding: 0 11px; font-size: 15px; letter-spacing: .05em; white-space: nowrap; }
   body.mobile #ps-tabs .fe-line { bottom: 0; }
   body.mobile #s-pause .ps-pane { gap: 10px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 4px calc(10px + env(safe-area-inset-left, 0px)); }
-  body.mobile #s-pause .ps-two > :first-child { width: clamp(150px, 27vw, 230px); min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
-  body.mobile #s-pause .ps-two .row { min-height: 44px; padding: 4px 10px; font-size: 15px; }
+  body.mobile #s-pause .ps-pane { padding: 12px calc(16px + env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); gap: 16px; }
+  body.mobile #s-pause .ps-two > :first-child { width: clamp(136px, 21vw, 180px); min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+  body.mobile #s-pause .ps-two .row { min-height: 44px; padding: 4px 12px; font-size: 15px; color: var(--ink-2); }
+  body.mobile #s-pause .ps-two .row.sel, body.mobile #s-pause .ps-two .row.on { color: var(--ink); background: none; box-shadow: inset 3px 0 0 var(--fe-accent); }
+  body.mobile #s-pause .ps-pane[data-pane="game"] > :first-child { width: clamp(220px, 40vw, 340px); }
+  body.mobile #s-pause .ps-pane[data-pane="game"] .row { min-height: 50px; font-size: 17px; color: var(--ink); }
   body.mobile #s-pause .ps-page, body.mobile #st-body .ps-page { padding: 10px 12px; font-size: 14.5px; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  body.mobile #s-pause .ps-page { max-width: none; }
   body.mobile #s-pause .ps-page h3 { font-size: 16px; }
   body.mobile #p-msg { padding: 8px 10px; font-size: 14px; }
   body.mobile #s-pause .ps-char .ps-card, body.mobile #ps-char-face { width: clamp(150px, 24vw, 210px); }
@@ -1192,7 +1199,11 @@
   body.mobile #ps-char.ps-page { padding: 10px 12px; }
   body.mobile #s-pause .pc-cols { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   body.mobile #s-pause .ps-foot { min-height: 0; gap: 10px; padding: 3px calc(10px + env(safe-area-inset-right, 0px)) max(3px, env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
-  body.mobile #s-pause .ps-foot > :first-child { min-width: 0; }
+  body.mobile #s-pause .ps-foot { display: none; }   /* (only the settings have something in it: what puts them back as they were, beside the line that explains) */
+  body.mobile #s-pause.on-settings .ps-foot { display: flex; position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-height: 0; padding: 0; }
+  body.mobile #s-pause.on-settings #ps-note, body.mobile #s-pause.on-settings #ps-legend .fe-key.fe-back { display: none; }
+  body.mobile #s-pause.on-settings #ps-legend button.fe-key { min-height: 36px; padding: 0 10px; font-size: 12.5px; }
+  body.mobile #s-pause.on-settings #st-desc { min-height: 36px; box-sizing: border-box; padding-right: 210px; }
   body.mobile #ps-note, body.mobile #s-pause.on-map #ps-note { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.mobile #ps-legend, body.mobile #s-pause.on-map #ps-legend { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; overflow-x: auto; scrollbar-width: none; font-size: 14px; }
   body.mobile #ps-legend span.fe-key, body.mobile #st-legend span.fe-key { display: none; }
@@ -1202,7 +1213,8 @@
   body.mobile #ps-legend .fe-key > span, body.mobile #st-legend .fe-key > span { margin-left: 0; }
   /* (the settings: their sub-tabs a row of 44 px scrolled sideways, each row 44 px with its ‹ › 44 px wide) */
   body.mobile #st-body { gap: 6px; }
-  body.mobile #st-tabs { flex-wrap: nowrap; justify-content: flex-start; padding: 0 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+  body.mobile #st-body { max-width: none; }
+  body.mobile #st-tabs { flex-wrap: nowrap; justify-content: space-between; background: none; padding: 0 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
   body.mobile #st-tabs .fe-tab { flex: none; height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
   body.mobile #st-body .ps-page { padding: 4px 8px 8px; }
   body.mobile #st-body .ps-page h3 { margin: 10px 8px 2px; font-size: 13px; }
@@ -1228,20 +1240,37 @@
   body.mobile #s-settings .ps-pane { gap: 10px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 4px calc(10px + env(safe-area-inset-left, 0px)); }
   body.mobile #s-settings .ps-foot { min-height: 0; gap: 10px; padding: 3px calc(10px + env(safe-area-inset-right, 0px)) max(3px, env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
   body.mobile #s-settings .ps-foot > :first-child { min-width: 0; }
-  /* (the map: its panels in the corners under the bar and over the bottom line, its buttons 44 px) */
-  body.mobile #map-side { top: calc(56px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); width: clamp(198px, 28vw, 240px); gap: 6px; }
-  body.mobile #map-index { top: calc(56px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); width: clamp(220px, 36vw, 320px); }
-  body.mobile #map-where { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); max-width: min(360px, 42vw); padding: 6px 10px 7px; }
-  body.mobile #map-area { font-size: 16px; } body.mobile #map-info { font-size: 12.5px; }
-  body.mobile #map-where .mw-btns button { min-height: 44px; font-size: 14px; }
-  body.mobile #map-where .mw-btns .chip { display: none; }   /* (a phone has no X, G or H key: the buttons are tapped) */
-  body.mobile .ml { min-height: 44px; font-size: 14px; } body.mobile #mx-rows .ml { min-height: 44px; font-size: 14px; }
-  body.mobile #mx-tabs button { min-height: 44px; font-size: 13px; }
-  body.mobile #map-legend { padding: 4px; touch-action: pan-y; overscroll-behavior: contain; }
-  body.mobile #map-tools { padding: 3px 4px; gap: 4px; }
-  body.mobile #map-tools button { flex: none; width: 44px; height: 44px; font-size: 20px; }
-  body.mobile #map-scale { min-width: 0; overflow: hidden; font-size: 12px; }
-  body.mobile #map-card { max-width: min(300px, 50vw); }
+  /* (the map: all of the screen is the map. On top, the ✕ and the way to the other pages; on the right one column of buttons for the thumb
+     (mapscreen.js): here I am, places, layers, mark, 2D or 3D; at the bottom, what is under the ring and the route. The layers and the
+     places come out only when asked for, one at a time, and what one does with them closes them) */
+  body.mobile #s-pause.on-map .ps-top { position: absolute; left: 0; top: 0; right: auto; height: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 0 calc(12px + env(safe-area-inset-left, 0px)); background: none; animation: none; }
+  body.mobile #s-pause.on-map #ps-tabs { display: none; }
+  body.mobile #s-pause.on-map #ps-close, body.mobile #s-pause.on-map #ps-more { background: rgba(14, 16, 21, .82); border-radius: 12px; }
+  body.mobile #s-pause.on-map #ps-more { display: flex; align-items: center; height: 44px; padding: 0 16px; color: var(--ink); border: 0; font: 600 15px/1 var(--font-title); letter-spacing: .05em; text-transform: uppercase; }
+  body.mobile #map-side { position: static; display: contents; }
+  body.mobile #map-tools { position: fixed; z-index: 4; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); flex-direction: column; gap: 6px; padding: 0; background: none; }
+  body.mobile #map-tools #map-in, body.mobile #map-tools #map-out, body.mobile #map-scale { display: none; }   /* (two fingers) */
+  body.mobile #map-tools button { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 58px; height: 48px; background: rgba(14, 16, 21, .82); border-radius: 12px; font: 500 11px/1 var(--font-ui); }
+  body.mobile #map-tools button svg { display: block; width: 20px; height: 20px; }
+  body.mobile #map-tools button.on { background: var(--ink); color: #0c0e12; }
+  body.mobile #map-tools button:disabled { opacity: .45; }
+  body.mobile #map-north { display: none; } body.mobile #map-north.turned { display: block; order: 9; align-self: center; width: 40px; height: 40px; } body.mobile #map-north svg { width: 40px; height: 40px; }
+  #map-tools .mt { display: none; }
+  body.mobile #map-legend, body.mobile #map-index { position: fixed; z-index: 3; top: calc(10px + env(safe-area-inset-top, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); left: auto; right: calc(78px + env(safe-area-inset-right, 0px)); width: clamp(230px, 34vw, 300px); box-sizing: border-box; background: rgba(14, 16, 21, .94); border-radius: 12px; }
+  body.mobile #map-legend { display: none; padding: 6px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+  body.mobile #s-pause.map-layers #map-legend { display: block; }
+  body.mobile .ml.sel, body.mobile .ml.sel:hover { background: none; } body.mobile .ml.sel > span, body.mobile .ml.sel > em { color: inherit; } body.mobile .ml.sel > i:not(.sw) { background: none; box-shadow: none; }
+  body.mobile #mx-rows { touch-action: pan-y; overscroll-behavior: contain; }
+  body.mobile .ml, body.mobile #mx-rows .ml { min-height: 44px; font-size: 14.5px; }
+  body.mobile #mx-tabs button { min-height: 44px; padding: 0 2px; font-size: 12.5px; letter-spacing: .02em; }
+  body.mobile #map-where { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-width: 0; max-width: min(340px, 46vw); padding: 8px 14px; background: rgba(14, 16, 21, .82); border-radius: 12px; }
+  body.mobile #map-area { margin: 0; font-size: 15px; }
+  body.mobile #map-info { font-size: 13px; } body.mobile #map-info > :first-child, body.mobile #map-info > .mi-help { display: none; }   /* (the route, if there is one; the numbers are in play) */
+  body.mobile #map-where .mw-btns { margin: 2px 0 -6px -12px; } body.mobile #map-where .mw-btns button { min-height: 44px; font-size: 14px; }
+  body.mobile #map-where .mw-btns .chip, body.mobile #map-where #map-gohome { display: none; }   /* (home is the first of the places) */
+  body.mobile #map-card { max-width: min(300px, 50vw); border-radius: 12px; }
+  body.mobile #map-card > div:empty { display: none; } body.mobile #map-card > div { display: flex; gap: 4px; pointer-events: auto; }
+  body.mobile #map-card button { min-height: 44px; padding: 0 10px; color: var(--ink); background: rgba(255, 255, 255, .1); border: 0; border-radius: 10px; font: 500 13px/1 var(--font-ui); }
   /* ---------- The front screens: login, main menu, credits and creator (src/ui/menus.js, mainmenu.js), over the key art
      (keyart.js) or, at the mirror and the barber's, over the game ---------- */
   .screen.front { --edge: 8vw; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; overflow: hidden; color: var(--ink);
@@ -1700,7 +1729,7 @@
   html body.mobile .iv-t img, html body.mobile .iv-t.wide img { top: 2px; }
   /* (the map: the card of what is picked at the top left, under the tabs, and the box of where you are out of its way) */
   html body.mobile #map-card { left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(56px + env(safe-area-inset-top, 0px)); transform: none !important; }
-  html body.mobile #map-card:not([hidden]) ~ #map-where { display: none; }
+  html body.mobile #map-card:not([hidden]) ~ #map-where.bare, html body.mobile #map-card:not([hidden]) ~ #map-where #map-area { display: none; }   /* (what it says is on the card) */
   /* (the menus: out of the notch and over the home bar) */
   html body.mobile .front .fe-foot { padding: 0 calc(16px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
   html body.mobile .mm-left { top: min(max(112px, 27vh), calc(100vh - 250px - env(safe-area-inset-bottom, 0px))); }
@@ -1928,6 +1957,7 @@
     <canvas id="fe-shot" aria-hidden="true" width="1" height="1"></canvas>
     <div class="ps-top">
       <button type="button" id="ps-close" aria-label="Back to game" title="Back to game" data-i18n-attr="aria-label:gui.pause.resume;title:gui.pause.resume">✕</button>
+      <button type="button" id="ps-more" data-i18n="map.touch.menu">Menu</button>
       <header class="ps-head">
         <span class="ps-mark" aria-hidden="true"><svg class="emblem" aria-hidden="true"><use href="#emblem"/></svg>MINIVERSE</span>
         <h2 id="ps-name"></h2>
