@@ -7,6 +7,7 @@ import { Build } from './city3d.js';
 import { L, lookOf } from '../citylook.js';
 import { homeWindows } from '../homes.js';
 
+export const SKIN = 0.018, JAMB = 0.05;   // m: how far the picture of a door is before its boards; what of it stays by its hinge, for the leaf to turn in clear of the wall
 const T = 0.2, WAY = 2.1;   // m: how thick the front is; how high the ways between rooms are
 const geo = B => B.geometry();
 // By what it is: its walls, its floor [picture, tint], its ceiling and whether it has beams
@@ -53,13 +54,16 @@ export function homeShell(o, R) {
   const B = new Build(), W = new Builder(), G = new Builder(), Z = new Builder(), H = o.top - o.f, s = o.bay, N = o.n % 977, id = lookOf(o.h).seed, F = lookIn(o), D = o.d, { i0, i1 } = o, tint = lookOf(o.h).tint0 ?? lookOf(o.h).tint, dado = lookOf(o.h).real?.dado, [d0, d1, dh] = o.hole, wins = homeWindows(o);
   const q = (a, b, c, d, n, uv, lay) => B.quad(a, b, c, d, n, uv, [lay, 1, id, 0]);
   // (a stretch of the front, with the picture the house has there, and its back, plastered, where there is room behind it)
-  const front = (x0, x1, y0, y1, X, lay) => {
+  const front = (x0, x1, y0, y1, X, lay, face = 3) => {   // (face: 1 the side of the street, 2 the inside, 3 both)
     if (x1 - x0 < 0.005 || y1 - y0 < 0.005) return;
+    if (face & 1) skin(x0, x1, y0, y1, X, lay);
+    const a = Math.max(x0, i0), b = Math.min(x1, i1);
+    if (face & 2 && b - a > 0.005) { B.tint(F.wall); q([b, y0, -T], [a, y0, -T], [a, y1, -T], [b, y1, -T], [0, 0, -1], [0, y0 / 4, (b - a) / 4, y1 / 4], L.paint); }
+  };
+  const skin = (x0, x1, y0, y1, X, lay) => {
     const u = lay === L.wall || lay === L.masonry ? 0.8 : 1;
     B.tint(tint); q([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [0, 0, 1], [(x0 - X) / s * u, y0 / H * u, (x1 - X) / s * u, y1 / H * u], lay);
     if (dado && y0 < dado[2]) { const t = Math.min(y1, dado[2]), k = 2.6; B.tint(dado[1]); q([x0, y0, 0.014], [x1, y0, 0.014], [x1, t, 0.014], [x0, t, 0.014], [0, 0, 1], [x0 / k, y0 / k, x1 / k, t / k], dado[0]); }
-    const a = Math.max(x0, i0), b = Math.min(x1, i1);
-    if (b - a > 0.005) { B.tint(F.wall); q([b, y0, -T], [a, y0, -T], [a, y1, -T], [b, y1, -T], [0, 0, -1], [0, y0 / 4, (b - a) / 4, y1 / 4], L.paint); }
   };
   const reveal = (x0, x1, y0, y1, sill) => {
     B.tint(F.wall); const l = L.paint;
@@ -69,7 +73,10 @@ export function homeShell(o, R) {
   for (let e = 0; e < o.bays; e++) {
     const X = e * s, lay = o.layers[e], w = e === o.at ? [d0, d1, 0, dh] : wins.find(v => v[0] >= X && v[1] <= X + s);
     if (!w) { front(X, X + s, 0, H, X, lay); continue; }
-    front(X, w[0], 0, H, X, lay); front(w[1], X + s, 0, H, X, lay); front(w[0], w[1], w[3], H, X, lay); front(w[0], w[1], 0, w[2], X, lay); reveal(w[0], w[1], w[2], w[3], e !== o.at);
+    // (from the street a window is its picture, near and far: one sees out through it, and not in. So nothing changes as one comes up to a house)
+    const out = e === o.at ? 3 : 2; if (out === 2) front(X, X + s, 0, H, X, lay, 1);
+    if (e === o.at) { front(w[1] - JAMB, w[1], 0, w[3], X, lay); if (w[1] - w[0] > 1.35) front(w[0], w[0] + JAMB, 0, w[3], X, lay); }
+    front(X, w[0], 0, H, X, lay, out); front(w[1], X + s, 0, H, X, lay, out); front(w[0], w[1], w[3], H, X, lay, out); front(w[0], w[1], 0, w[2], X, lay, out); reveal(w[0], w[1], w[2], w[3], e !== o.at);
     if (e === o.at) continue;
     // (the window: its frame, its glass and the bars before it)
     const m = (w[0] + w[1]) / 2; for (const [a, b, c, d] of [[w[0], w[0] + 0.05, w[2], w[3]], [w[1] - 0.05, w[1], w[2], w[3]], [m - 0.03, m + 0.03, w[2], w[3]], [w[0], w[1], w[2], w[2] + 0.05], [w[0], w[1], w[3] - 0.05, w[3]]]) W.box(a, c, -0.15, b, d, -0.1);
@@ -85,16 +92,24 @@ export function homeShell(o, R) {
   if (F.beams) for (let z = 0.75; z < D - 0.2; z += 0.95) W.box(i0 + 0.05, H - 0.15, -z - 0.06, i1 - 0.05, H - 0.012, -z + 0.06);
   jambs(W, R);
   const pts = lampsOf(R, wd, D, i0); bulbs(Z, W, pts, H);
-  // (its door: a leaf of boards, or two if it is wide)
-  const two = d1 - d0 > 1.35, w = (d1 - d0) / (two ? 2 : 1) - 0.02, leaf = sign => {
+  // (its door: a leaf of boards, or two if it is wide; from the street, the very picture the house has there)
+  const two = d1 - d0 > 1.35, w = (d1 - d0) / (two ? 2 : 1) - JAMB - 0.005, leaf = sign => {
     const P = new Builder(), K = new Builder(), h = dh - 0.02, box = (a, b, y0, y1, z0, z1) => P.box(sign > 0 ? -b : a, y0, z0, sign > 0 ? -a : b, y1, z1);
     box(0, w, 0.015, h, -0.045, 0); for (let i = 0, n = Math.max(3, Math.round(w / 0.16)); i < n; i++) box(w * i / n + 0.008, w * (i + 1) / n - 0.008, 0.03, h - 0.02, 0, 0.012);
     for (const y of [0.28, h * 0.5, h - 0.3]) box(0.04, w - 0.04, y - 0.06, y + 0.06, -0.07, -0.045);
-    const x = sign > 0 ? -w + 0.09 : w - 0.09; K.box(x - 0.02, 0.98, 0.012, x + 0.02, 1.08, 0.06); K.box(x - 0.02, 0.98, -0.12, x + 0.02, 1.08, -0.07);
-    return { sign, hinge: sign > 0 ? d1 - 0.01 : d0 + 0.01, wood: geo(P), pane: null, knob: geo(K) };
+    const x = sign > 0 ? -w + 0.09 : w - 0.09; K.box(x - 0.02, 0.98, -0.12, x + 0.02, 1.08, -0.07);
+    const hinge = sign > 0 ? d1 - JAMB : d0 + JAMB, mid = two ? (d0 + d1) / 2 : sign > 0 ? d0 : d1, S = new Build(), X = o.at * s, y = o.layers[o.at];
+    return { sign, hinge, wood: geo(P), pane: null, knob: geo(K), skin: doorSkin(S, sign > 0 ? mid : hinge, sign > 0 ? hinge : mid, dh, hinge, X, s, H, y, tint, id) };
   };
   const leaves = two ? [leaf(1), leaf(-1)] : [leaf(1)];
   return { main: B.geometry(), frame: geo(W), glass: wins.length ? geo(G) : null, lamps: geo(Z), leaves, lights: pts.map(([x, d], i) => [x, H - 0.55, d, i ? 5.5 : 8, i ? 2.2 : 3.4]) };
+}
+
+// The picture of a front that a leaf of its door carries on its side of the street: from x0 to x1 of the front and up to h; X: where its bay
+// starts, s: how wide it is, H: how high the picture is
+export function doorSkin(B, x0, x1, h, hinge, X, s, H, lay, tint, id) {
+  B.tint(tint); B.quad([x0 - hinge, 0, SKIN], [x1 - hinge, 0, SKIN], [x1 - hinge, h, SKIN], [x0 - hinge, h, SKIN], [0, 0, 1], [(x0 - X) / s, 0, (x1 - X) / s, h / H], [lay, 1, id, 0]);
+  return B.geometry();
 }
 
 // A floor of a home over the ground one: its shell, with the hole of the stair in its floor and a rail round it

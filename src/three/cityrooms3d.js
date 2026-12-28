@@ -7,10 +7,10 @@ import { CITY } from '../world/city.js';
 import { getModel, modelMat } from './models.js';
 import { Builder } from './geo.js';
 import { Build } from './city3d.js';
-import { L, FRONT, GATE, frontLayer, windowLayer } from '../citylook.js';
+import { L, FRONT, GATE, frontLayer, windowLayer, lookOf } from '../citylook.js';
 import { grandShell, stained, dayGlass } from './citygrand3d.js';
 import { Showroom } from './showroom3d.js';
-import { homeShell, upperShell } from './homes3d.js';
+import { homeShell, upperShell, doorSkin, SKIN, JAMB } from './homes3d.js';
 import { setFloors } from './terrain.js';
 import { roomOf, fitOf, doorSpan, windowSpans, yawOf, flatRoom } from '../cityrooms.js';
 
@@ -18,12 +18,14 @@ const NONE = [], T = 0.2, SWING = 1.5, KEPT = 6;   // m: how thick the front is;
 let LAMP = null;
 // The shell of a shop: { geometry, leaf (its door's) }
 function shell(o) {
-  const B = new Build(), H = o.top - o.f, W = o.w, D = o.d, F = fitOf(o), s = o.bay, N = o.n % 977, y1 = (o.gate ? o.gate.top : FRONT.lintel) * H, yf = FRONT.foot * H;
+  const B = new Build(), H = o.top - o.f, W = o.w, D = o.d, F = fitOf(o), s = o.bay, look = lookOf(o.h), N = look.seed, paint = look.tint0 ?? look.tint, y1 = (o.gate ? o.gate.top : FRONT.lintel) * H, yf = FRONT.foot * H;
   const q = (a, b, c, d, n, uv, lay) => B.quad(a, b, c, d, n, uv, [lay, 1, N, 0]);
-  // (the front: the same picture the house has there, less the glass of its window and its door; and its back, plastered)
-  const front = (x0, x1, y0, yt, X, lay) => {
+  // (the front: the same picture the house has there, less its door, so that nothing changes as one comes up to it: one sees out through the
+  // glass, and not in; and its back, plastered. face: 1 the side of the street, 2 the inside, 3 both)
+  const front = (x0, x1, y0, yt, X, lay, face = 3) => {
     if (x1 - x0 < 0.005 || yt - y0 < 0.005) return;
-    B.tint('#ffffff'); q([x0, y0, 0], [x1, y0, 0], [x1, yt, 0], [x0, yt, 0], [0, 0, 1], [(x0 - X) / s, y0 / H, (x1 - X) / s, yt / H], lay);
+    if (face & 1) { B.tint(paint); q([x0, y0, 0], [x1, y0, 0], [x1, yt, 0], [x0, yt, 0], [0, 0, 1], [(x0 - X) / s, y0 / H, (x1 - X) / s, yt / H], lay); }
+    if (!(face & 2)) return;
     B.tint(F.wall); q([x1, y0, -T], [x0, y0, -T], [x0, yt, -T], [x1, yt, -T], [0, 0, -1], [0, 0, (x1 - x0) / 4, (yt - y0) / 4], L.paint);
   };
   // (the sides of a hole, as deep as the front)
@@ -35,8 +37,9 @@ function shell(o) {
   for (let e = 0; e < o.bays; e++) {
     const X = e * s, door = e === o.at, lay = o.layer ?? (door ? frontLayer(o.kind) : windowLayer(o.kind)), a = X + s * (door ? FRONT.A : 8 / 128), b = X + s * (door ? FRONT.B : 120 / 128), c = X + s * (o.gate || FRONT).C, d = X + s * (o.gate || FRONT).D;
     if (o.gate && !door) { front(X, X + s, 0, H, X, lay); continue; }   // (beside a workshop's gate: shut)
+    if (door && o.gate !== GATE.works) front(d - JAMB, d, 0, y1, X, lay);
     if (o.gate) { front(X, X + s, y1, H, X, lay); front(X, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); continue; }
-    front(X, X + s, y1, H, X, lay); front(X, a, 0, y1, X, lay); front(a, b, 0, yf, X, lay); reveal(a, b, yf, y1, true);
+    front(X, X + s, y1, H, X, lay); front(X, a, 0, y1, X, lay); front(a, b, 0, yf, X, lay); front(a, b, yf, y1, X, lay, 1); reveal(a, b, yf, y1, true);
     if (door) { front(b, c, 0, y1, X, lay); front(d, X + s, 0, y1, X, lay); reveal(c, d, 0, y1, false); } else front(b, X + s, 0, y1, X, lay);
   }
   // (inside: the floor, out to the street through the door; the walls with their skirting; the ceiling)
@@ -51,13 +54,15 @@ function shell(o) {
   // (the lamps in the ceiling)
   const Z = new Builder(); for (let z = 1.6; z < D - 0.8; z += 2.4) for (let x = W / (o.bays * 2); x < W; x += W / o.bays) Z.box(x - 0.55, H - 0.06, -z - 0.09, x + 0.55, H - 0.02, -z + 0.09, { skip: 'py' });
   // (its door, from its hinge at x 0 to the left: a frame and a glass)
-  const P = new Builder(), w = doorSpan(o)[1] - doorSpan(o)[0] - 0.02, h = y1 - 0.02, bar = (x0, x1, ya, yb) => P.box(-x1, ya, -0.045, -x0, yb, 0);
+  const P = new Builder(), w = doorSpan(o)[1] - doorSpan(o)[0] - JAMB - 0.005, h = y1 - 0.02, bar = (x0, x1, ya, yb) => P.box(-x1, ya, -0.045, -x0, yb, 0);
   bar(0, 0.09, 0.01, h); bar(w - 0.09, w, 0.01, h); bar(0.09, w - 0.09, h - 0.1, h); bar(0.09, w - 0.09, 0.01, 0.26);
   const G = new Builder(), pane = (B2, x0, x1, ya, yb, z) => B2.quad([x0, ya, z], [x1, ya, z], [x1, yb, z], [x0, yb, z], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   pane(G, -w + 0.09, -0.09, 0.26, h - 0.1, -0.02);
-  const K = new Builder(); K.box(-w + 0.03, 0.95, 0, -w + 0.06, 1.2, 0.05); K.box(-w + 0.03, 0.95, -0.095, -w + 0.06, 1.2, -0.045);
+  const K = new Builder(); K.box(-w + 0.03, 0.95, -0.095, -w + 0.06, 1.2, -0.045);
   const Q = new Builder(); for (const [a, b] of windowSpans(o)) pane(Q, a, b, yf, y1, -T / 2);
-  return { main: B.geometry(), wood: geo(P), pane: geo(G), knob: geo(K), glass: geo(Q), lamps: geo(Z), hinge: doorSpan(o)[1] - 0.01 };
+  const [e0, e1] = doorSpan(o), roll = o.gate === GATE.works, hinge = roll ? e0 : e1 - JAMB, skin = doorSkin(new Build(), e0, roll ? e1 : hinge, y1, hinge, o.at * s, s, H, o.layer ?? frontLayer(o.kind), paint, N);
+  if (roll) { const R = new Builder(); R.box(0, 0, -0.03, e1 - e0, y1, 0); return { main: B.geometry(), wood: geo(R), knob: null, pane: null, skin, roll: y1, glass: geo(Q), lamps: geo(Z), hinge }; }
+  return { main: B.geometry(), wood: geo(P), pane: geo(G), knob: geo(K), skin, glass: geo(Q), lamps: geo(Z), hinge };
 }
 const geo = B => B.geometry ? B.geometry() : B.build();
 
@@ -125,16 +130,17 @@ export class RoomsView {
     const dt = Math.min(0.1, Math.max(0.001, game.time - (g.t || game.time))); g.t = game.time;
     g.ang += Math.sign(want - g.ang) * Math.min(Math.abs(want - g.ang), dt * 2.2 || 0.03);
     if (Math.abs(g.ang - want) < 1e-3) { g.ang = want; g.t = 0; }
-    for (const l of g.leaves) { l.rotation.y = l.userData.sign * SWING * (1 - Math.cos(g.ang * Math.PI)) / 2; l.updateMatrix(); l.updateMatrixWorld(true); }
+    for (const l of g.leaves) if (l.userData.roll) { const k = 1 - 0.95 * (1 - Math.cos(g.ang * Math.PI)) / 2; l.scale.y = k; l.position.y = l.userData.roll * (1 - k); l.updateMatrix(); l.updateMatrixWorld(true); } else { l.rotation.y = l.userData.sign * SWING * (1 - Math.cos(g.ang * Math.PI)) / 2; l.updateMatrix(); l.updateMatrixWorld(true); }
   }
   make(o, mat) {
     const S = o.grand ? grandShell(o) : o.home ? homeShell(o, roomOf(o)) : shell(o), g = new THREE.Group(), M = (geometry, m, to = g, cast = true) => { const q = new THREE.Mesh(geometry, m); q.castShadow = cast; q.receiveShadow = true; q.matrixAutoUpdate = false; to.add(q); return q; };
     g.position.set(CITY.x + o.x, o.f, CITY.y + o.y); g.rotation.y = yawOf(o); g.updateMatrix(); g.matrixAutoUpdate = false;
     M(S.main, mat); if (S.frame) M(S.frame, modelMat('dark'), g, false); if (S.glass) M(S.glass, modelMat('shopGlass'), g, false); if (S.stained) M(S.stained, stained(), g, false); if (S.lamps) M(S.lamps, (LAMP ||= new THREE.MeshBasicMaterial({ color: '#fff6e4' })), g, false);
     // (its leaves: one, or a great building's two)
-    g.leaves = (S.leaves || (o.gate === GATE.works ? NONE : [{ ...S, sign: 1 }])).map(l => {
-      const leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.userData.sign = l.sign; leaf.position.set(l.hinge, 0, -(o.T || T) + (o.grand ? 0.12 : 0.06)); leaf.updateMatrix(); g.add(leaf);
-      M(l.wood, modelMat(o.home ? 'wood' : 'dark'), leaf); if (l.pane) M(l.pane, modelMat('shopGlass'), leaf, false); M(l.knob, modelMat('brass'), leaf, false);
+    g.leaves = (S.leaves || [{ ...S, sign: 1 }]).map(l => {
+      const leaf = new THREE.Group(); leaf.matrixAutoUpdate = false; leaf.userData.sign = l.skin ? -l.sign : l.sign; leaf.userData.roll = l.roll; leaf.position.set(l.hinge, 0, l.skin ? -SKIN : -(o.T || T) + (o.grand ? 0.12 : 0.06)); leaf.updateMatrix(); g.add(leaf);
+      if (l.skin) M(l.skin, mat, leaf);
+      M(l.wood, modelMat(o.home ? 'wood' : 'dark'), leaf); if (l.pane) M(l.pane, modelMat('shopGlass'), leaf, false); if (l.knob) M(l.knob, modelMat('brass'), leaf, false);
       return leaf;
     });
     // (a great building's furniture is put in little by little, frame by frame: the market's all at once took a tenth of a second)
