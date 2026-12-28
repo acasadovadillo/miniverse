@@ -36,10 +36,16 @@ export function bendStreet(root, i, id) {
     const pos = new Float32Array(P.count * 3), nor = new Float32Array(P.count * 3);
     for (let k = 0; k < P.count; k++) {
       A.fromBufferAttribute(P, k).applyMatrix4(m); N.fromBufferAttribute(Q, k);
+      // (the tail lamps, that climb the supermini's corners: low, on either side of the plate)
+      if (o.parent?.name === 'lights' || o.name === 'lights') if (A.z < -1.5 && A.y > 0.58 && (mat === 'red' || mat === 'amber')) {
+        const u = Math.abs(A.x) < 0.7 ? 0 : 1, v = mat === 'red' ? (A.z + 1.79) / 0.22 : (A.z + 1.87) / 0.08, y0 = K.id === 'van' ? 0.86 : 0.67, y = mat === 'red' ? y0 + 0.13 * v : y0 - 0.045 * (1 - v), tail = W.out(0.6, 0.5, -1.95)[2];
+        pos[k * 3] = Math.sign(A.x) * (0.5 + 0.26 * u) * W.kx - nw.x; pos[k * 3 + 1] = y - nw.y; pos[k * 3 + 2] = tail + 0.035 * u + 0.015 * v - 0.03 - nw.z; nor[k * 3] = Math.sign(A.x) * 0.3 * u; nor[k * 3 + 1] = 0.1; nor[k * 3 + 2] = -0.95; continue;
+      }
       const f = body && inside(mat, A.x, A.y, A.z) ? W.inn : W.out;
       // (its normal: that of the skin there once bent)
       T1.set(Math.abs(N.y) < 0.9 ? 0 : 1, Math.abs(N.y) < 0.9 ? 1 : 0, 0).cross(N).normalize(); T2.copy(N).cross(T1);
       T1.multiplyScalar(E).add(A); T2.multiplyScalar(E).add(A); bend(f, T1); bend(f, T2); P0.copy(A); bend(f, P0);
+      if (mat === 'cabin' && f === W.out) { const e = Math.max(0, Math.min(1, (-1.2 - A.z) / 0.3)); P0.x *= 1 - 0.05 * e; P0.z += 0.05 * e; P0.y -= 0.02 * e; }   // (the lining of the tail, kept under its skin: it is flatter there than the supermini's)
       T1.sub(P0); T2.sub(P0); T1.cross(T2); if (T1.lengthSq() > 1e-16) { T1.normalize(); N.copy(T1.dot(N) < 0 ? T1.negate() : T1); }
       pos[k * 3] = P0.x - nw.x; pos[k * 3 + 1] = P0.y - nw.y; pos[k * 3 + 2] = P0.z - nw.z; nor[k * 3] = N.x; nor[k * 3 + 1] = N.y; nor[k * 3 + 2] = N.z;
     }

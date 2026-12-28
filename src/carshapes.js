@@ -52,7 +52,7 @@ export function warpOf(i) {
   const rw0 = Math.max(S.rw[0], -L + 0.015), rw1 = Math.max(S.rw[1], rw0 + 0.07), d1 = G[n - 1][0] - 0.06, d0 = n > 2 ? G[n - 2][0] : rw1 + (d1 - rw1) * 0.3, [w0, w1] = S.wheels;
   const low = [[-1.96, -L], [-1.27 - H.arch, w0 - ar], [-1.27, w0], [-1.27 + H.arch, w0 + ar], [1.27 - H.arch, w1 - ar], [1.27, w1], [1.27 + H.arch, w1 + ar], [2.12, L]];
   const high = [[-1.96, -L], [-1.7, rw0], [-1.22, rw1], [-1, d0], [-0.48, d1], [-0.42, d1 + 0.06], [0.24, S.ws[0]], [0.86, S.ws[1]], [1.97, L - 0.14], [2.12, L]];
-  const knots = (P, y) => { if (y <= P[0][0]) return P[0][1] * (P[0][0] > 0 ? y / P[0][0] : 1); for (let e = 1; e < P.length; e++) if (y <= P[e][0] || e === P.length - 1) { const a = P[e - 1], b = P[e], d = b[0] - a[0]; return d < 1e-4 ? b[1] + y - b[0] : a[1] + (b[1] - a[1]) * (y - a[0]) / d; } };
+  const knots = (P, y) => { if (y <= P[0][0]) return P[0][1] * (P[0][0] > 0 ? y / P[0][0] : 1); const Z = P[P.length - 1]; if (y >= Z[0]) return Z[1] + Math.min(y - Z[0], 0.05); for (let e = 1; e < P.length; e++) if (y <= P[e][0]) { const a = P[e - 1], b = P[e], d = b[0] - a[0]; return d < 1e-4 ? b[1] + y - b[0] : a[1] + (b[1] - a[1]) * (y - a[0]) / d; } };
   const out = (x, y, z) => {
     const q = Math.max(0, Math.min(1, (y - 0.6) / 0.34)), zn = lerpAt(low, z) * (1 - q) + lerpAt(high, z) * q;
     const T = lerpAt(H.top, z), Tn = lerpAt(S.top, zn), B = Math.min(lerpAt(H.belt, z), T), Bn = Math.min(S.belt + (B < 1 ? 0.01 : 0.03), Tn), f = Math.max(0, Math.min(1, (T - 0.75) / 0.2));

@@ -51,7 +51,7 @@ export class StreetTheft {
 
   // ---------- which one ----------
   // The driver's door of one of the street's (its left): where one stands to open it
-  door(c) { const z = specOf(vehicleOf(c.k)).seats[0][2] - 0.1; return [c.x + c.uy * 0 + Math.sin(c.yaw) * z + Math.cos(c.yaw) * (c.K.w + 0.35), c.y + Math.cos(c.yaw) * z - Math.sin(c.yaw) * (c.K.w + 0.35)]; }
+  door(c) { const z = specOf(vehicleOf(c.k)).seats[0][2] - 0.1; return [c.x + Math.sin(c.yaw) * z + Math.cos(c.yaw) * (c.K.w + 0.35), c.y + Math.cos(c.yaw) * z - Math.sin(c.yaw) * (c.K.w + 0.35)]; }
   can(p) {
     const g = this.game;
     return !this.V?.off && !this.V.seat && !this.job && g.gamemode !== 'spectator' && g.scene === g.world && !p.mount && !p.boat && !p.aboard && !p.swim && !p.down && !g.barrow?.pushing && !g.cart?.rec && !g.dying;
